@@ -244,6 +244,16 @@ public class GRSettings extends ScriptableSystem {
     @runtimeProperty("ModSettings.mod", "GR-ModName")
     @runtimeProperty("ModSettings.category", "GR-CatAmbush")
     @runtimeProperty("ModSettings.category.order", "30")
+    @runtimeProperty("ModSettings.displayName", "GR-SetHomeSafeDistance")
+    @runtimeProperty("ModSettings.description", "GR-SetHomeSafeDistanceDesc")
+    @runtimeProperty("ModSettings.step", "10")
+    @runtimeProperty("ModSettings.min", "0")
+    @runtimeProperty("ModSettings.max", "200")
+    public let homeSafeDistance: Int32 = 60;
+
+    @runtimeProperty("ModSettings.mod", "GR-ModName")
+    @runtimeProperty("ModSettings.category", "GR-CatAmbush")
+    @runtimeProperty("ModSettings.category.order", "30")
     @runtimeProperty("ModSettings.displayName", "GR-SetVehicleChaseDistance")
     @runtimeProperty("ModSettings.description", "GR-SetVehicleChaseDistanceDesc")
     @runtimeProperty("ModSettings.step", "50")

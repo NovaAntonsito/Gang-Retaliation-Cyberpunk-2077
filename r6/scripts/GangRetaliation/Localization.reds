@@ -157,7 +157,7 @@ public class GREnglish extends ModLocalizationPackage {
         this.Text("GR-IntelDone", "Data extracted");
         this.Text("GR-IntelFailed", "Extraction interrupted");
         this.Text("GR-IntelGained", "{gang} intel: {pct} %");
-        this.Text("GR-IntelLocated", "{gang} stronghold located");
+        this.Text("GR-IntelLocated", "{gang} Stronghold Located.");
         this.Text("GR-IntelShardName-Maelstrom", "Maelstrom Intel Shard");
         this.Text("GR-IntelShardName-TygerClaws", "Tyger Claws Intel Shard");
         this.Text("GR-IntelShardName-Valentinos", "Valentinos Intel Shard");
@@ -241,6 +241,11 @@ public class GREnglish extends ModLocalizationPackage {
         this.Text("GR-SmsReturn-1", "You left me for dead. Big mistake. I'm more chrome than meat now.");
         this.Text("GR-SmsReturn-2", "Surprise, merc. The ripperdoc put me back together. Guess who's next?");
         this.Text("GR-SmsReturn-3", "Should've finished the job. Now I've got new toys and your name on them.");
+        this.Text("GR-SmsCallerUnknown", "Unknown Caller");
+        this.Text("GR-SmsMovingSoon-1", "Hey V. A little bird told me that the %s are moving their base tomorrow. Just thought you should know.");
+        this.Text("GR-SmsMovingSoon-2", "Word on the street is that tomorrow the %s are finding a new home. Do with that what you will.");
+        this.Text("GR-SmsMovingSoon-3", "Tomorrow is moving day for the %s. Maybe you make sure all their trucks are loaded.");
+        this.Text("GR-SmsMovingSoon-4", "You don't know who I am, but I'm going straight. Tomorrow the %s are relocating. Just FYI.");
         this.Text("GR-Origin-returned", "came back from the dead rebuilt with chrome");
         this.Text("GR-Origin-returnedknockout", "knocked out by you and upgraded with chrome");
         this.Text("GR-UiSpawn", "Spawn");
@@ -467,6 +472,8 @@ public class GREnglish extends ModLocalizationPackage {
         this.Text("GR-Taunt-PlayerLow-3", "Almost done. Hold still!");
         this.Text("GR-SetAmbushSms", "Warning SMS (seconds before)");
         this.Text("GR-SetAmbushSmsDesc", "The Nemesis texts V this many seconds before the ambush. 0 = no warning, they attack right away.");
+        this.Text("GR-SetHomeSafeDistance", "Safe House Distance");
+        this.Text("GR-SetHomeSafeDistanceDesc", "Ambushes, raids and vehicle chases never trigger within this many meters of one of V's homes. Beyond this, the chance ramps back up to normal by 300 meters out.");
         this.Text("GR-SetVehicleChaseDistance", "Vehicle Chase Escape Distance");
         this.Text("GR-SetVehicleChaseDistanceDesc", "How far V has to get from the chase car (in meters) before it gives up and the Nemesis is marked as evaded.");
         this.Text("GR-UiSmsAmbush", "Debug: SMS + ambush in 15 s");
@@ -718,7 +725,7 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-IntelDone", "Datos extraídos");
         this.Text("GR-IntelFailed", "Extracción interrumpida");
         this.Text("GR-IntelGained", "Intel de {gang}: {pct} %");
-        this.Text("GR-IntelLocated", "Guarida de {gang} localizada");
+        this.Text("GR-IntelLocated", "Guarida de {gang} Localizada.");
         this.Text("GR-IntelShardName-Maelstrom", "Shard de Intel de Maelstrom");
         this.Text("GR-IntelShardName-TygerClaws", "Shard de Intel de Tyger Claws");
         this.Text("GR-IntelShardName-Valentinos", "Shard de Intel de Valentinos");
@@ -802,6 +809,11 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-SmsReturn-1", "Me diste por muerto. Gran error. Ahora soy más cromo que carne.");
         this.Text("GR-SmsReturn-2", "Sorpresa, mercenario. El matasanos me volvió a montar. ¿Adivinas quién es el siguiente?");
         this.Text("GR-SmsReturn-3", "Debiste rematarme. Ahora tengo juguetes nuevos y llevan tu nombre.");
+        this.Text("GR-SmsCallerUnknown", "Llamada Desconocida");
+        this.Text("GR-SmsMovingSoon-1", "Oye, V. Un pajarito me contó que los %s mudan su base mañana. Pensé que debías saberlo.");
+        this.Text("GR-SmsMovingSoon-2", "Se rumorea que mañana los %s buscan un nuevo hogar. Haz con eso lo que quieras.");
+        this.Text("GR-SmsMovingSoon-3", "Mañana es día de mudanza para los %s. Capaz y aseguras que carguen bien los camiones.");
+        this.Text("GR-SmsMovingSoon-4", "No sabes quién soy, pero voy a dejarlo limpio. Mañana los %s se mudan. Solo te aviso.");
         this.Text("GR-Origin-returned", "volvió de la muerte reconstruido con cyberware");
         this.Text("GR-Origin-returnedknockout", "dejado inconsciente por ti y mejorado con cyberware");
         this.Text("GR-UiSpawn", "Generar");
@@ -1028,6 +1040,8 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-Taunt-PlayerLow-3", "Ya casi está. ¡No te muevas!");
         this.Text("GR-SetAmbushSms", "SMS de aviso (segundos antes)");
         this.Text("GR-SetAmbushSmsDesc", "El Némesis escribe a V estos segundos antes de la emboscada. 0 = sin aviso, ataca enseguida.");
+        this.Text("GR-SetHomeSafeDistance", "Distancia de casa segura");
+        this.Text("GR-SetHomeSafeDistanceDesc", "Las emboscadas, redadas y persecuciones en vehículo nunca se disparan a menos de esta cantidad de metros de una de las casas de V. Más allá de eso, la probabilidad vuelve a lo normal de forma gradual hasta los 300 metros.");
         this.Text("GR-SetVehicleChaseDistance", "Distancia de escape de persecución en vehículo");
         this.Text("GR-SetVehicleChaseDistanceDesc", "Cuánto tiene que alejarse V del auto de persecución (en metros) antes de que se rinda y el Némesis se marque como evadido.");
         this.Text("GR-UiSmsAmbush", "Debug: SMS + emboscada en 15 s");

@@ -2,6 +2,42 @@ module GangRetaliation
 
 public class GRPhone extends ScriptableSystem {
     private let m_queue: wref<JournalNotificationQueue>;
+    // Real sender name for a just-activated journal phone message, keyed by entry ref (not path string -
+    // a ref compare is simpler and doesn't need a path-reconstruction helper). Looked up by the
+    // PhoneMessageNotificationsGameController wrap below to retitle the native popup with the real nemesis
+    // name instead of the shared "gr_unknown" contact's static "Unknown Caller" (RedFalcon 2026-11-29).
+    private let m_senderEntries: array<wref<JournalEntry>>;
+    private let m_senderNames: array<String>;
+
+    private func RememberSender(entry: wref<JournalEntry>, name: String) {
+        if !IsDefined(entry) {
+            return;
+        }
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_senderEntries) {
+            if this.m_senderEntries[i] == entry {
+                this.m_senderNames[i] = name;
+                return;
+            }
+            i += 1;
+        }
+        ArrayPush(this.m_senderEntries, entry);
+        ArrayPush(this.m_senderNames, name);
+    }
+
+    public func LookupSender(entry: wref<JournalEntry>) -> String {
+        if !IsDefined(entry) {
+            return "";
+        }
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_senderEntries) {
+            if this.m_senderEntries[i] == entry {
+                return this.m_senderNames[i];
+            }
+            i += 1;
+        }
+        return "";
+    }
 
     public static func Get(gi: GameInstance) -> ref<GRPhone> {
         return GameInstance.GetScriptableSystemsContainer(gi).Get(n"GangRetaliation.GRPhone") as GRPhone;
@@ -38,7 +74,17 @@ public class GRPhone extends ScriptableSystem {
             return this.SendSms(from, fallbackText);
         }
         let next: Int32 = this.NextSlot(contactId, conversationId, first, last);
+        // 2026-11-29: first tried suppressing the journal's own native notify (since that popup always
+        // showed the shared "gr_unknown" contact's static baked-in name, "Unknown Caller", never the actual
+        // nemesis) and firing a second, separately-titled popup instead - confirmed in game this broke the
+        // message ever showing up in the Phone app at all (JournalNotifyOption.Notify isn't just a popup
+        // trigger, it's required for the native UI to register the message), then that stopgap produced two
+        // popups per text. Real fix: let the native notify run as normal (message registers correctly), and
+        // retitle that one popup in place via a PhoneMessageNotificationsGameController wrap (below) instead
+        // of firing a second one - looked up by the exact journal entry ref, via m_senderEntries/Names above.
         this.ActivateSlot(contactId, conversationId, next, true);
+        let path: String = contact + "/" + conversationId + "/sms_" + GRPhone.Pad(next);
+        this.RememberSender(journal.GetEntryByString(path, "gameJournalPhoneMessage"), from);
         GRLog("SMS al telefono: sms_" + GRPhone.Pad(next) + " (" + from + ")");
         return true;
     }
@@ -173,6 +219,25 @@ protected cb func OnPlayerAttach(playerPuppet: ref<GameObject>) -> Bool {
         let phone: ref<GRPhone> = GRPhone.Get(playerPuppet.GetGame());
         if IsDefined(phone) {
             phone.SetQueue(this);
+        }
+    }
+    return result;
+}
+
+// Retitles the native incoming-SMS popup in place for our own messages instead of firing a second popup.
+// ShowNotification() (vanilla, final, not wrapped directly here) always sets the title to
+// contact.GetLocalizedName(...) - the shared "gr_unknown"/"gr_ncpd" contact's static baked-in name - so
+// this runs after the real OnInitialize() has already shown it, then overwrites m_title with the real
+// sender name if GRPhone recognizes this exact journal entry (any other phone message in the game, vanilla
+// or otherwise, finds no match and is left untouched).
+@wrapMethod(PhoneMessageNotificationsGameController)
+protected cb func OnInitialize() -> Bool {
+    let result: Bool = wrappedMethod();
+    let phone: ref<GRPhone> = GRPhone.Get(this.m_player.GetGame());
+    if IsDefined(phone) {
+        let name: String = phone.LookupSender(this.m_data.journalEntry);
+        if StrLen(name) > 0 {
+            inkTextRef.SetText(this.m_title, name);
         }
     }
     return result;

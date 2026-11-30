@@ -255,8 +255,8 @@ public class GRWar extends ScriptableSystem {
             let posA: Vector4 = spawner.FindWarSpot(angle - 13.0, 30.0);
             let posB: Vector4 = spawner.FindWarSpot(angle + 13.0, 30.0);
             if !Vector4.IsZero(posA) && !Vector4.IsZero(posB) && Vector4.Distance(posA, posB) > 6.0 {
-                this.SpawnSide(recordsA, posA, posB, 0);
-                this.SpawnSide(recordsB, posB, posA, 1);
+                this.SpawnSide(spawner, recordsA, posA, posB, 0);
+                this.SpawnSide(spawner, recordsB, posB, posA, 1);
                 this.m_active = ArraySize(this.m_entityIDs) > 0;
                 this.m_start = this.Now();
                 this.m_fightSeen = false;
@@ -272,14 +272,25 @@ public class GRWar extends ScriptableSystem {
         return false;
     }
 
-    private func SpawnSide(records: String, at: Vector4, facing: Vector4, side: Int32) {
+    // 2026-11-30: unlike SpawnRaidSide/EscortSpot (Spawner.reds), this used to scatter each member with a
+    // raw random offset and never re-check it for clearance - the single anchor point `at` passed
+    // IsClearSpot(), but a member jittered ~2.5m away from it could still land inside unchecked static
+    // geometry (user confirmed: spawned inside a vending machine). Now snaps each member's jittered point
+    // onto the navmesh and re-validates it the same way raids/escorts already do, falling back to the
+    // already-validated anchor if that spot is blocked.
+    private func SpawnSide(spawner: ref<GRSpawner>, records: String, at: Vector4, facing: Vector4, side: Int32) {
         let list: array<String> = StrSplit(records, ",");
         let i: Int32 = 0;
         while i < ArraySize(list) {
+            let raw: Vector4 = at + new Vector4(RandRangeF(-2.5, 2.5) + Cast<Float>(i) * 0.8, RandRangeF(-2.5, 2.5), 0.0, 0.0);
+            let pos: Vector4 = GameInstance.GetNavigationSystem(this.GetGameInstance()).GetNearestNavmeshPointBelowOnlyHumanNavmesh(raw + new Vector4(0.0, 0.0, 1.0, 0.0), 1.0, 5);
+            if Vector4.IsZero(pos) || AbsF(pos.Z - at.Z) > 1.5 || !spawner.IsClearSpot(pos) {
+                pos = at;
+            }
             let spec: ref<DynamicEntitySpec> = new DynamicEntitySpec();
             spec.recordID = TDBID.Create(list[i]);
             spec.appearanceName = n"random";
-            spec.position = at + new Vector4(RandRangeF(-2.5, 2.5) + Cast<Float>(i) * 0.8, RandRangeF(-2.5, 2.5), 0.0, 0.0);
+            spec.position = pos;
             spec.orientation = EulerAngles.ToQuat(Vector4.ToRotation(facing - at));
             spec.persistState = false;
             spec.persistSpawn = false;
@@ -385,5 +396,220 @@ public class GRWar extends ScriptableSystem {
         ArrayClear(this.m_entityIDs);
         ArrayClear(this.m_sides);
         this.m_active = false;
+    }
+}
+
+// 2026-11-30: territory/influence data ported out of Lua's modules/war.lua into native persistence, per
+// the user's request ("we do want to clean up Lua, so porting it now will solve two issues") - the
+// stronghold overhaul's "does this gang have a foothold here" check needs this data natively, and Lua's
+// own on-disk Store isn't save-scoped (it manually keys everything by campaignId to keep multiple
+// playthroughs apart in one shared file) where a redscript `persistent` field already is, automatically,
+// per real save. Owns only the influence NUMBER and read-side queries (Owner/DistrictGangs) - the
+// roster-dependent day-tick simulation (Strength/RecentLosses need the Lua-only nemesis roster) stays in
+// Lua for now, just reading/writing through this system's getters/setters instead of its own table.
+public class GRTerritory extends ScriptableSystem {
+    private persistent let m_districtKeys: array<String>;
+    private persistent let m_districtLabels: array<String>;
+    private persistent let m_districtRegions: array<String>;
+    // Flat per-district-per-gang influence (0-100 each), indexed district*GangCount() + GangIndex(gang) -
+    // avoids persisting array<array<Int32>>, which no other system in this codebase has ever relied on.
+    private persistent let m_influence: array<Int32>;
+
+    public static func Get(gi: GameInstance) -> ref<GRTerritory> {
+        return GameInstance.GetScriptableSystemsContainer(gi).Get(n"GangRetaliation.GRTerritory") as GRTerritory;
+    }
+
+    private static func GangOrder() -> array<String> {
+        return GRIntelSystem.Gangs();
+    }
+
+    private static func GangCount() -> Int32 {
+        return ArraySize(GRTerritory.GangOrder());
+    }
+
+    private static func GangIndex(gang: String) -> Int32 {
+        let order: array<String> = GRTerritory.GangOrder();
+        let i: Int32 = 0;
+        while i < ArraySize(order) {
+            if Equals(order[i], gang) {
+                return i;
+            }
+            i += 1;
+        }
+        return -1;
+    }
+
+    public func FindDistrictIndex(key: String) -> Int32 {
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_districtKeys) {
+            if Equals(this.m_districtKeys[i], key) {
+                return i;
+            }
+            i += 1;
+        }
+        return -1;
+    }
+
+    public func DistrictCount() -> Int32 {
+        return ArraySize(this.m_districtKeys);
+    }
+
+    public func DistrictKey(index: Int32) -> String {
+        return (index >= 0 && index < ArraySize(this.m_districtKeys)) ? this.m_districtKeys[index] : "";
+    }
+
+    public func DistrictLabel(index: Int32) -> String {
+        return (index >= 0 && index < ArraySize(this.m_districtLabels)) ? this.m_districtLabels[index] : "";
+    }
+
+    public func DistrictRegion(index: Int32) -> String {
+        return (index >= 0 && index < ArraySize(this.m_districtRegions)) ? this.m_districtRegions[index] : "";
+    }
+
+    // Lazily registers a district the first time it's seen, seeding influence 100%/split among whichever
+    // gangs are initially present - mirrors war.lua's War.init seeding exactly (100 if one gang, 60/rest
+    // split among several). No-op if the district already exists (its influence may have shifted since
+    // the campaign started, so never reseed over real progress).
+    public func EnsureDistrict(key: String, label: String, region: String, initialGangsCsv: String) -> Int32 {
+        let existing: Int32 = this.FindDistrictIndex(key);
+        if existing >= 0 {
+            return existing;
+        }
+        ArrayPush(this.m_districtKeys, key);
+        ArrayPush(this.m_districtLabels, label);
+        ArrayPush(this.m_districtRegions, region);
+        let index: Int32 = ArraySize(this.m_districtKeys) - 1;
+        let i: Int32 = 0;
+        while i < GRTerritory.GangCount() {
+            ArrayPush(this.m_influence, 0);
+            i += 1;
+        }
+        if StrLen(initialGangsCsv) == 0 {
+            return index;
+        }
+        let present: array<String> = StrSplit(initialGangsCsv, ",");
+        let valid: array<String>;
+        for gang in present {
+            if GRTerritory.GangIndex(gang) >= 0 {
+                ArrayPush(valid, gang);
+            }
+        }
+        if ArraySize(valid) == 1 {
+            this.SetInfluence(index, valid[0], 100);
+        } else {
+            if ArraySize(valid) > 1 {
+                this.SetInfluence(index, valid[0], 60);
+                let rest: Int32 = 40 / (ArraySize(valid) - 1);
+                let j: Int32 = 1;
+                while j < ArraySize(valid) {
+                    this.SetInfluence(index, valid[j], rest);
+                    j += 1;
+                }
+            }
+        }
+        return index;
+    }
+
+    public func GetInfluence(index: Int32, gang: String) -> Int32 {
+        let gangIdx: Int32 = GRTerritory.GangIndex(gang);
+        if index < 0 || gangIdx < 0 {
+            return 0;
+        }
+        let slot: Int32 = index * GRTerritory.GangCount() + gangIdx;
+        return (slot >= 0 && slot < ArraySize(this.m_influence)) ? this.m_influence[slot] : 0;
+    }
+
+    public func SetInfluence(index: Int32, gang: String, value: Int32) {
+        let gangIdx: Int32 = GRTerritory.GangIndex(gang);
+        if index < 0 || gangIdx < 0 {
+            return;
+        }
+        let slot: Int32 = index * GRTerritory.GangCount() + gangIdx;
+        if slot >= 0 && slot < ArraySize(this.m_influence) {
+            this.m_influence[slot] = Max(0, value);
+        }
+    }
+
+    public func AdjustInfluence(index: Int32, gang: String, delta: Int32) {
+        this.SetInfluence(index, gang, this.GetInfluence(index, gang) + delta);
+    }
+
+    // Renormalizes a district's influence back to summing 100 - call once after any Adjust pass.
+    public func Normalize(index: Int32) {
+        let order: array<String> = GRTerritory.GangOrder();
+        let total: Int32 = 0;
+        for gang in order {
+            total += this.GetInfluence(index, gang);
+        }
+        if total <= 0 {
+            return;
+        }
+        for gang in order {
+            let value: Int32 = this.GetInfluence(index, gang);
+            this.SetInfluence(index, gang, (value * 100 + total / 2) / total);
+        }
+    }
+
+    public func Owner(index: Int32) -> String {
+        let order: array<String> = GRTerritory.GangOrder();
+        let best: String = "";
+        let bestValue: Int32 = -1;
+        for gang in order {
+            let value: Int32 = this.GetInfluence(index, gang);
+            if value > bestValue {
+                best = gang;
+                bestValue = value;
+            }
+        }
+        return best;
+    }
+
+    // "Has a foothold" - every gang at >=25% influence, plus whoever's on top regardless of threshold
+    // (mirrors war.lua's War.districtGangs exactly). Returns empty for an unknown/never-seeded district.
+    public func DistrictGangs(key: String) -> array<String> {
+        let result: array<String>;
+        let index: Int32 = this.FindDistrictIndex(key);
+        if index < 0 {
+            return result;
+        }
+        let order: array<String> = GRTerritory.GangOrder();
+        for gang in order {
+            if this.GetInfluence(index, gang) >= 25 {
+                ArrayPush(result, gang);
+            }
+        }
+        let owner: String = this.Owner(index);
+        if StrLen(owner) > 0 && !ArrayContains(result, owner) {
+            ArrayPush(result, owner);
+        }
+        return result;
+    }
+
+    // One-time migration from Lua's pre-port Store - Lua calls this once per save with its own
+    // campaign.war.districts data serialized as "key|label|region|gang:value,gang:value,...;key|...",
+    // so a save's already-accumulated influence isn't reset to the seeded default when this first loads
+    // under the new system. Only seeds districts that don't already exist here - never overwrites native
+    // progress, so it's safe to call more than once (e.g. if Lua's own cleanup lags behind).
+    public func MigrateFromLua(serialized: String) {
+        let entries: array<String> = StrSplit(serialized, ";");
+        for entry in entries {
+            if StrLen(entry) > 0 {
+                let parts: array<String> = StrSplit(entry, "|");
+                if ArraySize(parts) >= 4 {
+                    let key: String = parts[0];
+                    if this.FindDistrictIndex(key) < 0 {
+                        let index: Int32 = this.EnsureDistrict(key, parts[1], parts[2], "");
+                        let pairs: array<String> = StrSplit(parts[3], ",");
+                        for pair in pairs {
+                            let kv: array<String> = StrSplit(pair, ":");
+                            if ArraySize(kv) == 2 {
+                                this.SetInfluence(index, kv[0], StringToInt(kv[1]));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        GRLog("Territorio: migracion desde Lua, " + IntToString(ArraySize(this.m_districtKeys)) + " distritos en total");
     }
 }

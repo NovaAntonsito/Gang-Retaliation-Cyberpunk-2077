@@ -5,6 +5,101 @@ import Codeware.Localization.*
 public class GRSpawner extends ScriptableSystem {
     private let m_entityIDs: array<EntityID>;
 
+    // Ids seen going through the "Dead" DynamicEntityEventType, kept independent of m_entityIDs itself -
+    // a corpse only ever gets erased from m_entityIDs on a "Deleted" event (entity actually removed from the
+    // world), but nothing requires that to happen promptly: a dead body can simply stream out of range and
+    // stay that way for a long time without ever producing one. CountStanding() used to treat a stale,
+    // temporarily-undefined entity as "still standing" on the assumption any undefined hit here had to be a
+    // brief loading blip (true per the Deleted-event cleanup for a vehicle-chase occupant, see TickVehicle),
+    // but that assumption doesn't hold for an ordinary ground corpse - confirmed in game 2026-11-26: every
+    // stronghold guard was actually dead, but the stronghold never registered as cleared. This records a
+    // death the moment it's reported, so a later "entity not found" for that id can't be mistaken for
+    // "still fighting" ever again.
+    private let m_confirmedDead: array<EntityID>;
+
+    // Debug-only tool: spawns a stronghold's generic guard roster (no Nemeses) tagged "GRPreview" instead
+    // of "GangRetaliation", completely separate from m_entityIDs/the ambush-raid-stronghold state machine -
+    // so it can't be miscounted by CountStanding()/IsStuck()/etc, and can't block or be blocked by a real
+    // encounter. They're explicitly set Friendly toward V right after spawning (OnPreviewEntityEvent below) -
+    // Neutral still let them register V as a potential threat worth searching for (observed in game as a
+    // perpetual "yellow alert, can't find target" loop); Friendly is being tried to rule that out entirely
+    // so their own AI is free to idle/wander/use the environment with nothing to fight.
+    private let m_previewIDs: array<EntityID>;
+    // Parallel to m_previewIDs - the TweakDB character record string each preview guard was spawned from,
+    // kept around so later code (netrunner detection) can check it without needing GetRecordID() on a
+    // GameObject, which doesn't exist (confirmed the hard way earlier this session).
+    private let m_previewRecords: array<String>;
+
+    // Proof-of-concept only (2026-11-27): tests whether a self-spawned invisible anchor entity (templatePath,
+    // not a TweakDB character record) can carry a runtime-attached workspot pose for one of our own spawned
+    // NPCs via PlayInDeviceSimple - confirmed real pattern from the shipped mod "Streets of Night City"
+    // (SONC_AmbientPoses.reds). Uses mq061_empty_entity.ent, a real vanilla no-mesh entity, so no custom
+    // archive is needed at all - this is a throwaway test path, not meant to ship.
+    // Parallel arrays, same index = one anchor + the preview guard it's paired with + the pose it got.
+    private let m_workspotAnchorIDs: array<EntityID>;
+    private let m_workspotActorIDs: array<EntityID>;
+    private let m_workspotPosePaths: array<ResRef>;
+    private let m_workspotAnchorPos: array<Vector4>;
+    // Spawned-event fires before the anchor's own transform has actually synced (confirmed via diagnostic
+    // logging 2026-11-27: device/actor GetWorldPosition() read back ~0,0,0 or outright uninitialized-memory
+    // garbage floats at that exact moment, even though the WorkspotResourceComponent was already attached -
+    // this, not a missing component, is why every pose floated). So instead of calling PlayInDeviceSimple
+    // straight off that event, we queue the anchor here and poll in Tick() until its real position matches
+    // where we actually spawned it (m_workspotAnchorPos), with a short give-up timeout as a safety net.
+    private let m_workspotPendingIDs: array<EntityID>;
+    private let m_workspotPendingGiveUp: array<Float>;
+    // Diagnostic only, 2026-11-27: records one actor/anchor pair per successful PlayInDeviceSimple call so
+    // TickWorkspotVerify can log the actor's real Z a second later - direct measurement of how far (if at
+    // all) it floated, instead of inferring from theory after each guessed fix.
+    private let m_workspotVerifyActorIDs: array<EntityID>;
+    private let m_workspotVerifyAnchorPos: array<Vector4>;
+    private let m_workspotVerifyAt: array<Float>;
+    // Looping state, separate from the above - one entry per guard enrolled in the test. Re-assigned the
+    // instant a guard is neither posed nor patrolling (no artificial cooldown - fixes an earlier version
+    // leaving guards stuck "searching for V" in the gap between one pose ending and the next being picked).
+    private let m_workspotLoopOn: Bool;
+    private let m_workspotGuardIDs: array<EntityID>;
+    private let m_workspotGuardRecords: array<String>;
+    private let m_workspotPatrolUntil: array<Float>;
+    // Only meaningful while m_workspotPatrolUntil[i] says that guard is currently patrolling - the point
+    // it's walking to, kept so a new patrol pick can keep its distance from everyone else's in progress.
+    private let m_workspotPatrolDest: array<Vector4>;
+    // False until a guard has completed one AI movement command. Confirmed in game 2026-11-27: a guard
+    // posed immediately after spawning floats, but the exact same guard poses correctly on the ground after
+    // any patrol/walk - a freshly spawned actor's transform hasn't physically settled yet, and AI movement
+    // is what corrects it, not anything about the pose/anchor itself. So the very first activity for any
+    // guard is forced to be a short patrol instead of a pose, specifically to settle it first.
+    private let m_workspotSettled: array<Bool>;
+    // Captured once at enrollment (TestWorkspotNearPlayer) - the guard's own "post" to patrol around.
+    // Without this, each new patrol was only checked against the guard's CURRENT position, so repeated
+    // patrols had nothing pulling them back toward where they actually started and could random-walk
+    // further and further away over time.
+    private let m_workspotHomePos: array<Vector4>;
+    // The in-flight move command for a patrolling/settling guard, kept so it can be cancelled cleanly
+    // (AIComponent.CancelCommand) instead of letting a second MoveTo queue up behind it. Confirmed via
+    // AIComponent's own native declaration that CancelCommand/CancelOrInterruptCommand is the real
+    // stop/interrupt path - re-sending a MoveTo on top of one still executing isn't a guaranteed override.
+    private let m_workspotMoveCmd: array<ref<AIMoveToCommand>>;
+    // True while a patrol/settle walk has been paused because the player got in the way - resumed once
+    // the player backs off past a wider distance (hysteresis, so it doesn't flicker pause/resume on every
+    // tick right at one fixed threshold). User's report: a guard mid-patrol that bumped into the player
+    // got launched a long distance - the scripted AIMoveToCommand walks straight at its target with no
+    // player-avoidance steering, unlike normal ambient AI, so deep penetration gets resolved violently by
+    // the physics engine. Stopping the command before contact is the real fix, not catching it after.
+    private let m_workspotYieldPaused: array<Bool>;
+    // When the current yield-pause started (this.Now()) - lets TickWorkspotYield give up on a destination
+    // that's been genuinely deadlocked (e.g. two of our own guards stopped facing each other, neither side
+    // ever clearing) instead of waiting forever for a block that will never resolve on its own.
+    private let m_workspotYieldSince: array<Float>;
+    // The guard's current pose anchor, by guard index (NOT the same indexing as m_workspotAnchorIDs, which
+    // just grows forever in creation order). Confirmed in game 2026-11-27: SpawnPoseAnchor created a brand
+    // new anchor entity every single re-pose with nothing ever deleting the PREVIOUS one for that guard -
+    // only DespawnWorkspotTest's DeleteTagged cleaned anything up, and only when the whole test ends. Over
+    // a long test session this is an unbounded leak (109 live anchors/WorkspotResourceComponents for ~20
+    // guards by the time of a crash) - tracking the guard's current anchor here lets SpawnPoseAnchor
+    // delete it before creating the next one.
+    private let m_workspotCurrentAnchorID: array<EntityID>;
+
     private let m_nemesisIDs: array<Int32>;
 
     private let m_headRemovedIds: array<EntityID>;
@@ -98,6 +193,15 @@ public class GRSpawner extends ScriptableSystem {
     private let m_vehicleLastPos: Vector4;
     private let m_vehicleStuckSince: Float;
 
+    // Confirmed in game 2026-11-26: a vehicle ambush's 35s hard dismount timeout (see StartVehicleFight's
+    // caller) can fire with the car nowhere near V, dumping its occupants wherever they happened to be -
+    // IsStuck() only catches an NPC frozen in place, not one wandering/fighting somewhere V can't reach, so
+    // an encounter like that would otherwise sit "active" for the full 180s with nothing findable. Tracks
+    // whether this encounter's last dismount was far from V, and when it happened, so Tick() can give up
+    // early instead of making the player hunt for someone they may never actually find.
+    private let m_vehicleDismountFar: Bool;
+    private let m_vehicleDismountFarSince: Float;
+
     private let m_spotFound: Bool;
     private let m_spotFails: array<Int32>;
     private let m_trafficFails: array<Int32>;
@@ -130,10 +234,23 @@ public class GRSpawner extends ScriptableSystem {
 
     private func OnAttach() {
         GameInstance.GetDynamicEntitySystem().RegisterListener(n"GangRetaliation", this, n"OnEntityEvent");
+        GameInstance.GetDynamicEntitySystem().RegisterListener(n"GRPreview", this, n"OnPreviewEntityEvent");
+        GameInstance.GetDynamicEntitySystem().RegisterListener(n"GRWorkspotTest", this, n"OnWorkspotTestEntityEvent");
+        // Entity/Initialize fires earlier than the DynamicEntitySystem "Spawned" event above - used here
+        // only to attach a WorkspotResourceComponent to the invisible anchor before anything tries to
+        // PlayInDeviceSimple into it (pattern confirmed from a real shipped mod, "Streets of Night City",
+        // which uses this exact two-hook split for its own ambient-pose anchors).
+        let handler: ref<CallbackSystemHandler> = GameInstance.GetCallbackSystem().RegisterCallback(n"Entity/Initialize", this, n"OnWorkspotTestInit");
+        if IsDefined(handler) {
+            handler.AddTarget(DynamicEntityTarget.Tag(n"GRWorkspotTest"));
+        }
     }
 
     private func OnDetach() {
         GameInstance.GetDynamicEntitySystem().UnregisterListener(n"GangRetaliation", this, n"OnEntityEvent");
+        GameInstance.GetDynamicEntitySystem().UnregisterListener(n"GRPreview", this, n"OnPreviewEntityEvent");
+        GameInstance.GetDynamicEntitySystem().UnregisterListener(n"GRWorkspotTest", this, n"OnWorkspotTestEntityEvent");
+        GameInstance.GetCallbackSystem().UnregisterCallback(n"Entity/Initialize", this);
     }
 
     private func Now() -> Float {
@@ -492,7 +609,37 @@ public class GRSpawner extends ScriptableSystem {
         if this.m_spawnSide == 1 {
             ArrayPush(this.m_raidForceIDs, entityID);
         }
+        // Loop the ambient-pose system into real stronghold guards, 2026-11-27 ("lets loop it into the
+        // real stronghold/bounty code") - gated to m_strongholdMode only, matching the same flag
+        // OnEntityEvent's Spawned handler already checks to decide this guard's attitude (real stronghold
+        // guards go Hostile immediately, unlike ambush/raid Nemeses which announce with a combat stim -
+        // neither gets the debug preview harness's AIA_Friendly override). A guard spawning Hostile isn't
+        // the same as being IN COMBAT - it still has to actually detect V first (TickGuards' own
+        // KeepSensesAwake loop forces that once V is within 90m) - so there's a real, safe idle window to
+        // fill with ambient poses before that happens. TickWorkspotLoop (EnrollWorkspotGuard here) checks
+        // NPCPuppet.IsInCombat() every tick and immediately releases the pose/patrol the instant combat
+        // actually starts, so this never competes with real combat AI.
+        // User's call 2026-11-29: if the squad's already alerted (another guard spawned earlier in this
+        // same staggered fill is already fighting - FillPosts spawns posts across several ticks, not all
+        // at once), there's no point posing this one for even a moment before TickWorkspotLoop immediately
+        // releases it next tick anyway - skip the pose assignment for it entirely and leave it to the
+        // engine's own combat AI from the start.
+        if EntityID.IsDefined(entityID) && this.m_strongholdMode && !this.AnyGuardInCombat() {
+            this.EnrollWorkspotGuard(entityID, recordID);
+        }
         return true;
+    }
+
+    private func AnyGuardInCombat() -> Bool {
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_entityIDs) {
+            let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(this.GetGameInstance(), this.m_entityIDs[i]) as ScriptedPuppet;
+            if IsDefined(npc) && !GRDetection.IsNeutralized(npc) && NPCPuppet.IsInCombat(npc) {
+                return true;
+            }
+            i += 1;
+        }
+        return false;
     }
 
     public func GetNemesisName(id: EntityID) -> String {
@@ -816,43 +963,145 @@ public class GRSpawner extends ScriptableSystem {
         if this.IsAmbushRaidExcludedHere() {
             return "excluded location";
         }
+        if this.IsAmbushRaidQuestLockedHere() {
+            return "quest not completed";
+        }
         return "";
     }
 
     // Ambush/raid LOCATION-suitability exclusion list (separate concern from gang TERRITORY - that's
-    // GetDistrictGangs()/War.reds). User-curated 2026-11-24 by reviewing a full CSV export of every
-    // District_Record in the game (GRWar.ExportAllDistrictChains(), see district_export.csv) row by row -
-    // named interiors, quest-only spots, and a few open areas judged unsuitable for an ambush/raid to
-    // spawn in. Checked by exact match against the player's own current (leaf-most) district name - an
-    // entry for a parent-level district itself (e.g. "CorpoPlaza", "Downtown", "CityCenter", "MorroRock",
-    // "NorthBadlands", "Langley_Clinic", "Dogtown_Brooklyn") excludes its entire sub-area, not just that
+    // GetDistrictGangs()/War.reds). User-curated 2026-11-25 from district_export2.csv, a per-district
+    // Allow Ambush/Raids + Safe/No Weapon Zone breakdown (see Other/district_export2.csv): only locations
+    // marked NO for both are listed here - a NO ambush / YES safe-zone location doesn't need a special
+    // entry since the existing NoCombat/safe-zone check already blocks it. Checked by exact match against
+    // the player's own current (leaf-most) district name - an entry for a parent-level district itself
+    // (e.g. "MorroRock", "Langley_Clinic", "Dogtown_Brooklyn") excludes its entire sub-area, not just that
     // exact spot, since GetCurrentDistrict() resolves to the parent whenever you're not inside one of its
     // own more specific named children.
     private static func AmbushRaidExcludedDistricts() -> array<String> {
         return [
-            "Badlands_DryCreek", "LagunaBend_LakeHut", "Badlands_NorthSunriseOilField", "Badlands_RattlesnakeCreek",
+            "Badlands_DryCreek", "Badlands_NorthSunriseOilField", "Badlands_RattlesnakeCreek",
             "Badlands_SoCalBorderCrossing", "Badlands_Spaceport", "Badlands_Yucca", "Badlands_YuccaGarage",
-            "Badlands_YuccaRadioTower", "CorpoPlaza_Apartment", "CorpoPlaza_ArasakaTowerAtrium",
-            "CorpoPlaza_ArasakaTowerCEOFloor", "CorpoPlaza_ArasakaTowerJenkins", "CorpoPlaza_ArasakaTowerJungle",
-            "CorpoPlaza_ArasakaTowerLobby", "CorpoPlaza_ArasakaTowerNest", "CorpoPlaza_ArasakaTowerSaburoOffice",
-            "CorpoPlaza_ArasakaTowerUnlistedFloors", "CorpoPlaza_ArasakaTowerUpperAtrium", "CorpoPlaza_q201Cyberspace",
-            "CorpoPlaza", "Downtown_Jinguji", "Downtown_TheHammer", "Downtown", "CityCenter", "Dogtown_Brooklyn",
-            "Glen_Apartment", "Glen_Embers", "Glen_MusicStore", "Glen_NCPDLab", "Glen_WichedTires",
-            "Vista_del_Rey_Delamain", "Vista_del_rey_ElCoyoteCojo", "Vista_del_Rey_LaCatrina", "Langley_Clinic",
-            "MorroRock_NCX", "MorroRock", "NorthBadlands", "Coastview_BattysHotel", "Coastview_ButcherShop",
-            "Coastview_q110Cyberspace", "Coastview_VDBChapel", "Coastview_VDBMaglev", "Arroyo_Arasaka_Warehouse",
-            "Arroyo_ClairesGarage", "Arroyo_CytechFactory", "Arroyo_Kendachi", "Arroyo_KenmoreCafe", "Arroyo_Red_Dirt",
-            "RanchoCoronado_Caliente", "RanchoCoronado_GunORama", "RanchoCoronado_Piez", "RanchoCoronado_Softsys",
-            "RanchoCoronado_Stylishly", "SouthBadlands_EdgewoodFarm", "SouthBadlands_q201SpaceStation",
-            "SouthBadlands_TrailerPark", "ArasakaWaterfront_AbandonedWarehouse", "ArasakaWaterfront_KonpekiPlaza",
-            "Kabuki_JudysApartment", "Kabuki_LizziesBar", "LittleChina_Afterlife", "LittleChina_MistysShop",
-            "LittleChina_Q101Cyberspace", "LittleChina_RiotClub", "LittleChina_TomsDiner", "LittleChina_VApartment",
-            "LittleChina_VictorsClinic", "Northside_All_Foods", "Northside_Apartment", "Northside_Totentaz",
-            "Northside_WNS", "JapanTown_Apartment", "JapanTown_Clouds", "JapanTown_DarkMatter", "JapanTown_Fingers",
-            "JapanTown_FourthWallBdStudio", "JapanTown_HiromisApartment", "JapanTown_VR_Tutorial",
-            "JapanTown_Wakakos_Pachinko_Parlor", "NorthOaks_Arasaka_Estate", "NorthOaks_Denny_Estate",
-            "NorthOaks_Kerry_Estate"
+            "Badlands_YuccaRadioTower", "CorpoPlaza_ArasakaTowerAtrium", "CorpoPlaza_ArasakaTowerCEOFloor",
+            "CorpoPlaza_ArasakaTowerJenkins", "CorpoPlaza_ArasakaTowerJungle", "CorpoPlaza_ArasakaTowerLobby",
+            "CorpoPlaza_ArasakaTowerNest", "CorpoPlaza_ArasakaTowerSaburoOffice",
+            "CorpoPlaza_ArasakaTowerUnlistedFloors", "CorpoPlaza_ArasakaTowerUpperAtrium",
+            "CorpoPlaza_q201Cyberspace", "Downtown_Jinguji", "Downtown_TheHammer", "Dogtown_Akebono",
+            "Dogtown_Worldmap_Sub", "Dogtown_Brooklyn", "Glen_MusicStore", "Langley_Clinic", "MorroRock_NCX",
+            "MorroRock", "Coastview_q110Cyberspace", "Coastview_VDBChapel", "Coastview_VDBMaglev",
+            "Arroyo_Arasaka_Warehouse", "Arroyo_CytechFactory", "Arroyo_Kendachi", "SouthBadlands_EdgewoodFarm",
+            "SouthBadlands_q201SpaceStation", "SouthBadlands_TrailerPark", "ArasakaWaterfront_AbandonedWarehouse",
+            "ArasakaWaterfront_KonpekiPlaza", "LittleChina_Q101Cyberspace", "Northside_All_Foods",
+            "Northside_WNS", "JapanTown_Clouds", "JapanTown_Fingers", "JapanTown_FourthWallBdStudio",
+            "JapanTown_HiromisApartment", "JapanTown_VR_Tutorial", "NorthOaks_Arasaka_Estate"
         ];
+    }
+
+    // Districts where district_export2.csv marks ambush/raid as "YES - 50%" - open, legitimate spawn
+    // locations that should just fire half as often as everywhere else, rather than being excluded
+    // outright. Same exact-match-against-current-leaf-district semantics as the exclusion list above.
+    private static func AmbushRaidHalfChanceDistricts() -> array<String> {
+        return ["CorpoPlaza", "Downtown", "CityCenter", "NorthBadlands"];
+    }
+
+    public func IsAmbushRaidHalfChanceHere() -> Bool {
+        let key: String = this.GetLeafDistrictKey();
+        if StrLen(key) == 0 {
+            return false;
+        }
+        for half in GRSpawner.AmbushRaidHalfChanceDistricts() {
+            if Equals(half, key) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Districts where district_export2.csv marks ambush/raid as "YES - After <quest/gig>" - only open once
+    // that quest/gig is completed. Quest resource paths resolved via wiki.redmodding.org's quest ID
+    // reference (2026-11-26); className is always "gameJournalQuest" per CDPR's own JournalManager usage
+    // (see vanilla_scripts_dump/cyberpunk/UI/fullscreen/notification/journalNotification.swift and
+    // .../UI/quests/questListGameController.swift for confirmed className string + API shape).
+    private func GetQuestGateRequirement(key: String) -> String {
+        if Equals(key, "Dogtown_Cynosure") {
+            return "ep1/quests/main_quest/q305_bunker"; // "Somewhat Damaged"
+        }
+        if Equals(key, "Glen_WichedTires") {
+            return "quests/street_stories/heywood/glen/sts_hey_gle_06"; // "Life's Work"
+        }
+        if Equals(key, "Vista_del_Rey_Delamain") {
+            return "quests/side_quest/sq025b_delamain_insurgence"; // "Don't Lose Your Mind"
+        }
+        if Equals(key, "Vista_del_Rey_LaCatrina") {
+            return "quests/street_stories/heywood/vista_del_rey/sts_hey_rey_06"; // "Jeopardy"
+        }
+        if Equals(key, "Coastview_GrandImperialMall") {
+            return "quests/main_quest/act_01/q110_voodoo"; // "I Walk the Line"
+        }
+        if Equals(key, "Northside_CleanCut") {
+            return "quests/street_stories/watson/kabuki/sts_wat_kab_02"; // "Hippocratic Oath"
+        }
+        if Equals(key, "CharterHill_PowerPlant") {
+            return "quests/main_quest/act_01/q105_03_braindance_studio"; // "Disasterpiece"
+        }
+        return "";
+    }
+
+    // Fails CLOSED (treated as still locked) if the journal entry can't be resolved, rather than silently
+    // allowing ambushes before the gating quest/gig has actually run - a wrong/renamed path just means this
+    // spot stays quiet instead of spawning early, which is the safer failure mode for a location nobody's
+    // story has reached yet.
+    private func IsQuestGateClear(questPath: String, key: String) -> Bool {
+        let journal: ref<JournalManager> = GameInstance.GetJournalManager(this.GetGameInstance());
+        if !IsDefined(journal) {
+            return false;
+        }
+        let entry: wref<JournalEntry> = journal.GetEntryByString(questPath, "gameJournalQuest");
+        if !IsDefined(entry) {
+            GRLog("Puerta de mision: no se pudo resolver \"" + questPath + "\" para " + key + " - se trata como bloqueado");
+            return false;
+        }
+        return Equals(journal.GetEntryState(entry), gameJournalEntryState.Succeeded);
+    }
+
+    public func IsAmbushRaidQuestLockedHere() -> Bool {
+        let key: String = this.GetLeafDistrictKey();
+        if StrLen(key) == 0 {
+            return false;
+        }
+        let questPath: String = this.GetQuestGateRequirement(key);
+        if StrLen(questPath) == 0 {
+            return false;
+        }
+        return !this.IsQuestGateClear(questPath, key);
+    }
+
+    // Debug tool: reports every quest-gated district's resolved completion state independent of the
+    // player's current location, so the CSV-to-quest-path mapping can be sanity-checked against a known
+    // save without needing to physically travel to each spot.
+    public func DebugQuestGateReport() -> String {
+        let lines: array<String> = [
+            "Dogtown_Cynosure (Somewhat Damaged)",
+            "Glen_WichedTires (Life's Work)",
+            "Vista_del_Rey_Delamain (Don't Lose Your Mind)",
+            "Vista_del_Rey_LaCatrina (Jeopardy)",
+            "Coastview_GrandImperialMall (I Walk the Line)",
+            "Northside_CleanCut (Hippocratic Oath)",
+            "CharterHill_PowerPlant (Disasterpiece)"
+        ];
+        let keys: array<String> = [
+            "Dogtown_Cynosure", "Glen_WichedTires", "Vista_del_Rey_Delamain", "Vista_del_Rey_LaCatrina",
+            "Coastview_GrandImperialMall", "Northside_CleanCut", "CharterHill_PowerPlant"
+        ];
+        let report: String = "";
+        let i: Int32 = 0;
+        while i < ArraySize(keys) {
+            let questPath: String = this.GetQuestGateRequirement(keys[i]);
+            let clear: Bool = this.IsQuestGateClear(questPath, keys[i]);
+            report = report + lines[i] + ": " + (clear ? "YES" : "NO") + "\n";
+            i += 1;
+        }
+        return report;
     }
 
     // Exposed for debug tooling: shows the exact key IsAmbushRaidExcludedHere() checks against the list,
@@ -1091,6 +1340,24 @@ public class GRSpawner extends ScriptableSystem {
         return null;
     }
 
+    // Only these 9 gangs are actually tracked/playable by Gang Retaliation (see e.g. Menu.reds'
+    // ArsenalGangs()) - the vanilla District.Gangs() affiliation list includes others we don't support
+    // at all (e.g. "Aldecados" in Nomad/Badlands territory), which would otherwise leak into
+    // ambush/raid/stronghold/guard-preview code that blindly trusts whatever GetDistrictGangs() returns.
+    private static func SupportedGangs() -> array<String> {
+        return ["Maelstrom", "TygerClaws", "Valentinos", "SixthStreet", "Animals", "VoodooBoys", "Wraiths", "Scavengers", "Barghest"];
+    }
+
+    private static func IsSupportedGang(gang: String) -> Bool {
+        let supported: array<String> = GRSpawner.SupportedGangs();
+        for s in supported {
+            if Equals(s, gang) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public func GetDistrictGangs() -> String {
         let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance());
         if !IsDefined(player) {
@@ -1105,7 +1372,10 @@ public class GRSpawner extends ScriptableSystem {
                 let gangs: array<wref<Affiliation_Record>>;
                 district.Gangs(gangs);
                 for gang in gangs {
-                    result += (StrLen(result) > 0 ? "," : "") + NameToString(gang.EnumName());
+                    let name: String = NameToString(gang.EnumName());
+                    if GRSpawner.IsSupportedGang(name) {
+                        result += (StrLen(result) > 0 ? "," : "") + name;
+                    }
                 }
             }
             district = district.ParentDistrict();
@@ -1427,6 +1697,9 @@ public class GRSpawner extends ScriptableSystem {
         }
         if this.IsAmbushRaidExcludedHere() {
             return "excluded location";
+        }
+        if this.IsAmbushRaidQuestLockedHere() {
+            return "quest not completed";
         }
         return "";
     }
@@ -1840,6 +2113,8 @@ public class GRSpawner extends ScriptableSystem {
                         let close: Bool = IsDefined(vehicle) && Vector4.Distance(vehicle.GetWorldPosition(), player.GetWorldPosition()) < 20.0;
                         if close || !IsDefined(vehicle) || elapsed > 35.0 || player.IsInCombat() {
                             GRDebugLog(this.GetGameInstance(), "Vehiculo: se bajan (cerca=" + ToString(close) + ", " + FloatToString(elapsed) + " s)", "Spawner");
+                            this.m_vehicleDismountFar = !close;
+                            this.m_vehicleDismountFarSince = now;
                             this.StartVehicleFight(player, now);
                         }
                     }
@@ -2366,6 +2641,29 @@ public class GRSpawner extends ScriptableSystem {
         return pos;
     }
 
+    // Debug-only diagnostic twin of PostSpot() - reports WHY a candidate point failed instead of just an
+    // empty vector, so a chronically-low TestSite() count at a site the user confirms has plenty of real
+    // physical room (2026-11-27, Tyger Claws garage stuck at 1/20 across many sessions/restarts, navmesh
+    // confirmed loaded) can be root-caused instead of guessed at.
+    public func PostSpotReason(center: Vector4, angle: Float, radius: Float) -> String {
+        let raw: Vector4 = center + new Vector4(CosF(angle) * radius, SinF(angle) * radius, 1.0, 0.0);
+        let pos: Vector4 = GameInstance.GetNavigationSystem(this.GetGameInstance()).GetNearestNavmeshPointBelowOnlyHumanNavmesh(raw, 2.0, 5);
+        if Vector4.IsZero(pos) {
+            return "sin navmesh cerca";
+        }
+        let deltaZ: Float = AbsF(pos.Z - center.Z);
+        if deltaZ > 3.0 {
+            return "filtro de altura (deltaZ=" + FloatToStringPrec(deltaZ, 2) + ")";
+        }
+        if !this.IsClearSpot(pos) {
+            return "bloqueado (IsClearSpot)";
+        }
+        if radius > 0.5 && !this.IsConnected(center, pos) {
+            return "sin camino de navmesh al centro";
+        }
+        return "ok";
+    }
+
     public func SpawnPosted(nemesisId: Int32, recordID: String, appearance: String, pos: Vector4, center: Vector4, speaker: String) -> Bool {
         let out: Vector4 = pos - center;
         if Vector4.Length(out) < 0.5 {
@@ -2548,6 +2846,13 @@ public class GRSpawner extends ScriptableSystem {
         let det: ref<GRDetection> = GRDetection.Get(gi);
         let playerPos: Vector4 = player.GetWorldPosition();
         this.m_wakeCounts = [0, 0, 0, 0];
+        // User's call 2026-11-29: "if one guard is on alert, they all should be" - a guard facing away (or
+        // just out of this method's own 90m/sight checks below) could otherwise stay oblivious forever even
+        // while a teammate right next to them is already shooting at V, since each guard's own perception is
+        // normally checked independently. First pass just checks whether ANY enrolled guard is already in
+        // combat; if so, the main pass below force-alerts every other one regardless of its own distance/
+        // facing/line-of-sight - same as a squad yelling "contact!" to each other.
+        let anyInCombat: Bool = this.AnyGuardInCombat();
         let i: Int32 = 0;
         while i < ArraySize(this.m_entityIDs) {
             let id: EntityID = this.m_entityIDs[i];
@@ -2556,6 +2861,16 @@ public class GRSpawner extends ScriptableSystem {
                 let distance: Float = Vector4.Distance(npc.GetWorldPosition(), playerPos);
                 let watch: ref<GRGuardWatch> = this.WatchOf(id);
                 let inCombat: Bool = NPCPuppet.IsInCombat(npc);
+                if anyInCombat && !inCombat && !watch.squadAlerted {
+                    watch.squadAlerted = true;
+                    if IsDefined(npc.GetAttitudeAgent()) && IsDefined(player.GetAttitudeAgent()) {
+                        npc.GetAttitudeAgent().SetAttitudeTowards(player.GetAttitudeAgent(), EAIAttitude.AIA_Hostile);
+                    }
+                    TargetTrackingExtension.InjectThreat(npc, player);
+                    StimBroadcasterComponent.SendStimDirectly(player, gamedataStimType.CombatHit, npc);
+                    GRLog("Guarida: " + this.GuardLabel(i, npc) + " alertado por el grupo (otro ya en combate) a "
+                        + FloatToStringPrec(distance, 1) + " m");
+                }
                 if distance < 90.0 && !inCombat {
                     if this.KeepSensesAwake(npc, player) {
                         watch.blindTicks += 1;
@@ -2619,9 +2934,11 @@ public class GRSpawner extends ScriptableSystem {
         let alive: Int32 = 0;
         let i: Int32 = 0;
         while i < ArraySize(this.m_entityIDs) {
-            let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(this.GetGameInstance(), this.m_entityIDs[i]) as ScriptedPuppet;
-            if !IsDefined(npc) || !GRDetection.IsNeutralized(npc) {
-                alive += 1;
+            if !ArrayContains(this.m_confirmedDead, this.m_entityIDs[i]) {
+                let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(this.GetGameInstance(), this.m_entityIDs[i]) as ScriptedPuppet;
+                if !IsDefined(npc) || !GRDetection.IsNeutralized(npc) {
+                    alive += 1;
+                }
             }
             i += 1;
         }
@@ -2669,6 +2986,16 @@ public class GRSpawner extends ScriptableSystem {
         this.TickImmunity();
         this.TickBossBar();
         this.TickLeftovers();
+        if ArraySize(this.m_workspotPendingIDs) > 0 {
+            this.TickWorkspotPending();
+        }
+        if ArraySize(this.m_workspotVerifyActorIDs) > 0 {
+            this.TickWorkspotVerify();
+        }
+        if this.m_workspotLoopOn {
+            this.TickWorkspotLoop();
+            this.TickWorkspotYield();
+        }
         if !this.m_ambushActive {
             return;
         }
@@ -2702,8 +3029,28 @@ public class GRSpawner extends ScriptableSystem {
                 return;
             }
         }
+        if this.m_vehicleDismountFar {
+            if this.IsPlayerNearAnyTracked(player, 60.0) {
+                this.m_vehicleDismountFar = false;
+            } else if now - this.m_vehicleDismountFarSince > 30.0 {
+                this.EndEncounter("Emboscada en vehiculo: bajaron lejos de V y nunca se encontraron (30 s)");
+                return;
+            }
+        }
         if this.m_raidMode {
             this.TickRaid(now);
+            return;
+        }
+        // Confirmed in game 2026-11-26: this used to sit after the player.IsInCombat() early return below,
+        // which meant a player combat flag stuck true (seen happen with no enemies left at all - see the
+        // EndEncounter/DespawnAll player-side MemoryWipeExitCombat fix) made the 180s hard cap unreachable
+        // forever, not just the 20s-calm path. The hard cap has to fire unconditionally - that's the whole
+        // point of it being a hard cap - so it's checked first now, before anything that could return early.
+        // Raised 180s -> 300s, 2026-11-27 (user's call): if V tucks away out of sight, Nemesis/escorts can
+        // spend a while genuinely searching before giving up, and 180s was ending the encounter out from
+        // under that search too early. Raid's own hard cap (TickRaid, above) is untouched - ambush only.
+        if now - this.m_ambushStart > 300.0 {
+            this.EndEncounter("Fin de emboscada (limite de tiempo)");
             return;
         }
         this.ProvokeIdle(player, now);
@@ -2717,7 +3064,7 @@ public class GRSpawner extends ScriptableSystem {
         }
 
         let calm: Float = now - this.m_ambushCalmSince;
-        if (this.m_ambushSawCombat && calm > 20.0) || now - this.m_ambushStart > 180.0 {
+        if this.m_ambushSawCombat && calm > 20.0 {
             this.EndEncounter("Fin de emboscada");
         }
     }
@@ -2776,6 +3123,18 @@ public class GRSpawner extends ScriptableSystem {
             i += 1;
         }
         return true;
+    }
+
+    private func IsPlayerNearAnyTracked(player: ref<PlayerPuppet>, range: Float) -> Bool {
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_entityIDs) {
+            let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(this.GetGameInstance(), this.m_entityIDs[i]) as ScriptedPuppet;
+            if IsDefined(npc) && Vector4.Distance(npc.GetWorldPosition(), player.GetWorldPosition()) < range {
+                return true;
+            }
+            i += 1;
+        }
+        return false;
     }
 
     public func DespawnAll() {
@@ -2959,7 +3318,27 @@ public class GRSpawner extends ScriptableSystem {
         if IsDefined(taunts) {
             taunts.Reset();
         }
+        // Confirmed in game 2026-11-26: the player's own IsInCombat() can stay stuck true after every
+        // tracked NPC is dead or vanished, with nothing left to justify it - Vanish()/DeleteEntity() is an
+        // abrupt removal, not a clean death or a vanilla flee-out-of-range, so the engine's combat tracking
+        // on the player's side may never get the normal "target is gone" signal. V's own IsInCombat() is
+        // NPC-driven (true because some NPC still considers V a threat), so the fix has to target the NPCs,
+        // not V - confirmed against the actual vanilla usage (player.swift's Optical Camo exit-combat
+        // handler applies this same effect to evt.npc, never to the player). An earlier version of this
+        // fix applied it to the player instead, which has no vanilla precedent and plausibly caused a
+        // separate bug (a freshly spawned Nemesis unable to perceive/track V) - reverted in favor of this.
+        // Entities here are still alive at this point for the EndEncounter() path (they become leftovers,
+        // not deleted yet); for the DespawnAll() path they're already deleted, so this is a no-op for them.
+        i = 0;
+        while i < ArraySize(this.m_entityIDs) {
+            let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(this.GetGameInstance(), this.m_entityIDs[i]) as ScriptedPuppet;
+            if IsDefined(npc) {
+                StatusEffectHelper.ApplyStatusEffect(npc, t"BaseStatusEffect.MemoryWipeExitCombat");
+            }
+            i += 1;
+        }
         ArrayClear(this.m_entityIDs);
+        ArrayClear(this.m_confirmedDead);
         ArrayClear(this.m_spawnPositions);
         ArrayClear(this.m_nemesisIDs);
         ArrayClear(this.m_lines);
@@ -2968,6 +3347,12 @@ public class GRSpawner extends ScriptableSystem {
         ArrayClear(this.m_hasMappin);
         ArrayClear(this.m_sides);
         ArrayClear(this.m_watch);
+        // Real stronghold guards enrolled in the ambient-pose loop (SpawnAt, see EnrollWorkspotGuard) never
+        // got their own anchor/enrollment cleaned up anywhere before 2026-11-27's "loop it into the real
+        // stronghold/bounty code" - this is the one choke point both EndEncounter and DespawnAll already
+        // run through, so it's the right place to tear down anything still enrolled (anchors + bookkeeping)
+        // regardless of which path ended the encounter. Harmless no-op if nothing's enrolled.
+        this.DespawnWorkspotTest();
         this.m_ambushActive = false;
         this.m_raidMode = false;
         this.m_strongholdMode = false;
@@ -2975,6 +3360,8 @@ public class GRSpawner extends ScriptableSystem {
         this.m_vehicleChaseMode = false;
         this.m_vehicleLostSince = 0.0;
         this.m_vehicleStuckSince = 0.0;
+        this.m_vehicleDismountFar = false;
+        this.m_vehicleDismountFarSince = 0.0;
         let none: EntityID;
         this.m_vehicleID = none;
     }
@@ -3123,6 +3510,9 @@ public class GRSpawner extends ScriptableSystem {
         }
 
         if Equals(eventType, DynamicEntityEventType.Dead) {
+            if !ArrayContains(this.m_confirmedDead, event.GetEntityID()) {
+                ArrayPush(this.m_confirmedDead, event.GetEntityID());
+            }
             this.MarkDead(event.GetEntityID());
         }
 
@@ -3141,6 +3531,1108 @@ public class GRSpawner extends ScriptableSystem {
             ArrayErase(this.m_hasMappin, index);
             ArrayErase(this.m_sides, index);
         }
+    }
+
+    private cb func OnPreviewEntityEvent(event: ref<DynamicEntityEvent>) {
+        if Equals(event.GetEventType(), DynamicEntityEventType.Spawned) {
+            let npc: ref<ScriptedPuppet> = GameInstance.GetDynamicEntitySystem().GetEntity(event.GetEntityID()) as ScriptedPuppet;
+            let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance());
+            if IsDefined(npc) && IsDefined(player) && IsDefined(npc.GetAttitudeAgent()) && IsDefined(player.GetAttitudeAgent()) {
+                npc.GetAttitudeAgent().SetAttitudeTowards(player.GetAttitudeAgent(), EAIAttitude.AIA_Friendly);
+            }
+        }
+    }
+
+    private func SpawnPreviewAt(des: ref<DynamicEntitySystem>, recordID: String, pos: Vector4, player: ref<PlayerPuppet>) -> Bool {
+        if Vector4.IsZero(pos) {
+            return false;
+        }
+        let spec: ref<DynamicEntitySpec> = new DynamicEntitySpec();
+        spec.recordID = TDBID.Create(recordID);
+        spec.appearanceName = n"random";
+        spec.position = pos;
+        spec.orientation = this.GetFacingPlayer(player, pos);
+        spec.persistState = false;
+        spec.persistSpawn = false;
+        spec.alwaysSpawned = false;
+        spec.spawnInView = true;
+        spec.active = true;
+        ArrayPush(spec.tags, n"GRPreview");
+        let id: EntityID = des.CreateEntity(spec);
+        if !EntityID.IsDefined(id) {
+            return false;
+        }
+        ArrayPush(this.m_previewIDs, id);
+        ArrayPush(this.m_previewRecords, recordID);
+        return true;
+    }
+
+    // Debug-only: spawns every record in a gang's guard roster (no Nemeses) around the player in a ring,
+    // plus one extra grunt (a stand-in for the roster's own first record, not an actual Nemesis) right at
+    // the player's own position - the anchor slot a real Nemesis would normally occupy - so the full
+    // formation layout is visible without touching Nemesis tracking at all. Everything here is tagged
+    // "GRPreview", entirely invisible to the real ambush/raid/stronghold bookkeeping, and set Friendly toward
+    // V as soon as it loads (OnPreviewEntityEvent above), so whatever they do next - idle, wander, use a
+    // workspot - is pure vanilla AI with nothing to fight.
+    public func SpawnGuardPreview(recordsCsv: String) -> Int32 {
+        let guards: array<String>;
+        if StrLen(recordsCsv) > 0 {
+            guards = StrSplit(recordsCsv, ",");
+        }
+        let count: Int32 = ArraySize(guards);
+        if count == 0 {
+            return 0;
+        }
+        let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance());
+        if !IsDefined(player) {
+            return 0;
+        }
+        let des: ref<DynamicEntitySystem> = GameInstance.GetDynamicEntitySystem();
+        if !IsDefined(des) || !des.IsReady() {
+            return 0;
+        }
+        let center: Vector4 = player.GetWorldPosition();
+        let placed: Int32 = 0;
+        if this.SpawnPreviewAt(des, guards[0], this.PostSpot(center, 0.0, 0.0), player) {
+            placed += 1;
+        }
+        let i: Int32 = 0;
+        while i < count {
+            let angle: Float = 2.0 * Pi() * Cast<Float>(i) / Cast<Float>(count);
+            let pos: Vector4 = this.PostSpot(center, angle, RandRangeF(8.0, 15.0));
+            if Vector4.IsZero(pos) {
+                pos = this.PostSpot(center, angle, 4.0);
+            }
+            if this.SpawnPreviewAt(des, guards[i], pos, player) {
+                placed += 1;
+            }
+            i += 1;
+        }
+        GRLog("Vista previa de guardias: " + IntToString(placed) + " de " + IntToString(count + 1) + " generados (no hostiles, incluye 1 soldado en el puesto del Nemesis)");
+        return placed;
+    }
+
+    public func DespawnGuardPreview() -> Int32 {
+        let removed: Int32 = ArraySize(this.m_previewIDs);
+        GameInstance.GetDynamicEntitySystem().DeleteTagged(n"GRPreview");
+        ArrayClear(this.m_previewIDs);
+        ArrayClear(this.m_previewRecords);
+        GRLog("Vista previa de guardias: " + IntToString(removed) + " eliminados");
+        return removed;
+    }
+
+    // Rank-and-file guard poses that need no particular weapon in hand - safe as a fallback for any guard
+    // regardless of what they're actually holding. Mostly the purpose-built patrolling poses, pulled from
+    // a full WolvenKit workspot export the user provided (Other/workspots.csv.txt) - confirmed real depot
+    // paths, not guessed. Excludes the sibling "guard_temp_do_not_use" prototypes (named that way by CDPR
+    // themselves) and anything wall/furniture-dependent, same furniture-free rule as the rest of this file.
+    // Includes a few "natively a lot of them tend to be on their phones or smoking" flavor poses too
+    // (user's call) - not just tough/on-duty ones, so unarmed moments don't all look the same either.
+    private func WorkspotGuardNeutralPoses() -> array<ResRef> {
+        let paths: array<ResRef>;
+        ArrayPush(paths, r"base/workspots/patrolling/guard_stand.workspot");
+        ArrayPush(paths, r"base/workspots/patrolling/patrolling_stand.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground_arms_crossed__stand_around__02.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground_cellphone__talk__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground_cellphone__check_phone__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground_cigarette__smoke__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground_cigarette__smoke__02.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground_cigarette__smoke__04.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground_can__drink__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground_bottle__drink__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground__stretch__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground__think__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground__guard__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground__guard__02.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground_cup__drink__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground_coffee__drink__01.workspot");
+        ArrayPush(paths, r"base/workspots/bar/ground/generic__stand_burger__eat__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground_asian_takeout__eat__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground_fries_cone__eat__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground_hotdog__eat__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground_snack__eat__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground_takeout__eat__01.workspot");
+        ArrayPush(paths, r"base/workspots/archetype/dirtboy/dirt__stand__rh_cigarette__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground_music__listen__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground_music__listen__02.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground__stand_around__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground__stand_around__02.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground__stand_around__03.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground__stand_around__04.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground__stand_around__05.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground__stand_around__06.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground__stand_around__07.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground__stand_around__08.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground__stand_around__09.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground__stand_around__10.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground__stand_around__11.workspot");
+        return paths;
+    }
+
+    // New 2026-11-27: dedicated sit/kneel pool for the "sitting/kneeling" gate branch (see
+    // AssignWorkspotActivity) - built from the user's strongholdposes.csv kneel/sit section. Deliberately
+    // excludes the one quest-specific entry from that csv
+    // (quest/side_quests/sq017/.../generic__sit_ground__cute__01.workspot) since it lives under a cutscene's
+    // own quest folder, unconfirmed safe to reuse standalone - and the ep1 "synced" kneel-observing pose
+    // (ep1__synced__generic__kneel_ground__observing__01__npc2.workspot), since "synced"/"__npc2"-suffixed
+    // workspots are built for a two-actor paired animation, not the single-actor PlayInDeviceSimple pattern
+    // every other pose in this file uses.
+    private func WorkspotGuardSitKneelPoses() -> array<ResRef> {
+        let paths: array<ResRef>;
+        ArrayPush(paths, r"base/workspots/street/ground/generic__sit_ground__slavic_squat__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__sit_ground_lean_front__sit_around__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__sit_ground_lean_back__sit_around__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__sit_ground_cigarette__smoke__01.workspot");
+        ArrayPush(paths, r"base/workspots/street/ground/generic__sit_ground_bottle__drink__01.workspot");
+        ArrayPush(paths, r"base/workspots/master/master_generic__sit_ground__sit_around__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__kneel_ground__cover__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__kneel_ground__kneel_around__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__kneel_ground__inspect__01.workspot");
+        return paths;
+    }
+
+    // The rest only look right if the guard is actually holding a matching weapon category - picked by
+    // ActorWeaponType()/IsXFamily() below rather than assigned blind, so a knife-wielder never ends up in
+    // a two-handed rifle stance or vice versa.
+    private func WorkspotGuardRiflePoses() -> array<ResRef> {
+        let paths: array<ResRef>;
+        ArrayPush(paths, r"base/workspots/archetype/dirtboy/dirtboy__stand_rifle__stand_around__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/dirtboy__stand_ground_rifle__guard__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/dirtboy__stand_ground_rifle__guard__02.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground_rifle__hold__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground_shotgun__stand_around__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/dirt__stand_ground_shotgun__hold__01.workspot");
+        ArrayPush(paths, r"base/workspots/encounter/generic__stand_rifle_protect__01.workspot");
+        return paths;
+    }
+
+    private func WorkspotGuardLmgPoses() -> array<ResRef> {
+        let paths: array<ResRef>;
+        ArrayPush(paths, r"base/workspots/archetype/dirtboy/dirtboy__stand_lmg__stand_around__01.workspot");
+        return paths;
+    }
+
+    private func WorkspotGuardHandgunPoses() -> array<ResRef> {
+        let paths: array<ResRef>;
+        ArrayPush(paths, r"base/workspots/common/ground/bodyguard__stand_ground_pistol__alerted__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/female__stand_ground__pistol_fingers__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground_gun__show_off__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground_gun__nervous__01.workspot");
+        return paths;
+    }
+
+    private func WorkspotGuardBladePoses() -> array<ResRef> {
+        let paths: array<ResRef>;
+        ArrayPush(paths, r"base/workspots/archetype/dirt/common/ground/dirt__stand_ground_knife__show_off__01.workspot");
+        return paths;
+    }
+
+    private func WorkspotGuardBluntPoses() -> array<ResRef> {
+        let paths: array<ResRef>;
+        ArrayPush(paths, r"base/workspots/archetype/dirtgirl/dirtgirl__stand_ground_baseball_bat__stand_around__01.workspot");
+        ArrayPush(paths, r"base/workspots/archetype/dirtgirl/dirtgirl__stand_ground_baseball_bat__stand_around__02.workspot");
+        ArrayPush(paths, r"base/workspots/archetype/dirtgirl/dirtgirl__stand_ground_baseball_bat__stand_around__03.workspot");
+        ArrayPush(paths, r"base/workspots/archetype/dirtgirl/dirtgirl__stand_ground_baseball_bat__stand_around__04.workspot");
+        return paths;
+    }
+
+    // Netrunners lean into tech instead of a weapon stance (user's call) - checked by record name, not
+    // weapon type, since a netrunner's "weapon" is usually a quickhack/monowire, not something with its
+    // own stand-around pose.
+    private func WorkspotNetrunnerPoseCatalog() -> array<ResRef> {
+        let paths: array<ResRef>;
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground_tablet__use__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground_tablet__use__02.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground_tablet__use__04.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground_tablet__stand_around__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__kneel_ground_tablet__use__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground_tablet__scanning_ground__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground_tablet__stand_around__03.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground_tablet__use__03.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground_tablet__use__05.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__sit_ground_laptop__use__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__sit_ground_lean_front_laptop__type__01.workspot");
+        return paths;
+    }
+
+    // Lieutenant/boss poses - relaxed, not weapon-ready, on the idea that leaders lean on their guards to
+    // actually watch for trouble (so these are never weapon-matched, unlike the guard poses above). Plain
+    // "generic" common-ground poses, same furniture-free rule.
+    private func WorkspotLeaderPoseCatalog() -> array<ResRef> {
+        let paths: array<ResRef>;
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground__stand_around__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground__stand_around__02.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground__stand_around__03.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground__stand_around__04.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground__stand_around__05.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground__stand_around__06.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground__stand_around__07.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground__stand_around__08.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground__stand_around__09.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground__stand_around__10.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground__stand_around__11.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground_cigarette__smoke__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground_cigarette__smoke__02.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground_cigarette__smoke__04.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground_cellphone__talk__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground_cellphone__check_phone__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground_cellphone__talk_nervous__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground_can__drink__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground_bottle__drink__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground__think__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground__stretch__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground__guard__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground__guard__02.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground_cup__drink__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground_coffee__drink__01.workspot");
+        ArrayPush(paths, r"base/workspots/bar/ground/generic__stand_burger__eat__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground_asian_takeout__eat__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground_fries_cone__eat__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground_hotdog__eat__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground_snack__eat__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground_takeout__eat__01.workspot");
+        ArrayPush(paths, r"base/workspots/archetype/dirtboy/dirt__stand__rh_cigarette__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground_music__listen__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground_music__listen__02.workspot");
+        return paths;
+    }
+
+    // ScriptedPuppet.GetActiveWeapon()/WeaponObject.GetItemID()/RPGManager.GetItemType() all confirmed
+    // against real vanilla usage (scriptedPuppet.swift, weapon.swift, rpgManager.swift) before use here.
+    private func ActorWeaponType(actor: ref<GameObject>) -> gamedataItemType {
+        let weapon: wref<WeaponObject> = ScriptedPuppet.GetActiveWeapon(actor);
+        if !IsDefined(weapon) {
+            return gamedataItemType.Invalid;
+        }
+        return RPGManager.GetItemType(weapon.GetItemID());
+    }
+
+    private func IsRifleFamily(t: gamedataItemType) -> Bool {
+        return Equals(t, gamedataItemType.Wea_AssaultRifle) || Equals(t, gamedataItemType.Wea_Rifle)
+            || Equals(t, gamedataItemType.Wea_PrecisionRifle) || Equals(t, gamedataItemType.Wea_SniperRifle)
+            || Equals(t, gamedataItemType.Wea_SubmachineGun) || Equals(t, gamedataItemType.Wea_Shotgun)
+            || Equals(t, gamedataItemType.Wea_ShotgunDual) || Equals(t, gamedataItemType.Wea_GrenadeLauncher);
+    }
+
+    private func IsLmgFamily(t: gamedataItemType) -> Bool {
+        return Equals(t, gamedataItemType.Wea_LightMachineGun) || Equals(t, gamedataItemType.Wea_HeavyMachineGun);
+    }
+
+    private func IsBladeFamily(t: gamedataItemType) -> Bool {
+        return Equals(t, gamedataItemType.Wea_Knife) || Equals(t, gamedataItemType.Wea_ShortBlade)
+            || Equals(t, gamedataItemType.Wea_LongBlade) || Equals(t, gamedataItemType.Wea_Sword)
+            || Equals(t, gamedataItemType.Wea_Katana) || Equals(t, gamedataItemType.Wea_Machete)
+            || Equals(t, gamedataItemType.Wea_Axe) || Equals(t, gamedataItemType.Wea_Chainsword);
+    }
+
+    private func IsBluntFamily(t: gamedataItemType) -> Bool {
+        return Equals(t, gamedataItemType.Wea_Hammer) || Equals(t, gamedataItemType.Wea_OneHandedClub)
+            || Equals(t, gamedataItemType.Wea_TwoHandedClub) || Equals(t, gamedataItemType.Wea_Melee);
+    }
+
+    private func IsHandgunFamily(t: gamedataItemType) -> Bool {
+        return Equals(t, gamedataItemType.Wea_Handgun) || Equals(t, gamedataItemType.Wea_Revolver);
+    }
+
+    // Weapon-family pool for a guard's equipped weapon, or the neutral pool if nothing matches (unarmed,
+    // fists, cyberware melee, etc.) - this is the "50%" weapon branch's pool, picked by actual equipped
+    // weapon (ActorWeaponType()/IsXFamily()) rather than blind, so a knife-wielder never ends up in a
+    // two-handed rifle stance or vice versa.
+    private func WorkspotWeaponPoolFor(actor: ref<GameObject>) -> array<ResRef> {
+        let weaponType: gamedataItemType = this.ActorWeaponType(actor);
+        if this.IsLmgFamily(weaponType) {
+            return this.WorkspotGuardLmgPoses();
+        }
+        if this.IsRifleFamily(weaponType) {
+            return this.WorkspotGuardRiflePoses();
+        }
+        if this.IsHandgunFamily(weaponType) {
+            return this.WorkspotGuardHandgunPoses();
+        }
+        if this.IsBladeFamily(weaponType) {
+            return this.WorkspotGuardBladePoses();
+        }
+        if this.IsBluntFamily(weaponType) {
+            return this.WorkspotGuardBluntPoses();
+        }
+        return this.WorkspotGuardNeutralPoses();
+    }
+
+    // Gender-gated poses only - everything else (the "All"/"M/W Base" tags in strongholdposes.csv) is
+    // unrestricted here since M/W Base's actual restriction is body-type (Big vs Base rig), not gender, and
+    // body-type filtering is explicitly deferred (user's call, 2026-11-27) until GetBodyType()'s exact
+    // return strings are confirmed against WolvenKit. Listed by real depot path, not guessed, straight from
+    // the csv's Woman/Man tags.
+    private func PoseGenderRestriction(path: ResRef) -> CName {
+        if Equals(path, r"base/workspots/common/ground/female__stand_ground__pistol_fingers__01.workspot")
+            || Equals(path, r"base/workspots/archetype/dirtgirl/dirtgirl__stand_ground_baseball_bat__stand_around__03.workspot") {
+            return n"Woman";
+        }
+        if Equals(path, r"base/workspots/archetype/dirtboy/dirtboy__stand_lmg__stand_around__01.workspot") {
+            return n"Man";
+        }
+        return n"None";
+    }
+
+    // gamePuppet::GetResolvedGenderName() confirmed real native (base class of ScriptedPuppet/NPCPuppet,
+    // used across vanilla UI code) - returns n"Male"/n"Female" directly, but PoseGenderRestriction tags use
+    // n"Man"/n"Woman" to match the csv's own wording, so the two are mapped here rather than compared raw.
+    // Falls back to returning the pool unfiltered if filtering would empty it out entirely (shouldn't happen
+    // given how few entries are gender-locked, but a pose anchor with nothing to play is worse than a
+    // mismatched one).
+    private func FilterPoseGenderForActor(paths: array<ResRef>, actor: ref<GameObject>) -> array<ResRef> {
+        let puppet: ref<ScriptedPuppet> = actor as ScriptedPuppet;
+        let rawGender: CName = IsDefined(puppet) ? puppet.GetResolvedGenderName() : n"";
+        let actorGender: CName = n"None";
+        if Equals(rawGender, n"Female") {
+            actorGender = n"Woman";
+        } else if Equals(rawGender, n"Male") {
+            actorGender = n"Man";
+        }
+        let out: array<ResRef>;
+        let i: Int32 = 0;
+        while i < ArraySize(paths) {
+            let restriction: CName = this.PoseGenderRestriction(paths[i]);
+            if Equals(restriction, n"None") || Equals(restriction, actorGender) {
+                ArrayPush(out, paths[i]);
+            }
+            i += 1;
+        }
+        if ArraySize(out) == 0 {
+            return paths;
+        }
+        return out;
+    }
+
+    // guards[0]/m_previewIDs[0] is always the stand-in planted at the player's own position - "the anchor
+    // slot a real Nemesis would normally occupy" (see SpawnGuardPreview above) - so it's the nearest thing
+    // this preview tool has to a lieutenant/boss stand-in, always posed from the relaxed leader catalog,
+    // never weapon-matched, sit/kneeling, or patrolling. Every other index rolls 70% weapon-matched pose /
+    // 20% neutral / 5% sit-kneel / 5% patrol instead of a pose (user's split, 2026-11-27, revised from the
+    // original 50/40/10) - except netrunners, who skip the weapon branch entirely (no weapon stand-around
+    // pose makes sense for them) and instead get their own separate 50/50 roll between the tech pool and
+    // the regular neutral pool (user's call, 2026-11-27, revised from always-tech) whenever they land in
+    // that 90% non-sit-kneel/non-patrol band; the sit-kneel and patrol rolls are untouched for them. Every
+    // pool is gender-filtered (FilterPoseGenderForActor) right before the final pick, so a Woman-only/
+    // Man-only pose never lands on the wrong actor.
+    private func AssignWorkspotActivity(index: Int32, actorID: EntityID, actor: ref<GameObject>) {
+        if index < ArraySize(this.m_workspotSettled) && !this.m_workspotSettled[index] {
+            this.m_workspotSettled[index] = true;
+            this.SettleGuard(index, actor);
+            return;
+        }
+        if index == 0 {
+            let leaderPoses: array<ResRef> = this.FilterPoseGenderForActor(this.WorkspotLeaderPoseCatalog(), actor);
+            this.SpawnPoseAnchor(index, actor, actorID, leaderPoses[RandRange(0, ArraySize(leaderPoses))]);
+            return;
+        }
+        let roll: Int32 = RandRange(0, 100);
+        if roll >= 95 {
+            if this.StartGuardPatrol(index, actor) {
+                return;
+            }
+            roll = 70; // couldn't start a patrol - fall back into the neutral band below
+        } else if roll >= 90 {
+            let sitKneelPoses: array<ResRef> = this.FilterPoseGenderForActor(this.WorkspotGuardSitKneelPoses(), actor);
+            this.SpawnPoseAnchor(index, actor, actorID, sitKneelPoses[RandRange(0, ArraySize(sitKneelPoses))]);
+            return;
+        }
+        let record: String = index < ArraySize(this.m_workspotGuardRecords) ? this.m_workspotGuardRecords[index] : "";
+        let pool: array<ResRef>;
+        if StrContains(record, "netrunner") {
+            // 50/50 tech vs neutral (user's call, 2026-11-27, revised from always-tech) - a separate roll
+            // from the weapon/neutral split above since netrunners don't go through that band at all.
+            pool = RandRange(0, 100) < 50 ? this.WorkspotNetrunnerPoseCatalog() : this.WorkspotGuardNeutralPoses();
+        } else if roll < 70 {
+            pool = this.WorkspotWeaponPoolFor(actor);
+        } else {
+            pool = this.WorkspotGuardNeutralPoses();
+        }
+        pool = this.FilterPoseGenderForActor(pool, actor);
+        this.SpawnPoseAnchor(index, actor, actorID, pool[RandRange(0, ArraySize(pool))]);
+    }
+
+    // Simple out-and-back walk, not a shared/claimed route (unlike the pose anchors) - good enough for one
+    // guard at a time rolling the 10% patrol branch. GRMoveTo is GR's own existing helper (Detection.reds),
+    // already used elsewhere for flee movement - reused as-is rather than rebuilding AIMoveToCommand here.
+    // Tries a few candidate points, each required to be >=5m from the guard's own origin and >=5m from
+    // every other guard's currently-in-progress patrol destination (user's call, after an initial version
+    // walked too short a distance) - falls back to the last candidate tried if none fully clear both after
+    // MinSeparationTries, so a patrol is never blocked outright, just occasionally a bit closer than ideal.
+    // Short one-off nudge used only to ground a just-spawned guard before its first pose (see
+    // m_workspotSettled) - deliberately much shorter than a real patrol (0.5-1m, not 5-10m) and only holds
+    // "patrolling" for 3s, not 15-30s, since all it needs to do is trigger the same AI-movement ground
+    // correction a real patrol does, not actually go anywhere. Confirmed in game 2026-11-27: sending a
+    // full-length settle walk through a location with a known navmesh height fault (see SpawnPoseAnchor's
+    // height-gate log, deltaZ~21m at that spot) coincided with a crash - keeping this short limits how far
+    // into bad geometry a guard can walk during the one movement we can't skip.
+    // Same AIMoveToCommand construction as GRMoveTo (Detection.reds:1492), but returns the command ref so
+    // the yield-pause logic below (TickWorkspotYield) can cancel this exact command later via
+    // AIComponent.CancelCommand - confirmed real native API (aiComponent.swift), the actual stop/interrupt
+    // path for an in-progress command rather than relying on a second MoveTo silently overriding the first.
+    private func WorkspotMoveTo(puppet: ref<NPCPuppet>, pos: Vector4, distance: Float) -> ref<AIMoveToCommand> {
+        if !IsDefined(puppet) || !IsDefined(puppet.GetAIControllerComponent()) || Vector4.IsZero(pos) {
+            return null;
+        }
+        let wp: WorldPosition;
+        WorldPosition.SetVector4(wp, pos);
+        let target: AIPositionSpec;
+        AIPositionSpec.SetWorldPosition(target, wp);
+        let move: ref<AIMoveToCommand> = new AIMoveToCommand();
+        move.movementTarget = target;
+        move.movementType = moveMovementType.Walk;
+        move.ignoreNavigation = false;
+        move.finishWhenDestinationReached = true;
+        move.desiredDistanceFromTarget = distance;
+        // Confirmed real usage, 2026-11-27 (NightCityAllies, Npc/Behavior/MoveToPositionBehavior.reds) -
+        // we'd never set these, leaving them at their default false. They almost certainly gate whether
+        // the NPC gets a proper accelerate/decelerate blend at the start/end of the walk instead of
+        // snapping straight into motion and stopping dead - a shipped companion mod sets both true for
+        // exactly this kind of scripted point-to-point walk.
+        move.useStart = true;
+        move.useStop = true;
+        puppet.GetAIControllerComponent().SendCommand(move);
+        return move;
+    }
+
+    // Confirmed real native function, 2026-11-27 (used directly in NightCityAllies'
+    // Npc/Behavior/RoamBehavior.reds Reachable()) - verifies an actual walkable navmesh PATH exists
+    // between two points, not just that the destination point itself is clear. Closes a gap none of our
+    // existing checks (IsPointBlocked, the SyncRaycastByCollisionGroup path check) cover: a destination
+    // can be perfectly valid on its own and still be unreachable if nothing connects it to the actor's
+    // current position (e.g. across a gap, behind an unrelated obstruction the straight-line raycast
+    // doesn't catch because it's not directly between the two points).
+    private func HasNavPath(actor: ref<GameObject>, from: Vector4, to: Vector4) -> Bool {
+        return AINavigationSystem.HasPathFromAtoB(actor, this.GetGameInstance(), from, to);
+    }
+
+    // Checked each tick (TickWorkspotYield) for every guard currently mid-patrol/settle-walk. The scripted
+    // AIMoveToCommand walks straight at its target with none of the player-avoidance steering normal
+    // ambient AI has - confirmed in game 2026-11-27: a guard that bumped into the player mid-patrol got
+    // launched a long distance, consistent with the physics engine resolving deep penetration violently
+    // rather than a gentle push. Pausing the command before contact (instead of after) is the real fix.
+    // Hysteresis (pause inside 1.5m, only resume past 2.5m) so this doesn't flicker on/off at one fixed
+    // radius as the guard and player both drift slightly tick to tick.
+    // Collision look-ahead, same pattern as IsPointBlocked (confirmed via vanilla's own Overlap usage,
+    // spatialQueriesSystem.swift/aiStatusEffectTask.swift) but checked a short distance in front of the
+    // actor rather than at its own current position, so it catches an obstruction before contact instead
+    // of after. group is n"Dynamic" for other characters (any NPC, spawned by us or ambient, plus the
+    // player) or n"Static" for geometry/walls - same two groups vanilla itself queries side by side.
+    private func IsAheadBlocked(actor: ref<GameObject>, group: CName) -> Bool {
+        let boxDims: Vector4 = new Vector4(0.35, 0.35, 0.9, 0.0);
+        let aheadPos: Vector4 = actor.GetWorldPosition() + actor.GetWorldForward() * 1.0;
+        aheadPos.Z += boxDims.Z + 0.05;
+        let euler: EulerAngles;
+        let trace: TraceResult;
+        return GameInstance.GetSpatialQueriesSystem(this.GetGameInstance()).Overlap(boxDims, aheadPos, euler, group, trace);
+    }
+
+    // User's report 2026-11-27: guards walking into each other/ambient NPCs and getting stuck, and
+    // separately walking into a wall and getting physics-bounced - the scripted AIMoveToCommand has no
+    // right-of-way logic and no live wall-awareness once it's already underway (SpawnPoseAnchor/
+    // StartGuardPatrol only validate the destination up front, not the path to it). Checked every tick for
+    // every patrolling/settling guard: Dynamic covers any other actor ahead (player, another GR guard, or
+    // an ambient NPC) - pauses the move and resumes once clear, or gives up after a timeout if two actors
+    // are mutually deadlocked and neither ever clears. Static covers a wall ahead - a wall never "clears",
+    // so that case gives up on the destination immediately instead of waiting out the timeout.
+    private func TickWorkspotYield() {
+        let now: Float = this.Now();
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_workspotGuardIDs) {
+            if now < this.m_workspotPatrolUntil[i] {
+                let actor: ref<GameObject> = GameInstance.FindEntityByID(this.GetGameInstance(), this.m_workspotGuardIDs[i]) as GameObject;
+                let puppet: ref<NPCPuppet> = actor as NPCPuppet;
+                if IsDefined(puppet) {
+                    let blockedByWall: Bool = this.IsAheadBlocked(actor, n"Static");
+                    let blockedByActor: Bool = this.IsAheadBlocked(actor, n"Dynamic");
+                    if blockedByWall {
+                        if IsDefined(puppet.GetAIControllerComponent()) {
+                            puppet.GetAIControllerComponent().CancelOrInterruptCommand(n"AIMoveToCommand", true, false);
+                        }
+                        GRLog("Prueba de workspot: patrulla bloqueada por una pared, se abandona el destino");
+                        this.m_workspotYieldPaused[i] = false;
+                        this.m_workspotPatrolUntil[i] = now;
+                    } else if !this.m_workspotYieldPaused[i] && blockedByActor {
+                        if IsDefined(puppet.GetAIControllerComponent()) {
+                            puppet.GetAIControllerComponent().CancelOrInterruptCommand(n"AIMoveToCommand", true, false);
+                        }
+                        this.m_workspotYieldPaused[i] = true;
+                        this.m_workspotYieldSince[i] = now;
+                    } else if this.m_workspotYieldPaused[i] {
+                        if !blockedByActor {
+                            this.m_workspotMoveCmd[i] = this.WorkspotMoveTo(puppet, this.m_workspotPatrolDest[i], 1.0);
+                            this.m_workspotYieldPaused[i] = false;
+                        } else if now - this.m_workspotYieldSince[i] > 6.0 {
+                            GRLog("Prueba de workspot: patrulla bloqueada 6s+ por otro actor, se abandona el destino");
+                            this.m_workspotYieldPaused[i] = false;
+                            this.m_workspotPatrolUntil[i] = now;
+                        }
+                    }
+                }
+            }
+            i += 1;
+        }
+    }
+
+    private func SettleGuard(index: Int32, actor: ref<GameObject>) {
+        let puppet: ref<NPCPuppet> = actor as NPCPuppet;
+        if !IsDefined(puppet) {
+            return;
+        }
+        let origin: Vector4 = actor.GetWorldPosition();
+        let raw: Vector4 = origin + actor.GetWorldForward() * RandRangeF(0.5, 1.0);
+        let dest: Vector4 = this.SnapPoseSpot(raw, actor);
+        let badHeight: Bool = AbsF(dest.Z - origin.Z) > 0.4;
+        let badDistance: Bool = Vector4.Distance2D(dest, raw) > 2.0;
+        if badHeight || badDistance || this.IsPointBlocked(dest) || !this.HasNavPath(actor, origin, dest) {
+            dest = origin;
+        }
+        this.m_workspotMoveCmd[index] = this.WorkspotMoveTo(puppet, dest, 1.0);
+        this.m_workspotYieldPaused[index] = false;
+        this.m_workspotPatrolDest[index] = dest;
+        this.m_workspotPatrolUntil[index] = this.Now() + 3.0;
+    }
+
+    // Returns whether a valid patrol point was found and the walk was actually started - false means the
+    // caller should fall back to a regular pose instead (user's call: no point stalling on an empty patrol
+    // slot just because this one spot has no legal destination nearby).
+    private func StartGuardPatrol(index: Int32, actor: ref<GameObject>) -> Bool {
+        let puppet: ref<NPCPuppet> = actor as NPCPuppet;
+        if !IsDefined(puppet) {
+            return false;
+        }
+        let origin: Vector4 = actor.GetWorldPosition();
+        let now: Float = this.Now();
+        let dest: Vector4 = origin;
+        let found: Bool = false;
+        let tries: Int32 = 0;
+        while tries < 8 {
+            let raw: Vector4 = origin + actor.GetWorldForward() * RandRangeF(5.0, 10.0);
+            raw = Vector4.RotateAxis(raw - origin, new Vector4(0.0, 0.0, 1.0, 0.0), RandRangeF(0.0, 2.0 * Pi())) + origin;
+            let candidate: Vector4 = this.SnapPoseSpot(raw, actor);
+            // Same bad-snap check as SpawnPoseAnchor's gate (confirmed in game 2026-11-27: guards walking
+            // into walls during patrol) - FindPointInBoxForCharacter can return the nearest navmesh point
+            // anywhere when nothing legal exists near the candidate, which can land on a different
+            // floor/level or across an obstacle. Height tolerance is a bit looser than the pose anchor's (a
+            // patrol target 5-10m away can legitimately be on a short flight of stairs/a curb, unlike a
+            // stationary pose 1.5m from the actor) but still small - a real patrol route has some
+            // verticality, not a huge amount, so 3m+ still means a different floor/level, not stairs.
+            // A candidate that fails this is never used, even as a last resort - better to skip the patrol
+            // entirely (fallback below) than knowingly walk a guard into a wall or off a ledge.
+            // Capped against the guard's "home" post (captured once at enrollment), not just its current
+            // position - without this, each patrol only had to clear 5m from wherever the guard currently
+            // stood, so repeated patrols had nothing pulling them back and could random-walk further and
+            // further from their actual post over time.
+            let home: Vector4 = index < ArraySize(this.m_workspotHomePos) ? this.m_workspotHomePos[index] : origin;
+            let withinHome: Bool = Vector4.IsZero(home) || Vector4.Distance2D(candidate, home) <= 15.0;
+            // Same real collision check as SpawnPoseAnchor's gate - a patrol destination can pass the
+            // height/distance/home checks above while still sitting inside a wall (small drift, same floor,
+            // still blocked), which none of those actually test for.
+            // HasNavPath (2026-11-27, confirmed real via NightCityAllies RoamBehavior.reds) closes a
+            // different gap: a destination can be clear on its own and still be unreachable (across a gap,
+            // behind something the straight-line checks above don't cross) - this actually verifies the
+            // navmesh connects the two points, not just that each point individually looks fine.
+            let validSnap: Bool = AbsF(candidate.Z - origin.Z) <= 1.5 && Vector4.Distance2D(candidate, raw) <= 3.0 && withinHome && !this.IsPointBlocked(candidate) && this.HasNavPath(actor, origin, candidate);
+            if validSnap && Vector4.Distance2D(candidate, origin) >= 5.0 {
+                let clear: Bool = true;
+                let j: Int32 = 0;
+                while j < ArraySize(this.m_workspotGuardIDs) {
+                    if j != index && now < this.m_workspotPatrolUntil[j] && Vector4.Distance2D(candidate, this.m_workspotPatrolDest[j]) < 5.0 {
+                        clear = false;
+                    }
+                    j += 1;
+                }
+                dest = candidate;
+                found = true;
+                if clear {
+                    tries = 8;
+                }
+            }
+            tries += 1;
+        }
+        if !found {
+            GRLog("Prueba de workspot: patrulla sin punto valido tras 8 intentos, se usa una pose en su lugar");
+            return false;
+        }
+        // Confirmed in game 2026-11-27 (user: "i still dont think its removing unused workspots when
+        // done") - SpawnPoseAnchor only ever deletes a guard's previous anchor right before creating its
+        // OWN next one, but this patrol branch never calls SpawnPoseAnchor at all. A guard that was posed,
+        // then rolls into patrol on its next cycle, left that anchor (and its WorkspotResourceComponent)
+        // parked in the world with nothing ever cleaning it up until the guard happened to get posed again
+        // or the whole test was despawned. Delete it here too, on the success path only - a failed patrol
+        // falls through to the caller's own pose pick, which still goes through SpawnPoseAnchor's own
+        // delete-then-create.
+        if index < ArraySize(this.m_workspotCurrentAnchorID) && EntityID.IsDefined(this.m_workspotCurrentAnchorID[index]) {
+            GameInstance.GetDynamicEntitySystem().DeleteEntity(this.m_workspotCurrentAnchorID[index]);
+            this.EraseWorkspotRecord(this.m_workspotCurrentAnchorID[index]);
+            let noAnchor: EntityID;
+            this.m_workspotCurrentAnchorID[index] = noAnchor;
+        }
+        this.m_workspotMoveCmd[index] = this.WorkspotMoveTo(puppet, dest, 1.0);
+        this.m_workspotYieldPaused[index] = false;
+        this.m_workspotPatrolDest[index] = dest;
+        this.m_workspotPatrolUntil[index] = now + RandRangeF(15.0, 30.0);
+        return true;
+    }
+
+    private func FindWorkspotIndex(id: EntityID) -> Int32 {
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_workspotAnchorIDs) {
+            if Equals(this.m_workspotAnchorIDs[i], id) {
+                return i;
+            }
+            i += 1;
+        }
+        return -1;
+    }
+
+    // Confirmed in game 2026-11-27 (user: "there were still 45 test anchors after i despawned", "immediately
+    // after spawning in and letting them get their first pose it was at 17") - m_workspotAnchorIDs (and its
+    // three parallel arrays below) only ever grew via ArrayPush in SpawnPoseAnchor, with nothing ever
+    // erasing the old slot when an anchor got deleted-and-replaced (the anchor-leak fixes only ever deleted
+    // the actual game-world entity, never this bookkeeping record) - only a full ArrayClear on despawn. So
+    // the count DespawnWorkspotTest reported was "every anchor ever created this run" (17 guards, each
+    // re-posed repeatedly over time -> 45), not "anchors currently alive" - no actual leak of the reported
+    // size, but a real, misleading bug in what this array (and the linear search above) was carrying
+    // forever. Called wherever an anchor is deleted-and-replaced so these arrays stay bounded to the number
+    // of anchors actually alive right now.
+    private func EraseWorkspotRecord(id: EntityID) {
+        let idx: Int32 = this.FindWorkspotIndex(id);
+        if idx >= 0 {
+            ArrayErase(this.m_workspotAnchorIDs, idx);
+            ArrayErase(this.m_workspotActorIDs, idx);
+            ArrayErase(this.m_workspotPosePaths, idx);
+            ArrayErase(this.m_workspotAnchorPos, idx);
+        }
+    }
+
+    // Attaches this anchor's own assigned pose as soon as it exists (Entity/Initialize fires before the
+    // DynamicEntitySystem "Spawned" event below), same split used by the real mod this was confirmed
+    // against. n"gr_spot" is our own arbitrary component name, not a pre-baked one from any resource.
+    private cb func OnWorkspotTestInit(event: ref<EntityLifecycleEvent>) {
+        let entity: ref<Entity> = event.GetEntity();
+        if !IsDefined(entity) {
+            return;
+        }
+        let idx: Int32 = this.FindWorkspotIndex(entity.GetEntityID());
+        if idx < 0 {
+            return;
+        }
+        let comp: ref<WorkspotResourceComponent> = new WorkspotResourceComponent();
+        comp.name = n"gr_spot";
+        ResourceAsyncRef.SetPath(comp.workspotResource, this.m_workspotPosePaths[idx]);
+        entity.AddComponent(comp);
+        GRLog("Prueba de workspot: componente de pose anadido al ancla " + IntToString(idx));
+    }
+
+    private cb func OnWorkspotTestEntityEvent(event: ref<DynamicEntityEvent>) {
+        if Equals(event.GetEventType(), DynamicEntityEventType.Spawned) {
+            let idx: Int32 = this.FindWorkspotIndex(event.GetEntityID());
+            if idx < 0 {
+                return;
+            }
+            // Don't call PlayInDeviceSimple here - confirmed via diagnostic logging 2026-11-27 that this
+            // event's own entity hasn't synced its real transform yet at this point (GetWorldPosition() read
+            // back ~0,0,0 or uninitialized-memory garbage), which is why every pose floated regardless of
+            // which pose it was. Queue it instead and let TickWorkspotPending wait for the real position.
+            ArrayPush(this.m_workspotPendingIDs, event.GetEntityID());
+            ArrayPush(this.m_workspotPendingGiveUp, this.Now() + 2.0);
+        }
+    }
+
+    // Polls queued anchors (see OnWorkspotTestEntityEvent) each tick until the device's own GetWorldPosition
+    // actually matches where we spawned it (m_workspotAnchorPos), then plays the pose. Falls back to playing
+    // anyway once the 2s give-up timer passes, so a genuinely stuck anchor doesn't hang forever.
+    private func TickWorkspotPending() {
+        let i: Int32 = ArraySize(this.m_workspotPendingIDs) - 1;
+        while i >= 0 {
+            let id: EntityID = this.m_workspotPendingIDs[i];
+            let idx: Int32 = this.FindWorkspotIndex(id);
+            let device: ref<GameObject> = GameInstance.GetDynamicEntitySystem().GetEntity(id) as GameObject;
+            let actor: ref<GameObject> = idx >= 0 ? GameInstance.FindEntityByID(this.GetGameInstance(), this.m_workspotActorIDs[idx]) as GameObject : null;
+            let giveUp: Bool = this.Now() >= this.m_workspotPendingGiveUp[i];
+            if idx < 0 || !IsDefined(device) || !IsDefined(actor) {
+                ArrayErase(this.m_workspotPendingIDs, i);
+                ArrayErase(this.m_workspotPendingGiveUp, i);
+            } else {
+                // Matches the real pattern from the shipped mod "Crowd Gangers" (Population/Teams.reds,
+                // Settle()/BeginSettle()) as closely as our structure allows, found 2026-11-27 after their
+                // approach turned out to differ from ours in a way our own diagnostic data couldn't have
+                // caught: they check the ACTOR's own real distance to the target spot before posing
+                // (Vector4.Distance2D(npc.GetWorldPosition(), team.slots[k])), not whether the anchor/
+                // device entity itself exists yet - our old check compared the device's position against
+                // the position we ourselves recorded when spawning it, which is trivially true immediately
+                // and never actually verified the actor had arrived. They also scale slideTime by that
+                // remaining distance (dist > 0.6 ? 0.8 : 0.5 in their code, matched exactly here) rather
+                // than a fixed 0.8 always, and they use PlayAtResourcePosition, not
+                // DontPlayAtResourcePosition - two confirmed-real, independently-shipped mods (this one and
+                // the earlier SONC reference) both use PlayAtResourcePosition, so reverting back to it.
+                let dist: Float = Vector4.Distance2D(actor.GetWorldPosition(), this.m_workspotAnchorPos[idx]);
+                let ready: Bool = dist < 1.3;
+                if ready || giveUp {
+                    // Real, confirmed-working pattern found 2026-11-27 in NightCityAllies
+                    // (Animation/AnimationHandle.reds TryBind()) - a companion mod that poses its own
+                    // custom-spawned NPCs at arbitrary locations, the closest real analogue to what we're
+                    // doing of anything found this session. Two things we had backwards:
+                    // 1. WorkspotSlidingBehaviour.SlideActorAndRotateDevice - a third enum value neither the
+                    //    decompiled dump nor either prior shipped-mod reference used. NCA picks it whenever
+                    //    there's a specific named target anim to jump to afterward, PlayAtResourcePosition
+                    //    only for the unnamed/default case - matched exactly here.
+                    // 2. The follow-up SendJumpToAnimEnt call uses instant: FALSE, not true. Every earlier
+                    //    attempt this session used instant=true on the theory that "instant" meant "skip the
+                    //    ugly transition" - backwards. NCA's working implementation deliberately lets the
+                    //    jump be non-instant so the engine can play its own proper curated transition clip
+                    //    into the named target (the "stand__2h_on_sides__ow__01__to__stand__X__turn0__01"
+                    //    style clips confirmed earlier in mastergen.json), instead of forcing an abrupt snap
+                    //    that bypasses that transition entirely. slideTime dropped to 0.0 (NCA's own value)
+                    //    since PlayInDeviceSimple's own entry no longer needs to cover any real distance -
+                    //    SendJumpToAnimEnt is what carries the actual pose-to-pose transition now.
+                    let hasNamedTarget: Bool = Equals(this.m_workspotPosePaths[idx], r"base/workspots/common/ground/generic__stand_ground_cigarette__smoke__01.workspot")
+                        || Equals(this.m_workspotPosePaths[idx], r"base/workspots/common/ground/generic__stand_ground_arms_crossed__stand_around__02.workspot");
+                    let sliding: WorkspotSlidingBehaviour = hasNamedTarget
+                        ? WorkspotSlidingBehaviour.SlideActorAndRotateDevice
+                        : WorkspotSlidingBehaviour.PlayAtResourcePosition;
+                    GameInstance.GetWorkspotSystem(this.GetGameInstance()).PlayInDeviceSimple(device, actor, false, n"gr_spot", n"", n"", 0.0, sliding);
+                    if Equals(this.m_workspotPosePaths[idx], r"base/workspots/common/ground/generic__stand_ground_cigarette__smoke__01.workspot") {
+                        GameInstance.GetWorkspotSystem(this.GetGameInstance()).SendJumpToAnimEnt(actor, n"stand__rh_cigarette__ow__01", false);
+                    } else if Equals(this.m_workspotPosePaths[idx], r"base/workspots/common/ground/generic__stand_ground_arms_crossed__stand_around__02.workspot") {
+                        GameInstance.GetWorkspotSystem(this.GetGameInstance()).SendJumpToAnimEnt(actor, n"stand__arms_crossed_front__ow__01", false);
+                    }
+                    GRLog("Prueba de workspot: PlayInDeviceSimple llamado para indice " + IntToString(idx) + " (listo=" + ToString(ready) + " agotado=" + ToString(giveUp) + " dist=" + FloatToStringPrec(dist, 2) + ")");
+                    ArrayPush(this.m_workspotVerifyActorIDs, this.m_workspotActorIDs[idx]);
+                    ArrayPush(this.m_workspotVerifyAnchorPos, this.m_workspotAnchorPos[idx]);
+                    ArrayPush(this.m_workspotVerifyAt, this.Now() + 1.0);
+                    ArrayErase(this.m_workspotPendingIDs, i);
+                    ArrayErase(this.m_workspotPendingGiveUp, i);
+                }
+            }
+            i -= 1;
+        }
+    }
+
+    // Diagnostic only, 2026-11-27: one second after each successful PlayInDeviceSimple call, logs how far
+    // (if at all) the actor's real position has drifted from the anchor - direct measurement instead of
+    // theory. Extended same day to also log XY drift and whether the actor's FINAL resting spot is itself
+    // blocked (IsPointBlocked) - user reported guards "sliding around" into walls despite the anchor point
+    // itself passing the collision check, which points at PlayInDeviceSimple's own slideTime (0.8s) carrying
+    // the actor from the anchor to the pose's baked slot position, a point we never separately validate.
+    private func TickWorkspotVerify() {
+        let now: Float = this.Now();
+        let i: Int32 = ArraySize(this.m_workspotVerifyActorIDs) - 1;
+        while i >= 0 {
+            if now >= this.m_workspotVerifyAt[i] {
+                let actor: ref<GameObject> = GameInstance.FindEntityByID(this.GetGameInstance(), this.m_workspotVerifyActorIDs[i]) as GameObject;
+                if IsDefined(actor) {
+                    let finalPos: Vector4 = actor.GetWorldPosition();
+                    let anchor: Vector4 = this.m_workspotVerifyAnchorPos[i];
+                    let posed: Bool = GameInstance.GetWorkspotSystem(this.GetGameInstance()).IsActorInWorkspot(actor);
+                    let blocked: Bool = this.IsPointBlocked(finalPos);
+                    GRLog("Prueba de workspot VERIFY: posado=" + ToString(posed) + " bloqueado=" + ToString(blocked)
+                        + " actorZ=" + FloatToStringPrec(finalPos.Z, 2) + " anclaZ=" + FloatToStringPrec(anchor.Z, 2)
+                        + " deltaZ=" + FloatToStringPrec(finalPos.Z - anchor.Z, 2) + " deltaXY=" + FloatToStringPrec(Vector4.Distance2D(finalPos, anchor), 2));
+                }
+                ArrayErase(this.m_workspotVerifyActorIDs, i);
+                ArrayErase(this.m_workspotVerifyAnchorPos, i);
+                ArrayErase(this.m_workspotVerifyAt, i);
+            }
+            i -= 1;
+        }
+    }
+
+    // Snaps a raw candidate point onto the real navmesh near that actor before anchoring a pose there -
+    // without this, the anchor can land inside a wall/object (observed in game) since it's just offset
+    // from the actor's own position/facing with no collision awareness. Confirmed real pattern/signature
+    // from the same shipped mod (SONC_AmbientPoses.Snap).
+    private func SnapPoseSpot(raw: Vector4, who: ref<GameObject>) -> Vector4 {
+        let res = GameInstance.GetAINavigationSystem(this.GetGameInstance()).FindPointInBoxForCharacter(raw, new Vector4(1.0, 1.0, 2.0, 1.0), who);
+        if !Equals(res.status, worldNavigationRequestStatus.OK) {
+            return raw;
+        }
+        // Z taken from the nav query's own result, not the input - confirmed against SONC_AmbientPoses.Snap
+        // (the same shipped mod this whole anchor pattern is based on), which does the same. An earlier guess
+        // that the input Z was safer (reasoning a stationary anchor can't self-correct like a walked-to point)
+        // turned out to be backwards and was part of why every pose floated.
+        let snapped: Vector4 = res.point;
+        snapped.W = 1.0;
+        return snapped;
+    }
+
+    // Real engine collision check, confirmed against vanilla's own SpatialQueriesHelper.HasSpaceInFront
+    // (same system/collision group) - height/distance gates alone (SpawnPoseAnchor, StartGuardPatrol) can
+    // pass while the point still sits inside a wall, since neither actually tests for an obstruction, only
+    // how far the point drifted from where we meant it to land. Confirmed in game 2026-11-27: guards still
+    // ending up "inside walls" on the right floor/level, which the height gate can't catch at all and the
+    // distance gate missed too (small drift, still inside geometry) - this tests for the obstruction itself.
+    private func IsPointBlocked(pos: Vector4) -> Bool {
+        let boxDims: Vector4 = new Vector4(0.4, 0.4, 0.45, 0.0);
+        let queryPos: Vector4 = pos;
+        queryPos.Z += boxDims.Z + 0.1;
+        let euler: EulerAngles;
+        let trace: TraceResult;
+        return GameInstance.GetSpatialQueriesSystem(this.GetGameInstance()).Overlap(boxDims, queryPos, euler, n"Static", trace);
+    }
+
+    // Spawns one invisible anchor for one actor with one pose, appending to the three parallel arrays
+    // above. Shared by the initial batch (TestWorkspotNearPlayer) and the re-pose loop (TickWorkspotLoop).
+    private func SpawnPoseAnchor(index: Int32, actor: ref<GameObject>, actorID: EntityID, pose: ResRef) -> Bool {
+        let des: ref<DynamicEntitySystem> = GameInstance.GetDynamicEntitySystem();
+        if !IsDefined(des) || !des.IsReady() {
+            return false;
+        }
+        if index < ArraySize(this.m_workspotCurrentAnchorID) && EntityID.IsDefined(this.m_workspotCurrentAnchorID[index]) {
+            des.DeleteEntity(this.m_workspotCurrentAnchorID[index]);
+            this.EraseWorkspotRecord(this.m_workspotCurrentAnchorID[index]);
+        }
+        // Back to zero offset (2026-11-27) - tried 0.4m then 1.0m on the theory that the backward settle
+        // and the forward step to reach the anchor would net out, but confirmed in game the backward
+        // amount is a FIXED distance completely independent of anchor placement (identical at 0.4m and
+        // 1.0m) - it's baked into the pose entry animation's own root motion, not something our offset
+        // can cancel or compensate for. Increasing the offset only added more total travel on top of that
+        // fixed backward amount, which is what put a guard into a wall at 1.0m (that extra forward travel
+        // isn't covered by SpawnPoseAnchor's path raycast either - that only checks the straight line to
+        // the anchor, not whatever path the animation's own baked root motion actually takes). No
+        // component flag exists to suppress a clip's own root motion (WorkspotResourceComponent only
+        // exposes shouldCrouch) - see TickWorkspotPending for the real "skip to a specific anim/tag
+        // instantly" native functions being investigated as the actual fix instead.
+        let raw: Vector4 = actor.GetWorldPosition();
+        let pos: Vector4 = this.SnapPoseSpot(raw, actor);
+        // Same sanity gate SONC uses before posing (PoseTick: "if AbsF(at.Z - pos.Z) > 0.4 return false") -
+        // if the nav-snapped spot's floor height differs too much from the actor's own current height
+        // (stairs, ledges, a sloped navmesh seam), skip posing there this attempt instead of anchoring the
+        // actor to the wrong level.
+        // Same idea as the height gate below, but for X/Y - confirmed in game 2026-11-27: with nothing legal
+        // for FindPointInBoxForCharacter within its small search box right in front of the actor (blocked by
+        // a wall/prop), it can return the nearest valid navmesh point anywhere, including on the far side of
+        // that obstacle - seen as guards teleporting horizontally into blocked areas when posing started.
+        let badHeight: Bool = AbsF(pos.Z - actor.GetWorldPosition().Z) > 0.4;
+        let badDistance: Bool = Vector4.Distance2D(pos, raw) > 1.0;
+        let blocked: Bool = this.IsPointBlocked(pos);
+        // PlayInDeviceSimple doesn't walk the actor to this anchor, it SLIDES it there in a straight line
+        // with no obstacle avoidance at all (unlike AIMoveToCommand, which at least respects the navmesh) -
+        // confirmed in game 2026-11-27: a guard standing right at a corner/doorway edge got physics-bounced
+        // because the slide cut through the wall, even though the anchor POINT itself passed every check
+        // above. None of those checks ever tested the straight segment BETWEEN the actor and the anchor,
+        // only the anchor's own position. Real raycast API (orphans.swift:29646, SpatialQueriesSystem's own
+        // native declaration) checked at roughly chest height so it actually crosses a wall rather than
+        // passing just above/below it.
+        let pathStart: Vector4 = actor.GetWorldPosition();
+        pathStart.Z += 1.0;
+        let pathEnd: Vector4 = pos;
+        pathEnd.Z += 1.0;
+        let pathTrace: TraceResult;
+        let pathBlocked: Bool = GameInstance.GetSpatialQueriesSystem(this.GetGameInstance()).SyncRaycastByCollisionGroup(pathStart, pathEnd, n"Static", pathTrace, true, false);
+        if badHeight || badDistance || blocked || pathBlocked {
+            // Confirmed in game 2026-11-27: at one location the height check fired every time with deltaZ
+            // around 21m - not a sloped-terrain edge case, the nav query found the nearest navmesh on a
+            // completely different floor/level and snapped there instead. Without a fallback this guard
+            // would retry forever and never pose at all (reported as "none of them did a workspot"). The
+            // actor is already standing on valid ground, so fall back to posing exactly where it stands
+            // rather than in front of it, instead of giving up or accepting a bad snap.
+            GRLog("Prueba de workspot: punto rechazado (altura=" + ToString(badHeight) + " distancia=" + ToString(badDistance) + " bloqueado=" + ToString(blocked)
+                + " camino=" + ToString(pathBlocked)
+                + "), deltaZ=" + FloatToStringPrec(pos.Z - actor.GetWorldPosition().Z, 2) + " deltaXY=" + FloatToStringPrec(Vector4.Distance2D(pos, raw), 2)
+                + " - usando posicion del actor");
+            pos = actor.GetWorldPosition();
+            pos.W = 1.0;
+        }
+        let spec: ref<DynamicEntitySpec> = new DynamicEntitySpec();
+        spec.templatePath = r"base/quest/minor_quests/mq061/entities/mq061_empty_entity.ent";
+        spec.position = pos;
+        spec.orientation = actor.GetWorldOrientation();
+        spec.persistState = false;
+        spec.persistSpawn = false;
+        spec.alwaysSpawned = false;
+        spec.spawnInView = true;
+        spec.active = true;
+        ArrayPush(spec.tags, n"GRWorkspotTest");
+        let id: EntityID = des.CreateEntity(spec);
+        if !EntityID.IsDefined(id) {
+            return false;
+        }
+        ArrayPush(this.m_workspotAnchorIDs, id);
+        ArrayPush(this.m_workspotActorIDs, actorID);
+        ArrayPush(this.m_workspotPosePaths, pose);
+        ArrayPush(this.m_workspotAnchorPos, pos);
+        if index < ArraySize(this.m_workspotCurrentAnchorID) {
+            this.m_workspotCurrentAnchorID[index] = id;
+        }
+        return true;
+    }
+
+    // Proof-of-concept only: spawn a preview guard first (SpawnGuardPreview), then call this to enroll
+    // every currently-spawned preview guard in the re-posing loop (TickWorkspotLoop, called from Tick()
+    // below) - each gets a pose/patrol assignment (AssignWorkspotActivity) immediately, then a fresh one
+    // the instant it's neither posed nor patrolling anymore, indefinitely for as long as the loop stays
+    // on - no fixed cooldown gating that, unlike an earlier version, which left a visible gap where guards
+    // fell back to searching for V between poses (no Community/crowd membership to land in instead - see
+    // NOTES.md for why).
+    public func TestWorkspotNearPlayer() -> String {
+        if ArraySize(this.m_previewIDs) == 0 {
+            return "spawn a guard preview first";
+        }
+        this.DespawnWorkspotTest();
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_previewIDs) {
+            this.EnrollWorkspotGuard(this.m_previewIDs[i], this.m_previewRecords[i]);
+            i += 1;
+        }
+        return "enrolled " + IntToString(ArraySize(this.m_workspotGuardIDs)) + " guard(s) in the re-pose loop";
+    }
+
+    // Generalized 2026-11-27 ("lets loop it into the real stronghold/bounty code") from what used to be
+    // TestWorkspotNearPlayer's own enrollment loop, so a real stronghold guard (SpawnAt, gated to
+    // m_strongholdMode - see there) goes through the exact same re-posing loop as a debug preview guard,
+    // minus the AIA_Friendly override those get (see SpawnPreviewAt/OnPreviewEntityEvent) - a real guard
+    // keeps whatever attitude the real spawn path already sets. Sets m_workspotLoopOn so Tick() actually
+    // runs TickWorkspotLoop/TickWorkspotYield for whoever's enrolled, debug or real.
+    private func EnrollWorkspotGuard(id: EntityID, record: String) {
+        ArrayPush(this.m_workspotGuardIDs, id);
+        ArrayPush(this.m_workspotGuardRecords, record);
+        ArrayPush(this.m_workspotPatrolUntil, 0.0);
+        let none: Vector4;
+        ArrayPush(this.m_workspotPatrolDest, none);
+        ArrayPush(this.m_workspotSettled, false);
+        let actor: ref<GameObject> = GameInstance.FindEntityByID(this.GetGameInstance(), id) as GameObject;
+        ArrayPush(this.m_workspotHomePos, IsDefined(actor) ? actor.GetWorldPosition() : none);
+        let noCmd: ref<AIMoveToCommand>;
+        ArrayPush(this.m_workspotMoveCmd, noCmd);
+        ArrayPush(this.m_workspotYieldPaused, false);
+        let noAnchor: EntityID;
+        ArrayPush(this.m_workspotCurrentAnchorID, noAnchor);
+        ArrayPush(this.m_workspotYieldSince, 0.0);
+        this.m_workspotLoopOn = true;
+    }
+
+    // Drops a guard out of the re-pose loop entirely - its own anchor deleted and pruned from the
+    // bookkeeping arrays (EraseWorkspotRecord, see "45 test anchors" fix above), every m_workspot*[i]
+    // array erased at the same index. Called from TickWorkspotLoop whenever the actor is no longer
+    // resolvable (dead/despawned/neutralized) - a real guard can vanish mid-encounter in ways a debug
+    // preview guard never did (killed, encounter ended, V walked far enough away), so this loop can no
+    // longer assume every enrolled id stays valid forever like the preview-only version could.
+    private func UnenrollWorkspotGuard(i: Int32) {
+        if i < 0 || i >= ArraySize(this.m_workspotGuardIDs) {
+            return;
+        }
+        if EntityID.IsDefined(this.m_workspotCurrentAnchorID[i]) {
+            GameInstance.GetDynamicEntitySystem().DeleteEntity(this.m_workspotCurrentAnchorID[i]);
+            this.EraseWorkspotRecord(this.m_workspotCurrentAnchorID[i]);
+        }
+        ArrayErase(this.m_workspotGuardIDs, i);
+        ArrayErase(this.m_workspotGuardRecords, i);
+        ArrayErase(this.m_workspotPatrolUntil, i);
+        ArrayErase(this.m_workspotPatrolDest, i);
+        ArrayErase(this.m_workspotSettled, i);
+        ArrayErase(this.m_workspotHomePos, i);
+        ArrayErase(this.m_workspotMoveCmd, i);
+        ArrayErase(this.m_workspotYieldPaused, i);
+        ArrayErase(this.m_workspotCurrentAnchorID, i);
+        ArrayErase(this.m_workspotYieldSince, i);
+    }
+
+    // Called every Tick() while the loop is on. For each enrolled guard neither currently posed nor
+    // currently patrolling, assigns a fresh activity right away (see AssignWorkspotActivity). Iterates
+    // backward so UnenrollWorkspotGuard's ArrayErase calls don't skip/misalign the next index. Real guards
+    // (2026-11-27) can enter actual combat - NPCPuppet.IsInCombat(), the same check TickGuards already uses
+    // to decide when to force-wake a nearby guard's senses - at which point this loop releases whatever
+    // pose/patrol it was running (deletes the anchor, cancels any in-flight move command) and stops
+    // reassigning entirely, so nothing we're doing here ever competes with the engine's own combat AI. A
+    // guard that drops back out of combat (rare, but IsInCombat can go false again) simply gets a fresh
+    // pose assigned next tick like normal, same as finishing a patrol.
+    private func TickWorkspotLoop() {
+        let now: Float = this.Now();
+        let i: Int32 = ArraySize(this.m_workspotGuardIDs) - 1;
+        while i >= 0 {
+            let actorID: EntityID = this.m_workspotGuardIDs[i];
+            let actor: ref<GameObject> = GameInstance.FindEntityByID(this.GetGameInstance(), actorID) as GameObject;
+            let puppet: ref<ScriptedPuppet> = actor as ScriptedPuppet;
+            if !IsDefined(actor) || !IsDefined(puppet) || GRDetection.IsNeutralized(puppet) {
+                this.UnenrollWorkspotGuard(i);
+            } else if NPCPuppet.IsInCombat(puppet) {
+                // Confirmed in game 2026-11-27 (user: "i have a nemesis soldier that even when in combat
+                // mode is just standing in a pose") - deleting the anchor DEVICE entity alone doesn't tell
+                // the actor's own animation/AI state to actually leave the workspot; the engine keeps
+                // playing the pose since nothing ever called the real "stop" entry point. StopInDevice
+                // (gameWorkspotGameSystem, confirmed real via nativedb's RTTI dump - WorkspotGameSystem's
+                // own native function list) is that entry point, found right next to PlayInDevice/
+                // PlayInDeviceSimple in the same class. Called before deleting the anchor so the actor's
+                // own state releases first - gated on IsActorInWorkspot so it's a no-op for a guard that
+                // was already mid-patrol (no device to stop) rather than a wasted native call every tick.
+                let wasPosed: Bool = GameInstance.GetWorkspotSystem(this.GetGameInstance()).IsActorInWorkspot(actor);
+                if wasPosed {
+                    GameInstance.GetWorkspotSystem(this.GetGameInstance()).StopInDevice(actor);
+                }
+                // 2026-11-29: user reported several VoodooBoys stronghold guards either never noticing V at
+                // all, or noticing but staying stuck in their pose - no logging existed here to confirm
+                // whether this release branch was actually being reached for them. Only logged the one tick
+                // there's an actual pose/anchor to release, not every tick they stay in combat afterward.
+                if wasPosed || EntityID.IsDefined(this.m_workspotCurrentAnchorID[i]) {
+                    GRLog("Guarida: pose liberada, entro en combate (" + TDBID.ToStringDEBUG(puppet.GetRecordID())
+                        + " " + EntityID.ToDebugString(actorID) + ")");
+                    GRPushDebugLine(this.GetGameInstance(), "Guarida: pose liberada, entro en combate ("
+                        + TDBID.ToStringDEBUG(puppet.GetRecordID()) + " " + EntityID.ToDebugString(actorID) + ")", "Stronghold");
+                }
+                if EntityID.IsDefined(this.m_workspotCurrentAnchorID[i]) {
+                    GameInstance.GetDynamicEntitySystem().DeleteEntity(this.m_workspotCurrentAnchorID[i]);
+                    this.EraseWorkspotRecord(this.m_workspotCurrentAnchorID[i]);
+                    let noAnchor: EntityID;
+                    this.m_workspotCurrentAnchorID[i] = noAnchor;
+                }
+                let ai: ref<AIHumanComponent> = puppet.GetAIControllerComponent();
+                if IsDefined(ai) {
+                    ai.CancelOrInterruptCommand(n"AIMoveToCommand", true, false);
+                }
+                this.m_workspotYieldPaused[i] = false;
+                this.m_workspotPatrolUntil[i] = 0.0;
+            } else {
+                let posed: Bool = GameInstance.GetWorkspotSystem(this.GetGameInstance()).IsActorInWorkspot(actor);
+                let patrolling: Bool = now < this.m_workspotPatrolUntil[i];
+                if !posed && !patrolling {
+                    this.AssignWorkspotActivity(i, actorID, actor);
+                }
+            }
+            i -= 1;
+        }
+    }
+
+    public func DespawnWorkspotTest() -> String {
+        let removed: Int32 = ArraySize(this.m_workspotAnchorIDs);
+        GameInstance.GetDynamicEntitySystem().DeleteTagged(n"GRWorkspotTest");
+        ArrayClear(this.m_workspotAnchorIDs);
+        ArrayClear(this.m_workspotActorIDs);
+        ArrayClear(this.m_workspotPosePaths);
+        ArrayClear(this.m_workspotAnchorPos);
+        ArrayClear(this.m_workspotPendingIDs);
+        ArrayClear(this.m_workspotPendingGiveUp);
+        ArrayClear(this.m_workspotVerifyActorIDs);
+        ArrayClear(this.m_workspotVerifyAnchorPos);
+        ArrayClear(this.m_workspotVerifyAt);
+        this.m_workspotLoopOn = false;
+        ArrayClear(this.m_workspotGuardIDs);
+        ArrayClear(this.m_workspotGuardRecords);
+        ArrayClear(this.m_workspotPatrolUntil);
+        ArrayClear(this.m_workspotPatrolDest);
+        ArrayClear(this.m_workspotSettled);
+        ArrayClear(this.m_workspotHomePos);
+        ArrayClear(this.m_workspotMoveCmd);
+        ArrayClear(this.m_workspotYieldPaused);
+        ArrayClear(this.m_workspotCurrentAnchorID);
+        ArrayClear(this.m_workspotYieldSince);
+        return IntToString(removed) + " test anchor(s) removed";
+    }
+
+    // Debug-only: toggles whether V is visible to AI (PlayerPuppet.SetInvisible, a real vanilla method -
+    // confirmed via player.swift's own GracePeriodAfterSpawn(), which uses it so nothing reacts to V in the
+    // instant after loading a save). Lets us test whether these guards would behave calmly with nothing to
+    // react to at all, rather than needing V to physically hide. Visual detection only, not hearing/other
+    // stims - a guard could still react to noise while this is on.
+    public func ToggleVInvisible() -> String {
+        let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance());
+        if !IsDefined(player) {
+            return "no player";
+        }
+        let makeInvisible: Bool = !player.IsInvisible();
+        player.SetInvisible(makeInvisible);
+        return makeInvisible ? "V is now invisible to AI (sight only)" : "V is visible again";
     }
 
     private func SetRaidHostility(index: Int32, npc: ref<ScriptedPuppet>) {
@@ -3241,6 +4733,7 @@ public class GRGuardWatch {
     public let nearTicks: Int32;
     public let rechecked: Bool;
     public let moved: Bool;
+    public let squadAlerted: Bool;
 }
 
 @addMethod(VehicleObject)

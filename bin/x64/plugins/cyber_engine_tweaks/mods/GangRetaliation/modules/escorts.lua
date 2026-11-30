@@ -126,6 +126,14 @@ return {
         "Character.valentinos_grunt2_ranged2_nue_wa",
         "Character.valentinos_grunt2_ranged2_overture_ma",
     },
+    VoodooBoys = {
+        "Character.voodooboys_grunt1_ranged2_saratoga_ma",
+        "Character.voodooboys_grunt1_ranged2_sidewinder_ma",
+        "Character.voodooboys_grunt1_ranged2_sidewinder_wa",
+        "Character.voodooboys_grunt1coat_shotgun2_palica_ma",
+        "Character.voodooboys_grunt1_fmelee2rare_baseball_ma_rare",
+        "Character.voodooboys_netrunner2_netrunner2_lexington_wa_rare",
+    },
     Wraiths = {
         "Character.bls_se_wraiths_grunt1_melee1_ironpipe_wa",
         "Character.bls_se_wraiths_grunt1_melee1_tireiron_ma",

@@ -526,12 +526,16 @@ local function tryAmbush(force, warnSeconds, forceVehicle)
     if blocker ~= "" then return "blocked: " .. blocker end
 
     if not force then
-        local safe, distance = Ambush.nearHome(campaign)
+        local safe, distance = Ambush.nearHome(campaign, settings.homeSafeDistance)
         if safe then return string.format("near home (%.0f m)", distance) end
         local waited = os.time() - (campaign.lastAmbush or 0)
         if waited < settings.ambushCooldownMinutes * 60 then return "cooldown" end
         local heat = spawner:GetHeatFactor()
-        if math.random(100) > settings.ambushChancePercent * heat then return "roll failed" end
+        local halfChance = spawner:IsAmbushRaidHalfChanceHere()
+        local half = halfChance and 0.5 or 1.0
+        if math.random(100) > settings.ambushChancePercent * heat * half then
+            return halfChance and "roll failed (half-chance zone)" or "roll failed"
+        end
     end
 
     local warSys = getSystem("GangRetaliation.GRWar")
@@ -577,12 +581,16 @@ local function tryVehicleChase(force)
     if blocker ~= "" then return "blocked: " .. blocker end
 
     if not force then
-        local safe, distance = Ambush.nearHome(campaign)
+        local safe, distance = Ambush.nearHome(campaign, settings.homeSafeDistance)
         if safe then return string.format("near home (%.0f m)", distance) end
         local waited = os.time() - (campaign.lastAmbush or 0)
         if waited < settings.ambushCooldownMinutes * 60 then return "cooldown" end
         local heat = spawner:GetHeatFactor()
-        if math.random(100) > settings.ambushChancePercent * heat then return "roll failed" end
+        local halfChance = spawner:IsAmbushRaidHalfChanceHere()
+        local half = halfChance and 0.5 or 1.0
+        if math.random(100) > settings.ambushChancePercent * heat * half then
+            return halfChance and "roll failed (half-chance zone)" or "roll failed"
+        end
     end
 
     local warSys = getSystem("GangRetaliation.GRWar")
@@ -1004,10 +1012,14 @@ local function tryRaid(force)
     if blocker ~= "" then return "blocked: " .. blocker end
 
     if not force then
-        local safe, distance = Ambush.nearHome(Store.campaign(GR.campaignId))
+        local safe, distance = Ambush.nearHome(Store.campaign(GR.campaignId), settings.homeSafeDistance)
         if safe then return string.format("near home (%.0f m)", distance) end
         if os.time() - (GR.lastRaid or 0) < 900 then return "cooldown" end
-        if math.random(100) > settings.raidChancePercent then return "roll failed" end
+        local halfChance = spawner:IsAmbushRaidHalfChanceHere()
+        local half = halfChance and 0.5 or 1.0
+        if math.random(100) > settings.raidChancePercent * half then
+            return halfChance and "roll failed (half-chance zone)" or "roll failed"
+        end
     end
 
     local campaign = Store.campaign(GR.campaignId)
@@ -1165,6 +1177,19 @@ local function strongholdEvents()
             local msg = string.format(text(msgKey, "The %s stronghold has fallen."), Names.gangLabel(gang))
             notify(msg)
             History.record(msgKey, { gang }, {}, { Names.gangLabel(gang) })
+        elseif kind == "movingsoon" then
+            local fallbacks = {
+                "Hey V. A little bird told me that the %s are moving their base tomorrow. Just thought you should know.",
+                "Word on the street is that tomorrow the %s are finding a new home. Do with that what you will.",
+                "Tomorrow is moving day for the %s. Maybe you make sure all their trucks are loaded.",
+                "You don't know who I am, but I'm going straight. Tomorrow the %s are relocating. Just FYI.",
+            }
+            local pick = math.random(1, 4)
+            local msgKey = "GR-SmsMovingSoon-" .. pick
+            local msg = string.format(text(msgKey, fallbacks[pick]), Names.gangLabel(gang))
+            local phone = getSystem("GangRetaliation.GRPhone")
+            local from = text("GR-SmsCallerUnknown", "Unknown Caller")
+            if phone then phone:SendSms(from, msg) else notify(msg) end
         end
         ev = sys:TakeEvent()
     end
@@ -1711,6 +1736,71 @@ if GR.dev then
     registerInput("gr_fly_down", "Fly: down", held("down"))
     registerInput("gr_fly_fast", "Fly: fast (hold)", function(down) GR.fly.fast = down end)
     registerHotkey("gr_fly_toggle", "Fly: on/off", function() pcall(toggleFly) end)
+    registerHotkey("gr_preview_guards_spawn", "Stronghold: spawn guard preview (non-hostile)", function()
+        local ok, res = pcall(function()
+            local sh = getSystem("GangRetaliation.GRStronghold")
+            local spawner = getSystem("GangRetaliation.GRSpawner")
+            if not sh or not spawner then return "missing system" end
+            -- Prefer a known nearby site's own roster if one happens to be close by, but that's not
+            -- required - fall back to whichever gang actually controls the current district (same
+            -- source a real stronghold population draws from, see fillStrongholdGuards above) and
+            -- generate a fresh roster on the spot with groupRecords, exactly like a real spawn would.
+            local records = sh:GetNearestGuards()
+            if records == "" then
+                local gang = next(Ambush.parseGangs(spawner:GetDistrictGangs()))
+                if not gang then return "no gang controls this district" end
+                records = groupRecords(gang, 8)
+                if not records then return "no guard records known for " .. gang end
+            end
+            return spawner:SpawnGuardPreview(records) .. " guard(s) spawned"
+        end)
+        local msg = ok and res or tostring(res)
+        print("[GangRetaliation] Guard preview spawn: " .. msg)
+        debugLog("Guard preview spawn: " .. msg)
+    end)
+    registerHotkey("gr_preview_guards_despawn", "Stronghold: despawn guard preview", function()
+        local ok, res = pcall(function()
+            local spawner = getSystem("GangRetaliation.GRSpawner")
+            if not spawner then return "missing system" end
+            return spawner:DespawnGuardPreview() .. " guard(s) removed"
+        end)
+        local msg = ok and res or tostring(res)
+        print("[GangRetaliation] Guard preview despawn: " .. msg)
+        debugLog("Guard preview despawn: " .. msg)
+    end)
+    -- Proof-of-concept only, 2026-11-27: tests whether a self-spawned device entity can anchor a
+    -- PlayInDevice workspot for one of our own guards, needs a preview guard spawned first (above) and
+    -- ZZ_GRWorkspotTest.archive installed. Not meant to ship.
+    registerHotkey("gr_workspot_test", "TEST: workspot on preview guard", function()
+        local ok, res = pcall(function()
+            local spawner = getSystem("GangRetaliation.GRSpawner")
+            if not spawner then return "missing system" end
+            return spawner:TestWorkspotNearPlayer()
+        end)
+        local msg = ok and res or tostring(res)
+        print("[GangRetaliation] Workspot test: " .. msg)
+        debugLog("Workspot test: " .. msg)
+    end)
+    registerHotkey("gr_workspot_test_clear", "TEST: clear workspot test device", function()
+        local ok, res = pcall(function()
+            local spawner = getSystem("GangRetaliation.GRSpawner")
+            if not spawner then return "missing system" end
+            return spawner:DespawnWorkspotTest()
+        end)
+        local msg = ok and res or tostring(res)
+        print("[GangRetaliation] Workspot test clear: " .. msg)
+        debugLog("Workspot test clear: " .. msg)
+    end)
+    registerHotkey("gr_toggle_v_invisible", "TEST: toggle V invisible to AI", function()
+        local ok, res = pcall(function()
+            local spawner = getSystem("GangRetaliation.GRSpawner")
+            if not spawner then return "missing system" end
+            return spawner:ToggleVInvisible()
+        end)
+        local msg = ok and res or tostring(res)
+        print("[GangRetaliation] Toggle V invisible: " .. msg)
+        debugLog("Toggle V invisible: " .. msg)
+    end)
 end
 
 GR.fps = { frames = 0, time = 0, worst = 0, value = 0, worstMs = 0 }
@@ -1932,7 +2022,8 @@ registerForEvent("onDraw", function()
             local sp = getSpawner()
             if sp then
                 ImGui.TextDisabled(string.format("%s [%s]  ambush: %s", sp:GetDistrictName(), sp:GetDistrictGangs(), sp:IsAmbushActive() and "ACTIVE" or (sp:GetAmbushBlocker() ~= "" and sp:GetAmbushBlocker() or "ready")))
-                local homeFactor, homeDistance = Ambush.homeFactor(Game.GetPlayer():GetWorldPosition(), Store.campaign(GR.campaignId))
+                local overlaySettings = getSettings()
+                local homeFactor, homeDistance = Ambush.homeFactor(Game.GetPlayer():GetWorldPosition(), Store.campaign(GR.campaignId), overlaySettings and overlaySettings.homeSafeDistance)
                 ImGui.TextDisabled(string.format("home: %.0f m  (ambush chance x%.2f)", homeDistance, homeFactor))
                 drawHomes()
                 ImGui.TextDisabled(sp:GetTrackedObjectiveInfo())
@@ -2158,6 +2249,31 @@ registerForEvent("onDraw", function()
                 end)
                 GR.lastAction = ok and res or tostring(res)
             end
+            ImGui.SameLine()
+            if ImGui.Button("Debug: export stronghold candidates (CSV)") then
+                local ok, res = pcall(function()
+                    local sh = getSystem("GangRetaliation.GRStronghold")
+                    if not sh then return "no GRStronghold system" end
+                    local csv = sh:ExportCandidates()
+                    local file = io.open("stronghold_candidates_export.csv", "w")
+                    if not file then return "could not open stronghold_candidates_export.csv for write" end
+                    file:write(csv)
+                    file:close()
+                    local _, rows = csv:gsub("\n", "\n")
+                    return "wrote stronghold_candidates_export.csv (" .. tostring(rows) .. " rows)"
+                end)
+                GR.lastAction = ok and res or tostring(res)
+            end
+            if ImGui.Button("Debug: check special mission gates") then
+                local ok, res = pcall(function()
+                    local spawner = getSystem("GangRetaliation.GRSpawner")
+                    if not spawner then return "no GRSpawner system" end
+                    return spawner:DebugQuestGateReport()
+                end)
+                GR.lastAction = ok and res or tostring(res)
+                print("[GangRetaliation] Debug: " .. GR.lastAction)
+                debugLog("Debug quest gates: " .. GR.lastAction)
+            end
             ImGui.Separator()
             local campaign = Store.ensureCampaign(GR.campaignId)
             local gangs = SITE_GANGS
@@ -2199,6 +2315,14 @@ registerForEvent("onDraw", function()
                 local pos = Game.GetPlayer():GetWorldPosition()
                 local sys = getSystem("GangRetaliation.GRStronghold")
                 GR.lastAction = sys and string.format("aqui entran %d/20 puestos", sys:TestSite(pos.x, pos.y, pos.z)) or "no system"
+            end
+            ImGui.SameLine()
+            if ImGui.Button("Test spot (verbose)") then
+                local pos = Game.GetPlayer():GetWorldPosition()
+                local sys = getSystem("GangRetaliation.GRStronghold")
+                local res = sys and sys:TestSiteVerbose(pos.x, pos.y, pos.z) or "no system"
+                GR.lastAction = res
+                debugLog("Test spot (verbose): " .. res)
             end
             ImGui.SameLine()
             if ImGui.Button("Remove last candidate") then
