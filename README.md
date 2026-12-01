@@ -61,7 +61,10 @@ redscript unless it needs CET (file I/O, the ImGui window, the Nemesis roster).
 ### 2. Strongholds: locations, gating, falling and moving
 - **Which gang can use which site.** `GRStronghold.IsRowEligible(index, gang)` decides:
   - Dogtown rows are locked for everyone without Phantom Liberty. This generalizes the old Barghest-only check.
-  - `"Always <Gang>"` rows belong only to that gang.
+  - `"Always <Gang>"` rows belong only to that gang. These are its **fallback sites**, always usable: every gang has 3
+    (Voodoo Boys have 4). So relocating can never fail, and even with nothing else open, a gang still picks
+    between them at random instead of always landing on the same spot. Barghest and Voodoo Boys, who used to have only
+    one fixed site, have these too.
   - `"Always Free"` rows are open to any gang with a real foothold in that neighborhood (≥25% influence in
     `GRTerritory`, or the top gang there).
   - `"Minor Activity"` rows are always open to their own gang. Other gangs with a foothold can use them only after V has
@@ -225,8 +228,6 @@ on every write. Guard state changes, Distract Enemies and skull icons all log wi
 - **Gang look dump (planned):** a dev hotkey that lists every Character record and appearance per gang, for curating
   the chrome-upgrade list (`cyberlooks.lua`).
 - Two guards can respond to one Distract Enemies cast (see section 3). Possible fix: keep only the latest preview.
-- RedFalcon is adding 3 fallback sites per gang, so relocation can't fail (Barghest and Voodoo Boys only have their
-  fixed site today). North Oak (`ma_wbr_nok_05`) is a real gang outpost with no row yet.
 - **[untested]** items to watch: the 5-day relocation and moving-soon SMS, and bounty enemies possibly spawning in
   walls (reported, not investigated).
 - Before 1.6.0 goes to `main`: run a full in-game pass on an
