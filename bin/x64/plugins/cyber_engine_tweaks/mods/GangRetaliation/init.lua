@@ -330,7 +330,16 @@ local function createNemesis(evt)
         -- and earned a promotion for it - worth more renown than a generic promotion (0 otherwise, no
         -- explicit grant below for the other origins in this function).
         Hierarchy.addRenown(nemesis, 2)
-        if evt.limbsMissing then
+        if evt.chasedOff then
+            -- 2026-12-01 (RedFalcon): V hid out of an ambush/chase - a brand-new Nemesis gets its own "ran you
+            -- out of town" wording (existing Nemeses keep "chased you off"), not the stronghold "held you off".
+            local key = evt.limbsMissing and "GR-MsgChasedOffDismembered" or "GR-MsgChasedOff"
+            local fallback = evt.limbsMissing
+                and "Despite losing a limb, %s chased you away. They have earned new chrome and a seat at the table."
+                or "%s ran you out of town. They look forward to running you through next time."
+            notify(string.format(text(key, fallback), label))
+            History.record(key, { gang }, { nemesis.name }, { label })
+        elseif evt.limbsMissing then
             local key = "GR-MsgEscapedStrongholdDismembered"
             local msg = string.format(text(key, "%s successfully held you off despite losing a limb and has been recognized with some new chrome. They plan on taking one of yours in return."), label)
             notify(msg)

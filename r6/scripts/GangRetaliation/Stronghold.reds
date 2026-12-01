@@ -54,6 +54,11 @@ public class GRStronghold extends ScriptableSystem {
     private let m_active: Bool;
     private let m_activeSite: Int32;
     private let m_activePos: Vector4;
+    // 2026-12-01 (RedFalcon: "make the stronghold spawn in happen from further away when driving since vehicles are
+    // faster"): reset distance for the active stronghold. 100 m normally; 180 m when it was spawned from a vehicle at
+    // up to 150 m (otherwise the 100 m reset would remove it the instant it spawned). Drops back to 100 m as soon as
+    // V has been within 100 m of it, so parking 120 m out and walking in doesn't reset it, and chasers still work.
+    private let m_resetDistance: Float;
     private let m_cleared: Bool;
 
     private let m_pending: array<ref<GRPendingPost>>;
@@ -116,6 +121,9 @@ public class GRStronghold extends ScriptableSystem {
     }
 
     public static func SpawnDistance() -> Float { return 70.0; }
+    // 2026-12-01: while V is driving (see m_resetDistance).
+    public static func SpawnDistanceDriving() -> Float { return 150.0; }
+    public static func CheckDistanceDriving() -> Float { return 220.0; }
     public static func ForcedDistance() -> Float { return 45.0; }
     public static func SightWait() -> Int32 { return 8; }
     public static func GroundWait() -> Int32 { return 10; }
@@ -1333,17 +1341,37 @@ public class GRStronghold extends ScriptableSystem {
             // Detection.reds's HandleCall/OnPlayerCombatEnded) BEFORE despawning, so every still-live guard
             // gets a genuine promotion/knockout/escape decision from its actual health and awareness
             // first, instead of just vanishing with no consequence.
-            if Vector4.Distance2D(player.GetWorldPosition(), this.m_activePos) > 200.0 {
+            // 2026-12-01 (RedFalcon): reset distance 200 -> 100 m ("200 seems pretty far to lock it down"), and guards
+            // still fighting V are no longer reset: GRSpawner.ReleaseStronghold() leaves them as "chaser" leftovers
+            // under native combat (kills still tracked), so running away stays risky - and the encounter slot is
+            // freed, so an ambush can land on top of the chase.
+            let fromCenter: Float = Vector4.Distance2D(player.GetWorldPosition(), this.m_activePos);
+            if fromCenter <= 100.0 || this.m_resetDistance < 100.0 {
+                this.m_resetDistance = 100.0;
+            }
+            if fromCenter > this.m_resetDistance {
+                // Promotions first (they need the guards still in the world). Same day, RedFalcon: "remove the promotion
+                // blocker. I think it still makes sense" - runs even with guards still fighting: badly hurt ones get their
+                // escape/"held V off" chance (including fighters inside 50 m that are about to be removed). It clears
+                // Detection's fight list, so nobody is promoted twice; a chaser V hits again is re-added on that hit.
+                // Guards about to become chasers are skipped by this pass (GRSpawner.WillBecomeChaser) and evaluated only
+                // once their chase ends ("ones switched to chasers should not be promoted until that is completed").
                 let det: ref<GRDetection> = GRDetection.Get(this.GetGameInstance());
                 if IsDefined(det) {
                     let noId: EntityID;
+                    spawner.BeginRelease(this.m_activePos);
                     det.HandleCall(GRDetectionCall.CombatEnded(), noId);
+                    spawner.EndRelease();
                 }
-                spawner.DespawnAll();
+                let chasers: Int32 = spawner.ReleaseStronghold(this.m_activePos);
                 this.m_active = false;
                 this.StopPopulating();
                 ArrayPush(this.m_events, "left:" + gang);
-                this.Log("Guarida (" + gang + "): V a mas de 200 m, se calculan ascensos y se reinicia la guarida");
+                if chasers > 0 {
+                    this.Log("Guarida (" + gang + "): V a mas de " + FloatToStringPrec(this.m_resetDistance, 0) + " m, se calculan ascensos y se reinicia la guarida; " + IntToString(chasers) + " siguen persiguiendo a V por su cuenta");
+                } else {
+                    this.Log("Guarida (" + gang + "): V a mas de " + FloatToStringPrec(this.m_resetDistance, 0) + " m, se calculan ascensos y se reinicia la guarida");
+                }
             }
             return;
         }
@@ -1360,9 +1388,10 @@ public class GRStronghold extends ScriptableSystem {
             return;
         }
         let distance: Float = this.GetSiteDistance(site);
+        let driving: Bool = VehicleComponent.IsMountedToVehicle(this.GetGameInstance(), player);
         if this.m_visitSite != site + 1 {
             this.m_visitSite = 0;
-            if distance > GRStronghold.CheckDistance() {
+            if distance > (driving ? GRStronghold.CheckDistanceDriving() : GRStronghold.CheckDistance()) {
                 return;
             }
             this.m_visitSite = site + 1;
@@ -1372,14 +1401,15 @@ public class GRStronghold extends ScriptableSystem {
             if this.Revalidate(spawner, site, false) == 2 {
                 return;
             }
-        } else if distance > 200.0 {
+        } else if distance > (driving ? 250.0 : 200.0) {
             this.m_visitSite = 0;
             return;
         }
-        if distance > GRStronghold.SpawnDistance() {
+        if distance > (driving ? GRStronghold.SpawnDistanceDriving() : GRStronghold.SpawnDistance()) {
             return;
         }
-        let blocker: String = spawner.GetAmbushBlocker();
+        // 2026-12-01: strongholds always spawn (combat, vehicle, etc. no longer block) - see GetStrongholdBlocker.
+        let blocker: String = spawner.GetStrongholdBlocker();
         if StrLen(blocker) > 0 {
             return;
         }
@@ -1388,6 +1418,11 @@ public class GRStronghold extends ScriptableSystem {
                 return;
             }
             this.m_visitNear = true;
+        }
+        this.m_resetDistance = distance > 100.0 ? 180.0 : 100.0;
+        if driving {
+            this.Log("Guarida: V en vehiculo a " + FloatToStringPrec(distance, 0) + " m, aparece desde mas lejos (se reinicia a "
+                + FloatToStringPrec(this.m_resetDistance, 0) + " m hasta que V se acerque a 100 m)");
         }
         this.BeginPopulate(spawner, player, site);
     }
@@ -1703,7 +1738,12 @@ public class GRStronghold extends ScriptableSystem {
             let post: ref<GRPendingPost> = this.m_pending[i];
             let done: Bool = false;
             post.waited += 1;
-            if !post.hasPos {
+            // 2026-12-01: a Nemesis still loose as a chaser from this stronghold's last reset (or anywhere else in
+            // the world) doesn't get spawned a second time at its post.
+            if post.nemesisId > 0 && spawner.IsNemesisSpawned(post.nemesisId) {
+                this.Log(this.ActiveLabel() + ": Nemesis #" + IntToString(post.nemesisId) + " ya anda suelto (persiguiendo a V), no se genera en su puesto");
+                done = true;
+            } else if !post.hasPos {
                 let found: Vector4 = this.FindPost(spawner, center, post.angle, post.radius);
                 if !Vector4.IsZero(found) {
                     post.pos = found;
@@ -1716,7 +1756,7 @@ public class GRStronghold extends ScriptableSystem {
                     waitSpot += 1;
                 }
             }
-            if post.hasPos {
+            if !done && post.hasPos {
                 let groundZ: Float = 0.0;
                 let ground: Bool = spawner.GroundBelow(post.pos, groundZ);
                 let seen: Bool = spawner.IsPostSeen(player, post.pos);

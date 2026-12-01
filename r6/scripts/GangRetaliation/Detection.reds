@@ -26,6 +26,9 @@ public class GRCandidate {
     // choice downstream in Lua reflects what was actually true when the fight ended, not whatever the
     // stronghold's state happens to be by the time the deferred promotion finally fires.
     public let atStronghold: Bool;
+    // 2026-12-01: set by QueueChasedOff (V hid out of an ambush/chase) - Lua uses "chased you off" wording for
+    // both an existing and a brand-new Nemesis (RedFalcon: "scared you off should apply to both").
+    public let chasedOff: Bool;
 }
 
 public class GRNemesisEvent {
@@ -53,6 +56,8 @@ public class GRNemesisEvent {
     // "escaped"/"escapeddismembered" origin ("held you off", not a real escape) instead of the generic
     // ambush/raid phrasing.
     public let atStronghold: Bool;
+    // Mirrors GRCandidate.chasedOff.
+    public let chasedOff: Bool;
 }
 
 public class GRDetection extends ScriptableSystem {
@@ -252,6 +257,28 @@ public class GRDetection extends ScriptableSystem {
         candidate.limbsMissing = GRDetection.HasMissingLimb(npc);
         candidate.wasAware = GRDetection.IsAwareOfPlayer(npc, GetPlayer(this.GetGameInstance()));
         return candidate;
+    }
+
+    // 2026-12-01 (RedFalcon: "hiding should end with the same messages as running from a stronghold" / "chase you off is
+    // what we are looking for"). Called by GRSpawner when an ambush or vehicle chase ends because V hid: the survivor is
+    // tracked until truly out of V's sight (UpdateHiding -> VanishHiding -> PromoteGone), with the stronghold flag so Lua
+    // uses the stronghold wording - an existing Nemesis gets "...chased you off like the scared mouse that you are".
+    public func QueueChasedOff(npc: ref<ScriptedPuppet>) {
+        if !IsDefined(npc) || GRDetection.IsNeutralized(npc) {
+            return;
+        }
+        let existing: ref<GRCandidate> = this.FindHiding(npc.GetEntityID());
+        if IsDefined(existing) {
+            existing.atStronghold = true;
+            existing.chasedOff = true;
+            return;
+        }
+        let candidate: ref<GRCandidate> = this.UpsertCandidate(npc);
+        candidate.atStronghold = true;
+        candidate.chasedOff = true;
+        candidate.unseen = 0.0;
+        ArrayPush(this.m_hiding, candidate);
+        this.Debug("V se escondio: " + this.TagCandidate(candidate) + " queda en seguimiento hasta perderse de vista (te hizo huir)");
     }
 
     private func UpsertCandidate(npc: ref<ScriptedPuppet>) -> ref<GRCandidate> {
@@ -1190,6 +1217,10 @@ public class GRDetection extends ScriptableSystem {
         let threshold: Float = Cast<Float>(settings.escapeHealthPercent);
         let spawner: ref<GRSpawner> = GRSpawner.Get(this.GetGameInstance());
 
+        // 2026-12-01 (RedFalcon: "ones switched to chasers should not be promoted until that is completed") - during the
+        // stronghold's 100 m reset, guards about to become chasers are skipped here and kept on the fight list, so they
+        // get this evaluation only when their own chase really ends (Detection's pacified rule already exempts chasers).
+        let keptChasers: array<ref<GRCandidate>>;
         let i: Int32 = 0;
         while i < ArraySize(this.m_candidates) {
             let candidate: ref<GRCandidate> = this.m_candidates[i];
@@ -1197,7 +1228,10 @@ public class GRDetection extends ScriptableSystem {
             if IsDefined(candidate) {
                 npc = GameInstance.FindEntityByID(this.GetGameInstance(), candidate.entityID) as ScriptedPuppet;
             }
-            if IsDefined(npc) && !npc.IsDead() && !GRDetection.IsPlayerAlly(npc) {
+            if IsDefined(candidate) && IsDefined(spawner) && spawner.WillBecomeChaser(candidate.entityID) {
+                ArrayPush(keptChasers, candidate);
+                this.Debug("Fin de combate: " + this.TagCandidate(candidate) + " pasa a perseguidor, se evalua cuando termine su persecucion");
+            } else if IsDefined(npc) && !npc.IsDead() && !GRDetection.IsPlayerAlly(npc) {
                 candidate.health = this.GetHealthPercent(npc);
                 candidate.position = npc.GetWorldPosition();
                 candidate.limbsMissing = GRDetection.HasMissingLimb(npc);
@@ -1229,7 +1263,9 @@ public class GRDetection extends ScriptableSystem {
                 let clearedSiteMook: Bool = candidate.nemesisId == 0 && !candidate.fled
                     && IsDefined(spawner) && spawner.IsOwnSpawn(candidate.entityID)
                     && IsDefined(strongholdSys) && strongholdSys.IsActiveSiteCleared();
-                let pacified: Bool = (IsDefined(spawner) && spawner.IsLeftover(candidate.entityID) && !candidate.fled) || clearedSiteMook;
+                // 2026-12-01: a stronghold "chaser" (still fighting V when the stronghold reset) is a leftover but was
+                // never pacified - it gets the normal end-of-fight evaluation once the fight really ends.
+                let pacified: Bool = (IsDefined(spawner) && spawner.IsLeftover(candidate.entityID) && !spawner.IsChaser(candidate.entityID) && !candidate.fled) || clearedSiteMook;
                 if unconscious {
                     if !pacified && candidate.wasAware {
                         if RandRange(0, 100) < settings.knockoutChancePercent {
@@ -1264,6 +1300,9 @@ public class GRDetection extends ScriptableSystem {
             i += 1;
         }
         this.ResetFight();
+        for kept in keptChasers {
+            ArrayPush(this.m_candidates, kept);
+        }
     }
 
     private func GetLookAtNPC() -> ref<ScriptedPuppet> {
@@ -1354,6 +1393,7 @@ public class GRDetection extends ScriptableSystem {
         evt.posZ = candidate.position.Z;
         evt.limbsMissing = candidate.limbsMissing;
         evt.atStronghold = candidate.atStronghold;
+        evt.chasedOff = candidate.chasedOff;
         if Equals(origin, "knockedout") {
             let spawner: ref<GRSpawner> = GRSpawner.Get(this.GetGameInstance());
             if IsDefined(spawner) {

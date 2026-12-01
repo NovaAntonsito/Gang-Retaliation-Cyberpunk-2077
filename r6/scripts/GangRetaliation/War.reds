@@ -199,7 +199,7 @@ public class GRWar extends ScriptableSystem {
         }
         let spawner: ref<GRSpawner> = GRSpawner.Get(gi);
         if IsDefined(spawner) && spawner.IsAmbushActive() {
-            return "ambush active";
+            return spawner.IsStrongholdActive() ? "stronghold active" : "ambush active";
         }
         if !GameInstance.GetDynamicEntitySystem().IsReady() {
             return "entity system not ready";

@@ -129,7 +129,8 @@ Everything here is in `Spawner.reds` (`TickGuards`, `TickWorkspotLoop`). Most of
   fixed an endless re-alert loop. Once a real fight starts, the game's own squad AI pulls the rest of the base in. We
   left that native behavior alone on purpose.
 - **De-escalation.** A guard calms down when either:
-  - V gets more than **50 m** from the site's center, or
+  - V gets more than **50 m** from the site's center. This applies only to home defenders, meaning guards that are
+    themselves within 50 m of the center. A guard that has followed V out past 50 m keeps chasing. [untested] Or:
   - V has been out of its sight for **10 s**.
 
   When it calms down:
@@ -142,9 +143,28 @@ Everything here is in `Spawner.reds` (`TickGuards`, `TickWorkspotLoop`). Most of
   - A guard V actually shot measures the 50 m from V instead of from the site, as a personal grudge.
   - A calmed guard can only be pulled back in by the squad, or by its own scripted sight check, if V is within 3 m of
     it or the guard is within 30 m of its post. This stops guards from chasing V across the map.
-  - A hard cap applies at 150 m from the site.
-  - **At 200 m from the site, the stronghold resets.** Every live guard first gets a real promotion, knockout or
-    escape decision through the normal combat-ended path, then the site despawns.
+  - **At 100 m from the site, the stronghold resets** (was 200 m) and frees the encounter slot, so ambushes can
+    happen again. [untested]
+    - Every live guard first gets a real promotion, knockout or escape decision through the normal combat-ended
+      path, including guards still fighting back at the base. Guards about to become chasers are skipped and kept on
+      the fight list, so they're evaluated only when their own chase ends. Then the site despawns.
+    - Guards still fighting V **more than 50 m from the site** stay in the world as **chasers**. They're left to the
+      game's own combat AI, with kills still tracked, and they aren't deleted mid-fight. They only get the normal
+      end-of-fight check once their combat with V really ends. So running away stays risky, and an ambush can land
+      on top of the chase.
+    - Guards still fighting **within 50 m of the site** are removed. They already got their promotion check.
+    - A Nemesis still loose as a chaser isn't spawned again: not at its post when the stronghold reloads, and not
+      in an ambush (ambushes already had that check).
+    - Any leftover that's actively fighting V is no longer deleted mid-fight. That includes one that was sent away
+      and then attacked again.
+  - The encounter block reason now says "stronghold active" instead of "ambush active" when a stronghold is the cause.
+  - **Driving:** a stronghold spawns from **150 m** (on foot: 70 m), checked from 220 m. One spawned from a vehicle
+    resets at **180 m** until V has been within 100 m of it, then the normal 100 m rule applies. That way it can't
+    reset the instant it spawns, and parking 120 m out and walking in doesn't reset it. [untested]
+  - **Strongholds spawn even in combat.** Being in combat, in a vehicle, underwater, or near a quest objective no
+    longer stops one from appearing; that's what kept a stronghold from coming back while chasers were still on V.
+    Still blocking: no-combat zones, scenes, the They Will Remember squad, Drug Dealer jobs, excluded districts,
+    quest locks, and the one-encounter slot (an ambush already running has to finish first). [untested]
 - **Stealth:** stealth kills lead to the body being found and a search. Hiding works. Our spawned guards also broadcast
   a `DeadBody` stim when they die, using the vanilla radius, as insurance.
 - **Bait:** it applies a timed `BaseStatusEffect.WhistleLvl<N>` status effect (found with a CET console probe). We
@@ -158,6 +178,13 @@ Everything here is in `Spawner.reds` (`TickGuards`, `TickWorkspotLoop`). Most of
     looks around for about 6 s and returns to its post.
   - We also wrap `SetDeviceInvestigationData` to follow the game's own investigation.
   - Known quirk, accepted for now: if the preview switches guards while V is aiming, two guards can go.
+
+- **Rank icons over Nemeses (`NemesisIcon.reds`)** [tested]. These replace our old registered skull marker, which never
+  showed for a Nemesis that spawned near V and has been removed.
+  - The icons reuse the game's own overhead NPC marker: the image slot normally used for the elite skull.
+  - Soldier `smugglers`, lieutenant `icon_officer` (chevrons), boss `outpost` (three skulls).
+  - Every other NPC gets the native skull back, because the game recycles these markers.
+  - Labeled sheets of the game's icon atlases are in `Other/icon_sheets/` (outside the repo).
 
 ### 4. Crash fixes (all caused by the new pose system, all root-caused from crash reports)
 `gamelog.log` only flushes on exit, so a crash cuts it off. The useful evidence came from AppearanceRuntimePlugin's
@@ -176,6 +203,12 @@ crash probe (`red4ext/plugins/AppearanceRuntimePlugin/Logs/crash-*.txt`) matched
   Anchors are now `alwaysSpawned = true`, and we delete them ourselves. [tested]
 - **Walking away:** the game unloaded guards while their anchors still pointed at them. Guards more than 90 m from V
   are now "parked" (pose stopped, anchor deleted) and resume under 80 m. [tested, including fast travel]
+- **Driving away (after the reset moved to 100 m):** parking, a fresh re-pose and the reset deleting every guard all
+  landed within about 1 s. Now:
+  - the reset stops every pose and deletes the anchors first, and the guards themselves are deleted 1 s later;
+  - no new poses start once V is more than 80 m from the stronghold's center.
+
+  [untested]
 
 ### 5. Ambushes, raids, vehicle chase, gang wars, fleeing
 - **v1.5.7 (`d8e6bf0`):**
@@ -191,6 +224,58 @@ crash probe (`red4ext/plugins/AppearanceRuntimePlugin/Logs/crash-*.txt`) matched
   - the 180 s timeout couldn't fire while V was stuck "in combat";
   - vehicle occupants who dismounted far away now give up after 30 s if V never comes within 60 m.
 - **Ambush timeout** raised from 180 to 300 s, so a hidden V can wait it out.
+- **Vehicle chase / ambush tweaks (2026-12-01)** [untested]:
+  - The chase car now spawns at least **30 m** from V (was 15 m) when it's anchored on traffic.
+  - A drive-up **vehicle ambush turns into a chase** if V gets into a vehicle before the crew gets out. The crew
+    turns hostile, the car switches from "drive to V" to the chase order, and every chase rule applies after that.
+  - **Vehicle ambush placement** is now done by zone, measured from V's facing:
+    - **front:** within 70° of straight ahead, 90–120 m;
+    - **back:** within 40° of straight behind, 90–120 m;
+    - **sides:** everything else, 50–80 m.
+
+    Front and back are tried first, then the sides. It tries traffic first; with no usable traffic it now places the
+    car directly with the chase's checks instead of giving up. Then come the Badlands open ground and, last, an
+    on-foot ambush. The car always faces V along its zone's axis: from the front it faces back toward V, from behind
+    it faces V's direction, and from a side it's at 90°, like a cross street. A traffic lane only counts if it runs
+    along that axis. The spot must be out of V's sight at every distance.
+  - **Vehicle chase:** still never in front. Within 40° of straight behind is now tried first, then the rest of the
+    area behind and beside V. A car behind spawns on V's tail, heading V's way. A car beside spawns at 90°, pointing
+    at V, like coming out of a side road or driveway. Traffic lanes have to run along that axis, as for the ambush.
+  - **Crew getting back in:** getting out is native and reliable; getting back in mostly isn't. When a chase starts
+    (including an ambush that turns into one), and each time V gets into a vehicle afterward, every crew member on
+    foot within 10 m of their car gets **one** animated "get back in" order. It's never repeated, so native AI can
+    still pull them out again. Boarding order: passengers first, and the driver only once every ordered passenger is
+    seated or out of action, or after **3 s**. With no driver the car can't leave without them. A driver who jumps in
+    early on their own is left alone. If the driver is dead or knocked out, the Nemesis takes the wheel, otherwise
+    the next living escort. If the driver dies in the seat mid-chase, the chase order is re-sent once and the game's
+    AI handles the rest; the body stays. The chase resumes once there's a live driver again with V in a vehicle.
+    Placement and the ambush-to-chase handoff have been tested; the remount hasn't. [untested]
+  - **V on foot, more than 50 m from the gang car** (ran off, or got out and walked away): crew still in the car keep
+    driving after V, and crew on foot within 10 m of the car get back in (same boarding order) and drive after V.
+    It fires once each time V goes from near to more than 50 m away; close to the car, the native get-out-and-fight
+    is left alone. [untested]
+  - **Driver running back / replacement:** once at least one passenger is in the car, the driver's "get in" order
+    reaches 60 m instead of 10 m, so a driver who wandered off runs back. If the original driver is dead or knocked out
+    (not in the seat) and someone is in the car with the driver seat empty, a new driver is picked: the Nemesis,
+    otherwise the next escort. If they're in a passenger seat, everyone gets out and re-boards with the new seating
+    about 2.5 s later. If they're on foot, they run to the driver seat. A living driver out fighting is left to native
+    AI. If the chosen driver is more than 60 m from the car, the living crew member closest to the car drives instead.
+    From a passenger seat, they get out and climb into the driver seat about 2.5 s later. [untested]
+  - **Driver killed or knocked out while driving:** the body is taken out of the seat with the same native unmount the
+    game uses for bodies, and moved about 2.5 m beside the car. It isn't deleted. The new driver then swaps into the
+    driver seat as above, and the chase order is re-sent once someone's driving. This replaces the first version
+    ("re-send the chase order and let the AI handle it"), which in testing left the car rolling to a stop with the
+    passenger sitting in it. [untested]
+  - **Hiding (ambushes and chases):** once there has been combat, **30 s** out of combat ends it (was 20 s), which
+    leaves time for one last stealth kill. Every living Nemesis in it then gets the stronghold ending: tracked until
+    truly out of sight, then "...chased you off like the scared mouse that you are...". A brand-new Nemesis gets its
+    own line instead: "...ran you out of town. They look forward to running you through next time." (or "Despite
+    losing a limb, ...chased you away..."), since it was a chase, not a defense. "Held you off" stays for strongholds. The rest
+    become leftovers. Chases still have no time limit, and the 300 m escape still
+    applies. Ambushers are only "provoked" (given V's position) until the first fight starts, so they can no longer
+    undo a stealth escape. [untested]
+  - **Height:** every vehicle spawn spot (ambush and chase, traffic and direct) must be within **6 m** of V's height,
+    to keep cars off overpasses. Before, ambush traffic was 6 m, chase traffic 8 m, and direct placement 10 m.
 - **Gang-war skirmishes** no longer spawn members inside geometry (navmesh snap plus a clear-spot check, like raids).
 - **Fleeing NPCs the game spawned:** we confirmed in game that `Teleport()` and `DeleteEntity()` do nothing on NPCs we
   didn't spawn, and no generic despawn exists in the vanilla scripts. These NPCs now keep fleeing until the game
@@ -215,16 +300,10 @@ In the CET window or as hotkeys:
 - **stronghold completion report CSV** (each row's eligible gangs right now).
 
 On-screen debug categories now cover strongholds. `data/debug_onscreen.log` mirrors every debug line and is flushed
-on every write. Guard state changes, Distract Enemies and skull icons all log with prefixes you can search for
+on every write. Guard state changes and Distract Enemies log with prefixes you can search for
 (`GRLog` text is still Spanish).
 
 ### 8. Open items and next steps
-- **Nemesis skull icons don't show when a Nemesis spawns near V.** This covers raids, ambushes, gang events and loading
-  a save next to a stronghold. Approaching from a distance works. Two fixes are in the code and both failed:
-  - delaying the marker registration by 3 s;
-  - switching the marker off and on.
-
-  Both are harmless. Next idea: our own marker definition in TweakXL, based on the real `DefaultStaticMappin` values.
 - **Gang look dump (planned):** a dev hotkey that lists every Character record and appearance per gang, for curating
   the chrome-upgrade list (`cyberlooks.lua`).
 - Two guards can respond to one Distract Enemies cast (see section 3). Possible fix: keep only the latest preview.

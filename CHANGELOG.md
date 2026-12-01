@@ -10,7 +10,9 @@
   - Break contact (hide, or get about 50 m from the base) and guards look around for 10 seconds, then walk back to their posts and settle in again.
   - A guard you actually shot takes it personally and keeps after you until you're 50 m from *them*.
   - Bodies get found and searched for, and hiding works.
-  - Get 200 m away and the stronghold resets. Anyone still standing is first promoted, knocked out or recorded as having held you off.
+  - Get 100 m away and the stronghold resets. Anyone still standing is first promoted, knocked out or recorded as having held you off.
+  - Strongholds appear from further away when you're driving, so you don't roll up on an empty base.
+  - Running isn't a clean escape: guards already out chasing you keep chasing after the reset, and a new ambush can find you on the way. Guards still fighting back at the base give up.
 - **Quickhacks work on idle guards.**
   - **Bait** pulls a guard out of its pose to investigate.
   - **Distract Enemies** sends the guard that's highlighted while you aim over to the device, then back to its post.
@@ -21,13 +23,15 @@
   - Sites tied to a minor activity belong to that activity's gang, and open to other gangs once you've completed it.
   - Dogtown sites need Phantom Liberty.
 - **Strongholds move if left alone.** After 5 in-game days at 100% intel without a visit, the gang moves and its intel resets. You get a text the day before.
+- **Rank icons over Nemeses.** Each Nemesis shows an icon for their rank above their head: a soldier icon, lieutenant chevrons, or three skulls for a boss. They now appear for every Nemesis, including ones that spawn right next to you (raids, ambushes, gang events, loading a save next to a stronghold), where the old skull never showed up.
 - Survivors at their own stronghold "held you off" instead of "escaped", and earn more renown for it (+2 the first time, +3 after that).
 
 #### Changed
 - A stronghold falls once all of its Nemeses are down; you no longer have to hunt every last regular member. Regular members left standing after that aren't promoted, unless they actually fled.
 - Gang territory is now stored by the mod's native scripts instead of Lua, which is faster and saved per campaign. Existing saves are converted automatically the first time you load them.
 - Ambush and raid districts were reviewed: 47 districts are excluded, and Corpo Plaza, Downtown, City Center and North Badlands have half the usual chance.
-- Ambushes now wait up to 5 minutes before giving up, so hiding is a real option.
+- Ambushes now wait up to 5 minutes before giving up, so hiding is a real option. Break contact for 30 seconds and the ambush or chase ends, and a Nemesis who lost you is said to have chased you off. Ambushers no longer magically know where you are once you've slipped away.
+- A gang car coming for you turns into a chase if you get into a vehicle before they get out, and chase cars no longer appear right on top of you.
 - Nemesis texts are signed with the Nemesis's name and gang in the notification.
 - Reaching 100% intel shows a single notification: "{gang} Stronghold Located."
 - The fallen list on the GANGS screen shows the most recent first.
@@ -47,8 +51,6 @@
 - Fleeing Nemeses that kept following you.
 - Encounters being built for gangs the mod doesn't track (for example, the Aldecados).
 
-#### Known issues
-- Nemesis skull icons don't appear when the Nemesis spawns close to you: raids, ambushes, gang events, or loading a save next to a stronghold. Approaching a stronghold from a distance shows them.
 
 ### Español
 
@@ -58,7 +60,9 @@
   - Si cortás el contacto (te escondés o te alejás unos 50 m de la base), los guardias miran alrededor durante 10 segundos, después vuelven a sus puestos y retoman su pose.
   - Un guardia al que le disparaste se lo toma como algo personal y te sigue hasta que estés a 50 m de *él*.
   - Encuentran los cuerpos y salen a buscarte, y esconderte funciona.
-  - Si te alejás 200 m, la guarida se reinicia. Antes, quien siga en pie es ascendido, queda inconsciente o queda registrado como que te hizo frente.
+  - Si te alejás 100 m, la guarida se reinicia. Antes, quien siga en pie es ascendido, queda inconsciente o queda registrado como que te hizo frente.
+  - Las guaridas aparecen desde más lejos cuando vas manejando, así no llegás a una base vacía.
+  - Huir no es una salida limpia: los guardias que ya salieron a perseguirte siguen persiguiéndote después del reinicio, y una nueva emboscada puede encontrarte en el camino. Los que siguen peleando en la base se rinden.
 - **Los hackeos rápidos funcionan con los guardias en pose.**
   - **Señuelo** (Bait) saca al guardia de su pose para investigar.
   - **Distraer enemigos** (Distract Enemies) manda al guardia que se resalta mientras apuntás hasta el dispositivo, y después lo devuelve a su puesto.
@@ -69,13 +73,15 @@
   - Los sitios ligados a una actividad menor son de la pandilla de esa actividad, y se abren a otras pandillas una vez que la completaste.
   - Los sitios de Dogtown requieren Phantom Liberty.
 - **Las guaridas se mudan si no las visitás.** Tras 5 días de juego con 100% de intel sin visitarla, la pandilla se muda y su intel vuelve a cero. Recibís un mensaje el día anterior.
+- **Íconos de rango sobre los Némesis.** Cada Némesis muestra sobre la cabeza un ícono de su rango: un ícono de soldado, galones de teniente, o tres calaveras para un jefe. Ahora aparecen para todos los Némesis, incluidos los que aparecen justo al lado tuyo (redadas, emboscadas, eventos de pandilla, al cargar una partida junto a una guarida), donde la vieja calavera nunca se veía.
 - Los sobrevivientes en su propia guarida "te hicieron frente" en vez de "escaparon", y ganan más renombre por eso (+2 la primera vez, +3 después).
 
 #### Cambiado
 - Una guarida cae cuando caen todos sus Némesis; ya no hace falta cazar hasta el último miembro común. Los miembros comunes que queden en pie después de eso no son ascendidos, salvo que realmente hayan huido.
 - El territorio de las pandillas ahora lo guardan los scripts nativos del mod en vez de Lua, que es más rápido y se guarda por campaña. Las partidas existentes se convierten automáticamente la primera vez que las cargás.
 - Se revisaron los distritos para emboscadas y redadas: 47 distritos quedan excluidos, y Corpo Plaza, Downtown, City Center y North Badlands tienen la mitad de la probabilidad habitual.
-- Las emboscadas ahora esperan hasta 5 minutos antes de rendirse, así que esconderse es una opción real.
+- Las emboscadas ahora esperan hasta 5 minutos antes de rendirse, así que esconderse es una opción real. Si cortás el contacto 30 segundos, la emboscada o persecución termina, y un Némesis que te perdió queda como que te hizo huir. Los emboscadores ya no saben mágicamente dónde estás una vez que te escabulliste.
+- Un auto de pandilla que viene por vos pasa a perseguirte si te subís a un vehículo antes de que se bajen, y los autos de persecución ya no aparecen encima tuyo.
 - Los mensajes de los Némesis llegan firmados con el nombre y la pandilla del Némesis en la notificación.
 - Llegar al 100% de intel muestra una sola notificación: "Guarida de {gang} Localizada."
 - La lista de caídos en la pantalla PANDILLAS muestra primero los más recientes.
@@ -95,8 +101,6 @@
 - Némesis que huían pero seguían persiguiéndote.
 - Encuentros que se armaban para pandillas que el mod no sigue (por ejemplo, los Aldecados).
 
-#### Problemas conocidos
-- Los íconos de calavera de los Némesis no aparecen cuando el Némesis aparece cerca tuyo: redadas, emboscadas, eventos de pandilla, o al cargar una partida junto a una guarida. Acercarse a una guarida desde lejos sí los muestra.
 
 ## [1.5.7] - 2026-11-24
 

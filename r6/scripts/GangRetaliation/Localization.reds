@@ -115,6 +115,8 @@ public class GREnglish extends ModLocalizationPackage {
         this.Text("GR-MsgAgainEscapedDismembered", "%s escaped you again. They are injured but getting stronger.");
         this.Text("GR-MsgAgainEscapedStronghold", "%s chased you off like the scared mouse that you are. They are moving up the ranks and keeping their eye on you.");
         this.Text("GR-MsgAgainEscapedStrongholdDismembered", "%s has forced you to turn tail. They have earned more chrome and more accolades. They vow to tear you to pieces.");
+        this.Text("GR-MsgChasedOff", "%s ran you out of town. They look forward to running you through next time.");
+        this.Text("GR-MsgChasedOffDismembered", "Despite losing a limb, %s chased you away. They have earned new chrome and a seat at the table.");
         this.Text("GR-MsgAgainFled", "%s ran from you again. They will come back for you.");
         this.Text("GR-MsgAgainFledDismembered", "%s ran from you again, injured. They will come back for you.");
         this.Text("GR-MsgAgainKnockedOut", "%s came to again, vowing revenge.");
@@ -689,6 +691,8 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-MsgAgainEscapedDismembered", "%s se te ha vuelto a escapar, herido. Cada vez es más fuerte.");
         this.Text("GR-MsgAgainEscapedStronghold", "%s te hizo huir como el ratón asustado que eres. Está subiendo de rango y no te quita el ojo de encima.");
         this.Text("GR-MsgAgainEscapedStrongholdDismembered", "%s te ha obligado a huir. Ha ganado más cyberware y más reconocimiento. Jura hacerte pedazos.");
+        this.Text("GR-MsgChasedOff", "%s te echó de la ciudad. Está deseando atravesarte la próxima vez.");
+        this.Text("GR-MsgChasedOffDismembered", "Pese a perder una extremidad, %s te hizo huir. Se ha ganado cyberware nuevo y un asiento en la mesa.");
         this.Text("GR-MsgAgainFled", "%s ha vuelto a huir de ti. Volverá a por ti.");
         this.Text("GR-MsgAgainFledDismembered", "%s ha vuelto a huir de ti, herido. Volverá a por ti.");
         this.Text("GR-MsgAgainKnockedOut", "%s ha vuelto en sí otra vez, jurando venganza.");
