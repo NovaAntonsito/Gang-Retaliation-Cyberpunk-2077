@@ -51,6 +51,8 @@ public class GREnglish extends ModLocalizationPackage {
         this.Text("GR-SetKnockoutChanceDesc", "Chance that a gang member you leave unconscious (while aware of you) becomes a Nemesis. Fled and wounded-escape still always count.");
         this.Text("GR-SetDebugLog", "Debug log");
         this.Text("GR-SetDebugLogDesc", "Writes detailed messages to the redscript log and the CET console.");
+        this.Text("GR-SetRevealHiddenSites", "Reveal hidden strongholds/contracts");
+        this.Text("GR-SetRevealHiddenSitesDesc", "Shows every gang's stronghold map pin (and a Lair bounty's zone pin) even before you've located it through normal intel. Independent of the debug log setting - for testing placement, not meant for normal play.");
         this.Text("GR-SetDebugOnScreen", "On-screen debug log");
         this.Text("GR-SetDebugOnScreenDesc", "Shows debug messages in a scrolling panel while you play, so you don't need to wait for gamelog.log to flush. Independent of the debug log setting above - turn on either, both, or neither. Use the three checkboxes below to pick which categories actually show up.");
         this.Text("GR-SetDebugOnScreenDetection", "On-screen: Detection & Flee");
@@ -102,11 +104,17 @@ public class GREnglish extends ModLocalizationPackage {
         this.Text("GR-RankBoss", "Boss");
         this.Text("GR-MsgEscaped", "%s got away wounded. They will remember you.");
         this.Text("GR-MsgEscapedDismembered", "%s slipped away missing some meat. Your days are numbered.");
+        // 2026-11-30 (user's call: a mook left standing at their own stronghold isn't "escaping" V, they
+        // held their ground and defended it - separate wording from the generic ambush/raid "escaped").
+        this.Text("GR-MsgEscapedStronghold", "%s successfully held you off and has been recognized with some new chrome. They'll be back to finish the job.");
+        this.Text("GR-MsgEscapedStrongholdDismembered", "%s successfully held you off despite losing a limb and has been recognized with some new chrome. They plan on taking one of yours in return.");
         this.Text("GR-MsgKnockedOut", "%s upgraded their chrome, vowing revenge.");
         this.Text("GR-MsgKnockedOutDismembered", "%s awoke with new chrome. They won't forget this.");
         this.Text("GR-MsgGangFull", "%s already has its maximum of Nemeses.");
         this.Text("GR-MsgAgainEscaped", "%s escaped you again. They are getting stronger.");
         this.Text("GR-MsgAgainEscapedDismembered", "%s escaped you again. They are injured but getting stronger.");
+        this.Text("GR-MsgAgainEscapedStronghold", "%s chased you off like the scared mouse that you are. They are moving up the ranks and keeping their eye on you.");
+        this.Text("GR-MsgAgainEscapedStrongholdDismembered", "%s has forced you to turn tail. They have earned more chrome and more accolades. They vow to tear you to pieces.");
         this.Text("GR-MsgAgainFled", "%s ran from you again. They will come back for you.");
         this.Text("GR-MsgAgainFledDismembered", "%s ran from you again, injured. They will come back for you.");
         this.Text("GR-MsgAgainKnockedOut", "%s came to again, vowing revenge.");
@@ -619,6 +627,8 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-SetKnockoutChanceDesc", "Probabilidad de que un pandillero que dejas inconsciente (mientras te tenía detectado) se convierta en Némesis. Las huidas y escapes heridos siempre cuentan.");
         this.Text("GR-SetDebugLog", "Log de depuración");
         this.Text("GR-SetDebugLogDesc", "Escribe mensajes detallados en el log de redscript y en la consola de CET.");
+        this.Text("GR-SetRevealHiddenSites", "Revelar guaridas/contratos ocultos");
+        this.Text("GR-SetRevealHiddenSitesDesc", "Muestra el pin de guarida de cada banda (y el pin de zona de un contrato de Jefe) aunque todavía no lo hayas localizado por inteligencia normal. Independiente del log de depuración - para pruebas de colocación, no pensado para partidas normales.");
         this.Text("GR-SetDebugOnScreen", "Log de depuración en pantalla");
         this.Text("GR-SetDebugOnScreenDesc", "Muestra mensajes de depuración en un panel desplazable mientras juegas, sin esperar a que se vuelque gamelog.log. Es independiente del log de depuración de arriba: activa cualquiera de los dos, ambos, o ninguno. Usa las tres casillas de abajo para elegir que categorias se muestran.");
         this.Text("GR-SetDebugOnScreenDetection", "En pantalla: Deteccion y huida");
@@ -670,11 +680,15 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-RankBoss", "Jefe");
         this.Text("GR-MsgEscaped", "%s se te ha escapado con vida. No te olvidará.");
         this.Text("GR-MsgEscapedDismembered", "%s se escabulló sin un poco de carne. Tus días están contados.");
+        this.Text("GR-MsgEscapedStronghold", "%s te hizo retroceder y fue reconocido con cyberware nuevo. Volverá a terminar el trabajo.");
+        this.Text("GR-MsgEscapedStrongholdDismembered", "%s te hizo retroceder pese a perder una extremidad y fue reconocido con cyberware nuevo. Planea quitarte una de las tuyas a cambio.");
         this.Text("GR-MsgKnockedOut", "%s mejoró su cyberware, jurando venganza.");
         this.Text("GR-MsgKnockedOutDismembered", "%s despertó con cyberware nuevo. No lo olvidará.");
         this.Text("GR-MsgGangFull", "%s ya tiene el máximo de Némesis.");
         this.Text("GR-MsgAgainEscaped", "%s se te ha vuelto a escapar. Cada vez es más fuerte.");
         this.Text("GR-MsgAgainEscapedDismembered", "%s se te ha vuelto a escapar, herido. Cada vez es más fuerte.");
+        this.Text("GR-MsgAgainEscapedStronghold", "%s te hizo huir como el ratón asustado que eres. Está subiendo de rango y no te quita el ojo de encima.");
+        this.Text("GR-MsgAgainEscapedStrongholdDismembered", "%s te ha obligado a huir. Ha ganado más cyberware y más reconocimiento. Jura hacerte pedazos.");
         this.Text("GR-MsgAgainFled", "%s ha vuelto a huir de ti. Volverá a por ti.");
         this.Text("GR-MsgAgainFledDismembered", "%s ha vuelto a huir de ti, herido. Volverá a por ti.");
         this.Text("GR-MsgAgainKnockedOut", "%s ha vuelto en sí otra vez, jurando venganza.");

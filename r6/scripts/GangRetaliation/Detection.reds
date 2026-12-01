@@ -20,6 +20,12 @@ public class GRCandidate {
     public let nativeFleePulse: Float;
     public let limbsMissing: Bool;
     public let wasAware: Bool;
+    // 2026-11-30 (user's call: "let's change the wording of it for a stronghold though, as its not an
+    // actual escape") - set once, at the moment OnPlayerCombatEnded() first queues this survivor into
+    // m_hiding (the only path that leads to a "escaped"/"escapeddismembered" promotion), so the wording
+    // choice downstream in Lua reflects what was actually true when the fight ended, not whatever the
+    // stronghold's state happens to be by the time the deferred promotion finally fires.
+    public let atStronghold: Bool;
 }
 
 public class GRNemesisEvent {
@@ -43,6 +49,10 @@ public class GRNemesisEvent {
     // such pipeline watching it, so Lua instead records it immediately but holds the actual announcement
     // (and keeps it off the roster) for a real-time delay - see deferOrAnnounceKnockout in init.lua.
     public let ownSpawn: Bool;
+    // 2026-11-30: mirrors GRCandidate.atStronghold - lets Lua pick stronghold-specific wording for an
+    // "escaped"/"escapeddismembered" origin ("held you off", not a real escape) instead of the generic
+    // ambush/raid phrasing.
+    public let atStronghold: Bool;
 }
 
 public class GRDetection extends ScriptableSystem {
@@ -1210,7 +1220,16 @@ public class GRDetection extends ScriptableSystem {
                 }
                 this.Debug(msg);
 
-                let pacified: Bool = IsDefined(spawner) && spawner.IsLeftover(candidate.entityID) && !candidate.fled;
+                // 2026-11-30 stronghold overhaul (user: "fleeing still counts for promotion" - only a
+                // pure escape, V just walking away from a mook never made to flee, should stop counting
+                // once that site's actual Nemeses are already all dead; a precision strike can deliberately
+                // leave many mooks standing). candidate.fled already distinguishes "actively fled" (still
+                // promotable) from a plain survivor, so no new state is needed to tell the two apart.
+                let strongholdSys: ref<GRStronghold> = GRStronghold.Get(this.GetGameInstance());
+                let clearedSiteMook: Bool = candidate.nemesisId == 0 && !candidate.fled
+                    && IsDefined(spawner) && spawner.IsOwnSpawn(candidate.entityID)
+                    && IsDefined(strongholdSys) && strongholdSys.IsActiveSiteCleared();
+                let pacified: Bool = (IsDefined(spawner) && spawner.IsLeftover(candidate.entityID) && !candidate.fled) || clearedSiteMook;
                 if unconscious {
                     if !pacified && candidate.wasAware {
                         if RandRange(0, 100) < settings.knockoutChancePercent {
@@ -1231,6 +1250,7 @@ public class GRDetection extends ScriptableSystem {
                     if IsDefined(spawner) && spawner.IsOwnSpawn(candidate.entityID) {
                         if !IsDefined(this.FindHiding(candidate.entityID)) {
                             candidate.unseen = 0.0;
+                            candidate.atStronghold = spawner.IsStrongholdActive();
                             ArrayPush(this.m_hiding, candidate);
                             this.Debug("Fin de combate: " + this.TagCandidate(candidate) + " queda en seguimiento hasta perderse de vista de verdad");
                         }
@@ -1333,6 +1353,7 @@ public class GRDetection extends ScriptableSystem {
         evt.posY = candidate.position.Y;
         evt.posZ = candidate.position.Z;
         evt.limbsMissing = candidate.limbsMissing;
+        evt.atStronghold = candidate.atStronghold;
         if Equals(origin, "knockedout") {
             let spawner: ref<GRSpawner> = GRSpawner.Get(this.GetGameInstance());
             if IsDefined(spawner) {

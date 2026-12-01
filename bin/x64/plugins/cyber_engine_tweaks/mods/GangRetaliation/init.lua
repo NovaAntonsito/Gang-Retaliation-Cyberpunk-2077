@@ -191,7 +191,10 @@ local function updateNemesis(evt)
 
     n.escapes = (n.escapes or 0) + 1
     n.escapedDay = gameDay()
-    Hierarchy.addRenown(n, 2)
+    -- 2026-11-30 (user's call: "protecting a stronghold is important so more points") - holding off V at
+    -- a stronghold again is worth more than a generic repeat fled/knockedout/escaped encounter (2).
+    local repeatHeldOffAtStronghold = evt.atStronghold and evt.origin ~= "fled" and evt.origin ~= "fleddismembered" and evt.origin ~= "knockedout"
+    Hierarchy.addRenown(n, repeatHeldOffAtStronghold and 3 or 2)
     Traits.ensure(n)
     Traits.grow(n)
     if evt.limbsMissing then
@@ -223,6 +226,21 @@ local function updateNemesis(evt)
         -- "For good this time" if beheaded first) - skip the toast here so it isn't duplicated.
         if not evt.ownSpawn then
             deferOrAnnounceKnockout(n, evt.limbsMissing, true)
+        end
+    elseif evt.atStronghold then
+        -- 2026-11-30 (user's call: "let's change the wording of it for a stronghold though, as its not
+        -- an actual escape") - a mook holding their ground at their own gang's stronghold isn't "escaping"
+        -- V, they successfully defended it and earned a promotion for it.
+        if evt.limbsMissing then
+            local key = "GR-MsgAgainEscapedStrongholdDismembered"
+            local msg = string.format(text(key, "%s has forced you to turn tail. They have earned more chrome and more accolades. They vow to tear you to pieces."), label)
+            notify(msg)
+            History.record(key, { n.gang }, { n.name }, { label })
+        else
+            local key = "GR-MsgAgainEscapedStronghold"
+            local msg = string.format(text(key, "%s chased you off like the scared mouse that you are. They are moving up the ranks and keeping their eye on you."), label)
+            notify(msg)
+            History.record(key, { n.gang }, { n.name }, { label })
         end
     else
         if evt.limbsMissing then
@@ -304,6 +322,24 @@ local function createNemesis(evt)
         -- See updateNemesis: own-spawns let processDeaths() be the sole announcer.
         if not evt.ownSpawn then
             deferOrAnnounceKnockout(nemesis, evt.limbsMissing, false)
+        end
+    elseif evt.atStronghold then
+        -- 2026-11-30 (user's call: "let's change the wording of it for a stronghold though, as its not
+        -- an actual escape" / "protecting a stronghold is important so more points") - a mook holding
+        -- their ground at their own gang's stronghold isn't "escaping" V, they successfully defended it
+        -- and earned a promotion for it - worth more renown than a generic promotion (0 otherwise, no
+        -- explicit grant below for the other origins in this function).
+        Hierarchy.addRenown(nemesis, 2)
+        if evt.limbsMissing then
+            local key = "GR-MsgEscapedStrongholdDismembered"
+            local msg = string.format(text(key, "%s successfully held you off despite losing a limb and has been recognized with some new chrome. They plan on taking one of yours in return."), label)
+            notify(msg)
+            History.record(key, { gang }, { nemesis.name }, { label })
+        else
+            local key = "GR-MsgEscapedStronghold"
+            local msg = string.format(text(key, "%s successfully held you off and has been recognized with some new chrome. They'll be back to finish the job."), label)
+            notify(msg)
+            History.record(key, { gang }, { nemesis.name }, { label })
         end
     else
         if evt.limbsMissing then
@@ -553,7 +589,7 @@ local function tryAmbush(force, warnSeconds, forceVehicle)
 
     local delay = warnSeconds or settings.ambushSmsSeconds or 0
     local phone = getSystem("GangRetaliation.GRPhone")
-    if delay <= 0 or not phone or not phone:SendThreat(Names.display(n, lang()), text(Ambush.smsKey(n), "...")) then
+    if delay <= 0 or not phone or not phone:SendThreat(Names.display(n, lang()), n.gang, text(Ambush.smsKey(n), "...")) then
         return launchAmbush(n, forceVehicle)
     end
     local now = spawner:GetTime()
@@ -850,7 +886,7 @@ local function hierarchyEvent(kind, a, b)
         end
         local phone = getSystem("GangRetaliation.GRPhone")
         if phone then
-            phone:SendReturn(nameA, text("GR-SmsReturn-" .. math.random(3), "..."))
+            phone:SendReturn(nameA, a.gang, text("GR-SmsReturn-" .. math.random(3), "..."))
         end
     elseif kind == "recruited" then
         local key = "GR-MsgRecruited"
@@ -976,11 +1012,12 @@ local function trySkirmish(force)
 
         local gangs = Hierarchy.knownGangs(campaign)
         a, d = gangs[1], gangs[2]
-        local district = campaign.war and campaign.war.districts[key]
-        if district then
+        if campaign.war and campaign.war.districts[key] then
             local sorted = {}
-            for gang in pairs(district.inf) do table.insert(sorted, gang) end
-            table.sort(sorted, function(x, y) return district.inf[x] > district.inf[y] end)
+            for gang in pairs(Names.gangLabels) do
+                if War.influence(key, gang) > 0 then table.insert(sorted, gang) end
+            end
+            table.sort(sorted, function(x, y) return War.influence(key, x) > War.influence(key, y) end)
             if sorted[2] then a, d = sorted[1], sorted[2] end
         end
     elseif not force then
@@ -1156,7 +1193,7 @@ local function pushStronghold()
             for i, n in ipairs(members) do
                 if i > STRONGHOLD_MAX then break end
                 pushTraits(n)
-                sys:AddMember(gang, n.id, n.recordID, n.appearance or "", fullName(n))
+                sys:AddMember(gang, n.id, n.recordID, n.appearance or "", fullName(n), n.rank or Hierarchy.SOLDIER)
                 if n.rank == Hierarchy.LIEUTENANT then lieutenants = lieutenants + 1 end
                 if n.rank == Hierarchy.BOSS then boss = true end
             end
@@ -1286,11 +1323,13 @@ local function pushTerritory(sys, campaign)
     for _, key in ipairs(w.order) do
         local district = w.districts[key]
         local gangs = {}
-        for gang in pairs(district.inf) do table.insert(gangs, gang) end
-        table.sort(gangs, function(x, y) return district.inf[x] > district.inf[y] end)
+        for gang in pairs(Names.gangLabels) do
+            if War.influence(key, gang) > 0 then table.insert(gangs, gang) end
+        end
+        table.sort(gangs, function(x, y) return War.influence(key, x) > War.influence(key, y) end)
         local parts = {}
         for _, gang in ipairs(gangs) do
-            table.insert(parts, gang .. "|" .. Names.gangLabel(gang) .. "|" .. tostring(district.inf[gang]))
+            table.insert(parts, gang .. "|" .. Names.gangLabel(gang) .. "|" .. tostring(War.influence(key, gang)))
         end
         local war = War.activeWarAt(campaign, key)
         local warText = ""
@@ -1298,7 +1337,7 @@ local function pushTerritory(sys, campaign)
             warText = table.concat({ war.a, war.d, War.strength(campaign, war.a, today), War.strength(campaign, war.d, today),
                 math.floor(today) - war.start + 1, war.finish - war.start + 1 }, "|")
         end
-        sys:AddDistrict(key, district.label or key, district.region or "", War.owner(district), table.concat(parts, ","), warText)
+        sys:AddDistrict(key, district.label or key, district.region or "", War.owner(key) or "", table.concat(parts, ","), warText)
     end
     local ranking = {}
     for _, gang in ipairs(Hierarchy.knownGangs(campaign)) do
@@ -2261,6 +2300,21 @@ registerForEvent("onDraw", function()
                     file:close()
                     local _, rows = csv:gsub("\n", "\n")
                     return "wrote stronghold_candidates_export.csv (" .. tostring(rows) .. " rows)"
+                end)
+                GR.lastAction = ok and res or tostring(res)
+            end
+            ImGui.SameLine()
+            if ImGui.Button("Debug: export stronghold completion report (CSV)") then
+                local ok, res = pcall(function()
+                    local sh = getSystem("GangRetaliation.GRStronghold")
+                    if not sh then return "no GRStronghold system" end
+                    local csv = sh:ExportCompletionReport()
+                    local file = io.open("stronghold_completion_report.csv", "w")
+                    if not file then return "could not open stronghold_completion_report.csv for write" end
+                    file:write(csv)
+                    file:close()
+                    local _, rows = csv:gsub("\n", "\n")
+                    return "wrote stronghold_completion_report.csv (" .. tostring(rows) .. " rows)"
                 end)
                 GR.lastAction = ok and res or tostring(res)
             end

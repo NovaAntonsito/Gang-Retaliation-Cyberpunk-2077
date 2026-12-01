@@ -2262,6 +2262,20 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
                 }
             }
         }
+        // 2026-11-30 (user: "can we reorder the fallen list from most recent to oldest instead of how
+        // it is now which is oldest to newest") - `entries` (from GRMenuData.GetEntries()) comes back in
+        // the order nemeses were created, so pushing straight into `fallen` above kept that same
+        // oldest-first order. In-place reversal (plain index swap, no array-reverse intrinsic needed) -
+        // the rest of the fallen-row UI (AddFallen, the collapsed/expanded scroll row, card selection by
+        // index) is built from this same array afterward, so reversing here is the only change needed.
+        let fallenCount: Int32 = ArraySize(fallen);
+        let fk: Int32 = 0;
+        while fk < fallenCount / 2 {
+            let tmp: ref<GRMenuEntry> = fallen[fk];
+            fallen[fk] = fallen[fallenCount - 1 - fk];
+            fallen[fallenCount - 1 - fk] = tmp;
+            fk += 1;
+        }
         if !IsDefined(selected) {
             if IsDefined(boss) {
                 selected = boss;

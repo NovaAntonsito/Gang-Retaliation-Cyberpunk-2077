@@ -6,6 +6,19 @@ public func GRLog(msg: String) {
     FTLog("[GangRetaliation] " + msg);
 }
 
+// 2026-12-01 (user's own diagnosis after several misdiagnosed crashes near strongholds: "Opening the menu
+// or map or any overlay freezes the game. If done while loading the enemies in the stronghold i think it
+// crashes the script") - UI_SystemDef.IsInMenu is the real native "a menu/overlay is currently open" flag
+// (set true for the pause menu, map, journal, phone, etc.). Gating async-sensitive native calls (dynamic
+// entity creation for pose anchors, guard spawning) on this stops them from being issued right as the
+// game is about to freeze or right as it's resuming - the window where an in-flight native call could land
+// on a half-paused/half-resumed state and crash, rather than earlier guesses (RecheckGuard throttling,
+// pose-retry caps) which treated the symptom (sustained entity churn) without addressing this trigger.
+public func GRIsInMenu(gi: GameInstance) -> Bool {
+    let bb: ref<IBlackboard> = GameInstance.GetBlackboardSystem(gi).Get(GetAllBlackboardDefs().UI_System);
+    return IsDefined(bb) && bb.GetBool(GetAllBlackboardDefs().UI_System.IsInMenu);
+}
+
 // On-screen category checkboxes (Mod Settings) let the user mute a noisy category without turning the
 // whole on-screen panel off - e.g. keep Detection/Flee visible during combat testing while muting
 // Campaign (the broadest one, since nearly all of Lua funnels through a single debugLog() call).

@@ -110,6 +110,15 @@ public class GRTraits extends ScriptableSystem {
         return 0.0;
     }
 
+    private static func TotalDamage(hitEvent: ref<gameHitEvent>) -> Float {
+        let values: array<Float> = hitEvent.attackComputed.GetAttackValues();
+        let total: Float = 0.0;
+        for value in values {
+            total += value;
+        }
+        return total;
+    }
+
     private func ScaleType(nemesisId: Int32, hitEvent: ref<gameHitEvent>, trait: String, mult: Float, type: gamedataDamageType) {
         if this.Has(nemesisId, trait) && GRTraits.DamageOf(hitEvent, type) > 0.0 {
             hitEvent.attackComputed.MultAttackValue(mult, type);
@@ -187,6 +196,16 @@ public class GRTraits extends ScriptableSystem {
         }
 
         if instigator.IsPlayer() {
+            // 2026-11-30 (user: "i know some got hit by a car, but others still chased when not" / "that
+            // is a consideration we need to make, i know the game can differentiate that") - feeds
+            // Spawner.reds's de-escalation "direct hit" check. A vehicle hit (including one V is driving)
+            // comes through as a gameVehicleHitEvent, not a weapon attack - excluded here so running a
+            // guard over with a car doesn't count as the deliberate "personal" attack TickGuards treats
+            // differently from a mere cascade/ScriptSight re-engagement. Zero actual damage (fully
+            // blocked/absorbed) doesn't count as a hit landing either.
+            if !IsDefined(hitEvent as gameVehicleHitEvent) && GRTraits.TotalDamage(hitEvent) > 0.0 {
+                spawner.RecordDirectHit(hitEvent.target.GetEntityID());
+            }
             let targetId: Int32 = spawner.GetNemesisId(hitEvent.target.GetEntityID());
             if targetId > 0 {
                 traits.ApplyDefense(targetId, hitEvent);

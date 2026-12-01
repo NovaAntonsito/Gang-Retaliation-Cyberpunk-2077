@@ -2,27 +2,31 @@ module GangRetaliation
 
 public class GRPhone extends ScriptableSystem {
     private let m_queue: wref<JournalNotificationQueue>;
-    // Real sender name for a just-activated journal phone message, keyed by entry ref (not path string -
-    // a ref compare is simpler and doesn't need a path-reconstruction helper). Looked up by the
-    // PhoneMessageNotificationsGameController wrap below to retitle the native popup with the real nemesis
-    // name instead of the shared "gr_unknown" contact's static "Unknown Caller" (RedFalcon 2026-11-29).
+    // 2026-11-30: reverted the title-retitle approach (back to native "Unknown Caller"/"NCPD" - simpler,
+    // and that's as far as the native UI can correctly go anyway: GetLocalizedName() only ever reads a
+    // name baked once into that CONTACT's own journal resource, nemeses aren't a small enumerable set we
+    // could pre-author a matching real contact for the way gr_ncpd's one fixed "NCPD" contact works).
+    // Personal touch instead goes into the MESSAGE BODY as a signature line, which the popup wrap below
+    // can freely override per-instance. Keyed by entry ref (not path string - a ref compare is simpler
+    // and doesn't need a path-reconstruction helper). Empty string = no signature for this entry (TWR/NCPD
+    // messages aren't personal, so they're never registered here at all).
     private let m_senderEntries: array<wref<JournalEntry>>;
-    private let m_senderNames: array<String>;
+    private let m_signatures: array<String>;
 
-    private func RememberSender(entry: wref<JournalEntry>, name: String) {
+    private func RememberSender(entry: wref<JournalEntry>, signature: String) {
         if !IsDefined(entry) {
             return;
         }
         let i: Int32 = 0;
         while i < ArraySize(this.m_senderEntries) {
             if this.m_senderEntries[i] == entry {
-                this.m_senderNames[i] = name;
+                this.m_signatures[i] = signature;
                 return;
             }
             i += 1;
         }
         ArrayPush(this.m_senderEntries, entry);
-        ArrayPush(this.m_senderNames, name);
+        ArrayPush(this.m_signatures, signature);
     }
 
     public func LookupSender(entry: wref<JournalEntry>) -> String {
@@ -32,7 +36,7 @@ public class GRPhone extends ScriptableSystem {
         let i: Int32 = 0;
         while i < ArraySize(this.m_senderEntries) {
             if this.m_senderEntries[i] == entry {
-                return this.m_senderNames[i];
+                return this.m_signatures[i];
             }
             i += 1;
         }
@@ -47,44 +51,45 @@ public class GRPhone extends ScriptableSystem {
         this.m_queue = queue;
     }
 
-    public func SendThreat(from: String, fallbackText: String) -> Bool {
-        return this.SendJournalSms("gr_unknown", "gr_threats", 1, 12, from, fallbackText);
+    public func SendThreat(from: String, gang: String, fallbackText: String) -> Bool {
+        return this.SendJournalSms("gr_unknown", "gr_threats", 1, 12, from, this.Signature(from, gang), fallbackText);
     }
 
-    public func SendReturn(from: String, fallbackText: String) -> Bool {
-        return this.SendJournalSms("gr_unknown", "gr_threats", 13, 15, from, fallbackText);
+    public func SendReturn(from: String, gang: String, fallbackText: String) -> Bool {
+        return this.SendJournalSms("gr_unknown", "gr_threats", 13, 15, from, this.Signature(from, gang), fallbackText);
     }
 
     public func SendTWR(first: Int32, fallbackText: String) -> Bool {
-        return this.SendJournalSms("gr_unknown", "gr_threats", first, first + 2, "TWR", fallbackText);
+        return this.SendJournalSms("gr_unknown", "gr_threats", first, first + 2, "TWR", "", fallbackText);
     }
 
     public func SendBounty(deducted: Bool, fallbackText: String) -> Bool {
         if deducted {
-            return this.SendJournalSms("gr_ncpd", "gr_bounty", 7, 9, "NCPD", fallbackText);
+            return this.SendJournalSms("gr_ncpd", "gr_bounty", 7, 9, "NCPD", "", fallbackText);
         }
-        return this.SendJournalSms("gr_ncpd", "gr_bounty", 1, 6, "NCPD", fallbackText);
+        return this.SendJournalSms("gr_ncpd", "gr_bounty", 1, 6, "NCPD", "", fallbackText);
     }
 
-    private func SendJournalSms(contactId: String, conversationId: String, first: Int32, last: Int32, from: String, fallbackText: String) -> Bool {
+    // "   - Rico Alvarez (Maelstrom)" - appended to the message body as the personal touch, since the
+    // native popup title can't be (see the class comment above). Empty gang = no signature (TWR/NCPD).
+    private func Signature(from: String, gang: String) -> String {
+        if StrLen(gang) == 0 {
+            return "";
+        }
+        return "   - " + from + " (" + GRIntelSystem.GangLabel(gang) + ")";
+    }
+
+    private func SendJournalSms(contactId: String, conversationId: String, first: Int32, last: Int32, from: String, signature: String, fallbackText: String) -> Bool {
         let journal: ref<JournalManager> = GameInstance.GetJournalManager(this.GetGameInstance());
         let contact: String = "contacts/" + contactId;
         if !IsDefined(journal.GetEntryByString(contact, "gameJournalContact")) {
             GRLog("SMS: falta el journal del mod, solo aviso");
-            return this.SendSms(from, fallbackText);
+            return this.SendSms(from, StrLen(signature) > 0 ? fallbackText + "\n\n" + signature : fallbackText);
         }
         let next: Int32 = this.NextSlot(contactId, conversationId, first, last);
-        // 2026-11-29: first tried suppressing the journal's own native notify (since that popup always
-        // showed the shared "gr_unknown" contact's static baked-in name, "Unknown Caller", never the actual
-        // nemesis) and firing a second, separately-titled popup instead - confirmed in game this broke the
-        // message ever showing up in the Phone app at all (JournalNotifyOption.Notify isn't just a popup
-        // trigger, it's required for the native UI to register the message), then that stopgap produced two
-        // popups per text. Real fix: let the native notify run as normal (message registers correctly), and
-        // retitle that one popup in place via a PhoneMessageNotificationsGameController wrap (below) instead
-        // of firing a second one - looked up by the exact journal entry ref, via m_senderEntries/Names above.
         this.ActivateSlot(contactId, conversationId, next, true);
         let path: String = contact + "/" + conversationId + "/sms_" + GRPhone.Pad(next);
-        this.RememberSender(journal.GetEntryByString(path, "gameJournalPhoneMessage"), from);
+        this.RememberSender(journal.GetEntryByString(path, "gameJournalPhoneMessage"), signature);
         GRLog("SMS al telefono: sms_" + GRPhone.Pad(next) + " (" + from + ")");
         return true;
     }
@@ -224,20 +229,28 @@ protected cb func OnPlayerAttach(playerPuppet: ref<GameObject>) -> Bool {
     return result;
 }
 
-// Retitles the native incoming-SMS popup in place for our own messages instead of firing a second popup.
-// ShowNotification() (vanilla, final, not wrapped directly here) always sets the title to
-// contact.GetLocalizedName(...) - the shared "gr_unknown"/"gr_ncpd" contact's static baked-in name - so
-// this runs after the real OnInitialize() has already shown it, then overwrites m_title with the real
-// sender name if GRPhone recognizes this exact journal entry (any other phone message in the game, vanilla
-// or otherwise, finds no match and is left untouched).
+// 2026-11-30: no longer touches the popup's title (see GRPhone's class comment - the native title is a
+// baked-per-contact name, "Unknown Caller"/"NCPD", and stays that way). Appends a signature line to the
+// message BODY instead, re-deriving the same text+truncation ShowNotification() (vanilla, final, not
+// wrapped directly here) already computed, since there's no getter to read back what it set on m_text -
+// only entry.GetText()/m_maxMessageSize themselves (both accessible here) are the real source data to
+// recompute from. Only fires for a journal entry GRPhone recognizes as its own with a real signature (any
+// other phone message in the game, vanilla or otherwise, finds no match and is left untouched).
 @wrapMethod(PhoneMessageNotificationsGameController)
 protected cb func OnInitialize() -> Bool {
     let result: Bool = wrappedMethod();
     let phone: ref<GRPhone> = GRPhone.Get(this.m_player.GetGame());
     if IsDefined(phone) {
-        let name: String = phone.LookupSender(this.m_data.journalEntry);
-        if StrLen(name) > 0 {
-            inkTextRef.SetText(this.m_title, name);
+        let signature: String = phone.LookupSender(this.m_data.journalEntry);
+        if StrLen(signature) > 0 {
+            let entry: wref<JournalPhoneMessage> = this.m_data.journalEntry as JournalPhoneMessage;
+            if IsDefined(entry) {
+                let text: String = entry.GetText();
+                if StrLen(text) > this.m_maxMessageSize {
+                    text = StrLeft(text, this.m_maxMessageSize) + "...";
+                }
+                inkTextRef.SetText(this.m_text, text + "\n\n" + signature);
+            }
         }
     }
     return result;

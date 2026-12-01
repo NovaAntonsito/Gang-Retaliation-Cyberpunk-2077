@@ -99,8 +99,77 @@ public class GRSpawner extends ScriptableSystem {
     // guards by the time of a crash) - tracking the guard's current anchor here lets SpawnPoseAnchor
     // delete it before creating the next one.
     private let m_workspotCurrentAnchorID: array<EntityID>;
+    // 2026-12-01 (real crash, confirmed from gamelog.log: anchor slots 0 and 1 recreated every single tick,
+    // nonstop, for 30+ seconds straight up to the moment of the crash) - a guard whose workspot point keeps
+    // getting rejected (wall-blocked patrol, wrong-floor height snap) never actually lands in the workspot
+    // (IsActorInWorkspot stays false even after the fallback-position anchor/PlayInDeviceSimple call), so
+    // TickWorkspotLoop's "!posed" check kept re-triggering AssignWorkspotActivity -> SpawnPoseAnchor fresh
+    // every tick forever - continuous CreateEntity/DeleteEntity churn on the same 1-2 guards, not a one-time
+    // burst. Counts consecutive assignment attempts that failed to leave the guard actually posed; once it
+    // hits WORKSPOT_MAX_ATTEMPTS, m_workspotGaveUp[i] stops TickWorkspotLoop from retrying that guard at all
+    // - it just stands wherever it is, no more anchor churn, rather than hammering the same failing call
+    // forever.
+    private let m_workspotPoseAttempts: array<Int32>;
+    private let m_workspotGaveUp: array<Bool>;
+    // 2026-12-01: this.Now() this guard most recently became posed (IsActorInWorkspot true); 0.0 while not
+    // posed. Lets TickWorkspotLoop tell a momentary flicker (posed for under 3s, then bounced back out)
+    // from a real, stable pose - only the latter resets m_workspotPoseAttempts.
+    private let m_workspotPoseStableSince: array<Float>;
+    // 2026-11-30 (user: "distract enemies didnt look like it did anything and bait got them to go 'whats
+    // that?' and they slipped back into a pose" - "not sure if something is fighting it") - something WAS
+    // fighting it: a multi-phase native reaction (the "look/say a line" beat, then walking to actually
+    // investigate the bait point) can apparently let IsInvestigating()/Alerted read false for a single
+    // tick between phases, and the instant the break condition below reads false this loop's own `else`
+    // branch immediately re-poses the guard at its CURRENT spot - yanking it back into a stand-around
+    // animation mid-investigation, overriding the native reaction instead of just letting it finish. This
+    // is this.Now() + a short grace window set every tick the break condition is true; the re-pose
+    // eligibility check below also requires this.Now() to be past it, so a one-tick gap in the native
+    // signal no longer snaps the guard straight back into a pose.
+    private let m_workspotDistractedUntil: array<Float>;
+    // 2026-11-30 (real crash, confirmed from gamelog.log: guards confirmed posado=true, then silently fell
+    // out of the pose 1-4s later with no break logged on our side, and got a fresh anchor - roughly one
+    // anchor create/delete per second, sustained for 30+ seconds while V just stood still, right up to the
+    // crash. The attempt counter never capped it because a 3s hold reset it.) A pose that drops on its own
+    // (not via our combat/reaction release) now earns a growing per-guard backoff: m_workspotRetryAt is the
+    // earliest this.Now() the guard may be re-posed, m_workspotSilentDrops counts consecutive silent drops
+    // (5s, 10s, 20s, 40s cap). m_workspotLastAnchorAt spaces ALL re-pose anchor creations at least 2s apart
+    // across the whole roster, on top of the existing 1-per-tick cap.
+    private let m_workspotRetryAt: array<Float>;
+    private let m_workspotSilentDrops: array<Int32>;
+    private let m_workspotLastAnchorAt: Float;
+    // 2026-11-30 (Distract Enemies): one GRDeviceInvestigation per enrolled guard, parallel to the other
+    // m_workspot* arrays. Filled by OnGuardDeviceInvestigate from the vanilla SetDeviceInvestigationData AI
+    // task hooks (bottom of this file) - the exact task that applies the DISTRACTION outline the player sees,
+    // so the guard we reinforce is always the one the game itself picked and highlighted.
+    private let m_workspotInvest: array<ref<GRDeviceInvestigation>>;
+    // 2026-11-30 (real crash: "i just ran 200m away to reset the stronghold and the game crashed" - worker
+    // thread access violation reading 0xFFFFFFFFFFFFFFFF, guards still being re-posed seconds before, the
+    // 200m reset line never reached). Anchors became alwaysSpawned (approach-crash fix) but guards are still
+    // alwaysSpawned=false, so walking away let the engine stream the GUARD out while its anchor/workspot
+    // stayed alive referencing it. A guard more than 90m from V is now "parked": properly taken out of its
+    // pose and its anchor deleted BEFORE streaming can touch it, no re-posing while parked; back within 80m
+    // it's un-parked and re-poses through the normal paced path (hysteresis avoids edge flapping).
+    private let m_workspotParked: array<Bool>;
+    // 2026-11-30 (Distract Enemies, user: "some were in poses when selected and never did anything") - the
+    // highlight the player sees while AIMING the hack is a separate vanilla preview (device's
+    // forceVisionAppearanceOnNPC game effect, effectors.swift SendForceVisionApperaceEvent: owner = the NPC,
+    // sourceID = the device, outline DISTRACTION). A posed guard can be previewed and then never start the
+    // native investigate task. These remember "device X previewed guard Y at time T" so that, when the hack
+    // actually starts on X, exactly Y gets its pose released (and walked there if the game still doesn't).
+    private let m_distractPreviewGuard: array<EntityID>;
+    private let m_distractPreviewDevice: array<EntityID>;
+    private let m_distractPreviewAt: array<Float>;
 
     private let m_nemesisIDs: array<Int32>;
+    // 2026-11-29: MarkDead() zeroes m_nemesisIDs[index] back to 0 the moment a Nemesis actually dies (so
+    // GetNemesisName()/etc. stop reporting a corpse as "the Nemesis") - but AllNemesesNeutralized() used
+    // to test `m_nemesisIDs[i] > 0` to even recognize a slot as having held a Nemesis, so once every real
+    // Nemesis at a site was dead, that check saw nothing but zeroes and fell through to the vacuous
+    // "no nemesis was ever here" fallback, which stayed open as long as any plain mook (nemesisId == 0)
+    // was still standing - confirmed in game 2026-11-29: both roster members at a VoodooBoys stronghold
+    // were dead/confirmed but the site never registered "tomada" while guards were still up. Parallel flag
+    // set once at spawn, never cleared by death, so "did this slot ever hold a Nemesis" survives MarkDead.
+    private let m_wasNemesis: array<Bool>;
 
     private let m_headRemovedIds: array<EntityID>;
 
@@ -110,6 +179,18 @@ public class GRSpawner extends ScriptableSystem {
 
     private let m_mappins: array<NewMappinID>;
     private let m_hasMappin: array<Bool>;
+    // 2026-11-30 (user: Nemesis skull icons never appear on raids/ambushes/gang events, nor on strongholds
+    // loaded into nearby - only on strongholds approached from a distance; distance and hostility both ruled
+    // out in game, hostile Nemeses keep their skulls) - registering the mappin in the same instant as the
+    // Spawned event, while the NPC is being set Hostile/fed CombatHit or the game is still loading in,
+    // silently fails. Registration is now deferred: Spawned sets this to this.Now() + 3s, TickMappins
+    // registers it once due. 0 = nothing pending.
+    private let m_mappinDueAt: array<Float>;
+    // 2026-11-30 (user's test: after loading in nearby the skulls existed but weren't drawn until V walked
+    // 150 m out and came back to ~100 m - the in-world icon only appears on some state transition, which a
+    // marker registered with V already close never gets). Right after registering, the mappin is switched
+    // off; this is when TickMappins switches it back on (0 = nothing pending), to give the HUD that transition.
+    private let m_mappinToggleAt: array<Float>;
 
     private let m_sides: array<Int32>;
     private let m_spawnSide: Int32;
@@ -600,11 +681,14 @@ public class GRSpawner extends ScriptableSystem {
         ArrayPush(this.m_entityIDs, entityID);
         ArrayPush(this.m_spawnPositions, position);
         ArrayPush(this.m_nemesisIDs, nemesisId);
+        ArrayPush(this.m_wasNemesis, nemesisId > 0);
         ArrayPush(this.m_lines, line);
         ArrayPush(this.m_speakers, speaker);
         let noMappin: NewMappinID;
         ArrayPush(this.m_mappins, noMappin);
         ArrayPush(this.m_hasMappin, false);
+        ArrayPush(this.m_mappinDueAt, 0.0);
+        ArrayPush(this.m_mappinToggleAt, 0.0);
         ArrayPush(this.m_sides, this.m_spawnSide);
         if this.m_spawnSide == 1 {
             ArrayPush(this.m_raidForceIDs, entityID);
@@ -625,7 +709,7 @@ public class GRSpawner extends ScriptableSystem {
         // releases it next tick anyway - skip the pose assignment for it entirely and leave it to the
         // engine's own combat AI from the start.
         if EntityID.IsDefined(entityID) && this.m_strongholdMode && !this.AnyGuardInCombat() {
-            this.EnrollWorkspotGuard(entityID, recordID);
+            this.EnrollWorkspotGuard(entityID, recordID, position);
         }
         return true;
     }
@@ -640,6 +724,67 @@ public class GRSpawner extends ScriptableSystem {
             i += 1;
         }
         return false;
+    }
+
+    // 2026-11-29 (user: "i killed people right in front of the others and they never even went on alert",
+    // then: "but if i stealth kill out of line of sight or hearing, it doesnt alert right?", then: "is
+    // there any form of trigger that can use the game's vision/hearing for alerting... it feels like we
+    // have to build a lot of code for something that appears to exist already") - correct: a hand-rolled
+    // distance check to a corpse (tried first, reverted) can't tell "saw it happen" from "was merely
+    // nearby" the way the engine's own vision system can. GRDetection.IsAwareOfPlayer() already wraps the
+    // real native truth (TargetTrackingExtension.GetTrackedLocation().visible - confirmed strict "has
+    // actually seen V", not just suspected/heard, when this was built earlier for aware-vs-unaware kill
+    // scoring) - reused here instead of guessing. True only for a guard who has genuinely, visually spotted
+    // V right now; false for one who hasn't, regardless of raw distance - a kill out of real line of sight
+    // stays unnoticed, same as vanilla. (The original blanket "is ANY guard aware" helper that lived here
+    // was replaced 2026-12-01 by the radius/delay-scoped checks below, once the squad cascade stopped being
+    // "any guard anywhere alerts everyone".)
+
+    // 2026-12-01: nearest of a set of pre-collected positions to a given point, or -1.0 if the set is empty.
+    // Used by TickGuards' radius-scoped squad-alert cascade (positions pre-filtered by the 3s delay there).
+    private func NearestDistance(pos: Vector4, positions: array<Vector4>) -> Float {
+        let best: Float = -1.0;
+        let i: Int32 = 0;
+        while i < ArraySize(positions) {
+            let d: Float = Vector4.Distance(pos, positions[i]);
+            if best < 0.0 || d < best {
+                best = d;
+            }
+            i += 1;
+        }
+        return best;
+    }
+
+    // 2026-12-01: distance from pos to the nearest enrolled guard who is RIGHT NOW aware/in-combat (own
+    // perception, no delay) - used by TickWorkspotLoop's pose-break check so a posed guard only wakes early
+    // because of a nearby teammate's alarm, not one clear across the whole site. -1.0 if none are aware.
+    private func AwareGuardDistance(pos: Vector4, player: ref<PlayerPuppet>) -> Float {
+        let best: Float = -1.0;
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_entityIDs) {
+            let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(this.GetGameInstance(), this.m_entityIDs[i]) as ScriptedPuppet;
+            if IsDefined(npc) && !GRDetection.IsNeutralized(npc) && (NPCPuppet.IsInCombat(npc) || GRDetection.IsAwareOfPlayer(npc, player)) {
+                let d: Float = Vector4.Distance(pos, npc.GetWorldPosition());
+                if best < 0.0 || d < best {
+                    best = d;
+                }
+            }
+            i += 1;
+        }
+        return best;
+    }
+
+    // 2026-12-01: true if some enrolled guard within 3m of pos is right now aware/in-combat. Wraps
+    // AwareGuardDistance so callers don't have to remember its -1.0-means-none sentinel (a bare "<= 3.0"
+    // would otherwise be true for -1.0 too).
+    // 2026-11-30 (user: "i thought it was a single toggle, that does change how i want to approach it. I
+    // would reduce it to 3 meters, or 9 feet" - reduced from 25.0 to match TickGuards' own ALERT_RADIUS,
+    // once the user understood this and the hostility cascade are both hop-by-hop chains, not one
+    // site-wide broadcast) - a guard's idle pose now only breaks for a teammate who is genuinely close,
+    // not clear across the stronghold.
+    private func NearbyGuardIsAware(pos: Vector4, player: ref<PlayerPuppet>) -> Bool {
+        let d: Float = this.AwareGuardDistance(pos, player);
+        return d >= 0.0 && d <= 3.0;
     }
 
     public func GetNemesisName(id: EntityID) -> String {
@@ -697,6 +842,36 @@ public class GRSpawner extends ScriptableSystem {
         this.m_hasMappin[index] = true;
     }
 
+    // Deferred Nemesis skull registration (see m_mappinDueAt). Logged per registration so a missing skull
+    // can be traced: no "icono registrado" line = never registered; line present = registered but not drawn.
+    private func TickMappins() {
+        let now: Float = this.Now();
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_mappinDueAt) {
+            if this.m_mappinDueAt[i] > 0.0 && now >= this.m_mappinDueAt[i] {
+                this.m_mappinDueAt[i] = 0.0;
+                let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(this.GetGameInstance(), this.m_entityIDs[i]) as ScriptedPuppet;
+                if this.m_nemesisIDs[i] > 0 && !this.m_hasMappin[i] && IsDefined(npc) && !npc.IsDead() {
+                    this.AddMappin(i, npc);
+                    GameInstance.GetMappinSystem(this.GetGameInstance()).SetMappinActive(this.m_mappins[i], false);
+                    this.m_mappinToggleAt[i] = now + 0.5;
+                    GRLog("Icono: calavera registrada (apagada, se reactiva en 0.5s) para Nemesis #" + IntToString(this.m_nemesisIDs[i]) + " (" + this.m_speakers[i] + ")"
+                        + " modo=" + (this.m_strongholdMode ? "guarida" : this.m_raidMode ? "asalto" : "emboscada/evento"));
+                } else if this.m_nemesisIDs[i] > 0 && !this.m_hasMappin[i] {
+                    GRLog("Icono: Nemesis #" + IntToString(this.m_nemesisIDs[i]) + " ya no existe o murio antes de registrar la calavera");
+                }
+            }
+            if this.m_mappinToggleAt[i] > 0.0 && now >= this.m_mappinToggleAt[i] {
+                this.m_mappinToggleAt[i] = 0.0;
+                if this.m_hasMappin[i] {
+                    GameInstance.GetMappinSystem(this.GetGameInstance()).SetMappinActive(this.m_mappins[i], true);
+                    GRLog("Icono: calavera reactivada para Nemesis #" + IntToString(this.m_nemesisIDs[i]) + " (" + this.m_speakers[i] + ")");
+                }
+            }
+            i += 1;
+        }
+    }
+
     private func RemoveMappin(index: Int32) {
         if this.m_hasMappin[index] {
             GameInstance.GetMappinSystem(this.GetGameInstance()).UnregisterMappin(this.m_mappins[index]);
@@ -706,6 +881,20 @@ public class GRSpawner extends ScriptableSystem {
 
     public func MarkDead(id: EntityID) {
         let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(this.GetGameInstance(), id) as ScriptedPuppet;
+        // 2026-11-29 (user: "killed people right in front of the others and they never even went on alert",
+        // then confirmed the better fix: use the engine's own vision/hearing instead of hand-rolled checks)
+        // - vanilla's own NPCPuppet death handling calls GetReactionSystem().MarkDeadBody(...) automatically
+        // (confirmed in the decompiled vanilla dump, NPCPuppet.swift), which should already alert anyone
+        // nearby that can see/hear it through the native reaction system - but these are dynamically
+        // CreateEntity-spawned actors, not guaranteed to run every bit of that normal lifecycle the same way
+        // a scripted/quest NPC would. Broadcasting it ourselves here is just insurance, using the exact same
+        // TweakDB radius vanilla's own reactionComponent reads (stims.DeadBodyStimuli.radius) rather than
+        // guessing a number - if the native call already fired this is a harmless duplicate, and if it
+        // didn't, this makes sure it happens anyway. Real radius-based engine propagation (sight/hearing/
+        // occlusion all handled natively), not a manual distance loop over our own squad.
+        if IsDefined(npc) {
+            StimBroadcasterComponent.BroadcastStim(npc, gamedataStimType.DeadBody, TweakDBInterface.GetFloat(t"stims.DeadBodyStimuli.radius", 10.00));
+        }
         let index: Int32 = this.IndexOf(id);
         if index >= 0 {
             this.RemoveMappin(index);
@@ -822,6 +1011,317 @@ public class GRSpawner extends ScriptableSystem {
             return "confirmed";
         }
         return "normal";
+    }
+
+    // 2026-11-30 - called from GRTraits's CalculateSourceModifiers hook (Traits.reds) for a genuine
+    // player-wielded-weapon hit landing on one of this mod's own spawns, whether a mook or a Nemesis
+    // (unlike RecordHitBy/RecordRaidHitByV below, which are keyed to nemesisId and never see plain
+    // mooks at all). Feeds TickGuards' de-escalation "direct hit" check (Spawner.reds) with an
+    // unambiguous event signal instead of a health-percent poll, which misread incidental damage
+    // (friendly-fire scrums, the user's own car running someone over) as a deliberate attack.
+    // 2026-11-30 (Distract Enemies, user: "since the game controls that, i imagine it should end up the
+    // same. let's do that, ensure some logging is in place") - called from the wrapped vanilla AI task
+    // SetDeviceInvestigationData (bottom of this file). Its Activate is the exact moment the game commits an
+    // NPC to investigating a distracted device AND applies the DISTRACTION outline the player sees, so the
+    // guard reinforced here is always the one the game itself picked/highlighted. started=false is the
+    // task's Deactivate (native investigation over, for whatever reason) - logged with enough state to see
+    // what cut it short. The actual pose release + reinforced walk happens in TickDeviceInvestigation.
+    public func OnGuardDeviceInvestigate(id: EntityID, point: Vector4, device: wref<GameObject>, started: Bool) {
+        if !this.IsOwnSpawn(id) {
+            return;
+        }
+        let gi: GameInstance = this.GetGameInstance();
+        let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(gi, id) as ScriptedPuppet;
+        if !IsDefined(npc) {
+            return;
+        }
+        let gIdx: Int32 = this.IndexOf(id);
+        let label: String = gIdx >= 0 ? this.GuardLabel(gIdx, npc) : EntityID.ToDebugString(id);
+        let deviceName: String = IsDefined(device) ? NameToString(device.GetClassName()) : "?";
+        let k: Int32 = -1;
+        let w: Int32 = 0;
+        while w < ArraySize(this.m_workspotGuardIDs) {
+            if this.m_workspotGuardIDs[w] == id {
+                k = w;
+            }
+            w += 1;
+        }
+        let now: Float = this.Now();
+        if started {
+            if k < 0 {
+                GRLog("Distraccion: " + label + " elegido por el juego para investigar " + deviceName + ", pero no esta en el bucle de poses - se deja al juego");
+                return;
+            }
+            let inv: ref<GRDeviceInvestigation> = this.m_workspotInvest[k];
+            let target: Vector4 = point;
+            if Vector4.IsZero(target) && IsDefined(device) {
+                target = device.GetWorldPosition();
+            }
+            if Vector4.IsZero(target) {
+                GRLog("Distraccion: " + label + " elegido para investigar " + deviceName + " pero sin punto valido - se deja al juego");
+                return;
+            }
+            let latched: Bool = inv.until > now && !inv.nativeSeen;
+            if latched {
+                GRLog("Distraccion: el juego si empezo la investigacion de " + label + " tras liberar su pose ("
+                    + FloatToStringPrec(now - inv.startedAt, 1) + "s despues)");
+            }
+            inv.until = now + 20.0;
+            inv.point = target;
+            if !Equals(deviceName, "?") || !latched {
+                inv.deviceName = deviceName;
+            }
+            inv.native = true;
+            inv.nativeSeen = true;
+            inv.startedAt = now;
+            inv.startDist = Vector4.Distance2D(npc.GetWorldPosition(), target);
+            inv.nextMove = now;
+            inv.tookOver = false;
+            inv.arrived = false;
+            inv.endLogged = false;
+            let msg: String = "Distraccion: " + label + " elegido por el juego para investigar " + deviceName
+                + " a " + FloatToStringPrec(inv.startDist, 1) + "m (posado=" + ToString(GameInstance.GetWorkspotSystem(gi).IsActorInWorkspot(npc)) + ")";
+            GRLog(msg);
+            GRPushDebugLine(gi, msg, "Stronghold");
+        } else {
+            let watch: ref<GRGuardWatch> = this.WatchOf(id);
+            let player: ref<PlayerPuppet> = GetPlayer(gi);
+            let resetAgo: String = watch.lastPreEngageResetAt > 0.0 ? FloatToStringPrec(now - watch.lastPreEngageResetAt, 1) + "s" : "nunca";
+            if k < 0 {
+                GRLog("Distraccion: el juego termina la investigacion de " + label + " (fuera del bucle de poses)");
+                return;
+            }
+            let inv: ref<GRDeviceInvestigation> = this.m_workspotInvest[k];
+            inv.native = false;
+            let msg: String = "Distraccion: el juego termina la investigacion de " + label + " tras "
+                + FloatToStringPrec(now - inv.startedAt, 1) + "s, a " + FloatToStringPrec(Vector4.Distance2D(npc.GetWorldPosition(), inv.point), 1)
+                + "m del punto | llego=" + ToString(inv.arrived) + " estado=" + this.AIStateName(npc.GetHighLevelStateFromBlackboard())
+                + " actitud=" + (IsDefined(player) ? this.AttitudeName(GameObject.GetAttitudeBetween(npc, player)) : "?")
+                + " combate=" + ToString(NPCPuppet.IsInCombat(npc)) + " | ultimo reajuste a neutral hace " + resetAgo;
+            GRLog(msg);
+            GRPushDebugLine(gi, msg, "Stronghold");
+        }
+    }
+
+    // Runs every TickWorkspotLoop tick for each enrolled guard; returns true while a device investigation
+    // is active (feeds reactionBreak, so the pose is released and re-posing held off). Lets the native
+    // investigate walk run on its own; only takes over (our own GRMoveTo to the game's own distraction
+    // point, re-issued every 4s) if the native task ended before the guard got there, or the guard hasn't
+    // closed at least 1m in its first 4s. Once there: ~6s look-around, then the normal grace window +
+    // walk-home/re-pose path takes it from there.
+    // See m_workspotParked. Returns true while the guard is parked (caller skips all pose logic for it).
+    private func ParkWorkspotGuard(i: Int32, actor: ref<GameObject>, player: ref<PlayerPuppet>, now: Float) -> Bool {
+        if i >= ArraySize(this.m_workspotParked) || !IsDefined(player) {
+            return false;
+        }
+        let dist: Float = Vector4.Distance(actor.GetWorldPosition(), player.GetWorldPosition());
+        if this.m_workspotParked[i] {
+            if dist < 80.0 {
+                this.m_workspotParked[i] = false;
+                GRLog("Guarida: " + EntityID.ToDebugString(actor.GetEntityID()) + " V vuelve a " + FloatToStringPrec(dist, 0)
+                    + " m - se reactivan sus poses");
+                return false;
+            }
+            return true;
+        }
+        if dist <= 90.0 {
+            return false;
+        }
+        let wasPosed: Bool = GameInstance.GetWorkspotSystem(this.GetGameInstance()).IsActorInWorkspot(actor);
+        if wasPosed {
+            GameInstance.GetWorkspotSystem(this.GetGameInstance()).StopInDevice(actor);
+        }
+        let hadAnchor: Bool = EntityID.IsDefined(this.m_workspotCurrentAnchorID[i]);
+        if hadAnchor {
+            GameInstance.GetDynamicEntitySystem().DeleteEntity(this.m_workspotCurrentAnchorID[i]);
+            this.EraseWorkspotRecord(this.m_workspotCurrentAnchorID[i]);
+            let noAnchor: EntityID;
+            this.m_workspotCurrentAnchorID[i] = noAnchor;
+        }
+        this.m_workspotPatrolUntil[i] = 0.0;
+        this.m_workspotPoseStableSince[i] = 0.0;
+        if i < ArraySize(this.m_workspotInvest) && IsDefined(this.m_workspotInvest[i]) {
+            this.m_workspotInvest[i].until = 0.0;
+        }
+        this.m_workspotParked[i] = true;
+        GRLog("Guarida: " + EntityID.ToDebugString(actor.GetEntityID()) + " V a " + FloatToStringPrec(dist, 0)
+            + " m - se aparca: pose liberada=" + ToString(wasPosed) + " ancla borrada=" + ToString(hadAnchor));
+        return true;
+    }
+
+    private func TickDeviceInvestigation(i: Int32, puppet: ref<ScriptedPuppet>, now: Float, combat: Bool) -> Bool {
+        if i >= ArraySize(this.m_workspotInvest) || !IsDefined(this.m_workspotInvest[i]) {
+            return false;
+        }
+        let inv: ref<GRDeviceInvestigation> = this.m_workspotInvest[i];
+        if inv.until <= 0.0 {
+            return false;
+        }
+        let label: String = EntityID.ToDebugString(puppet.GetEntityID());
+        let dist: Float = Vector4.Distance2D(puppet.GetWorldPosition(), inv.point);
+        if combat {
+            GRLog("Distraccion: " + label + " deja la investigacion de " + inv.deviceName + " por combate");
+            inv.until = 0.0;
+            return false;
+        }
+        if now >= inv.until {
+            let msg: String = "Distraccion: " + label + " termina con " + inv.deviceName + " (llego=" + ToString(inv.arrived)
+                + " control=" + (inv.tookOver ? "nuestro" : "nativo") + " dist=" + FloatToStringPrec(dist, 1) + "m) - vuelve a su puesto";
+            GRLog(msg);
+            GRPushDebugLine(this.GetGameInstance(), msg, "Stronghold");
+            inv.until = 0.0;
+            return false;
+        }
+        if !inv.arrived && dist <= 2.5 {
+            inv.arrived = true;
+            GRLog("Distraccion: " + label + " llega a " + inv.deviceName + " tras " + FloatToStringPrec(now - inv.startedAt, 1)
+                + "s (control=" + (inv.tookOver ? "nuestro" : "nativo") + ")");
+            if inv.until > now + 6.0 {
+                inv.until = now + 6.0;
+            }
+        }
+        if !inv.arrived && now >= inv.nextMove {
+            let stalled: Bool = inv.native && now - inv.startedAt > 4.0 && inv.startDist - dist < 1.0;
+            if !inv.native || stalled {
+                if !inv.tookOver {
+                    inv.tookOver = true;
+                    let msg: String = "Distraccion: tomamos el control del paseo de " + label + " hacia " + inv.deviceName
+                        + " (" + (stalled ? "el nativo no avanza" : !inv.nativeSeen ? "el juego no empezo la investigacion en 2s tras liberar la pose" : "el nativo termino antes de llegar")
+                        + ", a " + FloatToStringPrec(dist, 1) + "m)";
+                    GRLog(msg);
+                    GRPushDebugLine(this.GetGameInstance(), msg, "Stronghold");
+                }
+                GRMoveTo(puppet as NPCPuppet, inv.point, moveMovementType.Walk, 1.5);
+                inv.nextMove = now + 4.0;
+            }
+        }
+        return true;
+    }
+
+    // Preview half (see m_distractPreviewGuard): one of our guards got the device's DISTRACTION preview
+    // outline while V is aiming Distract Enemies. Remembered per guard (latest device wins); only logged
+    // when the guard/device pairing is new or stale, since the preview can re-fire while V keeps aiming.
+    public func OnDistractPreview(npcID: EntityID, deviceID: EntityID) {
+        if !this.IsOwnSpawn(npcID) {
+            return;
+        }
+        let gi: GameInstance = this.GetGameInstance();
+        let now: Float = this.Now();
+        let n: Int32 = 0;
+        let found: Int32 = -1;
+        while n < ArraySize(this.m_distractPreviewGuard) {
+            if this.m_distractPreviewGuard[n] == npcID {
+                found = n;
+            }
+            n += 1;
+        }
+        let isNew: Bool = found < 0 || this.m_distractPreviewDevice[found] != deviceID || now - this.m_distractPreviewAt[found] > 10.0;
+        if found < 0 {
+            ArrayPush(this.m_distractPreviewGuard, npcID);
+            ArrayPush(this.m_distractPreviewDevice, deviceID);
+            ArrayPush(this.m_distractPreviewAt, now);
+        } else {
+            this.m_distractPreviewDevice[found] = deviceID;
+            this.m_distractPreviewAt[found] = now;
+        }
+        if isNew {
+            let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(gi, npcID) as ScriptedPuppet;
+            let device: ref<GameObject> = GameInstance.FindEntityByID(gi, deviceID) as GameObject;
+            if IsDefined(npc) {
+                let gIdx: Int32 = this.IndexOf(npcID);
+                let msg: String = "Distraccion: vista previa - el juego marca a " + (gIdx >= 0 ? this.GuardLabel(gIdx, npc) : EntityID.ToDebugString(npcID))
+                    + " para " + (IsDefined(device) ? NameToString(device.GetClassName()) : "?")
+                    + " (posado=" + ToString(GameInstance.GetWorkspotSystem(gi).IsActorInWorkspot(npc))
+                    + (IsDefined(device) ? ", a " + FloatToStringPrec(Vector4.Distance2D(npc.GetWorldPosition(), device.GetWorldPosition()), 1) + "m" : "") + ")";
+                GRLog(msg);
+                GRPushDebugLine(gi, msg, "Stronghold");
+            }
+        }
+    }
+
+    // Hack half: Distract Enemies actually started on this device (wrapped Device.OnQuickHackDistraction).
+    // Every guard this device previewed in the last 20s gets latched into a GRDeviceInvestigation with
+    // native=false: TickDeviceInvestigation then releases its pose immediately (reactionBreak), gives the
+    // game 2s (nextMove) to start its own investigate task now that the guard is free, and walks it to the
+    // device itself if the game still hasn't. If the game does start, OnGuardDeviceInvestigate takes over the
+    // same record as a normal native investigation.
+    public func OnDeviceDistractStarted(device: ref<GameObject>) {
+        if !IsDefined(device) {
+            return;
+        }
+        let gi: GameInstance = this.GetGameInstance();
+        let now: Float = this.Now();
+        let deviceID: EntityID = device.GetEntityID();
+        let deviceName: String = NameToString(device.GetClassName());
+        let devicePos: Vector4 = device.GetWorldPosition();
+        let latchedAny: Bool = false;
+        let n: Int32 = ArraySize(this.m_distractPreviewGuard) - 1;
+        while n >= 0 {
+            if this.m_distractPreviewDevice[n] == deviceID {
+                let npcID: EntityID = this.m_distractPreviewGuard[n];
+                let fresh: Bool = now - this.m_distractPreviewAt[n] <= 20.0;
+                ArrayErase(this.m_distractPreviewGuard, n);
+                ArrayErase(this.m_distractPreviewDevice, n);
+                ArrayErase(this.m_distractPreviewAt, n);
+                let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(gi, npcID) as ScriptedPuppet;
+                let k: Int32 = -1;
+                let w: Int32 = 0;
+                while w < ArraySize(this.m_workspotGuardIDs) {
+                    if this.m_workspotGuardIDs[w] == npcID {
+                        k = w;
+                    }
+                    w += 1;
+                }
+                if fresh && IsDefined(npc) && k >= 0 {
+                    let gIdx: Int32 = this.IndexOf(npcID);
+                    let label: String = gIdx >= 0 ? this.GuardLabel(gIdx, npc) : EntityID.ToDebugString(npcID);
+                    let inv: ref<GRDeviceInvestigation> = this.m_workspotInvest[k];
+                    latchedAny = true;
+                    if inv.until > now && inv.native {
+                        GRLog("Distraccion: hack empieza en " + deviceName + " - " + label + " ya esta investigando por su cuenta");
+                    } else {
+                        let posed: Bool = GameInstance.GetWorkspotSystem(gi).IsActorInWorkspot(npc);
+                        inv.until = now + 20.0;
+                        inv.point = devicePos;
+                        inv.deviceName = deviceName;
+                        inv.native = false;
+                        inv.nativeSeen = false;
+                        inv.startedAt = now;
+                        inv.startDist = Vector4.Distance2D(npc.GetWorldPosition(), devicePos);
+                        inv.nextMove = now + 2.0;
+                        inv.tookOver = false;
+                        inv.arrived = false;
+                        inv.endLogged = false;
+                        let msg: String = "Distraccion: hack empieza en " + deviceName + " - se libera a " + label
+                            + " (marcado en la vista previa, posado=" + ToString(posed) + ", a " + FloatToStringPrec(inv.startDist, 1) + "m); 2s para que el juego lo tome";
+                        GRLog(msg);
+                        GRPushDebugLine(gi, msg, "Stronghold");
+                    }
+                }
+            }
+            n -= 1;
+        }
+        if !latchedAny {
+            // only worth a line if this happened near our own guards at all
+            let near: Int32 = 0;
+            let m: Int32 = 0;
+            while m < ArraySize(this.m_workspotGuardIDs) {
+                let g: ref<GameObject> = GameInstance.FindEntityByID(gi, this.m_workspotGuardIDs[m]) as GameObject;
+                if IsDefined(g) && Vector4.Distance2D(g.GetWorldPosition(), devicePos) <= 25.0 {
+                    near += 1;
+                }
+                m += 1;
+            }
+            if near > 0 {
+                GRLog("Distraccion: hack empieza en " + deviceName + " sin vista previa de ningun guardia nuestro (" + IntToString(near) + " guardia(s) a 25m)");
+            }
+        }
+    }
+
+    public func RecordDirectHit(id: EntityID) {
+        if this.IsOwnSpawn(id) {
+            this.WatchOf(id).directHitPending = true;
+        }
     }
 
     public func RecordHitBy(nemesisId: Int32, source: String) {
@@ -2846,13 +3346,79 @@ public class GRSpawner extends ScriptableSystem {
         let det: ref<GRDetection> = GRDetection.Get(gi);
         let playerPos: Vector4 = player.GetWorldPosition();
         this.m_wakeCounts = [0, 0, 0, 0];
+        // 2026-11-30 (user's call: "make the 100m chase locked on the centerpoint... once V is more than
+        // 100m from the center of the stronghold spawn, they begin deescalation") - distance from the
+        // site's own anchor (GRStronghold.GetActivePos()), not from each guard's current position (which
+        // can have wandered during patrol/combat repositioning) - one shared distance for the whole squad
+        // this tick, not recomputed per guard.
+        let strongholdSys: ref<GRStronghold> = GRStronghold.Get(gi);
+        let centerDistance: Float = IsDefined(strongholdSys) ? Vector4.Distance(playerPos, strongholdSys.GetActivePos()) : 0.0;
+        // 2026-12-01 (real crash, twice, caught close to a stronghold - gamelog.log showed 7+ guards calling
+        // "IA SIN AVANZAR: se fuerza un tick" in the same single second, right before each crash, with the
+        // same native call stack both times and corrupted deltaZ values in nearby workspot logging) -
+        // RecheckGuard's ai.ForceTickNextFrame() had no per-tick cap at all, unlike pose-anchor creation
+        // (already throttled to 3/tick after the earlier REDGraph.dll crash). Every guard within 40m first
+        // crosses watch.nearLogged in roughly the same tick when V first approaches a stronghold, so a large
+        // roster could force-tick most of itself simultaneously - the same "too many simultaneous native
+        // engine calls in one tick" crash class, just via a different, unthrottled call this time. Capped
+        // the same way: a handful per tick, the rest simply retry next tick (RecheckGuard isn't called at
+        // all when over the cap, so watch.rechecked stays false and it's picked up again below).
+        let recheckedThisTick: Int32 = 0;
         // User's call 2026-11-29: "if one guard is on alert, they all should be" - a guard facing away (or
         // just out of this method's own 90m/sight checks below) could otherwise stay oblivious forever even
         // while a teammate right next to them is already shooting at V, since each guard's own perception is
-        // normally checked independently. First pass just checks whether ANY enrolled guard is already in
-        // combat; if so, the main pass below force-alerts every other one regardless of its own distance/
-        // facing/line-of-sight - same as a squad yelling "contact!" to each other.
-        let anyInCombat: Bool = this.AnyGuardInCombat();
+        // normally checked independently.
+        //
+        // 2026-12-01 (user's call: "can we do a radius on who is notified when V is seen" / "put a short
+        // delay on the team alert, this will give V time to defuse an alert before it spreads, lets make it
+        // 3s") - reworked from a single boolean (any guard anywhere on the site aware -> alert everyone) into
+        // a position-scoped, delayed cascade: a first pass finds every guard who has been continuously
+        // aware/in-combat (own perception, not the cascade) for at least ALERT_DELAY seconds, and collects
+        // their positions. A guard only gets force-alerted by the main pass below if one of those positions
+        // is within ALERT_RADIUS of it - a spotter clear across the site no longer wakes the whole roster,
+        // and killing the spotter (or breaking line of sight) inside the delay window stops the alert from
+        // ever reaching anyone else.
+        // 2026-11-30 (user: "i thought it was a single toggle, that does change how i want to approach
+        // it. I would reduce it to 3 meters, or 9 feet" - after learning this is a hop-by-hop CHAIN, not a
+        // single site-wide broadcast, 25m per hop was wider than intended) - reduced from 25.0 to 3.0,
+        // matching NearbyGuardIsAware's own radius below so the cosmetic pose-break and the real hostility
+        // cascade now agree on the same close-quarters-only reach.
+        let ALERT_RADIUS: Float = 3.0;
+        let ALERT_DELAY: Float = 3.0;
+        let alertPositions: array<Vector4>;
+        let j: Int32 = 0;
+        while j < ArraySize(this.m_entityIDs) {
+            let watchId: EntityID = this.m_entityIDs[j];
+            let watchNpc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(gi, watchId) as ScriptedPuppet;
+            if IsDefined(watchNpc) && !GRDetection.IsNeutralized(watchNpc) {
+                let watchGuard: ref<GRGuardWatch> = this.WatchOf(watchId);
+                // 2026-12-01 (real in-game bug, confirmed from gamelog.log: a full 18-guard roster calmed
+                // down correctly at 52m, then got re-alerted one by one starting 1s later, dragging the
+                // whole squad out past 100m+ with zero shots fired) - GRDetection.IsAwareOfPlayer is a raw
+                // vision check (TargetTrackingExtension's tracked-visible flag), independent of attitude.
+                // A guard that just calmed back to Neutral but still has line of sight on V kept reading
+                // selfAware=true forever, kept satisfying the 3s streak, and kept broadcasting its own
+                // position as a valid alert source - re-triggering the cascade on any nearby guard the
+                // instant THAT guard's own squadAlerted reset from calming down, rippling outward through
+                // the whole roster with no distance limit at all. A guard that's merely watching isn't
+                // "alert" in the sense this cascade is supposed to model - only one that's still genuinely
+                // Hostile (hasn't itself calmed down) should count as a source.
+                let watchHostile: Bool = IsDefined(watchNpc.GetAttitudeAgent()) && IsDefined(player.GetAttitudeAgent())
+                    && Equals(GameObject.GetAttitudeBetween(watchNpc, player), EAIAttitude.AIA_Hostile);
+                let selfAware: Bool = watchHostile && (NPCPuppet.IsInCombat(watchNpc) || GRDetection.IsAwareOfPlayer(watchNpc, player));
+                if selfAware {
+                    if watchGuard.awareStart <= 0.0 {
+                        watchGuard.awareStart = this.Now();
+                    }
+                    if this.Now() - watchGuard.awareStart >= ALERT_DELAY {
+                        ArrayPush(alertPositions, watchNpc.GetWorldPosition());
+                    }
+                } else {
+                    watchGuard.awareStart = 0.0;
+                }
+            }
+            j += 1;
+        }
         let i: Int32 = 0;
         while i < ArraySize(this.m_entityIDs) {
             let id: EntityID = this.m_entityIDs[i];
@@ -2861,15 +3427,53 @@ public class GRSpawner extends ScriptableSystem {
                 let distance: Float = Vector4.Distance(npc.GetWorldPosition(), playerPos);
                 let watch: ref<GRGuardWatch> = this.WatchOf(id);
                 let inCombat: Bool = NPCPuppet.IsInCombat(npc);
-                if anyInCombat && !inCombat && !watch.squadAlerted {
+                let nearestAlert: Float = this.NearestDistance(npc.GetWorldPosition(), alertPositions);
+                let scriptSightFired: Bool = false;
+                // 2026-11-30 (user: "its the visual thing thats an issue because inevitably they will be
+                // looking at V when it stops. Perhaps a distance limiter. If they see V but V is more
+                // than 3m away, do not alert or go hostile unless they are, say 30m from the center of
+                // their stronghold. That way if V comes back they can retrigger") - a held guard's own
+                // lingering vision (native IsAwareOfPlayer, or this guard's own ScriptSight at up to 12m)
+                // can keep "seeing" V long after V has run off, and a nearby ally's cascade alert doesn't
+                // care how far away V actually is either - together they were dragging held guards back
+                // into real, undistance-checked combat (the holdingNeutral branch below never re-applies
+                // the distance rule once cascade-pulled) far past any reasonable boundary. Gates both
+                // paths: a HELD guard only goes back to real combat via sight/cascade if V is right on top
+                // of it (point-blank) or it's still defending close to its own post - a direct hit
+                // (tookHit, below) is unaffected, since an actual attack is unambiguous regardless of
+                // distance.
+                let CLOSE_CONTACT_DIST: Float = 3.0;
+                let NEAR_HOME_DIST: Float = 30.0;
+                // 2026-11-30 (bug caught by the user, twice over: first a held guard's native AI
+                // re-asserting Hostile via lingering pursuit/perception with no actual attack, misread as
+                // a direct hit by a health-percent-drop poll; then melee guards falsely reading "golpe
+                // directo, personal" from incidental damage in a scrum or the user's own car running
+                // someone over, neither a deliberate weapon attack - "that is a consideration we need to
+                // make, i know the game can differentiate that") - tookHit is now a real event signal
+                // (GRGuardWatch.directHitPending, set by GRTraits's hit hook in Traits.reds only for a
+                // genuine player-wielded-weapon hit, explicitly excluding vehicle hits) instead of a
+                // health-poll, which couldn't tell a deliberate attack apart from any other source of
+                // damage. Consumed and reset here so it reflects "a real hit landed since my last tick."
+                let tookHit: Bool = watch.directHitPending;
+                watch.directHitPending = false;
+                // 2026-12-01 (user: "A notified guard should also fight, but only the direct attacked enemy
+                // should lose its deescalate") - a held guard CAN still be pulled into the fight by a nearby
+                // teammate's alert (it goes Hostile and actually fights, same as any cascaded guard), but
+                // that alone must not cost it its deescalate status - watch.cascadeNotified marks that this
+                // guard's current hostility (if any) traces back to being notified, not to a direct hit or
+                // its own ScriptSight, so the de-escalation block below knows not to treat it as a real
+                // re-engagement.
+                if nearestAlert >= 0.0 && nearestAlert <= ALERT_RADIUS && !inCombat && !watch.squadAlerted
+                    && (!watch.holdingNeutral || distance <= CLOSE_CONTACT_DIST || centerDistance <= NEAR_HOME_DIST) {
                     watch.squadAlerted = true;
+                    watch.cascadeNotified = true;
                     if IsDefined(npc.GetAttitudeAgent()) && IsDefined(player.GetAttitudeAgent()) {
                         npc.GetAttitudeAgent().SetAttitudeTowards(player.GetAttitudeAgent(), EAIAttitude.AIA_Hostile);
                     }
                     TargetTrackingExtension.InjectThreat(npc, player);
                     StimBroadcasterComponent.SendStimDirectly(player, gamedataStimType.CombatHit, npc);
-                    GRLog("Guarida: " + this.GuardLabel(i, npc) + " alertado por el grupo (otro ya en combate) a "
-                        + FloatToStringPrec(distance, 1) + " m");
+                    GRLog("Guarida: " + this.GuardLabel(i, npc) + " alertado por el grupo (compañero a "
+                        + FloatToStringPrec(nearestAlert, 1) + " m) a " + FloatToStringPrec(distance, 1) + " m de V");
                 }
                 if distance < 90.0 && !inCombat {
                     if this.KeepSensesAwake(npc, player) {
@@ -2879,15 +3483,271 @@ public class GRSpawner extends ScriptableSystem {
                     }
                     if watch.blindTicks >= 3 && watch.scriptSights < 3 && this.ScriptSight(npc, player, distance) {
                         watch.scriptSights += 1;
+                        scriptSightFired = true;
                         GRLog("Guarida: " + this.GuardLabel(i, npc) + " lleva " + IntToString(watch.blindTicks) + " s sin deteccion del motor: ve a V por script a "
                             + FloatToStringPrec(distance, 1) + " m (" + IntToString(watch.scriptSights) + "/3)");
                     }
+                }
+                // 2026-11-29 (user: "V should be able to hide and drop the alertness down on the enemies
+                // until they return back to their original spots") - everything above only ever escalates;
+                // nothing ever reverted a forced-Hostile attitude once V actually lost them, so a guard
+                // could stay permanently locked onto a threat it can no longer perceive at all (vanilla's
+                // own "give up searching" behavior only works while attitude stays non-hostile - an actual
+                // standing Hostile relationship doesn't decay on its own). aware covers both "genuinely
+                // fighting" and "currently sees V" (GRDetection.IsAwareOfPlayer, same native vision check
+                // used throughout this session) - the clock only starts once hostility is first noticed
+                // (covers a guard that went hostile via ScriptSight/native combat, not just this loop's own
+                // squad-alert cascade) and only reverts after a sustained stretch with neither.
+                let aware: Bool = inCombat || GRDetection.IsAwareOfPlayer(npc, player);
+                let hostile: Bool = IsDefined(npc.GetAttitudeAgent()) && IsDefined(player.GetAttitudeAgent())
+                    && Equals(GameObject.GetAttitudeBetween(npc, player), EAIAttitude.AIA_Hostile);
+                // 2026-11-30 (user's call: "they should start deescalating if V gets 100m away from them",
+                // then: "make the 100m chase locked on the centerpoint... once V is more than 100m from
+                // the center of the stronghold spawn") - distance from the SITE's anchor (centerDistance,
+                // computed once above), not from this individual guard's current position.
+                //
+                // 2026-12-01 (user's call: "reduce the distance some... 100, with a 30m band, lets make it
+                // 50... that way they dont abandon their base" / "reduce the alert time for deescalation to
+                // 10s") - DEESCALATE_DIST is the single trigger for calming down, both the first time and
+                // any time after. No separate tighter "re-engage" distance: once a held guard is DIRECTLY
+                // re-engaged - its own ScriptSight spotting V, or going hostile for any reason other than
+                // this tick's squad-cascade notification above (i.e. a genuine native hit-reaction) - that's
+                // "all bets are off and they should restore to regular combat but never return to calm until
+                // the previous distance separation limit" (50m, same rule as the original calm-down, not a
+                // tighter one).
+                //
+                // 2026-12-01 (further correction: "A notified guard should also fight, but only the direct
+                // attacked enemy should lose its deescalate") - being pulled in by the squad cascade alone
+                // (watch.cascadeNotified, set above) lets the guard actually fight - its attitude is already
+                // Hostile from the cascade block - but must NOT by itself strip its deescalate status; only
+                // this specific guard's OWN direct detection/hit does that.
+                //
+                // 2026-12-01 (final refinement: "scriptsight is good there, but direct hit removes the
+                // center limit and returns to the 50m from V rule instead. Look at it as if it's a personal
+                // slight and they wont have that") - the two "direct" causes now behave differently once
+                // re-engaged: ScriptSight spotting V keeps the normal site-defense rule (calms again once V
+                // is 50m from the STRONGHOLD'S CENTER, same as any notified/first-time guard). An actual hit
+                // (tookHit, computed above from a real health-percent drop - NOT just "hostile is true for
+                // some reason other than our own cascade/ScriptSight call," which also matched a held
+                // guard's native AI simply re-asserting Hostile on lingering pursuit with no attack behind
+                // it at all) is personal - watch.personalPursuit switches this one guard onto "calms again
+                // once V is 50m from ME specifically" instead, dropping the site-anchored limit entirely;
+                // it'll chase V on its own terms until V is genuinely far from IT, not just far from the
+                // stronghold. Cleared once it calms down again, so the next escalation is judged fresh.
+                //
+                // Earlier version of this forced Neutral back onto the guard EVERY tick while held, which
+                // actually recreated the exact flicker it was meant to fix: native AI re-asserting Hostile
+                // and this code re-asserting Neutral, back and forth, every tick, with no real fight ever
+                // happening. Now a held guard is simply left alone (no repeated forcing) until something
+                // real happens - the only action taken is at the moment of a state change (calming down, or
+                // snapping out of being held), not every tick in between.
+                let DEESCALATE_DIST: Float = 50.0;
+                let farAway: Bool = centerDistance > DEESCALATE_DIST;
+                if watch.holdingNeutral {
+                    let directHit: Bool = !scriptSightFired && tookHit;
+                    let sightReengage: Bool = scriptSightFired && (distance <= CLOSE_CONTACT_DIST || centerDistance <= NEAR_HOME_DIST);
+                    if sightReengage || directHit {
+                        watch.holdingNeutral = false;
+                        watch.squadAlerted = true;
+                        watch.cascadeNotified = false;
+                        watch.personalPursuit = directHit;
+                        watch.lastAwareAt = this.Now();
+                        GRLog("Guarida: " + this.GuardLabel(i, npc) + " se reengancha ("
+                            + (directHit ? "golpe directo, personal" : "ScriptSight") + ")");
+                    } else if !hostile {
+                        // the cascade-driven fight (if any) has ended without this guard ever being
+                        // directly re-engaged - clear the marker so a future notify is judged fresh.
+                        watch.cascadeNotified = false;
+                    } else if !watch.cascadeNotified {
+                        // 2026-12-01 (bug caught by the user: calmed down, then kept chasing/attacking far
+                        // past the limit with no real hit involved) - hostile is true, but it's not a hit,
+                        // not ScriptSight, and not an active cascade notification either: this is just the
+                        // native AI's own lingering perception/pursuit re-asserting itself with nothing
+                        // legitimate behind it (the same drift Attempt 1's every-tick forcing was trying to
+                        // suppress, just now correctly scoped - a real hit or ScriptSight above would have
+                        // already taken the branch out of here, and an active cascade would be left alone
+                        // by this condition). Snap it back down so it can't drift into an uncontrolled
+                        // permanent chase.
+                        npc.GetAttitudeAgent().SetAttitudeTowards(player.GetAttitudeAgent(), EAIAttitude.AIA_Neutral);
+                    } else if distance > CLOSE_CONTACT_DIST && centerDistance > NEAR_HOME_DIST {
+                        // 2026-11-30 (bug: "they continue to chase me again" even after gating the cascade's
+                        // initial pull-in above) - that gate only checked proximity at the MOMENT cascade
+                        // first alerted a held guard. Once successfully pulled in (cascadeNotified=true,
+                        // hostile=true, still holdingNeutral=true), the guard just keeps fighting - nothing
+                        // in this branch ever re-checks distance again as long as it stays genuinely hostile
+                        // and cascadeNotified stays true, so it could still get dragged arbitrarily far (the
+                        // gamelog showed several cascade-pulled guards never logging another DIAG/calm line
+                        // at all before the 200m hard reset finally cut them loose). Re-applies the SAME
+                        // proximity rule continuously, not just at pull-in time: if a cascade-fighting held
+                        // guard drifts past both V (3m) and its own home (30m from center), cut it loose and
+                        // re-affirm the hold, same as calming down normally.
+                        npc.GetAttitudeAgent().SetAttitudeTowards(player.GetAttitudeAgent(), EAIAttitude.AIA_Neutral);
+                        watch.cascadeNotified = false;
+                        // 2026-11-30 (user: "let's add it on a 10s timer to make hiding feel more
+                        // important. So begin calmdown with 10s timer to allow them to look around a
+                        // little bit, and then head back after that") - don't force the move/relaxed-state
+                        // transition right here; just mark the moment calming started and let the post-
+                        // loop check below handle the actual look-around delay and the walk home.
+                        watch.calmAt = this.Now();
+                        watch.returnedHome = false;
+                        GRLog("Guarida: " + this.GuardLabel(i, npc) + " se aleja demasiado durante el combate de grupo, empieza a calmarse (centro="
+                            + FloatToStringPrec(centerDistance, 0) + "m V=" + FloatToStringPrec(distance, 0) + "m)");
+                    }
+                } else if !watch.engaged {
+                    // 2026-11-30 (follow-up, confirmed from gamelog.log - see GRGuardWatch.engaged): the
+                    // Neutral spawn alone wasn't enough, the faction's native hostility flipped every guard
+                    // Hostile within a second without any detection, which then sent the whole roster
+                    // through the calm-down path below (and a mass walk-home order 10s later). A guard that
+                    // has never genuinely engaged is handled here instead: real detection/hit/cascade
+                    // escalates it for the first time; a bare native Hostile flip is just undone.
+                    if aware || scriptSightFired || tookHit || watch.cascadeNotified {
+                        if !hostile && IsDefined(npc.GetAttitudeAgent()) && IsDefined(player.GetAttitudeAgent()) {
+                            npc.GetAttitudeAgent().SetAttitudeTowards(player.GetAttitudeAgent(), EAIAttitude.AIA_Hostile);
+                        }
+                        watch.engaged = true;
+                        watch.lastAwareAt = this.Now();
+                        watch.squadAlerted = true;
+                        watch.personalPursuit = tookHit;
+                        GRLog("Guarida: " + this.GuardLabel(i, npc) + " nota a V por primera vez y se pone hostil ("
+                            + (tookHit ? "golpe directo" : scriptSightFired ? "ScriptSight" : watch.cascadeNotified ? "grupo" : "deteccion")
+                            + ", reajustes previos " + IntToString(watch.preEngageResets) + ")");
+                    } else if hostile && IsDefined(npc.GetAttitudeAgent()) && IsDefined(player.GetAttitudeAgent()) {
+                        npc.GetAttitudeAgent().SetAttitudeTowards(player.GetAttitudeAgent(), EAIAttitude.AIA_Neutral);
+                        watch.preEngageResets += 1;
+                        watch.lastPreEngageResetAt = this.Now();
+                        if watch.preEngageResets == 1 || watch.preEngageResets % 50 == 0 {
+                            GRLog("Guarida: " + this.GuardLabel(i, npc) + " hostil por defecto sin haber visto a V, se devuelve a neutral ("
+                                + IntToString(watch.preEngageResets) + ")");
+                        }
+                    }
+                } else {
+                    // 2026-11-30 (user: "at this juncture that honestly seems more logical. it sort of
+                    // feels like we've been building everything backwards frankly. working against
+                    // something that didnt need to be done in the first place") - stronghold guards used
+                    // to be forced Hostile the instant they spawned (OnEntityEvent's Spawned handler),
+                    // before ever getting a real chance to notice V - the de-escalation framework built
+                    // this whole session only ever handled calming an ALREADY-hostile guard back down and
+                    // possibly re-engaging it; nothing ever handled the other half, a fresh guard's first
+                    // real escalation from Neutral. That gap is also exactly why Distract Enemies/Bait
+                    // never did anything useful pre-combat: a guard that's already Hostile by the time it
+                    // exists has nothing left for those hacks to meaningfully change. Spawning Neutral
+                    // instead (see OnEntityEvent) and escalating HERE - the first time a genuinely fresh,
+                    // never-held, not-yet-hostile guard actually detects V (aware, the same real
+                    // GRDetection.IsAwareOfPlayer/IsInCombat check used everywhere else this session) or
+                    // takes a direct hit - means a guard that's still Neutral when Distract/Bait affects
+                    // it can now actually be influenced by them before the fight even starts, instead of
+                    // uselessly tickling an NPC that was already locked into Hostile from birth.
+                    // scriptSightFired included per the user's call - the same engine-blind-spot backup
+                    // vision check already used for re-engaging held guards, so a guard facing away from
+                    // V isn't permanently blind to a first detection either. squadAlerted=true mirrors the
+                    // existing sightReengage/directHit re-engage pattern, so this guard doesn't
+                    // immediately get redundantly "notified" by its own squad-cascade check later in the
+                    // same tick.
+                    if !hostile && (aware || scriptSightFired || tookHit) {
+                        if IsDefined(npc.GetAttitudeAgent()) && IsDefined(player.GetAttitudeAgent()) {
+                            npc.GetAttitudeAgent().SetAttitudeTowards(player.GetAttitudeAgent(), EAIAttitude.AIA_Hostile);
+                        }
+                        watch.lastAwareAt = this.Now();
+                        watch.squadAlerted = true;
+                        watch.personalPursuit = tookHit;
+                        // (first-ever escalation now lives in the !watch.engaged branch above; this only
+                        // catches an already-engaged, not-held guard whose native hostility lapsed while it
+                        // can still see/was hit by V)
+                        GRLog("Guarida: " + this.GuardLabel(i, npc) + " vuelve a ponerse hostil ("
+                            + (tookHit ? "golpe directo" : scriptSightFired ? "ScriptSight" : "deteccion") + ")");
+                    }
+                    let usedPersonal: Bool = watch.personalPursuit;
+                    // 2026-12-01 (bug: "200m away and being chased") - personalPursuit's own "50m from V"
+                    // check can never fire if the guard is actually keeping pace while chasing (it'll stay
+                    // within 50m of V indefinitely), so a successful personal pursuit had no upper bound at
+                    // all - it could drag a guard arbitrarily far from its stronghold forever. HARD_CAP_DIST
+                    // overrides personalPursuit as a safety net: no matter how personal the grudge, once V
+                    // is this far from the site's own center, the guard calms down regardless of how close
+                    // it's currently staying to V.
+                    let HARD_CAP_DIST: Float = 150.0;
+                    let hardCapped: Bool = centerDistance > HARD_CAP_DIST;
+                    let thisGuardFarAway: Bool = hardCapped || (usedPersonal ? distance > DEESCALATE_DIST : farAway);
+                    // Diagnostic (2026-12-01, user: "perhaps some diagnostics?") - unconditional, throttled
+                    // to once every 5s per guard, so a persistent/runaway chase like this leaves a clear
+                    // trail in gamelog.log (and the on-screen panel, Spawner category) without needing any
+                    // debug setting flipped first: shows exactly which distance rule is active and why it
+                    // isn't calming the guard down.
+                    if hostile && this.Now() - watch.lastDiagAt > 5.0 {
+                        watch.lastDiagAt = this.Now();
+                        GRLog("Guarida DIAG: " + this.GuardLabel(i, npc) + " personal=" + (usedPersonal ? "si" : "no")
+                            + " centro=" + FloatToStringPrec(centerDistance, 0) + "m V=" + FloatToStringPrec(distance, 0) + "m"
+                            + " limiteDuro=" + (hardCapped ? "SI" : "no") + " enCombate(jugador)=" + (player.IsInCombat() ? "si" : "no")
+                            + " ultimoConsciente=" + FloatToStringPrec(watch.lastAwareAt > 0.0 ? this.Now() - watch.lastAwareAt : -1.0, 1) + "s");
+                        GRPushDebugLine(gi, "DIAG " + this.GuardLabel(i, npc) + ": personal=" + (usedPersonal ? "si" : "no")
+                            + " centro=" + FloatToStringPrec(centerDistance, 0) + "m V=" + FloatToStringPrec(distance, 0) + "m", "Spawner");
+                    }
+                    if hostile && (thisGuardFarAway || (watch.lastAwareAt > 0.0 && this.Now() - watch.lastAwareAt > 10.0)) {
+                        npc.GetAttitudeAgent().SetAttitudeTowards(player.GetAttitudeAgent(), EAIAttitude.AIA_Neutral);
+                        watch.squadAlerted = false;
+                        watch.lastAwareAt = 0.0;
+                        watch.holdingNeutral = true;
+                        watch.personalPursuit = false;
+                        // 2026-11-30 (bug: "over 100m away and none calmed") - cascadeNotified was never
+                        // cleared here, only inside the holdingNeutral branch itself. A guard pulled into
+                        // the fight by the squad cascade kept cascadeNotified=true straight through calming
+                        // down, so if native AI's own lingering combat/pursuit flipped it back Hostile on
+                        // its own the very next tick (the same drift this hold exists to suppress), the
+                        // holdingNeutral branch's "no legitimate cause, snap back to Neutral" check
+                        // (!watch.cascadeNotified) never fired - it looked like an still-active cascade
+                        // notification, not stale leftover state, so the guard stayed genuinely Hostile and
+                        // kept chasing indefinitely with no distance check ever consulted again.
+                        watch.cascadeNotified = false;
+                        // 2026-11-30 (user: "let's add it on a 10s timer to make hiding feel more
+                        // important. So begin calmdown with 10s timer to allow them to look around a
+                        // little bit, and then head back after that") - same as the cascade-drift cutoff
+                        // above: mark the moment, don't force the walk-home/relaxed-state transition yet.
+                        watch.calmAt = this.Now();
+                        watch.returnedHome = false;
+                        GRLog("Guarida: " + this.GuardLabel(i, npc) + " empieza a calmarse ("
+                            + (hardCapped ? "V a " + FloatToStringPrec(centerDistance, 0) + " m del centro (limite duro)"
+                              : thisGuardFarAway ? "V a " + FloatToStringPrec(usedPersonal ? distance : centerDistance, 0) + " m"
+                              : "perdio a V hace 10 s") + ")");
+                    } else if aware || (hostile && watch.lastAwareAt == 0.0) {
+                        watch.lastAwareAt = this.Now();
+                    }
+                }
+                // 2026-11-30 (user: "let's add it on a 10s timer to make hiding feel more important...
+                // of course if they go hostile again, dont override it, begin the loop again") - runs
+                // every tick regardless of which branch above set calmAt, but only ever acts once per
+                // calm episode (returnedHome). Gated on watch.holdingNeutral specifically - if the guard
+                // re-engages before the 10s is up, holdingNeutral flips false (via sightReengage/directHit
+                // above) and this check simply stops firing on its own, no override needed; the NEXT time
+                // it calms down again, the calm-down code above resets calmAt/returnedHome fresh, so the
+                // look-around delay naturally restarts rather than picking up where the interrupted one
+                // left off.
+                if watch.holdingNeutral && !watch.returnedHome && watch.calmAt > 0.0 && this.Now() - watch.calmAt >= 10.0 {
+                    watch.returnedHome = true;
+                    watch.lastHomeMoveAt = this.Now();
+                    NPCPuppet.ChangeHighLevelState(npc as NPCPuppet, gamedataNPCHighLevelState.Relaxed);
+                    GRMoveTo(npc as NPCPuppet, this.m_spawnPositions[i], moveMovementType.Walk, 1.0);
+                    GRLog("Guarida: " + this.GuardLabel(i, npc) + " termina de investigar y vuelve a su puesto");
+                }
+                // 2026-11-30 (user: "does the walk back to spot need to be reinforced?" / "right, as long
+                // as they arent hostile as then they would be in combat") - the one-shot GRMoveTo above can
+                // get silently cancelled by TickWorkspotLoop's pose-release branch (any guard whose pose
+                // breaks via NearbyGuardIsAware's awareness chain has its AIMoveToCommand cancelled, even if
+                // it never personally re-engaged). Re-issues the walk-home order every 5s while the guard is
+                // still held, already past the look-around delay, genuinely not hostile (a hostile guard is
+                // fighting, not walking home - don't fight its own combat movement), and not yet actually
+                // back near its post.
+                if watch.holdingNeutral && watch.returnedHome && !hostile
+                    && this.Now() - watch.lastHomeMoveAt >= 5.0
+                    && Vector4.Distance2D(npc.GetWorldPosition(), this.m_spawnPositions[i]) > 2.0 {
+                    watch.lastHomeMoveAt = this.Now();
+                    GRMoveTo(npc as NPCPuppet, this.m_spawnPositions[i], moveMovementType.Walk, 1.0);
+                    GRLog("Guarida: " + this.GuardLabel(i, npc) + " reafirma el regreso a su puesto (orden de movimiento posiblemente cancelada)");
                 }
                 if !watch.nearLogged {
                     if distance < 40.0 {
                         this.LogGuardNear(watch, i, npc, player, distance, inCombat);
                     }
-                } else if !watch.rechecked {
+                } else if !watch.rechecked && recheckedThisTick < 3 {
+                    recheckedThisTick += 1;
                     this.RecheckGuard(watch, i, npc, player);
                 }
             }
@@ -2945,6 +3805,35 @@ public class GRSpawner extends ScriptableSystem {
         return alive;
     }
 
+    // 2026-11-30 stronghold overhaul (user request: "a stronghold should be considered fallen once all
+    // nemeses are killed, not just everyone"): true once every spawned guard with a real roster nemesisId
+    // (m_nemesisIDs[i] != 0, same field AddMember/SpawnAt already tag a promoted member with) is
+    // neutralized - plain mooks (nemesisId == 0) are ignored entirely, so they can keep fighting/fleeing
+    // after the site is already "cleared" for relocation/intel-reset purposes.
+    public func AllNemesesNeutralized() -> Bool {
+        let sawNemesis: Bool = false;
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_entityIDs) {
+            // Use m_wasNemesis, not m_nemesisIDs[i] > 0 - MarkDead() zeroes the latter back to 0 the
+            // instant this Nemesis actually dies, which used to make an already-dead Nemesis invisible to
+            // this very check (see m_wasNemesis's declaration comment).
+            if this.m_wasNemesis[i] {
+                sawNemesis = true;
+                if !ArrayContains(this.m_confirmedDead, this.m_entityIDs[i]) {
+                    let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(this.GetGameInstance(), this.m_entityIDs[i]) as ScriptedPuppet;
+                    if !IsDefined(npc) || !GRDetection.IsNeutralized(npc) {
+                        return false;
+                    }
+                }
+            }
+            i += 1;
+        }
+        // No actual roster Nemesis was ever part of this fight (e.g. the gang currently has none alive) -
+        // nothing to single out, so fall back to the old "everyone down" rule instead of vacuously
+        // reporting cleared the instant guards spawn.
+        return sawNemesis || this.CountStanding() == 0;
+    }
+
     public func IsAmbushActive() -> Bool {
         return this.m_ambushActive;
     }
@@ -2973,11 +3862,12 @@ public class GRSpawner extends ScriptableSystem {
     }
 
     public func Tick() {
-        let twr: ref<GRTWRWatch> = GRTWRWatch.Get(this.GetGameInstance());
+        let gi: GameInstance = this.GetGameInstance();
+        let twr: ref<GRTWRWatch> = GRTWRWatch.Get(gi);
         if IsDefined(twr) {
             twr.Tick();
         }
-        let bounties: ref<GRBounties> = GRBounties.Get(this.GetGameInstance());
+        let bounties: ref<GRBounties> = GRBounties.Get(gi);
         if IsDefined(bounties) {
             bounties.Tick();
         }
@@ -2986,15 +3876,22 @@ public class GRSpawner extends ScriptableSystem {
         this.TickImmunity();
         this.TickBossBar();
         this.TickLeftovers();
-        if ArraySize(this.m_workspotPendingIDs) > 0 {
-            this.TickWorkspotPending();
-        }
-        if ArraySize(this.m_workspotVerifyActorIDs) > 0 {
-            this.TickWorkspotVerify();
-        }
-        if this.m_workspotLoopOn {
-            this.TickWorkspotLoop();
-            this.TickWorkspotYield();
+        this.TickMappins();
+        // 2026-12-01 (user's diagnosis: opening any menu/overlay freezes the game, and if that happens
+        // mid-way through creating pose anchors/spawning guards, the resume crashes the script) - skip the
+        // workspot pipeline entirely while a menu/overlay is open, rather than issuing a fresh
+        // CreateEntity/verify call right as the game is about to freeze or just as it's unfreezing.
+        if !GRIsInMenu(gi) {
+            if ArraySize(this.m_workspotPendingIDs) > 0 {
+                this.TickWorkspotPending();
+            }
+            if ArraySize(this.m_workspotVerifyActorIDs) > 0 {
+                this.TickWorkspotVerify();
+            }
+            if this.m_workspotLoopOn {
+                this.TickWorkspotLoop();
+                this.TickWorkspotYield();
+            }
         }
         if !this.m_ambushActive {
             return;
@@ -3183,6 +4080,18 @@ public class GRSpawner extends ScriptableSystem {
     public func Vanish(id: EntityID) {
         this.HideMarkers(id);
         GameInstance.GetDynamicEntitySystem().DeleteEntity(id);
+        // 2026-11-29 (user: "everyone is dead in this stronghold but still no stronghold has fallen
+        // message") - root cause traced via gamelog: two Nemeses at that site didn't die, they fled and
+        // got here (the own-spawn flee-completion path in Detection.reds, "distance > 50m"/"unseen 3s+
+        // distance > 25m") - this just deletes the world entity, it never touched m_confirmedDead, so their
+        // stale m_entityIDs/m_wasNemesis slot stuck around forever: AllNemesesNeutralized() found the
+        // entity undefined (just deleted) and not confirmed dead, and returned false permanently - nothing
+        // ever revisits that slot again once vanished. A Nemesis who got away is no longer defending this
+        // site, so for every "is the fight over" check (CountStanding/AllNemesesNeutralized), a deliberate
+        // vanish needs to count the same way an actual kill does.
+        if !ArrayContains(this.m_confirmedDead, id) {
+            ArrayPush(this.m_confirmedDead, id);
+        }
     }
 
     public func HideMarkers(id: EntityID) {
@@ -3341,10 +4250,13 @@ public class GRSpawner extends ScriptableSystem {
         ArrayClear(this.m_confirmedDead);
         ArrayClear(this.m_spawnPositions);
         ArrayClear(this.m_nemesisIDs);
+        ArrayClear(this.m_wasNemesis);
         ArrayClear(this.m_lines);
         ArrayClear(this.m_speakers);
         ArrayClear(this.m_mappins);
         ArrayClear(this.m_hasMappin);
+        ArrayClear(this.m_mappinDueAt);
+        ArrayClear(this.m_mappinToggleAt);
         ArrayClear(this.m_sides);
         ArrayClear(this.m_watch);
         // Real stronghold guards enrolled in the ambient-pose loop (SpawnAt, see EnrollWorkspotGuard) never
@@ -3477,18 +4389,28 @@ public class GRSpawner extends ScriptableSystem {
             if IsDefined(npc) && IsDefined(player) && this.m_raidMode {
                 this.SetRaidHostility(index, npc);
                 if this.m_nemesisIDs[index] > 0 && !this.m_hasMappin[index] {
-                    this.AddMappin(index, npc);
+                    this.m_mappinDueAt[index] = this.Now() + 3.0;
                     ArrayPush(this.m_appearanceReports, IntToString(this.m_nemesisIDs[index]) + ":" + NameToString(npc.GetCurrentAppearanceName()));
                 }
             } else if IsDefined(npc) && IsDefined(player) && this.m_strongholdMode {
-                if IsDefined(npc.GetAttitudeAgent()) && IsDefined(player.GetAttitudeAgent()) {
-                    npc.GetAttitudeAgent().SetAttitudeTowards(player.GetAttitudeAgent(), EAIAttitude.AIA_Hostile);
-                }
+                // 2026-11-30 (user: "at this juncture that honestly seems more logical... we've been
+                // building everything backwards... working against something that didnt need to be done
+                // in the first place") - used to force Hostile immediately here, before the guard ever
+                // had a real chance to notice V. That's the actual root cause of Distract Enemies/Bait
+                // never doing anything meaningful pre-combat (an NPC already Hostile from birth has
+                // nothing left for a "notice something" hack to change), and it's also why this whole
+                // session's de-escalation framework (holdingNeutral, squad cascade, ScriptSight
+                // re-engagement, 10s look-around, walk-home) only ever had to handle calming an
+                // ALREADY-hostile guard back down - never the mirror case of a fresh guard's first real
+                // escalation. Removed: the guard now keeps whatever default attitude its archetype
+                // naturally has (expected Neutral) until TickGuards' new first-escalation check (see
+                // there) sets it Hostile on genuine detection. KeepSensesAwake stays - unrelated to
+                // attitude, just forces perception to start ticking immediately.
                 this.KeepSensesAwake(npc, player);
                 GRLog("Guarida: " + this.GuardLabel(index, npc) + " aparece con V a "
                     + FloatToStringPrec(Vector4.Distance(npc.GetWorldPosition(), player.GetWorldPosition()), 0) + " m | " + this.GuardStatus(npc, player, false));
                 if this.m_nemesisIDs[index] > 0 && !this.m_hasMappin[index] {
-                    this.AddMappin(index, npc);
+                    this.m_mappinDueAt[index] = this.Now() + 3.0;
                     ArrayPush(this.m_appearanceReports, IntToString(this.m_nemesisIDs[index]) + ":" + NameToString(npc.GetCurrentAppearanceName()));
                 }
             } else if IsDefined(npc) && IsDefined(player) {
@@ -3500,7 +4422,7 @@ public class GRSpawner extends ScriptableSystem {
                     }
                 }
                 if this.m_nemesisIDs[index] > 0 && !this.m_hasMappin[index] {
-                    this.AddMappin(index, npc);
+                    this.m_mappinDueAt[index] = this.Now() + 3.0;
                     ArrayPush(this.m_appearanceReports, IntToString(this.m_nemesisIDs[index]) + ":" + NameToString(npc.GetCurrentAppearanceName()));
                     if GRIsBossBarNemesis(npc as NPCPuppet) {
                         GRNotifyBossBar(player, npc, false);
@@ -3529,6 +4451,8 @@ public class GRSpawner extends ScriptableSystem {
             ArrayErase(this.m_speakers, index);
             ArrayErase(this.m_mappins, index);
             ArrayErase(this.m_hasMappin, index);
+            ArrayErase(this.m_mappinDueAt, index);
+            ArrayErase(this.m_mappinToggleAt, index);
             ArrayErase(this.m_sides, index);
         }
     }
@@ -4254,6 +5178,15 @@ public class GRSpawner extends ScriptableSystem {
             if idx < 0 || !IsDefined(device) || !IsDefined(actor) {
                 ArrayErase(this.m_workspotPendingIDs, i);
                 ArrayErase(this.m_workspotPendingGiveUp, i);
+            } else if GameInstance.GetWorkspotSystem(this.GetGameInstance()).IsActorInWorkspot(actor) {
+                // 2026-11-30 (real crash, confirmed from gamelog.log: as V walked toward the stronghold,
+                // 22 anchors re-initialized within 3s - streaming reloads, not new anchors - and every one
+                // re-ran PlayInDeviceSimple on a guard that was ALREADY posed, right before the crash).
+                // Anchors are now alwaysSpawned (see SpawnPoseAnchor) so this shouldn't happen anymore;
+                // safety net in case one still re-fires: never re-play into an already-posed actor.
+                GRLog("Prueba de workspot: ancla " + IntToString(idx) + " recargada con el actor ya posado, no se repite la pose");
+                ArrayErase(this.m_workspotPendingIDs, i);
+                ArrayErase(this.m_workspotPendingGiveUp, i);
             } else {
                 // Matches the real pattern from the shipped mod "Crowd Gangers" (Population/Teams.reds,
                 // Settle()/BeginSettle()) as closely as our structure allows, found 2026-11-27 after their
@@ -4441,7 +5374,14 @@ public class GRSpawner extends ScriptableSystem {
         spec.orientation = actor.GetWorldOrientation();
         spec.persistState = false;
         spec.persistSpawn = false;
-        spec.alwaysSpawned = false;
+        // 2026-11-30 (real crash, three times, all as V moved toward the stronghold - gamelog.log showed
+        // nearly every anchor slot re-initializing at once with only ~2 real re-pose requests behind it):
+        // with alwaysSpawned=false the engine streams these anchors out and back in with V's distance, and
+        // every stream-in re-ran Entity/Initialize (AddComponent) and Spawned (PlayInDeviceSimple) for the
+        // whole roster in the same second. Likely also behind guards silently falling out of long-held poses
+        // (anchor streamed out from under them). We already delete every anchor ourselves on re-pose,
+        // release and despawn, so keeping them always spawned doesn't leak.
+        spec.alwaysSpawned = true;
         spec.spawnInView = true;
         spec.active = true;
         ArrayPush(spec.tags, n"GRWorkspotTest");
@@ -4472,8 +5412,9 @@ public class GRSpawner extends ScriptableSystem {
         }
         this.DespawnWorkspotTest();
         let i: Int32 = 0;
+        let noHome: Vector4;
         while i < ArraySize(this.m_previewIDs) {
-            this.EnrollWorkspotGuard(this.m_previewIDs[i], this.m_previewRecords[i]);
+            this.EnrollWorkspotGuard(this.m_previewIDs[i], this.m_previewRecords[i], noHome);
             i += 1;
         }
         return "enrolled " + IntToString(ArraySize(this.m_workspotGuardIDs)) + " guard(s) in the re-pose loop";
@@ -4485,21 +5426,46 @@ public class GRSpawner extends ScriptableSystem {
     // minus the AIA_Friendly override those get (see SpawnPreviewAt/OnPreviewEntityEvent) - a real guard
     // keeps whatever attitude the real spawn path already sets. Sets m_workspotLoopOn so Tick() actually
     // runs TickWorkspotLoop/TickWorkspotYield for whoever's enrolled, debug or real.
-    private func EnrollWorkspotGuard(id: EntityID, record: String) {
+    // 2026-11-30 (real bug, found via the new "vuelve a posar" diagnostic log itself: every single
+    // homeDist came back ~1900m+ - roughly the real guard's distance from world origin) - the real
+    // spawn-site call (FillPosts, below) enrolls a guard immediately after des.CreateEntity(spec), but
+    // dynamic entity creation is ASYNC (this same file's own TickWorkspotPending/Verify machinery exists
+    // specifically because an entity isn't resolvable via FindEntityByID right after CreateEntity
+    // returns an ID - it streams in over later ticks). FindEntityByID here was therefore reliably
+    // returning undefined at enrollment time for every real stronghold guard, silently pushing a zero
+    // Vector4 into m_workspotHomePos forever - invisible until just now because the only other consumer
+    // (StartGuardPatrol's withinHome check) treats Vector4.IsZero(home) as "always within home" rather
+    // than failing, masking it completely. homePos lets the caller hand over the ALREADY-KNOWN intended
+    // position (FillPosts already has it as `position`, the exact same value m_spawnPositions stores) -
+    // falls back to the old FindEntityByID resolve only when the caller doesn't have one on hand (the
+    // debug preview call site, where the actor is already fully spawned and resolvable).
+    private func EnrollWorkspotGuard(id: EntityID, record: String, homePos: Vector4) {
         ArrayPush(this.m_workspotGuardIDs, id);
         ArrayPush(this.m_workspotGuardRecords, record);
         ArrayPush(this.m_workspotPatrolUntil, 0.0);
         let none: Vector4;
         ArrayPush(this.m_workspotPatrolDest, none);
         ArrayPush(this.m_workspotSettled, false);
-        let actor: ref<GameObject> = GameInstance.FindEntityByID(this.GetGameInstance(), id) as GameObject;
-        ArrayPush(this.m_workspotHomePos, IsDefined(actor) ? actor.GetWorldPosition() : none);
+        let resolvedHome: Vector4 = homePos;
+        if Vector4.IsZero(resolvedHome) {
+            let actor: ref<GameObject> = GameInstance.FindEntityByID(this.GetGameInstance(), id) as GameObject;
+            resolvedHome = IsDefined(actor) ? actor.GetWorldPosition() : none;
+        }
+        ArrayPush(this.m_workspotHomePos, resolvedHome);
         let noCmd: ref<AIMoveToCommand>;
         ArrayPush(this.m_workspotMoveCmd, noCmd);
         ArrayPush(this.m_workspotYieldPaused, false);
         let noAnchor: EntityID;
         ArrayPush(this.m_workspotCurrentAnchorID, noAnchor);
         ArrayPush(this.m_workspotYieldSince, 0.0);
+        ArrayPush(this.m_workspotPoseAttempts, 0);
+        ArrayPush(this.m_workspotGaveUp, false);
+        ArrayPush(this.m_workspotPoseStableSince, 0.0);
+        ArrayPush(this.m_workspotDistractedUntil, 0.0);
+        ArrayPush(this.m_workspotRetryAt, 0.0);
+        ArrayPush(this.m_workspotSilentDrops, 0);
+        ArrayPush(this.m_workspotInvest, new GRDeviceInvestigation());
+        ArrayPush(this.m_workspotParked, false);
         this.m_workspotLoopOn = true;
     }
 
@@ -4527,6 +5493,14 @@ public class GRSpawner extends ScriptableSystem {
         ArrayErase(this.m_workspotYieldPaused, i);
         ArrayErase(this.m_workspotCurrentAnchorID, i);
         ArrayErase(this.m_workspotYieldSince, i);
+        ArrayErase(this.m_workspotPoseAttempts, i);
+        ArrayErase(this.m_workspotGaveUp, i);
+        ArrayErase(this.m_workspotPoseStableSince, i);
+        ArrayErase(this.m_workspotDistractedUntil, i);
+        ArrayErase(this.m_workspotRetryAt, i);
+        ArrayErase(this.m_workspotSilentDrops, i);
+        ArrayErase(this.m_workspotInvest, i);
+        ArrayErase(this.m_workspotParked, i);
     }
 
     // Called every Tick() while the loop is on. For each enrolled guard neither currently posed nor
@@ -4540,6 +5514,15 @@ public class GRSpawner extends ScriptableSystem {
     // pose assigned next tick like normal, same as finishing a patrol.
     private func TickWorkspotLoop() {
         let now: Float = this.Now();
+        let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance());
+        // 2026-11-30: confirmed in game - a real engine crash (ACCESS VIOLATION in REDGraph.dll, the scene
+        // graph, caught by a third-party mod's own crash probe) right as a freshly-approached 18-guard
+        // Maelstrom stronghold had most of its roster assigned a pose anchor within the same ~1s window -
+        // every AssignWorkspotActivity call below creates a brand-new dynamic entity (its own scene-graph
+        // node) for the anchor, and this loop previously had nothing stopping it from doing that for every
+        // not-yet-posed guard in a single tick. Capped the same way FillPosts already staggers guard
+        // SPAWNING itself - only a few new anchors created per tick, the rest wait for the next tick(s).
+        let newPosesThisTick: Int32 = 0;
         let i: Int32 = ArraySize(this.m_workspotGuardIDs) - 1;
         while i >= 0 {
             let actorID: EntityID = this.m_workspotGuardIDs[i];
@@ -4547,7 +5530,118 @@ public class GRSpawner extends ScriptableSystem {
             let puppet: ref<ScriptedPuppet> = actor as ScriptedPuppet;
             if !IsDefined(actor) || !IsDefined(puppet) || GRDetection.IsNeutralized(puppet) {
                 this.UnenrollWorkspotGuard(i);
-            } else if NPCPuppet.IsInCombat(puppet) {
+            } else if !this.ParkWorkspotGuard(i, actor, player, now) {
+            // 2026-11-30 (real in-game bug + crash, user: "i did distract enemies, and instead of going
+            // to the machine, the enemy walked over to where I was (not alerted) and then it crashed") -
+            // this branch used to treat every release the same way, including an unconditional
+            // ai.CancelOrInterruptCommand(n"AIMoveToCommand", ...) meant to cancel OUR OWN workspot patrol
+            // move. "AIMoveToCommand" is a generic native command name, not something unique to us - the
+            // native investigate-walk toward a distraction device is ALSO an AIMoveToCommand, so that same
+            // cancel call was killing the guard's own walk-to-device order mid-flight, after which it
+            // fell back to heading toward V instead. Split into two cases: genuine combat (real fight,
+            // should hand off cleanly to the engine's own combat AI - keep the full release including the
+            // move-cancel) vs. a pure reaction/investigate/quickhack break (should let the native AI's own
+            // walk finish undisturbed - release the pose/anchor so the guard can actually move, but never
+            // touch its in-flight move command). The crash itself was very likely the same workspot
+            // anchor create/delete churn as the earlier "menu freeze" crash saga, just via a window
+            // GRIsInMenu doesn't cover (the quickhack targeting/upload UI isn't flagged the same way a
+            // real menu/overlay is) - not calling CancelOrInterruptCommand mid-investigate removes the
+            // extra churn that window exposed.
+            let combatBreak: Bool = NPCPuppet.IsInCombat(puppet) || GRDetection.IsAwareOfPlayer(puppet, player)
+                || this.NearbyGuardIsAware(actor.GetWorldPosition(), player);
+            // 2026-11-30 (user: "the problem isnt they were posing far away... they never leave
+            // investigate mode, so that trigger never fires to even try to pose them") - root cause of
+            // the broadened check added earlier: GetActiveReactionData() apparently never clears back to
+            // null once a guard has reacted even once - it holds onto the LAST reaction permanently, not
+            // just the current one, so a plain IsDefined(...) check latched true forever the first time
+            // any reaction fired. AIReactionData actually carries its own real expiry
+            // (validTillTimeStamp: Float, confirmed via the vanilla scripts dump) - comparing against
+            // this.Now() instead of just checking IsDefined is the real "is this reaction still active"
+            // test, so the guard genuinely falls out of reactionBreak once its investigate reaction
+            // actually expires.
+            // GameObject.IsInvestigating() (used by earlier fixes this session) is built on the exact
+            // same un-expiring GetActiveReactionData() with no validTillTimeStamp check of its own -
+            // likely carries the identical "stuck forever" flaw, so it's dropped here rather than kept
+            // as a redundant, possibly-just-as-stale OR clause; the expiry-aware check below already
+            // covers a DeviceInvestigate reaction correctly.
+            let activeReaction: ref<AIReactionData> = IsDefined(puppet.GetStimReactionComponent()) ? puppet.GetStimReactionComponent().GetActiveReactionData() : null;
+            // 2026-11-30 (user ran a CET console probe on a native NPC per our request, real ground
+            // truth rather than another guess: "1 BaseStatusEffect.WhistleLvl4 remaining: 10.553642272949
+            // / 2 BaseStatusEffect.WasQuickHacked remaining: -1") - Bait's actual pull-toward-V mechanism
+            // turned out to be a genuine, real-duration status effect ("Whistle", one of the native
+            // gamedataStimType values, leveled 1-5 matching the hack's own upgrade tiers and the user's
+            // "different levels have different amounts of time it takes effect for"), completely separate
+            // from the AIReactionData/stim-reaction system every earlier attempt this session was built
+            // on - explains why nothing we tried ever caught it. WasQuickHacked is a permanent marker
+            // (remaining=-1, never expires) - the exact same "latches forever" trap GetActiveReactionData
+            // had, so deliberately NOT keyed on. Checks every applied status effect's record ID for a
+            // "Whistle" substring (same StrContains-on-record-id pattern already used elsewhere in this
+            // file, e.g. the netrunner pose-pool check) rather than hardcoding one level's exact ID.
+            let whistled: Bool = false;
+            let statusEffects: array<ref<StatusEffect>>;
+            GameInstance.GetStatusEffectSystem(this.GetGameInstance()).GetAppliedEffects(puppet.GetEntityID(), statusEffects);
+            let se: Int32 = 0;
+            while se < ArraySize(statusEffects) {
+                if IsDefined(statusEffects[se]) && IsDefined(statusEffects[se].GetRecord())
+                    && StrContains(TDBID.ToStringDEBUG(statusEffects[se].GetRecord().GetID()), "Whistle") {
+                    whistled = true;
+                }
+                se += 1;
+            }
+            // Distract Enemies (see OnGuardDeviceInvestigate) - ticked unconditionally, before the OR chain
+            // below, so its own arrival/takeover/end logic still runs even when another condition is true.
+            let investigating: Bool = this.TickDeviceInvestigation(i, puppet, now, combatBreak);
+            let reactionBreak: Bool = Equals(puppet.GetHighLevelStateFromBlackboard(), gamedataNPCHighLevelState.Alerted)
+                || (IsDefined(puppet.GetStimReactionComponent()) && puppet.GetStimReactionComponent().IsAlertedByDeadBody())
+                || (IsDefined(activeReaction) && now <= activeReaction.validTillTimeStamp)
+                || puppet.HasActiveQuickHackUpload() || whistled || investigating;
+            if combatBreak || reactionBreak {
+                // 2026-11-30 (user: "distract enemies isnt cast directly on the enemy its cast on a
+                // nearby object that affects the enemy") - explains why HasActiveQuickHackUpload() (which
+                // only ever reads true on the NPC that's directly being hacked) could never catch it, and
+                // suggests whatever reaction Distract triggers doesn't match IsInvestigating()'s narrow
+                // DeviceInvestigate-only check either. Broadened to
+                // IsDefined(GetStimReactionComponent().GetActiveReactionData()) - true the instant the NPC
+                // has ANY active native reaction at all, regardless of which specific behavior it maps
+                // to, so a distraction object's stim is caught the same way as Bait/dead-body/anything
+                // else, not just the one exact reaction type IsInvestigating() checks for.
+                // 2026-11-30 (user: "if i do a cyberhack like distract enemies or bait etc, that should
+                // take them out of their pose as well so they can react to it", then "there are other
+                // hacks like one that makes them shoot themselves and act like backup support") - rather
+                // than chasing each quickhack's own specific native aftereffect one at a time (Suicide,
+                // Request Backup, Overheat, etc. likely each behave differently once applied),
+                // ScriptedPuppet.HasActiveQuickHackUpload() is true for ANY quickhack being cast on this
+                // NPC during its upload/cast window, regardless of which one - a single general check that
+                // covers the whole category of "a quickhack is happening to this guard right now," not
+                // just Distract/Bait specifically.
+                // 2026-11-30 (user: "if i do a cyberhack like distract enemies or bait etc, that should
+                // take them out of their pose as well so they can react to it") - a Distract/Bait-style
+                // quickhack broadcasts a stim that makes the NPC react with the native DeviceInvestigate
+                // behavior without necessarily flipping HighLevelState to Alerted the same tick, so the
+                // existing Alerted check alone could miss it. GameObject.IsInvestigating() (confirmed via
+                // the vanilla scripts dump - gameplayRoleComponent uses the exact same check for "is this
+                // NPC currently distracted") is the real native signal for exactly this, regardless of
+                // which stim caused it.
+                // 2026-11-29: also breaks the pose the instant vanilla's OWN reaction system has already
+                // decided this guard is Alerted (noticed a nearby corpse/gunshot/etc. via its real native
+                // vision/hearing, MarkDead() above now broadcasts DeadBody same as vanilla death handling
+                // does) or specifically IsAlertedByDeadBody() - this only releases the pose so the guard can
+                // actually get up and react/investigate; it does NOT force hostile attitude or engage V the
+                // way the IsAwareOfPlayer/IsInCombat branches below do; "alerted" just means "something's
+                // wrong", not "I see the shooter", matching real vanilla squad behavior (go investigate,
+                // don't blindly attack).
+                // 2026-11-29 (user: "i killed people right in front of the others and they never even went
+                // on alert" / "is there any form of trigger that can use the game's vision/hearing for
+                // alerting") - a guard fully absorbed in a long workspot pose can apparently never flip its
+                // OWN IsInCombat() true on its own, even point-blank: confirmed in game, guards sat at
+                // combate=false/actitud=hostil/agresivo=true for 7+ seconds and never progressed. Don't gate
+                // the pose-break on each guard's own combat flag alone - GRDetection.IsAwareOfPlayer (the
+                // engine's own vision truth) breaks THIS guard's own pose the instant it's genuinely seen V,
+                // and NearbyGuardIsAware (2026-12-01: radius-scoped, replaces the old blanket "any guard
+                // anywhere" check so a posed guard only wakes early for a teammate actually nearby) covers a
+                // guard who hasn't personally noticed yet but one close by has - this just makes sure the
+                // pose itself doesn't keep that guard visually frozen in the single tick before its own
+                // IsInCombat() catches up.
                 // Confirmed in game 2026-11-27 (user: "i have a nemesis soldier that even when in combat
                 // mode is just standing in a pose") - deleting the anchor DEVICE entity alone doesn't tell
                 // the actor's own animation/AI state to actually leave the workspot; the engine keeps
@@ -4566,9 +5660,14 @@ public class GRSpawner extends ScriptableSystem {
                 // whether this release branch was actually being reached for them. Only logged the one tick
                 // there's an actual pose/anchor to release, not every tick they stay in combat afterward.
                 if wasPosed || EntityID.IsDefined(this.m_workspotCurrentAnchorID[i]) {
-                    GRLog("Guarida: pose liberada, entro en combate (" + TDBID.ToStringDEBUG(puppet.GetRecordID())
+                    // 2026-11-30 (user: "he said hey and it looked like a walk jitter before moving to a
+                    // new pose" - needed to tell exactly which condition fired and whether it was treated
+                    // as combat or a mere reaction, since gamelog.log only reliably flushes on exit and
+                    // the single generic message here couldn't distinguish the two cases after the fact).
+                    let breakReason: String = combatBreak ? "combate" : "reaccion (sin tocar movimiento)";
+                    GRLog("Guarida: pose liberada [" + breakReason + "] (" + TDBID.ToStringDEBUG(puppet.GetRecordID())
                         + " " + EntityID.ToDebugString(actorID) + ")");
-                    GRPushDebugLine(this.GetGameInstance(), "Guarida: pose liberada, entro en combate ("
+                    GRPushDebugLine(this.GetGameInstance(), "Guarida: pose liberada [" + breakReason + "] ("
                         + TDBID.ToStringDEBUG(puppet.GetRecordID()) + " " + EntityID.ToDebugString(actorID) + ")", "Stronghold");
                 }
                 if EntityID.IsDefined(this.m_workspotCurrentAnchorID[i]) {
@@ -4577,18 +5676,160 @@ public class GRSpawner extends ScriptableSystem {
                     let noAnchor: EntityID;
                     this.m_workspotCurrentAnchorID[i] = noAnchor;
                 }
-                let ai: ref<AIHumanComponent> = puppet.GetAIControllerComponent();
-                if IsDefined(ai) {
-                    ai.CancelOrInterruptCommand(n"AIMoveToCommand", true, false);
+                // 2026-11-30: only cancel the in-flight move command for a genuine combat hand-off - see
+                // the comment above combatBreak/reactionBreak. A pure reaction/investigate/quickhack
+                // break still releases the pose/anchor so the guard CAN move, but leaves whatever move
+                // command (ours or the native investigate-walk) is already running alone.
+                if combatBreak {
+                    let ai: ref<AIHumanComponent> = puppet.GetAIControllerComponent();
+                    if IsDefined(ai) {
+                        ai.CancelOrInterruptCommand(n"AIMoveToCommand", true, false);
+                    }
                 }
                 this.m_workspotYieldPaused[i] = false;
                 this.m_workspotPatrolUntil[i] = 0.0;
+                // Leaving combat can leave the guard standing somewhere entirely different from where it
+                // last gave up trying to pose - worth a fresh attempt count rather than staying permanently
+                // given-up from an unrelated earlier spot.
+                this.m_workspotPoseAttempts[i] = 0;
+                this.m_workspotGaveUp[i] = false;
+                this.m_workspotPoseStableSince[i] = 0.0;
+                // 2026-11-30 (user: "bait got them to go 'whats that?' and they slipped back into a
+                // pose" / "not sure if something is fighting it") - refreshed every tick the break
+                // condition above is true, so a brief one-tick gap in a multi-phase native reaction (the
+                // "say a line" beat, then walking over to actually look) doesn't let the re-pose check
+                // below think the distraction is over before the guard has actually finished reacting.
+                // 2026-11-30 (retested, still snapped back to pose right after the line - user: "perhaps
+                // 3s isnt long enough") - raised from 3.0 to 10.0, matching the same 10s "look around"
+                // weight TickGuards' own calm-down delay uses elsewhere in this mod, so a distraction
+                // reads as a deliberate, visible beat rather than an instant blip.
+                // 2026-11-30 (real crash: a mass de-escalation event after a chase lined up 20+ guards'
+                // grace windows almost exactly together, since they share the same calm-down trigger and
+                // therefore roughly the same `now` - producing a huge simultaneous anchor-creation burst
+                // once they all became re-pose-eligible together. User: "that would also look more
+                // realistic" - a few seconds of random jitter per guard spreads a mass event out over
+                // real time instead of everyone settling back into a pose in the same instant, which
+                // reduces the crash-causing churn AND reads more naturally in-game.
+                this.m_workspotDistractedUntil[i] = now + 10.0 + RandRangeF(0.0, 4.0);
             } else {
                 let posed: Bool = GameInstance.GetWorkspotSystem(this.GetGameInstance()).IsActorInWorkspot(actor);
                 let patrolling: Bool = now < this.m_workspotPatrolUntil[i];
-                if !posed && !patrolling {
-                    this.AssignWorkspotActivity(i, actorID, actor);
+                if posed {
+                    // 2026-12-01 (real bug in the attempt-counter itself, caught via a later crash at the
+                    // same site: guards were flickering posado=true/punto-rechazado every couple seconds,
+                    // not just failing outright - resetting the counter on any single momentary "posed=true"
+                    // meant it never reached WORKSPOT_MAX_ATTEMPTS, so the churn never actually stopped).
+                    // Only reset once the guard has stayed posed continuously for a while - a bounce back
+                    // out moments later restarts the stability clock instead of wiping the counter.
+                    // 2026-11-30 (real crash: guards held 3-4s, dropped, reset anyway - raised 3s -> 20s so
+                    // a pose has to genuinely stick before the counter/backoff are forgiven).
+                    if this.m_workspotPoseStableSince[i] <= 0.0 {
+                        this.m_workspotPoseStableSince[i] = now;
+                    } else if now - this.m_workspotPoseStableSince[i] > 20.0 {
+                        this.m_workspotPoseAttempts[i] = 0;
+                        this.m_workspotSilentDrops[i] = 0;
+                    }
+                } else {
+                    // Silent drop: posed last tick, not posed now, and the combat/reaction release branch
+                    // above did NOT fire (that branch zeroes m_workspotPoseStableSince itself, so it never
+                    // reaches here as a drop). Something native pulled the guard out - log what state it
+                    // was in so we can find out what, and back off before re-posing it.
+                    if this.m_workspotPoseStableSince[i] > 0.0 {
+                        this.m_workspotSilentDrops[i] += 1;
+                        let backoff: Float = 5.0;
+                        let d: Int32 = 1;
+                        while d < this.m_workspotSilentDrops[i] && backoff < 40.0 {
+                            backoff *= 2.0;
+                            d += 1;
+                        }
+                        if backoff > 40.0 {
+                            backoff = 40.0;
+                        }
+                        this.m_workspotRetryAt[i] = now + backoff;
+                        GRLog("Guarida: " + EntityID.ToDebugString(actorID) + " sale de la pose sin causa nuestra tras "
+                            + FloatToStringPrec(now - this.m_workspotPoseStableSince[i], 1) + "s | estado="
+                            + this.AIStateName(puppet.GetHighLevelStateFromBlackboard())
+                            + " actitud=" + (IsDefined(player) ? this.AttitudeName(GameObject.GetAttitudeBetween(puppet, player)) : "?")
+                            + " combate=" + ToString(NPCPuppet.IsInCombat(puppet))
+                            + " | caida " + IntToString(this.m_workspotSilentDrops[i]) + ", espera " + FloatToStringPrec(backoff, 0) + "s");
+                    }
+                    this.m_workspotPoseStableSince[i] = 0.0;
                 }
+                // 2026-11-30 (real crash, confirmed from gamelog.log: 20+ different guards calling
+                // "componente de pose anadido al ancla" within a few seconds of a mass de-escalation
+                // event - a chase ending sent a large fraction of the roster through calm-down ->
+                // walk-home -> re-pose nearly together, now that guards genuinely cycle through this
+                // pipeline instead of mostly staying Hostile the whole encounter) - 3/tick still adds up
+                // to a lot of total churn across a few seconds at the game's frame rate. Tightened to
+                // 1/tick - combined with the staggered grace window below, spreads a mass re-pose event
+                // out over visibly more real time instead of bunching it into a couple seconds, which
+                // also reads as more natural in-game (guards settling back into place one at a time,
+                // not all at once).
+                if !posed && !patrolling && !this.m_workspotGaveUp[i] && newPosesThisTick < 1
+                    && now >= this.m_workspotDistractedUntil[i] && now >= this.m_workspotRetryAt[i] {
+                    // 2026-11-30 (user: "it seems once they are triggered to investigate, either by the
+                    // device or bait, they go to investigate, but since their native state seems to be
+                    // investigate, there is no trigger to stop and go back") - confirmed: SpawnPoseAnchor
+                    // poses a guard exactly wherever it currently stands (actor.GetWorldPosition()), not
+                    // at its original post, so once the grace window above passes a distracted guard just
+                    // settled into a fresh idle pose right next to the bait device/distraction object
+                    // instead of ever walking back. Mirrors TickGuards' own hostile-calm-down walk-home
+                    // (GRMoveTo toward m_spawnPositions[i]) for this separate idle-pose system: if the
+                    // guard has drifted more than 3m from its enrollment-time home position
+                    // (m_workspotHomePos[i]), send it there first and let the existing patrol-timeout
+                    // bookkeeping (m_workspotPatrolUntil/Dest, already used for the random patrol branch)
+                    // hold off posing until it arrives or the walk times out.
+                    let home: Vector4 = i < ArraySize(this.m_workspotHomePos) ? this.m_workspotHomePos[i] : actor.GetWorldPosition();
+                    let homeDist: Float = Vector4.Distance2D(actor.GetWorldPosition(), home);
+                    if !Vector4.IsZero(home) && homeDist > 3.0 {
+                        let travelTime: Float = homeDist / 1.2 + 5.0;
+                        if travelTime < 8.0 {
+                            travelTime = 8.0;
+                        } else if travelTime > 30.0 {
+                            travelTime = 30.0;
+                        }
+                        this.m_workspotMoveCmd[i] = this.WorkspotMoveTo(actor as NPCPuppet, home, 1.0);
+                        this.m_workspotYieldPaused[i] = false;
+                        this.m_workspotPatrolDest[i] = home;
+                        this.m_workspotPatrolUntil[i] = now + travelTime;
+                        GRLog("Guarida: " + EntityID.ToDebugString(actorID) + " vuelve a su puesto tras distraerse (a "
+                            + FloatToStringPrec(homeDist, 0) + "m)");
+                    } else {
+                        // 2026-12-01 (real crash, confirmed from gamelog.log: anchor slots 0 and 1
+                        // recreated every tick, nonstop, for 30+ seconds right up to the crash) - a guard
+                        // whose point keeps getting rejected never actually lands in the workspot
+                        // (IsActorInWorkspot stays false even after the fallback-position anchor), so this
+                        // branch kept re-firing every tick forever. WORKSPOT_MAX_ATTEMPTS caps how many
+                        // times we'll keep trying before giving up on this guard entirely - it just stands
+                        // wherever it is from then on, no more anchor create/delete churn, rather than
+                        // hammering the same failing call forever.
+                        let WORKSPOT_MAX_ATTEMPTS: Int32 = 10;
+                        this.m_workspotPoseAttempts[i] += 1;
+                        if now - this.m_workspotLastAnchorAt < 2.0 {
+                            // Roster-wide spacing (see m_workspotLastAnchorAt): another guard got an anchor
+                            // under 2s ago - wait, and don't count this as a spent attempt.
+                            this.m_workspotPoseAttempts[i] -= 1;
+                        } else if this.m_workspotPoseAttempts[i] > WORKSPOT_MAX_ATTEMPTS {
+                            this.m_workspotGaveUp[i] = true;
+                            GRLog("Prueba de workspot: " + IntToString(WORKSPOT_MAX_ATTEMPTS) + " intentos fallidos, se abandona definitivamente ("
+                                + EntityID.ToDebugString(actorID) + ")");
+                        } else {
+                            // 2026-11-30 (user: "he said hey and it looked like a walk jitter before
+                            // moving to a new pose" - need hard evidence of whether THIS is what fired,
+                            // and how long after the break, rather than guessing from what it looked like
+                            // on screen) - this is the direct "pose assigned again" moment; homeDist here
+                            // is whatever distance the walk-home branch above didn't think was worth a
+                            // walk (<=3m), so a jitter-then-pose right on top of the device would show up
+                            // as this firing with a small homeDist very soon after the break log above.
+                            GRLog("Guarida: " + EntityID.ToDebugString(actorID) + " vuelve a posar tras distraerse (homeDist="
+                                + FloatToStringPrec(homeDist, 1) + "m, intento " + IntToString(this.m_workspotPoseAttempts[i]) + ")");
+                            this.AssignWorkspotActivity(i, actorID, actor);
+                            this.m_workspotLastAnchorAt = now;
+                            newPosesThisTick += 1;
+                        }
+                    }
+                }
+            }
             }
             i -= 1;
         }
@@ -4617,6 +5858,14 @@ public class GRSpawner extends ScriptableSystem {
         ArrayClear(this.m_workspotYieldPaused);
         ArrayClear(this.m_workspotCurrentAnchorID);
         ArrayClear(this.m_workspotYieldSince);
+        ArrayClear(this.m_workspotPoseAttempts);
+        ArrayClear(this.m_workspotGaveUp);
+        ArrayClear(this.m_workspotPoseStableSince);
+        ArrayClear(this.m_workspotDistractedUntil);
+        ArrayClear(this.m_workspotRetryAt);
+        ArrayClear(this.m_workspotSilentDrops);
+        ArrayClear(this.m_workspotInvest);
+        ArrayClear(this.m_workspotParked);
         return IntToString(removed) + " test anchor(s) removed";
     }
 
@@ -4734,6 +5983,101 @@ public class GRGuardWatch {
     public let rechecked: Bool;
     public let moved: Bool;
     public let squadAlerted: Bool;
+    // 2026-11-29 (user: "V should be able to hide and drop the alertness down on the enemies until they
+    // return back to their original spots") - this.Now() the last tick this guard was actually in combat
+    // or visually aware of V (GRDetection.IsAwareOfPlayer); 0.0 means "never tracked yet". Used by
+    // TickGuards' de-escalation check below, separate from squadAlerted (which only guards against
+    // re-logging/re-injecting the SAME alert, not when to calm back down).
+    public let lastAwareAt: Float;
+    // 2026-12-01 (user's call: "put a short delay on the team alert, this will give V time to defuse an
+    // alert before it spreads") - this.Now() this guard's OWN awareness (inCombat or IsAwareOfPlayer) most
+    // recently began a fresh unbroken streak; 0.0 while not currently aware. A guard only counts as an
+    // "alert source" for TickGuards' squad cascade once this streak has lasted ALERT_DELAY seconds - killing
+    // the spotter or breaking line of sight before then means no one else ever hears about it.
+    public let awareStart: Float;
+    // 2026-12-01 (revised twice from the first "distance band" attempt, per the user's own scenario
+    // walkthroughs and corrections): true from the moment this guard is calmed back to Neutral by the
+    // 50m/timeout de-escalation until it's genuinely re-engaged. While true, TickGuards takes no repeated
+    // action on it (no forced re-neutralizing every tick, which was the original flutter bug all over
+    // again) - it only reacts once, at the moment holdingNeutral is first set or cleared.
+    public let holdingNeutral: Bool;
+    // 2026-12-01 (user: "A notified guard should also fight, but only the direct attacked enemy should
+    // lose its deescalate") - true while this guard's current Hostile attitude (if any) traces back to
+    // being pulled in by the squad cascade rather than its own direct detection/hit. Lets it actually
+    // fight (attitude already set Hostile by the cascade) without that alone costing it its deescalate
+    // status - only a direct hit or this guard's own ScriptSight clears holdingNeutral outright. Cleared
+    // once the guard stops being hostile (the cascade-driven episode ended without ever becoming direct).
+    public let cascadeNotified: Bool;
+    // 2026-12-01 (user: "direct hit removes the center limit and returns to the 50m from V rule instead.
+    // Look at it as if it's a personal slight and they wont have that") - true once this specific guard was
+    // genuinely, directly hit (not ScriptSight, not the squad cascade) while held. Switches its own calm-
+    // down check from "50m from the stronghold's center" to "50m from V" - it chases on personal terms
+    // until V is actually far from IT, not just far from the site. Cleared once it calms down again.
+    public let personalPursuit: Bool;
+    // 2026-11-30 (bug caught by the user, twice: first a held guard's native AI re-asserting Hostile via
+    // lingering perception/pursuit with no actual attack misread as a direct hit via a health-percent-drop
+    // poll; then melee guards reading "golpe directo, personal" from incidental damage - friendly-fire
+    // stray swings in a scrum, or the user's own car running someone over - neither a deliberate weapon
+    // attack. "some got hit by a car... but that is a consideration we need to make, i know the game can
+    // differentiate that" - replaced the health-poll with a real event signal: GRTraits's existing
+    // CalculateSourceModifiers hook (Traits.reds) already fires per hit with the instigator and the exact
+    // event type; RecordDirectHit (below) is called from there only for a genuine player-wielded-weapon
+    // hit (instigator.IsPlayer(), NOT a gameVehicleHitEvent, nonzero damage actually dealt) on one of this
+    // mod's own spawns. Set the instant such a hit lands; consumed (and reset to false) by TickGuards the
+    // next time it runs, so it reflects "a real hit happened since I last checked," not a snapshot.
+    public let directHitPending: Bool;
+    // 2026-12-01 (diagnostics for "200m away and being chased") - this.Now() this guard's last diagnostic
+    // log line, throttling the periodic TickGuards diagnostic to once every 5s per guard.
+    public let lastDiagAt: Float;
+    // 2026-11-30 (user: "let's add it on a 10s timer to make hiding feel more important. So begin
+    // calmdown with 10s timer to allow them to look around a little bit, and then head back after that")
+    // - this.Now() the moment this guard's attitude was last forced to Neutral (any of TickGuards' three
+    // calm-down sites); 0.0 means no calm-down pending. The actual walk-home/relaxed-state transition is
+    // delayed until this.Now() - calmAt >= 10.0, so the guard visibly looks around first instead of
+    // snapping straight back to patrol.
+    public let calmAt: Float;
+    // True once the delayed walk-home/relaxed-state transition above has actually fired for the CURRENT
+    // calm-down episode (reset to false every time calmAt is freshly set) - stops it firing every tick
+    // once it's already issued the move/state-change once.
+    public let returnedHome: Bool;
+    // 2026-11-30 (user: "does the walk back to spot need to be reinforced?" - "right, as long as they
+    // arent hostile as then they would be in combat") - the one-shot GRMoveTo issued when returnedHome
+    // first becomes true can get silently cancelled: TickWorkspotLoop's pose-release branch calls
+    // ai.CancelOrInterruptCommand(n"AIMoveToCommand", ...) on ANY guard whose pose breaks, including via
+    // NearbyGuardIsAware's 25m awareness chain - a guard three teammates removed from the actual spotter
+    // can have its walk-home order cancelled with nothing to ever reissue it. this.Now() of the last time
+    // a walk-home order was (re)issued for the CURRENT episode - gates a periodic re-check (every 5s,
+    // only while still holdingNeutral and not hostile - a hostile guard is fighting, not walking home, and
+    // shouldn't have its combat movement overridden) that reissues GRMoveTo if the guard still isn't near
+    // its spawn position.
+    public let lastHomeMoveAt: Float;
+    // 2026-11-30 (confirmed from gamelog.log: all 20 guards spawned actitud=NEUTRAL, then every one logged
+    // "empieza a calmarse" within a second with ultimoConsciente=-1s - i.e. Hostile without ever having
+    // detected V; the faction's own default hostility re-asserted itself natively). False until this guard
+    // has genuinely engaged for the first time (own detection, ScriptSight, a real hit, or the squad
+    // cascade). While false, any native flip to Hostile is quietly put back to Neutral - no calm-down, no
+    // look-around, no walk-home order - so a never-engaged guard stays a plain idle Neutral guard.
+    public let engaged: Bool;
+    public let preEngageResets: Int32;
+    // this.Now() of the last quiet Hostile->Neutral reset above - logged when a native Distract
+    // investigation ends, to see whether that reset is what's cutting investigations short.
+    public let lastPreEngageResetAt: Float;
+}
+
+// 2026-11-30 (Distract Enemies) - per-guard state for one native device investigation. See
+// GRSpawner.OnGuardDeviceInvestigate / TickDeviceInvestigation.
+public class GRDeviceInvestigation {
+    public let until: Float;          // reinforcement window end (this.Now()); 0 = no investigation
+    public let point: Vector4;        // vanilla's own distrationPoint (CustomWorldPosition)
+    public let deviceName: String;
+    public let native: Bool;          // between the vanilla task's Activate and Deactivate
+    public let startedAt: Float;
+    public let startDist: Float;
+    public let nextMove: Float;
+    public let tookOver: Bool;        // we're issuing the walk ourselves
+    public let arrived: Bool;
+    public let endLogged: Bool;
+    public let nativeSeen: Bool;      // the vanilla investigate task has started at least once for this one
 }
 
 @addMethod(VehicleObject)
@@ -4752,6 +6096,74 @@ protected func CompileScannerChunks() -> Bool {
             nameChunk.Set(name);
             let scanner: ref<IBlackboard> = GameInstance.GetBlackboardSystem(this.GetGame()).Get(GetAllBlackboardDefs().UI_ScannerModules);
             scanner.SetVariant(GetAllBlackboardDefs().UI_ScannerModules.ScannerName, ToVariant(nameChunk), true);
+        }
+    }
+    return result;
+}
+
+// 2026-11-30 (Distract Enemies) - vanilla's SetDeviceInvestigationData AI task (cyberpunk/ai/Tasks/
+// aiStimReactionTask.swift) is what commits an NPC to investigating a distracted device: it sets the
+// TargetDevice / CustomWorldPosition behavior arguments and applies the DISTRACTION outline the player sees
+// on the chosen NPC; its Deactivate removes that outline when the investigation ends. Hooking both ends
+// means the guard GRSpawner reinforces is exactly the one the game picked and highlighted.
+@wrapMethod(SetDeviceInvestigationData)
+protected func Activate(context: ScriptExecutionContext) {
+    wrappedMethod(context);
+    let owner: ref<GameObject> = ScriptExecutionContext.GetOwner(context);
+    if IsDefined(owner) {
+        let spawner: ref<GRSpawner> = GRSpawner.Get(owner.GetGame());
+        if IsDefined(spawner) {
+            spawner.OnGuardDeviceInvestigate(owner.GetEntityID(),
+                ScriptExecutionContext.GetArgumentVector(context, n"CustomWorldPosition"),
+                ScriptExecutionContext.GetArgumentObject(context, n"TargetDevice"), true);
+        }
+    }
+}
+
+@wrapMethod(SetDeviceInvestigationData)
+protected func Deactivate(context: ScriptExecutionContext) {
+    let owner: ref<GameObject> = ScriptExecutionContext.GetOwner(context);
+    let device: wref<GameObject> = ScriptExecutionContext.GetArgumentObject(context, n"TargetDevice");
+    wrappedMethod(context);
+    if IsDefined(owner) {
+        let spawner: ref<GRSpawner> = GRSpawner.Get(owner.GetGame());
+        if IsDefined(spawner) {
+            let noPoint: Vector4;
+            spawner.OnGuardDeviceInvestigate(owner.GetEntityID(), noPoint, device, false);
+        }
+    }
+}
+
+// 2026-11-30 (Distract Enemies, preview half) - the outline the player sees while AIMING the hack arrives on
+// the NPC as a ForceVisionApperanceEvent with outline DISTRACTION and sourceID = the device (vanilla
+// effectors.swift SendForceVisionApperaceEvent, owner = NPC, source = device). The investigate task's own
+// outline uses sourceID = the NPC itself, so "source is not me" isolates the preview.
+@wrapMethod(VisionModeComponent)
+protected final cb func OnForceVisionApperance(evt: ref<ForceVisionApperanceEvent>) -> Bool {
+    let result: Bool = wrappedMethod(evt);
+    if IsDefined(evt) && evt.apply && IsDefined(evt.forcedHighlight)
+        && Equals(evt.forcedHighlight.outlineType, EFocusOutlineType.DISTRACTION) {
+        let owner: ref<GameObject> = this.GetOwner();
+        if IsDefined(owner) && owner.IsNPC() && evt.forcedHighlight.sourceID != owner.GetEntityID() {
+            let spawner: ref<GRSpawner> = GRSpawner.Get(owner.GetGame());
+            if IsDefined(spawner) {
+                spawner.OnDistractPreview(owner.GetEntityID(), evt.forcedHighlight.sourceID);
+            }
+        }
+    }
+    return result;
+}
+
+// Hack half - Device's own Distract handler (vanilla deviceBase.swift); start = not completed. Subclass
+// overrides (basic distraction devices, pachinko) call super; vending machines/radios/etc. only override on
+// the PS side, which notifies this same entity handler.
+@wrapMethod(Device)
+protected cb func OnQuickHackDistraction(evt: ref<QuickHackDistraction>) -> Bool {
+    let result: Bool = wrappedMethod(evt);
+    if IsDefined(evt) && !evt.IsCompleted() {
+        let spawner: ref<GRSpawner> = GRSpawner.Get(this.GetGame());
+        if IsDefined(spawner) {
+            spawner.OnDeviceDistractStarted(this);
         }
     }
     return result;

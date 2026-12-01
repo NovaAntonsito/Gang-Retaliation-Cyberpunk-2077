@@ -408,9 +408,14 @@ public class GRWar extends ScriptableSystem {
 // roster-dependent day-tick simulation (Strength/RecentLosses need the Lua-only nemesis roster) stays in
 // Lua for now, just reading/writing through this system's getters/setters instead of its own table.
 public class GRTerritory extends ScriptableSystem {
-    private persistent let m_districtKeys: array<String>;
-    private persistent let m_districtLabels: array<String>;
-    private persistent let m_districtRegions: array<String>;
+    // String (and array<String>) can't be made persistent in redscript at all - confirmed by a real
+    // compile error ("'array<String>' cannot be made persistent", 2026-11-30) - only CName/TweakDBID/
+    // numeric types and arrays of those survive. Store district identity as CName, converting at the
+    // String-typed public API boundary via StringToName/NameToString (same conversion already used
+    // elsewhere in this codebase, e.g. NameToString(gang.EnumName()) above).
+    private persistent let m_districtKeys: array<CName>;
+    private persistent let m_districtLabels: array<CName>;
+    private persistent let m_districtRegions: array<CName>;
     // Flat per-district-per-gang influence (0-100 each), indexed district*GangCount() + GangIndex(gang) -
     // avoids persisting array<array<Int32>>, which no other system in this codebase has ever relied on.
     private persistent let m_influence: array<Int32>;
@@ -424,7 +429,16 @@ public class GRTerritory extends ScriptableSystem {
     }
 
     private static func GangCount() -> Int32 {
-        return ArraySize(GRTerritory.GangOrder());
+        // 2026-11-29: ArraySize() called directly on a function-call expression (instead of a local
+        // variable first) silently returned 0 here even though the same GangOrder() array correctly
+        // enumerates all 9 gangs via `for gang in GRTerritory.GangOrder()` elsewhere - confirmed via
+        // TerritorioDBG dump (gangCount=0/influenceSize=0 despite GangOrder() visibly iterating 9 names).
+        // This was the only ArraySize(Class.Method()) call in the whole codebase; every other usage
+        // already assigns to a local first. Root cause of every district defaulting to the first gang
+        // (Maelstrom) as owner - GangCount()==0 meant EnsureDistrict's seeding loop ran zero iterations,
+        // leaving m_influence permanently empty.
+        let order: array<String> = GRTerritory.GangOrder();
+        return ArraySize(order);
     }
 
     private static func GangIndex(gang: String) -> Int32 {
@@ -440,9 +454,10 @@ public class GRTerritory extends ScriptableSystem {
     }
 
     public func FindDistrictIndex(key: String) -> Int32 {
+        let keyName: CName = StringToName(key);
         let i: Int32 = 0;
         while i < ArraySize(this.m_districtKeys) {
-            if Equals(this.m_districtKeys[i], key) {
+            if Equals(this.m_districtKeys[i], keyName) {
                 return i;
             }
             i += 1;
@@ -455,15 +470,15 @@ public class GRTerritory extends ScriptableSystem {
     }
 
     public func DistrictKey(index: Int32) -> String {
-        return (index >= 0 && index < ArraySize(this.m_districtKeys)) ? this.m_districtKeys[index] : "";
+        return (index >= 0 && index < ArraySize(this.m_districtKeys)) ? NameToString(this.m_districtKeys[index]) : "";
     }
 
     public func DistrictLabel(index: Int32) -> String {
-        return (index >= 0 && index < ArraySize(this.m_districtLabels)) ? this.m_districtLabels[index] : "";
+        return (index >= 0 && index < ArraySize(this.m_districtLabels)) ? NameToString(this.m_districtLabels[index]) : "";
     }
 
     public func DistrictRegion(index: Int32) -> String {
-        return (index >= 0 && index < ArraySize(this.m_districtRegions)) ? this.m_districtRegions[index] : "";
+        return (index >= 0 && index < ArraySize(this.m_districtRegions)) ? NameToString(this.m_districtRegions[index]) : "";
     }
 
     // Lazily registers a district the first time it's seen, seeding influence 100%/split among whichever
@@ -475,17 +490,30 @@ public class GRTerritory extends ScriptableSystem {
         if existing >= 0 {
             return existing;
         }
-        ArrayPush(this.m_districtKeys, key);
-        ArrayPush(this.m_districtLabels, label);
-        ArrayPush(this.m_districtRegions, region);
+        ArrayPush(this.m_districtKeys, StringToName(key));
+        ArrayPush(this.m_districtLabels, StringToName(label));
+        ArrayPush(this.m_districtRegions, StringToName(region));
         let index: Int32 = ArraySize(this.m_districtKeys) - 1;
-        let i: Int32 = 0;
-        while i < GRTerritory.GangCount() {
+        this.PadInfluenceSlots(index);
+        this.SeedInfluence(index, initialGangsCsv);
+        return index;
+    }
+
+    // Grows m_influence up to (index+1)*GangCount() slots - split out of EnsureDistrict so a district
+    // that was registered while GangCount() was wrongly 0 (see 2026-11-29 GangCount fix) can still be
+    // repaired later via RepairIfEmpty, not just at first-registration time.
+    private func PadInfluenceSlots(index: Int32) {
+        let needed: Int32 = (index + 1) * GRTerritory.GangCount();
+        while ArraySize(this.m_influence) < needed {
             ArrayPush(this.m_influence, 0);
-            i += 1;
         }
+    }
+
+    // 100% to the sole gang present, or 60/rest-split among several - shared by EnsureDistrict (brand new
+    // district) and RepairIfEmpty (an already-registered district whose influence never got seeded).
+    private func SeedInfluence(index: Int32, initialGangsCsv: String) {
         if StrLen(initialGangsCsv) == 0 {
-            return index;
+            return;
         }
         let present: array<String> = StrSplit(initialGangsCsv, ",");
         let valid: array<String>;
@@ -507,7 +535,28 @@ public class GRTerritory extends ScriptableSystem {
                 }
             }
         }
-        return index;
+    }
+
+    // 2026-11-29: repairs a save corrupted by the GangCount()==0 bug (every district registered with
+    // zero influence slots, so every Owner() fell back to the first gang in GangOrder()). Only acts on a
+    // district whose influence is genuinely all-zero right now (never overwrites real progress) - pads
+    // its slots up to the correct size first (in case it was registered while GangCount() was 0), then
+    // reseeds from whatever gangs are currently present, same as a brand new district would be. Call for
+    // every known district every load; it's a no-op once a district has any real influence.
+    public func RepairIfEmpty(index: Int32, initialGangsCsv: String) {
+        if index < 0 || index >= this.DistrictCount() {
+            return;
+        }
+        this.PadInfluenceSlots(index);
+        let total: Int32 = 0;
+        for gang in GRTerritory.GangOrder() {
+            total += this.GetInfluence(index, gang);
+        }
+        if total > 0 {
+            return;
+        }
+        this.SeedInfluence(index, initialGangsCsv);
+        GRLog("Territorio: reparado " + this.DistrictKey(index) + " (influencia estaba vacia)");
     }
 
     public func GetInfluence(index: Int32, gang: String) -> Int32 {
@@ -585,7 +634,19 @@ public class GRTerritory extends ScriptableSystem {
         return result;
     }
 
-    // One-time migration from Lua's pre-port Store - Lua calls this once per save with its own
+    // Lua-facing version of DistrictGangs - this codebase's established convention is to cross the
+    // Lua/redscript boundary with delimited strings, not native arrays (see GetDistrictGangs(),
+    // GetAllDistricts()), so war.lua calls this instead of the array-returning version above.
+    public func DistrictGangsCsv(key: String) -> String {
+        let gangs: array<String> = this.DistrictGangs(key);
+        let result: String = "";
+        for gang in gangs {
+            result += (StrLen(result) > 0 ? "," : "") + gang;
+        }
+        return result;
+    }
+
+// One-time migration from Lua's pre-port Store - Lua calls this once per save with its own
     // campaign.war.districts data serialized as "key|label|region|gang:value,gang:value,...;key|...",
     // so a save's already-accumulated influence isn't reset to the seeded default when this first loads
     // under the new system. Only seeds districts that don't already exist here - never overwrites native

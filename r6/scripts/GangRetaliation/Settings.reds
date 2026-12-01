@@ -433,6 +433,17 @@ public class GRSettings extends ScriptableSystem {
     @runtimeProperty("ModSettings.description", "GR-SetDebugOnScreenDesc")
     public let debugOnScreen: Bool = false;
 
+    // 2026-11-29 (user's call: separate toggle from the general debug log) - previously RefreshMappins()
+    // showed every gang's stronghold mappin (and, via the same code path, a Lair-bounty contract's zone
+    // pin) regardless of real intel progress whenever debugLog was on, so turning on log spam also spoiled
+    // not-yet-discovered locations. Own switch now, default off.
+    @runtimeProperty("ModSettings.mod", "GR-ModName")
+    @runtimeProperty("ModSettings.category", "GR-CatDebug")
+    @runtimeProperty("ModSettings.category.order", "90")
+    @runtimeProperty("ModSettings.displayName", "GR-SetRevealHiddenSites")
+    @runtimeProperty("ModSettings.description", "GR-SetRevealHiddenSitesDesc")
+    public let revealHiddenSites: Bool = false;
+
     @runtimeProperty("ModSettings.mod", "GR-ModName")
     @runtimeProperty("ModSettings.category", "GR-CatDebug")
     @runtimeProperty("ModSettings.category.order", "90")
