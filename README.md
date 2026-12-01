@@ -249,26 +249,26 @@ crash probe (`red4ext/plugins/AppearanceRuntimePlugin/Logs/crash-*.txt`) matched
     early on their own is left alone. If the driver is dead or knocked out, the Nemesis takes the wheel, otherwise
     the next living escort. If the driver dies in the seat mid-chase, the chase order is re-sent once and the game's
     AI handles the rest; the body stays. The chase resumes once there's a live driver again with V in a vehicle.
-    Placement and the ambush-to-chase handoff have been tested; the remount hasn't. [untested]
+    Placement, the ambush-to-chase handoff and the remount have all been tested. [tested]
   - **V on foot, more than 50 m from the gang car** (ran off, or got out and walked away): the car only goes after V if
     someone in the crew actually **saw V in the last 5 s**. Then crew on foot within 10 m get back in (same boarding
     order) and drive to **where V was last seen**, not to V. On arrival (15 m) or after 30 s they all get out and
     search on foot natively. If nobody saw V, they stay put and search on foot. The native chase order (which targets
     V live and leaked V's position to the whole crew, so hiding never worked) is now only used while V is in a
     vehicle. It fires once each time V goes from near to more than 50 m away; close to the car, the native
-    get-out-and-fight is left alone. [untested]
+    get-out-and-fight is left alone. [tested]
   - **Driver running back / replacement:** once at least one passenger is in the car, the driver's "get in" order
     reaches 60 m instead of 10 m, so a driver who wandered off runs back. If the original driver is dead or knocked out
     (not in the seat) and someone is in the car with the driver seat empty, a new driver is picked: the Nemesis,
     otherwise the next escort. If they're in a passenger seat, everyone gets out and re-boards with the new seating
     about 2.5 s later. If they're on foot, they run to the driver seat. A living driver out fighting is left to native
     AI. If the chosen driver is more than 60 m from the car, the living crew member closest to the car drives instead.
-    From a passenger seat, they get out and climb into the driver seat about 2.5 s later. [untested]
+    From a passenger seat, they get out and climb into the driver seat about 2.5 s later. [tested]
   - **Driver killed or knocked out while driving:** the body is taken out of the seat with the same native unmount the
     game uses for bodies, and moved about 2.5 m beside the car. It isn't deleted. The new driver then swaps into the
     driver seat as above, and the chase order is re-sent once someone's driving. This replaces the first version
     ("re-send the chase order and let the AI handle it"), which in testing left the car rolling to a stop with the
-    passenger sitting in it. [untested]
+    passenger sitting in it. [tested]
   - **Hiding (ambushes and chases):** once there has been combat, **30 s** out of combat ends it (was 20 s), which
     leaves time for one last stealth kill. Every living Nemesis in it then gets the stronghold ending: tracked until
     truly out of sight, then "...chased you off like the scared mouse that you are...". Hurt crew (at or below the escape
@@ -279,7 +279,7 @@ crash probe (`red4ext/plugins/AppearanceRuntimePlugin/Logs/crash-*.txt`) matched
     losing a limb, ...chased you away..."), since it was a chase, not a defense. "Held you off" stays for strongholds. The rest
     become leftovers. Chases still have no time limit, and the 300 m escape still
     applies. Ambushers are only "provoked" (given V's position) until the first fight starts, so they can no longer
-    undo a stealth escape. [untested]
+    undo a stealth escape. [tested] (Hiding itself; the hurt-crew deferral and the new-Nemesis line are untested.)
   - **Height:** every vehicle spawn spot (ambush and chase, traffic and direct) must be within **6 m** of V's height,
     to keep cars off overpasses. Before, ambush traffic was 6 m, chase traffic 8 m, and direct placement 10 m.
 - **Gang-war skirmishes** no longer spawn members inside geometry (navmesh snap plus a clear-spot check, like raids).

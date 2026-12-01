@@ -560,6 +560,8 @@ Continued the Tyger Claws "only the boss shows up" investigation. User pointed o
 
 - **Debug: export gang vehicle list (CSV) (RedFalcon, 2026-12-01: "all gang vehicles and note which we are using and which we are not").** New CET debug button next to the other CSV exports. Scans `TweakDB:GetRecords("gamedataVehicle_Record")`; a record counts as a gang vehicle if its ID or its `Affiliation()` record ID contains a gang keyword (maelstrom, tyger, valentino, kurtz/barghest, wraith, voodoo, scav, animal, 6th/sixth, plus mox and aldecaldo for reference), or if `modules/vehicles.lua` uses it. Writes `gang_vehicles_export.csv` in the mod folder: gang, record, display_name, affiliation, in_use, used_by (Animals and SixthStreet share the generic list). Lua syntax-checked; deployed. Not yet run.
 
+- **Confirmed in game (RedFalcon, 2026-12-01: "the crew getting out, returning, and replacing drivers all works. hiding works.")** [verified]: crew dismount/remount when V gets in a vehicle, driver run-back/closest-driver takeover, dead-driver ejection + replacement, and hiding (last-sighting drive, 30 s hide ending). Still untested: flee vehicle rule, flee-to-200m/5 s unseen, hurt survivors walking away, boss bar kept while fleeing, raid/gang-war deferral, the new-Nemesis "ran you out of town" line, the vehicle CSV export.
+
 ## 6. Things that bit us
 
 - redscript annotations (`@wrapMethod` etc.) only work on classes from the game's own scripts, not on another mod's classes (`../Cyberpunk_Modding_Notes.txt` #12).

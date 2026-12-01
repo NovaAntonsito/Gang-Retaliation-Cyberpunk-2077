@@ -560,6 +560,8 @@ Continuación de la investigación de "solo aparece el jefe" en Tyger Claws. El 
 
 - **Debug: export gang vehicle list (CSV) (RedFalcon, 2026-12-01: "all gang vehicles and note which we are using and which we are not").** Nuevo botón de depuración de CET junto a las otras exportaciones CSV. Recorre `TweakDB:GetRecords("gamedataVehicle_Record")`; un registro cuenta como vehículo de pandilla si su ID o el ID de su `Affiliation()` contiene una palabra clave de pandilla (maelstrom, tyger, valentino, kurtz/barghest, wraith, voodoo, scav, animal, 6th/sixth, y mox y aldecaldo como referencia), o si lo usa `modules/vehicles.lua`. Escribe `gang_vehicles_export.csv` en la carpeta del mod: gang, record, display_name, affiliation, in_use, used_by (Animals y SixthStreet comparten la lista genérica). Sintaxis Lua verificada; desplegado. Sin ejecutar.
 
+- **Confirmado en el juego (RedFalcon, 2026-12-01: "the crew getting out, returning, and replacing drivers all works. hiding works.")** [verificado]: la tripulación se baja/vuelve a subir cuando V sube a un vehículo, el conductor vuelve corriendo o lo reemplaza el más cercano, se saca al conductor muerto y otro toma el volante, y esconderse funciona (viaje al último avistamiento, final por esconderse a los 30 s). Sin probar todavía: regla de vehículo de la huida, huida hasta 200 m / 5 s sin ser visto, heridos que se alejan caminando, barra de jefe al huir, diferimiento en redadas/guerras, la frase "te echó de la ciudad" del Némesis nuevo, la exportación CSV de vehículos.
+
 ## 6. Cosas que nos dieron problemas
 
 - Las anotaciones de redscript (`@wrapMethod`, etc.) solo funcionan sobre clases de los scripts propios del juego, no sobre clases de otro mod (`../Cyberpunk_Modding_Notes.txt` #12).
