@@ -775,13 +775,32 @@ public class GRStronghold extends ScriptableSystem {
             }
             return Equals(suffix, gang);
         }
-        // Minor Activity / Gig / Quest / Cyberpsycho: exclusive to the row's own gang unconditionally
-        // (the vanilla encounter there belongs to that gang either way) - open to any territory-matching
-        // gang only once the gating id is actually confirmed complete.
-        if Equals(this.m_candGangs[index], gang) {
+        // 2026-12-01 (RedFalcon): only a Minor Activity row is always open to its own gang (the vanilla
+        // encounter there already belongs to that gang). Gig / Quest / Cyberpsycho rows are closed to EVERY
+        // gang until V completes them - a stronghold there could break the vanilla content. Once complete,
+        // any of these rows opens with the same foothold rule as "Always Free". Any other/unknown type is
+        // treated like a Gig (fails closed).
+        if Equals(typ, "Minor Activity") && Equals(this.m_candGangs[index], gang) {
             return true;
         }
         return this.IsRowIdComplete(this.m_candFacts[index]) && this.HasTerritoryFoothold(this.m_candNeighborhoods[index], gang);
+    }
+
+    // Hard blocks only (Dogtown without Phantom Liberty, or a Gig/Quest/Cyberpsycho row V hasn't completed).
+    // Used to revalidate a gang's saved site on load: unlike IsRowEligible it ignores territory footholds,
+    // so a stronghold doesn't jump on reload just because its gang lost influence in a war.
+    private func IsRowBlocked(index: Int32) -> Bool {
+        if index < 0 || index >= this.m_candCount {
+            return true;
+        }
+        if this.IsDogtownLocked(this.m_candNeighborhoods[index]) {
+            return true;
+        }
+        let typ: String = this.m_candTypes[index];
+        if StrBeginsWith(typ, "Always ") || Equals(typ, "Minor Activity") {
+            return false;
+        }
+        return !this.IsRowIdComplete(this.m_candFacts[index]);
     }
 
     private func IsSafeVariant(variant: gamedataMappinVariant) -> Bool {
@@ -885,7 +904,13 @@ public class GRStronghold extends ScriptableSystem {
                 let cand: Int32 = this.m_chosen[slot] - 1;
                 let x: Float = this.m_chosenX[slot];
                 let y: Float = this.m_chosenY[slot];
-                if cand < this.m_candCount && Equals(this.m_candGangs[cand], this.m_siteGangs[i]) && (AbsF(x) > 0.01 || AbsF(y) > 0.01) {
+                // 2026-12-01: was "row's own gang only", which threw away a legitimate move onto an Always Free
+                // row or another gang's completed row on every reload. Now any row is kept unless it's hard-blocked
+                // (an uncompleted Gig/Quest/Cyberpsycho, or Dogtown without PL) - that sends a gang sitting on one
+                // back to its own site. The saved position must also match the row (within 5 m): the old gang check
+                // was what caught saves from before the curated table, whose row indexes now point at other sites.
+                if cand >= 0 && cand < this.m_candCount && !this.IsRowBlocked(cand) && (AbsF(x) > 0.01 || AbsF(y) > 0.01)
+                    && Vector4.Distance2D(new Vector4(x, y, 0.0, 1.0), this.m_candPos[cand]) < 5.0 {
                     this.m_sitePos[i] = new Vector4(x, y, this.m_chosenZ[slot], 1.0);
                     this.Log("Guarida (" + this.m_siteGangs[i] + "): en " + this.m_candIds[cand] + " (eleccion guardada en la partida)");
                 } else {

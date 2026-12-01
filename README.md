@@ -64,8 +64,13 @@ redscript unless it needs CET (file I/O, the ImGui window, the Nemesis roster).
   - `"Always <Gang>"` rows belong only to that gang.
   - `"Always Free"` rows are open to any gang with a real foothold in that neighborhood (≥25% influence in
     `GRTerritory`, or the top gang there).
-  - `"Minor Activity"`, `"Gig"`, `"Quest"` and `"Cyberpsycho"` rows are always open to their own gang. Other gangs with
-    a foothold can use them only after V has completed that vanilla activity.
+  - `"Minor Activity"` rows are always open to their own gang. Other gangs with a foothold can use them only after V has
+    completed that activity.
+  - `"Gig"`, `"Quest"` and `"Cyberpsycho"` rows are closed to **every** gang, their own included, until V completes them,
+    so a stronghold can't break that content. After that they follow the "Always Free" foothold rule.
+  - When a save loads, a gang's saved site is checked again. If it's on a gig, quest or cyberpsycho site V hasn't
+    completed, the gang moves to its own fallback site. A gang that legitimately moved onto an "Always Free" row or
+    another gang's completed row now keeps it across reloads; before, it snapped back every time. [untested]
 - **Completion checks are real, not guessed.** For all 110 gated ids, the completion fact or journal path was pulled out
   of the game files with WolvenKit.CLI and checked one id at a time, since the naming isn't consistent (for example
   `ma_wat_nid_14` completes on a fact named `..._start`). All 110 are resolved. Any unmapped id fails closed: only the

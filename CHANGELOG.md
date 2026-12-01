@@ -17,7 +17,8 @@
   - Any quickhack being uploaded on a guard breaks its pose.
 - **Hand-picked stronghold locations.** 153 curated sites replace the old automatic list.
   - A gang can set up in neighborhoods it actually controls.
-  - Some sites tied to a gig, minor activity or quest only open to other gangs once you've completed it.
+  - Sites tied to a gig, quest or cyberpsycho are never used until you've completed that content, so a stronghold can't get in its way.
+  - Sites tied to a minor activity belong to that activity's gang, and open to other gangs once you've completed it.
   - Dogtown sites need Phantom Liberty.
 - **Strongholds move if left alone.** After 5 in-game days at 100% intel without a visit, the gang moves and its intel resets. You get a text the day before.
 - Survivors at their own stronghold "held you off" instead of "escaped", and earn more renown for it (+2 the first time, +3 after that).
@@ -64,7 +65,8 @@
   - Cualquier hackeo rápido que se esté cargando sobre un guardia rompe su pose.
 - **Ubicaciones de guaridas elegidas a mano.** 153 sitios seleccionados reemplazan la vieja lista automática.
   - Una pandilla puede instalarse en los barrios que realmente controla.
-  - Algunos sitios ligados a un encargo, actividad menor o misión solo se abren a otras pandillas una vez que lo completaste.
+  - Los sitios ligados a un encargo, misión o ciberpsicópata no se usan hasta que completes ese contenido, así una guarida no se interpone.
+  - Los sitios ligados a una actividad menor son de la pandilla de esa actividad, y se abren a otras pandillas una vez que la completaste.
   - Los sitios de Dogtown requieren Phantom Liberty.
 - **Las guaridas se mudan si no las visitás.** Tras 5 días de juego con 100% de intel sin visitarla, la pandilla se muda y su intel vuelve a cero. Recibís un mensaje el día anterior.
 - Los sobrevivientes en su propia guarida "te hicieron frente" en vez de "escaparon", y ganan más renombre por eso (+2 la primera vez, +3 después).
