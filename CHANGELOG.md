@@ -25,13 +25,21 @@
 - **Strongholds move if left alone.** After 5 in-game days at 100% intel without a visit, the gang moves and its intel resets. You get a text the day before.
 - **Rank icons over Nemeses.** Each Nemesis shows an icon for their rank above their head: a soldier icon, lieutenant chevrons, or three skulls for a boss. They now appear for every Nemesis, including ones that spawn right next to you (raids, ambushes, gang events, loading a save next to a stronghold), where the old skull never showed up.
 - Survivors at their own stronghold "held you off" instead of "escaped", and earn more renown for it (+2 the first time, +3 after that).
+- **Gang cars act like a crew.**
+  - Get into a vehicle and they run back to their car: passengers board first, and the driver follows within a few seconds.
+  - If the driver dies or is knocked out, someone else takes the wheel and the body is pulled out.
+  - If you run off on foot, they only drive after you if they actually saw you, and only to where they last saw you. Then they get out and search.
+- **Hiding pays off.** Lose an ambush or chase and every Nemesis in it "chased you off". A badly hurt crew member who makes it out can become a new Nemesis who "ran you out of town".
 
 #### Changed
 - A stronghold falls once all of its Nemeses are down; you no longer have to hunt every last regular member. Regular members left standing after that aren't promoted, unless they actually fled.
 - Gang territory is now stored by the mod's native scripts instead of Lua, which is faster and saved per campaign. Existing saves are converted automatically the first time you load them.
 - Ambush and raid districts were reviewed: 47 districts are excluded, and Corpo Plaza, Downtown, City Center and North Badlands have half the usual chance.
 - Ambushes now wait up to 5 minutes before giving up, so hiding is a real option. Break contact for 30 seconds and the ambush or chase ends, and a Nemesis who lost you is said to have chased you off. Ambushers no longer magically know where you are once you've slipped away.
-- A gang car coming for you turns into a chase if you get into a vehicle before they get out, and chase cars no longer appear right on top of you.
+- A gang car coming for you turns into a chase if you get into a vehicle before they get out. Ambush cars arrive mostly from ahead or behind and face you; chase cars come from behind or a side street, never in front of you, and never on an overpass.
+- Fleeing gang members, Nemeses included, now actually run away instead of vanishing. They're gone once they're 200 m away, or out of sight for 5 seconds past 40 m, and a fleeing Nemesis keeps its boss health bar until then. Badly hurt survivors who still have both legs walk away the same way.
+- The last man standing can flee even when you're in your car, and a passenger gets out of the car to run. Only a driver stays put.
+- Badly hurt survivors of an ambush, chase, raid or gang war are judged when the whole encounter ends, not the moment you leave combat.
 - Nemesis texts are signed with the Nemesis's name and gang in the notification.
 - Reaching 100% intel shows a single notification: "{gang} Stronghold Located."
 - The fallen list on the GANGS screen shows the most recent first.
@@ -40,7 +48,7 @@
 - Several crashes around strongholds:
   - opening the map or a menu while a stronghold was loading;
   - walking up to a large base;
-  - walking or fast-travelling away from one.
+  - walking, driving or fast-travelling away from one.
 - Strongholds that never reported "fallen" even with everyone dead.
 - Only the boss appearing at some strongholds (cramped sites such as garages).
 - Voodoo Boys strongholds having no guards.
@@ -49,6 +57,8 @@
 - Gang war fighters spawning inside objects.
 - Fleeing NPCs freezing in place or turning up again. They now keep running until they're really gone, and only then do you get the "fled" message.
 - Fleeing Nemeses that kept following you.
+- Chase crews always knowing where you were after you got out of your car, which made hiding impossible.
+- Hurt gang war fighters being forced to flee the moment you left combat.
 - Encounters being built for gangs the mod doesn't track (for example, the Aldecados).
 
 
@@ -75,13 +85,21 @@
 - **Las guaridas se mudan si no las visitás.** Tras 5 días de juego con 100% de intel sin visitarla, la pandilla se muda y su intel vuelve a cero. Recibís un mensaje el día anterior.
 - **Íconos de rango sobre los Némesis.** Cada Némesis muestra sobre la cabeza un ícono de su rango: un ícono de soldado, galones de teniente, o tres calaveras para un jefe. Ahora aparecen para todos los Némesis, incluidos los que aparecen justo al lado tuyo (redadas, emboscadas, eventos de pandilla, al cargar una partida junto a una guarida), donde la vieja calavera nunca se veía.
 - Los sobrevivientes en su propia guarida "te hicieron frente" en vez de "escaparon", y ganan más renombre por eso (+2 la primera vez, +3 después).
+- **Los autos de pandilla actúan como una tripulación.**
+  - Si te subís a un vehículo, corren de vuelta a su auto: primero suben los pasajeros, y el conductor los sigue en pocos segundos.
+  - Si el conductor muere o queda inconsciente, otro toma el volante y sacan el cuerpo.
+  - Si te vas a pie, solo te siguen con el auto si realmente te vieron, y solo hasta donde te vieron por última vez. Ahí se bajan y te buscan.
+- **Esconderse rinde.** Si perdés una emboscada o persecución, cada Némesis que estaba en ella "te hizo huir". Un tripulante muy herido que logra salir puede convertirse en un nuevo Némesis que "te echó de la ciudad".
 
 #### Cambiado
 - Una guarida cae cuando caen todos sus Némesis; ya no hace falta cazar hasta el último miembro común. Los miembros comunes que queden en pie después de eso no son ascendidos, salvo que realmente hayan huido.
 - El territorio de las pandillas ahora lo guardan los scripts nativos del mod en vez de Lua, que es más rápido y se guarda por campaña. Las partidas existentes se convierten automáticamente la primera vez que las cargás.
 - Se revisaron los distritos para emboscadas y redadas: 47 distritos quedan excluidos, y Corpo Plaza, Downtown, City Center y North Badlands tienen la mitad de la probabilidad habitual.
 - Las emboscadas ahora esperan hasta 5 minutos antes de rendirse, así que esconderse es una opción real. Si cortás el contacto 30 segundos, la emboscada o persecución termina, y un Némesis que te perdió queda como que te hizo huir. Los emboscadores ya no saben mágicamente dónde estás una vez que te escabulliste.
-- Un auto de pandilla que viene por vos pasa a perseguirte si te subís a un vehículo antes de que se bajen, y los autos de persecución ya no aparecen encima tuyo.
+- Un auto de pandilla que viene por vos pasa a perseguirte si te subís a un vehículo antes de que se bajen. Los autos de emboscada llegan sobre todo por delante o por detrás y de frente a vos; los de persecución vienen por detrás o por una calle lateral, nunca delante tuyo y nunca sobre un paso elevado.
+- Los pandilleros que huyen, Némesis incluidos, ahora corren de verdad en vez de desaparecer. Se van cuando están a 200 m, o 5 segundos fuera de vista a más de 40 m, y un Némesis que huye conserva su barra de vida de jefe hasta entonces. Los sobrevivientes muy heridos que conservan las dos piernas se alejan caminando de la misma forma.
+- El último en pie puede huir aunque estés en tu auto, y un pasajero se baja del auto para correr. Solo el conductor se queda.
+- Los sobrevivientes muy heridos de una emboscada, persecución, redada o guerra de pandillas se evalúan cuando termina todo el encuentro, no en el momento en que salís del combate.
 - Los mensajes de los Némesis llegan firmados con el nombre y la pandilla del Némesis en la notificación.
 - Llegar al 100% de intel muestra una sola notificación: "Guarida de {gang} Localizada."
 - La lista de caídos en la pantalla PANDILLAS muestra primero los más recientes.
@@ -90,7 +108,7 @@
 - Varios cierres del juego alrededor de las guaridas:
   - al abrir el mapa o un menú mientras cargaba una guarida;
   - al acercarse a una base grande;
-  - al alejarse de una, caminando o con viaje rápido.
+  - al alejarse de una, caminando, manejando o con viaje rápido.
 - Guaridas que nunca mostraban "caída" aun con todos muertos.
 - Solo aparecía el jefe en algunas guaridas (sitios estrechos, como garajes).
 - Las guaridas de los Voodoo Boys no tenían guardias.
@@ -99,6 +117,8 @@
 - Combatientes de las guerras de pandillas que aparecían dentro de objetos.
 - NPCs que huían y se quedaban congelados o volvían a aparecer. Ahora siguen corriendo hasta que realmente se van, y recién ahí llega el mensaje de "huyó".
 - Némesis que huían pero seguían persiguiéndote.
+- Las tripulaciones de persecución siempre sabían dónde estabas después de bajarte del auto, así que era imposible esconderse.
+- Combatientes heridos de las guerras de pandillas obligados a huir en cuanto salías del combate.
 - Encuentros que se armaban para pandillas que el mod no sigue (por ejemplo, los Aldecados).
 
 
