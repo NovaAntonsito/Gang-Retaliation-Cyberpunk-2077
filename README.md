@@ -250,10 +250,13 @@ crash probe (`red4ext/plugins/AppearanceRuntimePlugin/Logs/crash-*.txt`) matched
     the next living escort. If the driver dies in the seat mid-chase, the chase order is re-sent once and the game's
     AI handles the rest; the body stays. The chase resumes once there's a live driver again with V in a vehicle.
     Placement and the ambush-to-chase handoff have been tested; the remount hasn't. [untested]
-  - **V on foot, more than 50 m from the gang car** (ran off, or got out and walked away): crew still in the car keep
-    driving after V, and crew on foot within 10 m of the car get back in (same boarding order) and drive after V.
-    It fires once each time V goes from near to more than 50 m away; close to the car, the native get-out-and-fight
-    is left alone. [untested]
+  - **V on foot, more than 50 m from the gang car** (ran off, or got out and walked away): the car only goes after V if
+    someone in the crew actually **saw V in the last 5 s**. Then crew on foot within 10 m get back in (same boarding
+    order) and drive to **where V was last seen**, not to V. On arrival (15 m) or after 30 s they all get out and
+    search on foot natively. If nobody saw V, they stay put and search on foot. The native chase order (which targets
+    V live and leaked V's position to the whole crew, so hiding never worked) is now only used while V is in a
+    vehicle. It fires once each time V goes from near to more than 50 m away; close to the car, the native
+    get-out-and-fight is left alone. [untested]
   - **Driver running back / replacement:** once at least one passenger is in the car, the driver's "get in" order
     reaches 60 m instead of 10 m, so a driver who wandered off runs back. If the original driver is dead or knocked out
     (not in the seat) and someone is in the car with the driver seat empty, a new driver is picked: the Nemesis,

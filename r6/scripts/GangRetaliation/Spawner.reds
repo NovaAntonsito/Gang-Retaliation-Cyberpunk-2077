@@ -319,6 +319,15 @@ public class GRSpawner extends ScriptableSystem {
     private let m_bodyMovePending: Bool;
     private let m_bodyMoveAt: Float;
     private let m_needChaseOrder: Bool;
+    // 2026-12-01 (RedFalcon: "it definitely feels like they still know exactly where i am when im hiding"): the native
+    // vehicle chase order targets V live, and gang members share what they know, so it fed V's position to the crew
+    // on foot too. With V on foot the car now only drives to where the crew last actually SAW V (m_lastSeenPos), and
+    // only if that was within 5 s; on arrival everyone gets out and searches natively.
+    private let m_lastSeenPos: Vector4;
+    private let m_lastSeenAt: Float;
+    private let m_footDrivePending: Bool;
+    private let m_footDriveActive: Bool;
+    private let m_footDriveAt: Float;
     private let m_ambushDirectTried: Int32;
     private let m_leftChaser: array<Bool>;
     // Guards waiting for step 2 of the two-step stronghold removal (see StopAllPoses / TickPendingDeletes).
@@ -2466,6 +2475,9 @@ public class GRSpawner extends ScriptableSystem {
         this.m_vehicleChaseMode = true;
         this.m_playerWasMounted = true;
         this.m_playerFarOnFoot = false;
+        this.m_lastSeenAt = 0.0;
+        this.m_footDrivePending = false;
+        this.m_footDriveActive = false;
         this.m_ambushSawCombat = false;
         this.m_ambushCalmSince = 0.0;
         this.m_vehicleState = 1;
@@ -2707,11 +2719,87 @@ public class GRSpawner extends ScriptableSystem {
             return;
         }
         let far: Bool = Vector4.Distance(vehicle.GetWorldPosition(), player.GetWorldPosition()) > 50.0;
-        if far && !this.m_playerFarOnFoot {
-            this.RemountCrew("V a pie a mas de 50 m del auto");
-            this.SendChaseCommand(vehicle, player);
+        // A drive to the last sighting already under way isn't restarted by V crossing the 50 m line again (log 15:22:51).
+        if far && !this.m_playerFarOnFoot && !this.m_footDrivePending && !this.m_footDriveActive {
+            if this.m_lastSeenAt > 0.0 && this.Now() - this.m_lastSeenAt <= 5.0 {
+                this.RemountCrew("V a pie a mas de 50 m del auto, visto hace "
+                    + FloatToStringPrec(this.Now() - this.m_lastSeenAt, 1) + " s");
+                this.m_footDrivePending = true;
+            } else {
+                GRLog("Persecucion: V a pie a mas de 50 m del auto pero nadie lo vio en 5 s, buscan a pie");
+            }
         }
         this.m_playerFarOnFoot = far;
+    }
+
+    // Remembers where the crew last actually saw V (native tracked-and-visible, no script knowledge).
+    private func TickCrewSighting(player: ref<PlayerPuppet>) {
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_entityIDs) {
+            let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(this.GetGameInstance(), this.m_entityIDs[i]) as ScriptedPuppet;
+            if IsDefined(npc) && !GRDetection.IsNeutralized(npc) && GRDetection.IsAwareOfPlayer(npc, player) {
+                this.m_lastSeenPos = player.GetWorldPosition();
+                this.m_lastSeenAt = this.Now();
+                return;
+            }
+            i += 1;
+        }
+    }
+
+    private func SendDriveToLastSeen(vehicle: ref<VehicleObject>) {
+        let drive: ref<AIVehicleDriveToPointAutonomousCommand> = new AIVehicleDriveToPointAutonomousCommand();
+        drive.targetPosition = Vector4.Vector4To3(this.m_lastSeenPos);
+        drive.minimumDistanceToTarget = 10.0;
+        drive.maxSpeed = 40.0;
+        drive.minSpeed = 10.0;
+        drive.clearTrafficOnPath = true;
+        drive.driveDownTheRoadIndefinitely = false;
+        drive.needDriver = true;
+        let evt: ref<AICommandEvent> = new AICommandEvent();
+        evt.command = drive;
+        vehicle.QueueEvent(evt);
+        vehicle.GetAIComponent().SetInitCmd(drive);
+        this.m_footDriveActive = true;
+        this.m_footDriveAt = this.Now();
+        GRLog("Persecucion: el auto va a donde vieron a V por ultima vez (a "
+            + FloatToStringPrec(Vector4.Distance(vehicle.GetWorldPosition(), this.m_lastSeenPos), 0) + " m)");
+    }
+
+    // Drive-to-last-seen: once a driver is in, send the order; on arrival (15 m) or after 30 s, everyone gets out and
+    // the native search takes over.
+    private func TickFootDrive() {
+        let gi: GameInstance = this.GetGameInstance();
+        let vehicle: ref<VehicleObject> = this.GetVehicle();
+        if !IsDefined(vehicle) {
+            this.m_footDrivePending = false;
+            this.m_footDriveActive = false;
+            return;
+        }
+        if this.m_footDrivePending && VehicleComponent.HasActiveDriverMounted(gi, this.m_vehicleID) {
+            this.m_footDrivePending = false;
+            this.SendDriveToLastSeen(vehicle);
+            return;
+        }
+        if !this.m_footDriveActive {
+            return;
+        }
+        let arrived: Bool = Vector4.Distance(vehicle.GetWorldPosition(), this.m_lastSeenPos) <= 15.0;
+        if !arrived && this.Now() - this.m_footDriveAt < 30.0 {
+            return;
+        }
+        this.m_footDriveActive = false;
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_entityIDs) {
+            let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(gi, this.m_entityIDs[i]) as ScriptedPuppet;
+            if IsDefined(npc) && !GRDetection.IsNeutralized(npc) && IsDefined(GetMountedVehicle(npc)) {
+                let unmount: ref<AIUnmountCommand> = new AIUnmountCommand();
+                unmount.mountData = this.MountData(i);
+                unmount.mountData.isInstant = false;
+                npc.GetAIControllerComponent().SendCommand(unmount);
+            }
+            i += 1;
+        }
+        GRLog("Persecucion: " + (arrived ? "llegaron a donde vieron a V" : "30 s sin llegar") + ", se bajan a buscar a pie");
     }
 
     // 2026-12-01 (RedFalcon: "The same hiding ending an ambush rules as regular ambush"): once there has been combat,
@@ -2917,8 +3005,13 @@ public class GRSpawner extends ScriptableSystem {
             this.m_deadDriverHandled = false;
             if this.m_needChaseOrder && IsDefined(vehicle) {
                 this.m_needChaseOrder = false;
-                this.SendChaseCommand(vehicle, player);
-                GRLog("Persecucion: hay conductor nuevo al volante, se reanuda la persecucion");
+                // V on foot: no live-target chase order (it gives V's position away) - back to the last sighting.
+                if VehicleComponent.IsMountedToVehicle(gi, player) || this.m_vehicleState == 3 {
+                    this.SendChaseCommand(vehicle, player);
+                    GRLog("Persecucion: hay conductor nuevo al volante, se reanuda la persecucion");
+                } else if this.m_footDriveActive {
+                    this.SendDriveToLastSeen(vehicle);
+                }
             }
             return;
         }
@@ -2979,6 +3072,9 @@ public class GRSpawner extends ScriptableSystem {
         this.m_vehicleChaseMode = true;
         this.m_playerFarOnFoot = false;
         this.m_ambushCalmSince = 0.0;
+        this.m_lastSeenAt = 0.0;
+        this.m_footDrivePending = false;
+        this.m_footDriveActive = false;
         this.m_vehicleLostSince = 0.0;
         this.m_vehicleStuckSince = 0.0;
         let i: Int32 = 0;
@@ -3275,13 +3371,18 @@ public class GRSpawner extends ScriptableSystem {
         if this.TickChaseCalm(player, now) {
             return;
         }
+        this.TickCrewSighting(player);
         this.TickCrewRemount(player);
         this.TickOnFootPursuit(player);
         this.TickDriverReplacement();
         this.TickSeatSwap();
+        this.TickFootDrive();
         let chaseCar: ref<VehicleObject> = this.GetVehicle();
-        let resumeChase: Bool = VehicleComponent.IsMountedToVehicle(gi, player) || this.m_playerFarOnFoot;
+        // 2026-12-01: only a V in a vehicle gets the (live-target) chase order back; V on foot is TickFootDrive's job.
+        let resumeChase: Bool = VehicleComponent.IsMountedToVehicle(gi, player);
         if IsDefined(chaseCar) && resumeChase && VehicleComponent.HasActiveDriverMounted(gi, this.m_vehicleID) {
+            this.m_footDrivePending = false;
+            this.m_footDriveActive = false;
             GRLog("Persecucion: hay conductor de nuevo con V en un vehiculo, se retoma la persecucion");
             this.SetVehicleState(3, now);
             this.m_vehicleLostSince = 0.0;
@@ -5014,7 +5115,7 @@ public class GRSpawner extends ScriptableSystem {
                 if this.m_leftNemesis[i] > 0 {
                     let settings: ref<GRSettings> = GRSettings.Get(gi);
                     let limitSeconds: Int32 = IsDefined(settings) ? settings.corpseRemovalSeconds : 30;
-                    GRDebugLog(gi, "Guarida: cadaver de Nemesis #" + IntToString(this.m_leftNemesis[i]) + " eliminado - edad=" + FloatToStringPrec(age, 1)
+                    GRDebugLog(gi, "Sobrante: Nemesis #" + IntToString(this.m_leftNemesis[i]) + " retirado (vivo o muerto) - edad=" + FloatToStringPrec(age, 1)
                         + "s limite=" + IntToString(limitSeconds) + "s sin ver=" + FloatToStringPrec(this.m_leftUnseen[i], 1) + "s", "Spawner");
                     GRNotifyBossBar(player, null, true);
                     this.TakeLastHit(this.m_leftNemesis[i]);
