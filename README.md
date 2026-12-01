@@ -271,7 +271,10 @@ crash probe (`red4ext/plugins/AppearanceRuntimePlugin/Logs/crash-*.txt`) matched
     passenger sitting in it. [untested]
   - **Hiding (ambushes and chases):** once there has been combat, **30 s** out of combat ends it (was 20 s), which
     leaves time for one last stealth kill. Every living Nemesis in it then gets the stronghold ending: tracked until
-    truly out of sight, then "...chased you off like the scared mouse that you are...". A brand-new Nemesis gets its
+    truly out of sight, then "...chased you off like the scared mouse that you are...". Hurt crew (at or below the escape
+    health %, 25% by default) or crew who fled are held back when V's combat ends and are only judged when the
+    encounter ends: on a hide ending they become new Nemeses; otherwise they get the normal escape check. Healthy
+    grunts just walk off. A brand-new Nemesis gets its
     own line instead: "...ran you out of town. They look forward to running you through next time." (or "Despite
     losing a limb, ...chased you away..."), since it was a chase, not a defense. "Held you off" stays for strongholds. The rest
     become leftovers. Chases still have no time limit, and the 300 m escape still

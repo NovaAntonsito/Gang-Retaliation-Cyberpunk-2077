@@ -2632,7 +2632,10 @@ public class GRSpawner extends ScriptableSystem {
     private func SendCrewMount(i: Int32, slot: CName, maxRange: Float) -> Bool {
         let vehicle: ref<VehicleObject> = this.GetVehicle();
         let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(this.GetGameInstance(), this.m_entityIDs[i]) as ScriptedPuppet;
+        let fleeDet: ref<GRDetection> = GRDetection.Get(this.GetGameInstance());
+        // A fleeing crew member is never ordered back into the car (e.g. the last man fled out of the passenger seat).
         if !IsDefined(vehicle) || !IsDefined(npc) || GRDetection.IsNeutralized(npc) || IsDefined(GetMountedVehicle(npc))
+            || (IsDefined(fleeDet) && fleeDet.IsRunningAway(this.m_entityIDs[i]))
             || !IsNameValid(slot) || Vector4.Distance(npc.GetWorldPosition(), vehicle.GetWorldPosition()) > maxRange {
             return false;
         }
@@ -3884,6 +3887,11 @@ public class GRSpawner extends ScriptableSystem {
         this.m_wakeLogs = 0;
     }
 
+    // A member of the ambush/chase/raid still running (not a stronghold or leftover).
+    public func IsRunningEncounterCrew(id: EntityID) -> Bool {
+        return this.m_ambushActive && !this.m_strongholdMode && this.IndexOf(id) >= 0;
+    }
+
     public func IsStrongholdActive() -> Bool {
         return this.m_ambushActive && this.m_strongholdMode;
     }
@@ -4751,6 +4759,8 @@ public class GRSpawner extends ScriptableSystem {
             }
             i += 1;
         }
+        // Hurt (escape health %) or fled crew held back at combat end.
+        det.ReleaseDeferred(true, false);
     }
 
     private func ProvokeIdle(player: ref<PlayerPuppet>, now: Float) {
@@ -5105,6 +5115,11 @@ public class GRSpawner extends ScriptableSystem {
                             this.SendAway(npc, player);
                         }
                         remove = (!seen && (distance > 30.0 || age > 120.0)) || distance > 80.0 || age > 300.0;
+                        // 2026-12-01: a fleeing leftover, or a hurt survivor walking off, is removed by GRDetection
+                        // (unseen 5 s past 40 m, or past 200 m); only the 5 min unseen safety net applies here.
+                        if IsDefined(det) && det.IsRunningAway(id) {
+                            remove = !seen && age > 300.0;
+                        }
                     }
                 } else {
                     let inside: Bool = IsDefined(ridden) && ridden.GetEntityID() == id;
@@ -5128,6 +5143,10 @@ public class GRSpawner extends ScriptableSystem {
     }
 
     private func ResetEncounter() {
+        let deferDet: ref<GRDetection> = GRDetection.Get(this.GetGameInstance());
+        if IsDefined(deferDet) {
+            deferDet.ReleaseDeferred(false, false);
+        }
         let i: Int32 = 0;
         while i < ArraySize(this.m_entityIDs) {
             this.RemoveMappin(i);

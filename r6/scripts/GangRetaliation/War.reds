@@ -188,6 +188,20 @@ public class GRWar extends ScriptableSystem {
         return this.m_active;
     }
 
+    // 2026-12-01 (RedFalcon: "should also be true for raids and gang wars"): hurt skirmish survivors are judged when
+    // the skirmish ends (GRDetection.ReleaseDeferred from Release/Despawn), not when V's combat ends.
+    public func IsWarCrew(id: EntityID) -> Bool {
+        if !this.m_active {
+            return false;
+        }
+        for warID in this.m_entityIDs {
+            if warID == id {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public func GetBlocker() -> String {
         let gi: GameInstance = this.GetGameInstance();
         let player: ref<PlayerPuppet> = GetPlayer(gi);
@@ -389,6 +403,11 @@ public class GRWar extends ScriptableSystem {
         ArrayClear(this.m_entityIDs);
         ArrayClear(this.m_sides);
         this.m_active = false;
+        // Now leftovers (own spawns), so the normal track-until-unseen promotion can vanish them.
+        let det: ref<GRDetection> = GRDetection.Get(this.GetGameInstance());
+        if IsDefined(det) {
+            det.ReleaseDeferred(false, true);
+        }
     }
 
     public func Despawn() {
@@ -396,6 +415,10 @@ public class GRWar extends ScriptableSystem {
         ArrayClear(this.m_entityIDs);
         ArrayClear(this.m_sides);
         this.m_active = false;
+        let det: ref<GRDetection> = GRDetection.Get(this.GetGameInstance());
+        if IsDefined(det) {
+            det.ReleaseDeferred(false, true);
+        }
     }
 }
 

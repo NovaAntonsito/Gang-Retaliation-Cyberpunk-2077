@@ -2327,6 +2327,72 @@ registerForEvent("onDraw", function()
                 end)
                 GR.lastAction = ok and res or tostring(res)
             end
+            -- 2026-12-01 (RedFalcon: "add a button to generate a car list similar to the npc form list" / "all gang vehicles
+            -- and note which we are using and which we are not"): every TweakDB vehicle record tied to a gang (by its ID or
+            -- its Affiliation record), plus anything modules/vehicles.lua uses, with in_use + used_by.
+            if ImGui.Button("Debug: export gang vehicle list (CSV)") then
+                local ok, res = pcall(function()
+                    local used = {}
+                    for gang, list in pairs(Vehicles) do
+                        if type(list) == "table" then
+                            for _, id in ipairs(list) do
+                                used[id] = used[id] or {}
+                                table.insert(used[id], gang)
+                            end
+                        end
+                    end
+                    local keywords = {
+                        { "maelstrom", "Maelstrom" }, { "tyger", "TygerClaws" }, { "valentino", "Valentinos" },
+                        { "kurtz", "Barghest" }, { "barghest", "Barghest" }, { "wraith", "Wraiths" },
+                        { "voodoo", "VoodooBoys" }, { "scav", "Scavengers" }, { "animal", "Animals" },
+                        { "6th", "SixthStreet" }, { "sixth", "SixthStreet" }, { "mox", "Mox" }, { "aldecaldo", "Aldecaldos" },
+                    }
+                    local function q(v)
+                        v = tostring(v or "")
+                        if v:find('[,"' .. string.char(10) .. ']') then v = '"' .. v:gsub('"', '""') .. '"' end
+                        return v
+                    end
+                    local rows = {}
+                    for _, rec in ipairs(TweakDB:GetRecords("gamedataVehicle_Record") or {}) do
+                        local id = TDBID.ToStringDEBUG(rec:GetID())
+                        local aff = ""
+                        pcall(function()
+                            local a = rec:Affiliation()
+                            if a then aff = TDBID.ToStringDEBUG(a:GetID()) end
+                        end)
+                        local hay = (id .. " " .. aff):lower()
+                        local gang = nil
+                        for _, kw in ipairs(keywords) do
+                            if hay:find(kw[1], 1, true) then gang = kw[2]; break end
+                        end
+                        if gang or used[id] then
+                            local name = ""
+                            pcall(function() name = Game.GetLocalizedTextByKey(rec:DisplayName()) or "" end)
+                            local by = used[id] and table.concat(used[id], " ") or ""
+                            table.insert(rows, { gang or "(generic)", id, name, aff, used[id] and "yes" or "no", by })
+                        end
+                    end
+                    table.sort(rows, function(a, b)
+                        if a[1] ~= b[1] then return a[1] < b[1] end
+                        if a[5] ~= b[5] then return a[5] > b[5] end
+                        return a[2] < b[2]
+                    end)
+                    local out = { "gang,record,display_name,affiliation,in_use,used_by" }
+                    local inUse = 0
+                    for _, r in ipairs(rows) do
+                        if r[5] == "yes" then inUse = inUse + 1 end
+                        local cells = {}
+                        for k, v in ipairs(r) do cells[k] = q(v) end
+                        table.insert(out, table.concat(cells, ","))
+                    end
+                    local file = io.open("gang_vehicles_export.csv", "w")
+                    if not file then return "could not open gang_vehicles_export.csv for write" end
+                    file:write(table.concat(out, "\n") .. "\n")
+                    file:close()
+                    return string.format("wrote gang_vehicles_export.csv (%d vehicles, %d in use)", #rows, inUse)
+                end)
+                GR.lastAction = ok and res or tostring(res)
+            end
             if ImGui.Button("Debug: check special mission gates") then
                 local ok, res = pcall(function()
                     local spawner = getSystem("GangRetaliation.GRSpawner")
