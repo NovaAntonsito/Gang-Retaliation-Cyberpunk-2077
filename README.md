@@ -12,8 +12,8 @@ three code commits on top of it, none of them in a PR yet:
 | `c4a9ec9` | Stronghold guard behavior overhaul (11-30 to 12-01): Neutral spawn, detection/alert/de-escalation, stealth and quickhacks, crash fixes |
 
 About 7,000 lines added and 1,200 removed across 22 files. Most of it is in `Spawner.reds`, `StrongholdCandidates.reds`,
-`Stronghold.reds`, `War.reds` and `Detection.reds`. The version number is still **1.5.7**: nothing after `d8e6bf0` has
-been released, and there is no changelog entry for it yet. The reasoning, dead ends and log evidence behind every item
+`Stronghold.reds`, `War.reds` and `Detection.reds`. Everything after `d8e6bf0` is versioned **1.6.0**, with a
+player-facing entry in `CHANGELOG.md` (English and Spanish). It isn't built or released yet. The reasoning, dead ends and log evidence behind every item
 below are in `NOTES.md` / `NOTES.es.md` (sections dated 2026-11-24 to 2026-12-01).
 
 **Tags used below:** **[tested]** = confirmed in game by RedFalcon. **[untested]** = compiles and is deployed, but not
@@ -224,7 +224,7 @@ on every write. Guard state changes, Distract Enemies and skull icons all log wi
   fixed site today). North Oak (`ma_wbr_nok_05`) is a real gang outpost with no row yet.
 - **[untested]** items to watch: the 5-day relocation and moving-soon SMS, and bounty enemies possibly spawning in
   walls (reported, not investigated).
-- When this goes to `main`: write the 1.5.8 (or 1.6.0) changelog from this section, and run a full in-game pass on an
+- Before 1.6.0 goes to `main`: run a full in-game pass on an
   existing save for the territory migration and the stronghold site fallback.
 
 ---
@@ -248,4 +248,4 @@ Source tree for our changes to NovaAntonsito's Gang Retaliation (Cyberpunk 2077)
   in sync. `CLAUDE.md` is a pointer for AI assistants.
 - `CHANGELOG.md` release notes. Built releases go in `../../Distribution/GangRetaliation/<version>/`.
 
-Current released version: 1.5.7. Nova's original zips are kept in `Other/GangRetaliation_vendor_zips/`.
+Current version: 1.6.0 (in progress; the last build is 1.5.7). Nova's original zips are kept in `Other/GangRetaliation_vendor_zips/`.

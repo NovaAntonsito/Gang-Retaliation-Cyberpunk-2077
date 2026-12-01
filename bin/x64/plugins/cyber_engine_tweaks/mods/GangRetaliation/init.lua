@@ -11,7 +11,7 @@ local CyberLooks = require("modules/cyberlooks")
 
 -- Keep in sync with build/build_release.py's VERSION whenever it changes (that script's check_version()
 -- enforces this, along with CHANGELOG.md/README.md/Localization.reds's "Gang Retaliation vX.X.X" strings).
-local VERSION = "1.5.7"
+local VERSION = "1.6.0"
 
 local GR = {
     dev = true, -- GR_DEV_FLAG

@@ -1,5 +1,101 @@
 # Changelog - Gang Retaliation
 
+## [1.6.0] - 2026-12-01
+
+### English
+
+#### Added
+- **Stronghold guards now behave like a real base.** Guards start out calm, standing around in real idle poses: checking weapons, smoking, on the phone, sitting or kneeling, or walking short patrols. Netrunners work on tablets and leaders relax. Guards only turn hostile once they actually notice you: they see you, you hit them, or a teammate right next to them raises the alarm.
+- **Stealth at strongholds.**
+  - Break contact (hide, or get about 50 m from the base) and guards look around for 10 seconds, then walk back to their posts and settle in again.
+  - A guard you actually shot takes it personally and keeps after you until you're 50 m from *them*.
+  - Bodies get found and searched for, and hiding works.
+  - Get 200 m away and the stronghold resets. Anyone still standing is first promoted, knocked out or recorded as having held you off.
+- **Quickhacks work on idle guards.**
+  - **Bait** pulls a guard out of its pose to investigate.
+  - **Distract Enemies** sends the guard that's highlighted while you aim over to the device, then back to its post.
+  - Any quickhack being uploaded on a guard breaks its pose.
+- **Hand-picked stronghold locations.** 153 curated sites replace the old automatic list.
+  - A gang can set up in neighborhoods it actually controls.
+  - Some sites tied to a gig, minor activity or quest only open to other gangs once you've completed it.
+  - Dogtown sites need Phantom Liberty.
+- **Strongholds move if left alone.** After 5 in-game days at 100% intel without a visit, the gang moves and its intel resets. You get a text the day before.
+- Survivors at their own stronghold "held you off" instead of "escaped", and earn more renown for it (+2 the first time, +3 after that).
+
+#### Changed
+- A stronghold falls once all of its Nemeses are down; you no longer have to hunt every last regular member. Regular members left standing after that aren't promoted, unless they actually fled.
+- Gang territory is now stored by the mod's native scripts instead of Lua, which is faster and saved per campaign. Existing saves are converted automatically the first time you load them.
+- Ambush and raid districts were reviewed: 47 districts are excluded, and Corpo Plaza, Downtown, City Center and North Badlands have half the usual chance.
+- Ambushes now wait up to 5 minutes before giving up, so hiding is a real option.
+- Nemesis texts are signed with the Nemesis's name and gang in the notification.
+- Reaching 100% intel shows a single notification: "{gang} Stronghold Located."
+- The fallen list on the GANGS screen shows the most recent first.
+
+#### Fixed
+- Several crashes around strongholds:
+  - opening the map or a menu while a stronghold was loading;
+  - walking up to a large base;
+  - walking or fast-travelling away from one.
+- Strongholds that never reported "fallen" even with everyone dead.
+- Only the boss appearing at some strongholds (cramped sites such as garages).
+- Voodoo Boys strongholds having no guards.
+- Territory showing Maelstrom as the owner of every district. Affected saves are repaired on load.
+- Ambushes and strongholds that never ended with no enemies left, and vehicle ambushes whose crew got out far away and were never found.
+- Gang war fighters spawning inside objects.
+- Fleeing NPCs freezing in place or turning up again. They now keep running until they're really gone, and only then do you get the "fled" message.
+- Fleeing Nemeses that kept following you.
+- Encounters being built for gangs the mod doesn't track (for example, the Aldecados).
+
+#### Known issues
+- Nemesis skull icons don't appear when the Nemesis spawns close to you: raids, ambushes, gang events, or loading a save next to a stronghold. Approaching a stronghold from a distance shows them.
+
+### Español
+
+#### Añadido
+- **Los guardias de las guaridas ahora se comportan como una base de verdad.** Los guardias empiezan tranquilos, en poses reales: revisando el arma, fumando, con el teléfono, sentados o arrodillados, o haciendo rondas cortas. Los netrunners trabajan con tablets y los jefes se relajan. Solo se ponen hostiles cuando realmente te notan: te ven, los golpeás, o un compañero que tienen al lado da la alarma.
+- **Sigilo en las guaridas.**
+  - Si cortás el contacto (te escondés o te alejás unos 50 m de la base), los guardias miran alrededor durante 10 segundos, después vuelven a sus puestos y retoman su pose.
+  - Un guardia al que le disparaste se lo toma como algo personal y te sigue hasta que estés a 50 m de *él*.
+  - Encuentran los cuerpos y salen a buscarte, y esconderte funciona.
+  - Si te alejás 200 m, la guarida se reinicia. Antes, quien siga en pie es ascendido, queda inconsciente o queda registrado como que te hizo frente.
+- **Los hackeos rápidos funcionan con los guardias en pose.**
+  - **Señuelo** (Bait) saca al guardia de su pose para investigar.
+  - **Distraer enemigos** (Distract Enemies) manda al guardia que se resalta mientras apuntás hasta el dispositivo, y después lo devuelve a su puesto.
+  - Cualquier hackeo rápido que se esté cargando sobre un guardia rompe su pose.
+- **Ubicaciones de guaridas elegidas a mano.** 153 sitios seleccionados reemplazan la vieja lista automática.
+  - Una pandilla puede instalarse en los barrios que realmente controla.
+  - Algunos sitios ligados a un encargo, actividad menor o misión solo se abren a otras pandillas una vez que lo completaste.
+  - Los sitios de Dogtown requieren Phantom Liberty.
+- **Las guaridas se mudan si no las visitás.** Tras 5 días de juego con 100% de intel sin visitarla, la pandilla se muda y su intel vuelve a cero. Recibís un mensaje el día anterior.
+- Los sobrevivientes en su propia guarida "te hicieron frente" en vez de "escaparon", y ganan más renombre por eso (+2 la primera vez, +3 después).
+
+#### Cambiado
+- Una guarida cae cuando caen todos sus Némesis; ya no hace falta cazar hasta el último miembro común. Los miembros comunes que queden en pie después de eso no son ascendidos, salvo que realmente hayan huido.
+- El territorio de las pandillas ahora lo guardan los scripts nativos del mod en vez de Lua, que es más rápido y se guarda por campaña. Las partidas existentes se convierten automáticamente la primera vez que las cargás.
+- Se revisaron los distritos para emboscadas y redadas: 47 distritos quedan excluidos, y Corpo Plaza, Downtown, City Center y North Badlands tienen la mitad de la probabilidad habitual.
+- Las emboscadas ahora esperan hasta 5 minutos antes de rendirse, así que esconderse es una opción real.
+- Los mensajes de los Némesis llegan firmados con el nombre y la pandilla del Némesis en la notificación.
+- Llegar al 100% de intel muestra una sola notificación: "Guarida de {gang} Localizada."
+- La lista de caídos en la pantalla PANDILLAS muestra primero los más recientes.
+
+#### Arreglado
+- Varios cierres del juego alrededor de las guaridas:
+  - al abrir el mapa o un menú mientras cargaba una guarida;
+  - al acercarse a una base grande;
+  - al alejarse de una, caminando o con viaje rápido.
+- Guaridas que nunca mostraban "caída" aun con todos muertos.
+- Solo aparecía el jefe en algunas guaridas (sitios estrechos, como garajes).
+- Las guaridas de los Voodoo Boys no tenían guardias.
+- El territorio mostraba a Maelstrom como dueño de todos los distritos. Las partidas afectadas se reparan al cargar.
+- Emboscadas y guaridas que nunca terminaban sin enemigos en pie, y emboscadas en vehículo cuya tripulación se bajaba lejos y nunca se encontraba.
+- Combatientes de las guerras de pandillas que aparecían dentro de objetos.
+- NPCs que huían y se quedaban congelados o volvían a aparecer. Ahora siguen corriendo hasta que realmente se van, y recién ahí llega el mensaje de "huyó".
+- Némesis que huían pero seguían persiguiéndote.
+- Encuentros que se armaban para pandillas que el mod no sigue (por ejemplo, los Aldecados).
+
+#### Problemas conocidos
+- Los íconos de calavera de los Némesis no aparecen cuando el Némesis aparece cerca tuyo: redadas, emboscadas, eventos de pandilla, o al cargar una partida junto a una guarida. Acercarse a una guarida desde lejos sí los muestra.
+
 ## [1.5.7] - 2026-11-24
 
 ### English
