@@ -5812,6 +5812,11 @@ public class GRSpawner extends ScriptableSystem {
             this.SettleGuard(index, actor);
             return;
         }
+        let body: CName = GRSpawner.GuardBody(actor);
+        if NotEquals(body, n"Base") {
+            this.AssignBigBodyActivity(index, actorID, actor, body);
+            return;
+        }
         if index == 0 {
             let leaderPoses: array<ResRef> = this.FilterPoseGenderForActor(this.WorkspotLeaderPoseCatalog(), actor);
             this.SpawnPoseAnchor(index, actor, actorID, leaderPoses[RandRange(0, ArraySize(leaderPoses))]);
@@ -5822,7 +5827,7 @@ public class GRSpawner extends ScriptableSystem {
             if this.StartGuardPatrol(index, actor) {
                 return;
             }
-            roll = 70; // couldn't start a patrol - fall back into the neutral band below
+            roll = 80; // couldn't start a patrol - fall back into the neutral band below
         } else if roll >= 90 {
             let sitKneelPoses: array<ResRef> = this.FilterPoseGenderForActor(this.WorkspotGuardSitKneelPoses(), actor);
             this.SpawnPoseAnchor(index, actor, actorID, sitKneelPoses[RandRange(0, ArraySize(sitKneelPoses))]);
@@ -5836,10 +5841,156 @@ public class GRSpawner extends ScriptableSystem {
             pool = RandRange(0, 100) < 50 ? this.WorkspotNetrunnerPoseCatalog() : this.WorkspotGuardNeutralPoses();
         } else if roll < 70 {
             pool = this.WorkspotWeaponPoolFor(actor);
+        } else if roll < 72 {
+            // 2026-12-01 (RedFalcon: "a low chance for a regular enemy to do a netrunner pose. like 2% taken from the
+            // regular pose percentage"): 2 of the 20 neutral points go to the tech/tablet catalog.
+            pool = this.WorkspotNetrunnerPoseCatalog();
         } else {
             pool = this.WorkspotGuardNeutralPoses();
         }
         pool = this.FilterPoseGenderForActor(pool, actor);
+        this.SpawnPoseAnchor(index, actor, actorID, pool[RandRange(0, ArraySize(pool))]);
+    }
+
+    // 2026-12-01 (RedFalcon: "the animals who are male_big were Tposing due to lack of appropriate poses"): the poses
+    // strongholdposes.csv tags "M/W Base" (and Man/Woman) only exist for the regular skeleton, so a big or massive body
+    // T-poses in them (see IsBaseOnlyPose / AssignBigBodyActivity). Body check, same as vanilla: NPCManager.InitializeNPC adds the IsManBig stat for the
+    // "Big" visual tag, and ScriptedPuppet.IsMassive() is the "Sumo" / "ManMassive" visual tags.
+    // Returns n"Massive", n"Big" or n"Base".
+    public static func GuardBody(actor: ref<GameObject>) -> CName {
+        let puppet: ref<ScriptedPuppet> = actor as ScriptedPuppet;
+        if !IsDefined(puppet) {
+            return n"Base";
+        }
+        if puppet.IsMassive() {
+            return n"Massive";
+        }
+        if NPCManager.HasVisualTag(puppet, n"Big") {
+            return n"Big";
+        }
+        return n"Base";
+    }
+
+    // Big-skeleton poses: the game's own big__ workspots from base/workspots/common (single actor, no furniture or
+    // vehicle, no quest folders), from Other/workspots.csv.txt.
+    private func WorkspotBigNeutralPoses() -> array<ResRef> {
+        let paths: array<ResRef>;
+        ArrayPush(paths, r"base/workspots/common/ground/big__stand_ground__stand_around__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/big__stand_ground__stand_around__02.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/big__stand_ground__stand_around__03.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/big__stand__stand_around__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/big__stand_cellphone__talk__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/big__stand__spit__01.workspot");
+        ArrayPush(paths, r"ep1/workspots/common/ground/ep1__big__stand_ground_lean_front__inspect__01.workspot");
+        return paths;
+    }
+
+    private func WorkspotBigKneelPoses() -> array<ResRef> {
+        let paths: array<ResRef>;
+        ArrayPush(paths, r"base/workspots/common/ground/big__kneel_ground__kneel_around__01.workspot");
+        ArrayPush(paths, r"base/workspots/common/ground/big__kneel_ground__kneel_around__02.workspot");
+        return paths;
+    }
+
+    private func WorkspotBigWeaponPoses(actor: ref<GameObject>) -> array<ResRef> {
+        let paths: array<ResRef>;
+        let weaponType: gamedataItemType = this.ActorWeaponType(actor);
+        if this.IsHandgunFamily(weaponType) {
+            ArrayPush(paths, r"base/workspots/common/ground/big__stand_ground_gun__aim__01.workspot");
+            ArrayPush(paths, r"base/workspots/common/ground/big__stand_ground_gun__aim__02.workspot");
+        } else if this.IsRifleFamily(weaponType) || this.IsLmgFamily(weaponType) {
+            ArrayPush(paths, r"base/workspots/common/ground/big__stand_ground_rifle__aim__01.workspot");
+        }
+        return paths;
+    }
+
+    // Massive bodies (Sumo / ManMassive) have a single common pose of their own.
+    private func WorkspotMassivePoses() -> array<ResRef> {
+        let paths: array<ResRef>;
+        ArrayPush(paths, r"base/workspots/common/ground/massive__stand_ground__phone_talk__01.workspot");
+        return paths;
+    }
+
+    // Poses RedFalcon's Other/strongholdposes.csv tags as NOT for every body type: "M/W Base" (regular male/female
+    // skeleton only), "Woman" or "Man". Everything else in our catalogs is tagged "All" (every body type).
+    // generic__stand_ground_cigarette__smoke__04 is tagged both "All" and "M/W Base" in the csv; treated as base-only
+    // to be safe.
+    private func IsBaseOnlyPose(path: ResRef) -> Bool {
+        return Equals(path, r"base/workspots/common/ground/generic__stand_ground_cigarette__smoke__04.workspot")
+            || Equals(path, r"base/workspots/street/ground/generic__sit_ground_bottle__drink__01.workspot")
+            || Equals(path, r"base/workspots/master/master_generic__sit_ground__sit_around__01.workspot")
+            || Equals(path, r"base/workspots/common/ground/generic__kneel_ground__cover__01.workspot")
+            || Equals(path, r"base/workspots/common/ground/dirtboy__stand_ground_rifle__guard__02.workspot")
+            || Equals(path, r"base/workspots/common/ground/generic__stand_ground_rifle__hold__01.workspot")
+            || Equals(path, r"base/workspots/common/ground/dirt__stand_ground_shotgun__hold__01.workspot")
+            || Equals(path, r"base/workspots/encounter/generic__stand_rifle_protect__01.workspot")
+            || Equals(path, r"base/workspots/archetype/dirtboy/dirtboy__stand_lmg__stand_around__01.workspot")
+            || Equals(path, r"base/workspots/common/ground/bodyguard__stand_ground_pistol__alerted__01.workspot")
+            || Equals(path, r"base/workspots/common/ground/female__stand_ground__pistol_fingers__01.workspot")
+            || Equals(path, r"base/workspots/archetype/dirtgirl/dirtgirl__stand_ground_baseball_bat__stand_around__01.workspot")
+            || Equals(path, r"base/workspots/archetype/dirtgirl/dirtgirl__stand_ground_baseball_bat__stand_around__02.workspot")
+            || Equals(path, r"base/workspots/archetype/dirtgirl/dirtgirl__stand_ground_baseball_bat__stand_around__03.workspot")
+            || Equals(path, r"base/workspots/archetype/dirtgirl/dirtgirl__stand_ground_baseball_bat__stand_around__04.workspot")
+            || Equals(path, r"base/workspots/common/ground/generic__stand_ground_tablet__stand_around__03.workspot")
+            || Equals(path, r"base/workspots/common/ground/generic__stand_ground_tablet__use__03.workspot")
+            || Equals(path, r"base/workspots/common/ground/generic__sit_ground_laptop__use__01.workspot")
+            || Equals(path, r"base/workspots/common/ground/generic__sit_ground_lean_front_laptop__type__01.workspot");
+    }
+
+    // A catalog pool for a big or massive body: the "All" poses from it, plus that body's own poses (extra).
+    private func PoolForBody(pool: array<ResRef>, extra: array<ResRef>) -> array<ResRef> {
+        let out: array<ResRef>;
+        for path in pool {
+            if !this.IsBaseOnlyPose(path) {
+                ArrayPush(out, path);
+            }
+        }
+        for path in extra {
+            ArrayPush(out, path);
+        }
+        return out;
+    }
+
+    // Big/massive version of AssignWorkspotActivity: same split (leader relaxed; 5% patrol, 5% sit/kneel, then
+    // netrunner 50/50 tech/neutral, else 70% weapon / 20% neutral), but every pool keeps only the csv's "All" poses
+    // and adds the body's own poses (big__ for Big, the one massive__ pose for Massive). A weapon pool left empty
+    // falls back to neutral.
+    private func AssignBigBodyActivity(index: Int32, actorID: EntityID, actor: ref<GameObject>, body: CName) {
+        let puppet: ref<gamePuppet> = actor as gamePuppet;
+        GRDebugLog(this.GetGameInstance(), "Pose: guardia " + IntToString(index) + " cuerpo " + NameToString(body) + " (GetBodyType="
+            + (IsDefined(puppet) ? NameToString(puppet.GetBodyType()) : "?") + "), solo poses 'All' + las de su esqueleto", "Spawner");
+        let massive: Bool = Equals(body, n"Massive");
+        let none: array<ResRef>;
+        let ownNeutral: array<ResRef> = massive ? this.WorkspotMassivePoses() : this.WorkspotBigNeutralPoses();
+        let pool: array<ResRef>;
+        let roll: Int32 = RandRange(0, 100);
+        if index == 0 {
+            pool = this.PoolForBody(this.WorkspotLeaderPoseCatalog(), ownNeutral);
+        } else {
+            if roll >= 95 {
+                if this.StartGuardPatrol(index, actor) {
+                    return;
+                }
+                roll = 80;
+            }
+            let record: String = index < ArraySize(this.m_workspotGuardRecords) ? this.m_workspotGuardRecords[index] : "";
+            let isNetrunner: Bool = StrContains(record, "netrunner");
+            if roll >= 90 {
+                pool = this.PoolForBody(this.WorkspotGuardSitKneelPoses(), massive ? none : this.WorkspotBigKneelPoses());
+            } else if (isNetrunner && RandRange(0, 100) < 50) || (!isNetrunner && roll >= 70 && roll < 72) {
+                let tablet: array<ResRef>;
+                if !massive {
+                    ArrayPush(tablet, r"base/workspots/common/ground/big__stand_tablet__use__01.workspot");
+                }
+                pool = this.PoolForBody(this.WorkspotNetrunnerPoseCatalog(), tablet);
+            } else if roll < 70 && !isNetrunner {
+                let weaponPool: array<ResRef> = this.WorkspotWeaponPoolFor(actor);
+                pool = this.PoolForBody(weaponPool, massive ? none : this.WorkspotBigWeaponPoses(actor));
+            }
+        }
+        if ArraySize(pool) == 0 {
+            pool = this.PoolForBody(this.WorkspotGuardNeutralPoses(), ownNeutral);
+        }
         this.SpawnPoseAnchor(index, actor, actorID, pool[RandRange(0, ArraySize(pool))]);
     }
 

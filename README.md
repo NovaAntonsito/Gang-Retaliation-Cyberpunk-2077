@@ -112,9 +112,12 @@ Everything here is in `Spawner.reds` (`TickGuards`, `TickWorkspotLoop`). Most of
     through `PlayInDeviceSimple`.
   - The pose catalog was curated from every one of the game's 3,927 `.workspot` paths, using CDPR's own guard and
     street-tough poses.
-  - Activity split: 70% poses matched to the guard's weapon, 20% neutral (phone, smoke, drink), 5% sitting or
-    kneeling, 5% a short patrol.
-  - Leaders always get relaxed poses. Netrunners get tablet and tech poses. Gender-restricted poses are filtered.
+  - Activity split: 70% poses matched to the guard's weapon, 18% neutral (phone, smoke, drink), 2% a tablet/tech
+    pose, 5% sitting or kneeling, 5% a short patrol.
+  - Leaders always get relaxed poses. Netrunners get tablet and tech poses half the time. Gender-restricted poses
+    are filtered.
+  - **Big and massive bodies** (Animals are all male big) only get poses `Other/strongholdposes.csv` tags "All", plus
+    the game's own `big__` / `massive__` poses; "M/W Base", "Man" and "Woman" poses T-pose on them. [untested]
   - The pose-start slide is fixed with `SlideActorAndRotateDevice` plus `SendJumpToAnimEnt(instant: false)`, a
     technique learned from NightCityAllies.
   - A guard never patrols into V: it looks ahead and stops if something is in the way.
@@ -332,7 +335,7 @@ on every write. Guard state changes and Distract Enemies log with prefixes you c
 - **Gang look export:** built (section 7); still to run in game and resolve the template paths, then use it to curate
   the chrome-upgrade list (`cyberlooks.lua`).
 - Two guards can respond to one Distract Enemies cast (see section 3). Possible fix: keep only the latest preview.
-- **[untested]** items to watch: the 5-day relocation and moving-soon SMS, the 1 m spawn spacing, and whether a
+- **[untested]** items to watch: the 5-day relocation and moving-soon SMS, the 1 m spawn spacing outside strongholds (tested at an Animals stronghold), and whether a
   recycled phone slot moves to the bottom of its thread. (The bounty enemies "in a wall" were in a kiosk with a door,
   so not a bug.)
 - Before 1.6.0 goes to `main`: run a full in-game pass on an
