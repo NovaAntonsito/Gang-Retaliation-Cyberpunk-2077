@@ -616,7 +616,8 @@ public class GRStronghold extends ScriptableSystem {
                 radius = 17.0;
                 angle = 2.0 * Pi() * Cast<Float>(i - 13) / 7.0 + 0.4;
             }
-            if !Vector4.IsZero(this.FindPost(spawner, center, angle, radius)) {
+            let none: array<Vector4>;
+            if !Vector4.IsZero(this.FindPost(spawner, center, angle, radius, none)) {
                 ok += 1;
             }
             i += 1;
@@ -1745,7 +1746,7 @@ public class GRStronghold extends ScriptableSystem {
                 this.Log(this.ActiveLabel() + ": Nemesis #" + IntToString(post.nemesisId) + " ya anda suelto (persiguiendo a V), no se genera en su puesto");
                 done = true;
             } else if !post.hasPos {
-                let found: Vector4 = this.FindPost(spawner, center, post.angle, post.radius);
+                let found: Vector4 = this.FindPost(spawner, center, post.angle, post.radius, this.TakenPosts(spawner));
                 if !Vector4.IsZero(found) {
                     post.pos = found;
                     post.hasPos = true;
@@ -1845,15 +1846,37 @@ public class GRStronghold extends ScriptableSystem {
             + " aparecieron a la vista) | bajados al suelo " + IntToString(this.m_fillStats[4]));
     }
 
-    private func FindPost(spawner: ref<GRSpawner>, center: Vector4, angle: Float, radius: Float) -> Vector4 {
+    // 2026-12-01 (RedFalcon: "stagger the enemies a meter apart when spawning? and then if not possible pick any
+    // available spot"): the planned spot and a few sideways nudges at each scale; the first valid one at least 1 m from
+    // every guard already spawned or already given a post wins, else the first valid one at all.
+    private func FindPost(spawner: ref<GRSpawner>, center: Vector4, angle: Float, radius: Float, taken: array<Vector4>) -> Vector4 {
         let tries: array<Float> = [1.0, 0.7, 0.4];
+        let nudges: array<Float> = [0.0, 0.35, -0.35];
+        let fallback: Vector4 = Vector4.EmptyVector();
         for scale in tries {
-            let pos: Vector4 = spawner.PostSpot(center, angle + (1.0 - scale), radius * scale);
-            if !Vector4.IsZero(pos) {
-                return pos;
+            for nudge in nudges {
+                let pos: Vector4 = spawner.PostSpot(center, angle + (1.0 - scale) + nudge, radius * scale);
+                if !Vector4.IsZero(pos) {
+                    if spawner.IsSpaced(pos, taken) {
+                        return pos;
+                    }
+                    if Vector4.IsZero(fallback) {
+                        fallback = pos;
+                    }
+                }
             }
         }
-        return Vector4.EmptyVector();
+        return fallback;
+    }
+
+    private func TakenPosts(spawner: ref<GRSpawner>) -> array<Vector4> {
+        let taken: array<Vector4> = spawner.SpawnedPositions();
+        for post in this.m_pending {
+            if post.hasPos {
+                ArrayPush(taken, post.pos);
+            }
+        }
+        return taken;
     }
 
     // Debug tool: dumps the full stronghold candidate pool (GRStrongholdCandidates, ~100 real vanilla

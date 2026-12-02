@@ -3,6 +3,8 @@ module GangRetaliation
 
 public class GRWar extends ScriptableSystem {
     private let m_entityIDs: array<EntityID>;
+    // 2026-12-01: spots used by this skirmish's members (both sides), for the 1 m spacing in SpawnSide.
+    private let m_placed: array<Vector4>;
     private let m_sides: array<Int32>;
     private let m_active: Bool;
     private let m_start: Float;
@@ -255,6 +257,7 @@ public class GRWar extends ScriptableSystem {
     }
 
     public func Start(recordsA: String, recordsB: String) -> Bool {
+        ArrayClear(this.m_placed);
         this.m_lastError = this.GetBlocker();
         if StrLen(this.m_lastError) > 0 {
             return false;
@@ -296,11 +299,9 @@ public class GRWar extends ScriptableSystem {
         let list: array<String> = StrSplit(records, ",");
         let i: Int32 = 0;
         while i < ArraySize(list) {
-            let raw: Vector4 = at + new Vector4(RandRangeF(-2.5, 2.5) + Cast<Float>(i) * 0.8, RandRangeF(-2.5, 2.5), 0.0, 0.0);
-            let pos: Vector4 = GameInstance.GetNavigationSystem(this.GetGameInstance()).GetNearestNavmeshPointBelowOnlyHumanNavmesh(raw + new Vector4(0.0, 0.0, 1.0, 0.0), 1.0, 5);
-            if Vector4.IsZero(pos) || AbsF(pos.Z - at.Z) > 1.5 || !spawner.IsClearSpot(pos) {
-                pos = at;
-            }
+            // 2026-12-01 (RedFalcon: stagger spawns 1 m apart, else any available spot): see GRSpawner.GroupSpot.
+            let pos: Vector4 = spawner.GroupSpot(at, 2.5, 1.5, this.m_placed, null);
+            ArrayPush(this.m_placed, pos);
             let spec: ref<DynamicEntitySpec> = new DynamicEntitySpec();
             spec.recordID = TDBID.Create(list[i]);
             spec.appearanceName = n"random";

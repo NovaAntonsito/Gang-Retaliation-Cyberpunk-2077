@@ -30,6 +30,7 @@
   - If the driver dies or is knocked out, someone else takes the wheel and the body is pulled out.
   - If you run off on foot, they only drive after you if they actually saw you, and only to where they last saw you. Then they get out and search.
 - **Hiding pays off.** Lose an ambush or chase and every Nemesis in it "chased you off". A badly hurt crew member who makes it out can become a new Nemesis who "ran you out of town".
+- **Every gang texts from its own contact.** Threats and return texts now arrive from 6th Street Patriots, The Animals, Barghest Peacekeeping Force, Maelstrom motherfucker, Scavengers, Tyger Claw Dynasty, Valentino Familia, DA V00D00 B0Y5 or Wraith Brotherhood, each in its own thread.
 
 #### Changed
 - A stronghold falls once all of its Nemeses are down; you no longer have to hunt every last regular member. Regular members left standing after that aren't promoted, unless they actually fled.
@@ -40,7 +41,11 @@
 - Fleeing gang members, Nemeses included, now actually run away instead of vanishing. They're gone once they're 200 m away, or out of sight for 5 seconds past 40 m, and a fleeing Nemesis keeps its boss health bar until then. Badly hurt survivors who still have both legs walk away the same way.
 - The last man standing can flee even when you're in your car, and a passenger gets out of the car to run. Only a driver stays put.
 - Badly hurt survivors of an ambush, chase, raid or gang war are judged when the whole encounter ends, not the moment you leave combat.
-- Nemesis texts are signed with the Nemesis's name and gang in the notification.
+- Nemesis texts are signed with the Nemesis's name and nickname, both in the notification and in the phone thread, and the signature stays after reloading.
+- A full phone thread now only drops its oldest message instead of clearing the whole thread.
+- Escorts, stronghold guards, raiders and gang war fighters spawn at least 1 m apart when there's room.
+- A bounty target now spawns right at the marked spot (within 2 m), with its escorts around it.
+- An alerted guard that isn't fighting investigates for up to 10 seconds, and a guard that can't reach its post picks a new one nearby.
 - Reaching 100% intel shows a single notification: "{gang} Stronghold Located."
 - The fallen list on the GANGS screen shows the most recent first.
 
@@ -91,6 +96,7 @@
   - Si el conductor muere o queda inconsciente, otro toma el volante y sacan el cuerpo.
   - Si te vas a pie, solo te siguen con el auto si realmente te vieron, y solo hasta donde te vieron por última vez. Ahí se bajan y te buscan.
 - **Esconderse rinde.** Si perdés una emboscada o persecución, cada Némesis que estaba en ella "te hizo huir". Un tripulante muy herido que logra salir puede convertirse en un nuevo Némesis que "te echó de la ciudad".
+- **Cada pandilla escribe desde su propio contacto.** Las amenazas y los mensajes de regreso ahora llegan de 6th Street Patriots, The Animals, Barghest Peacekeeping Force, Maelstrom motherfucker, Scavengers, Tyger Claw Dynasty, Valentino Familia, DA V00D00 B0Y5 o Wraith Brotherhood, cada uno en su propio hilo.
 
 #### Cambiado
 - Una guarida cae cuando caen todos sus Némesis; ya no hace falta cazar hasta el último miembro común. Los miembros comunes que queden en pie después de eso no son ascendidos, salvo que realmente hayan huido.
@@ -101,7 +107,11 @@
 - Los pandilleros que huyen, Némesis incluidos, ahora corren de verdad en vez de desaparecer. Se van cuando están a 200 m, o 5 segundos fuera de vista a más de 40 m, y un Némesis que huye conserva su barra de vida de jefe hasta entonces. Los sobrevivientes muy heridos que conservan las dos piernas se alejan caminando de la misma forma.
 - El último en pie puede huir aunque estés en tu auto, y un pasajero se baja del auto para correr. Solo el conductor se queda.
 - Los sobrevivientes muy heridos de una emboscada, persecución, redada o guerra de pandillas se evalúan cuando termina todo el encuentro, no en el momento en que salís del combate.
-- Los mensajes de los Némesis llegan firmados con el nombre y la pandilla del Némesis en la notificación.
+- Los mensajes de los Némesis llegan firmados con el nombre y el apodo del Némesis, tanto en la notificación como en el hilo del teléfono, y la firma se conserva al recargar.
+- Un hilo del teléfono lleno ahora solo descarta su mensaje más viejo en vez de vaciar todo el hilo.
+- Escoltas, guardias de guaridas, asaltantes y combatientes de guerras de pandillas aparecen al menos a 1 m entre sí cuando hay lugar.
+- El objetivo de una recompensa ahora aparece justo en el punto marcado (a menos de 2 m), con sus escoltas alrededor.
+- Un guardia alertado que no está peleando investiga hasta 10 segundos, y un guardia que no puede llegar a su puesto elige uno nuevo cerca.
 - Llegar al 100% de intel muestra una sola notificación: "Guarida de {gang} Localizada."
 - La lista de caídos en la pantalla PANDILLAS muestra primero los más recientes.
 

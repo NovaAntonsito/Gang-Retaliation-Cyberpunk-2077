@@ -99,6 +99,10 @@ redscript unless it needs CET (file I/O, the ImGui window, the Nemesis roster).
 - `GetDistrictGangs()` no longer leaks gangs we don't support (such as Aldecados) into rosters.
 - **Bounty hunting uses the same table and rules** (`PickHuntSpot`/`HasHuntCandidates`), because it depended on the
   retired mappin scan. The reachability check for the random spawn point inside the hunt circle is unchanged.
+  - The bounty target spawns 0-2 m from the hunt point; escorts get their own posts around it.
+  - On load, a bounty whose target is dead or no longer exists fails with "The target skipped town." [tested]
+- **Spawn spacing.** Escorts, stronghold guards, raid sides and gang-war fighters try to spawn at least 1 m from each
+  other, and only fall back to any free spot when that isn't possible.
 
 ### 3. Stronghold guard AI
 Everything here is in `Spawner.reds` (`TickGuards`, `TickWorkspotLoop`). Most of it is **[tested]**.
@@ -136,7 +140,9 @@ Everything here is in `Spawner.reds` (`TickGuards`, `TickWorkspotLoop`). Most of
   When it calms down:
   - it turns Neutral, looks around for 10 s, switches to the native `Relaxed` state, then walks back to its post and
     poses again;
-  - the walk home is re-issued every 5 s if something cancelled it;
+  - the walk home goes through the idle pose system (the same walk used by patrol poses), not a separate move command;
+  - a guard that is only alerted (not fighting) investigates for at most **10 s**, then ignores alerts for 30 s;
+  - if its post can't be reached, it picks a new one nearby (rings of 2, 4, 6 and 8 m, with a path from where it stands);
   - re-posing is staggered by a random 0-4 s so the base settles one guard at a time.
 
   Exceptions and limits:
@@ -291,10 +297,20 @@ crash probe (`red4ext/plugins/AppearanceRuntimePlugin/Logs/crash-*.txt`) matched
   - the Animals "Shrapnel" case was traced to the knockout flee-coin and disarmed-flee systems not being connected.
 
 ### 6. Phone and UI
-- Nemesis SMS stay under the native "Unknown Caller" contact. A signature line ("- Rico Alvarez (Maelstrom)") is added
-  to the popup text. The Phone app's stored thread can't be rewritten at runtime.
-  - A first attempt retitled the popup instead; it was reverted.
-  - Suppressing the native notify stops the message from registering at all.
+- **Per-gang phone contacts.** Nemesis threats and return texts now come from a contact per gang (6th Street
+  Patriots, The Animals, Barghest Peacekeeping Force, Maelstrom motherfucker, Scavengers, Tyger Claw Dynasty,
+  Valentino Familia, DA V00D00 B0Y5, Wraith Brotherhood), each with its own thread. Anything without a gang contact
+  still uses "Unknown Caller".
+  - Built by `build/build_gang_phones.py` into a separate `GangRetaliationGangPhones.archive` (contacts cloned from
+    `gr_unknown`, 15 message slots each), merged by ArchiveXL, so Nova's main archive is never repacked.
+  - Every slot has its own localization key, so gang-specific lines later only need `build/gang_phone_lines.json`
+    and a rebuild.
+- **Signatures** ('- Name "Nickname"') show in the popup **and** in the phone thread, and survive reloads (stored by
+  journal entry hash). Each gang line carries an empty second line so the bubble is sized for the signature.
+  `JournalPhoneMessage.GetText()` returns the localization key, so it's resolved with `GetLocalizedText` first.
+  [tested]
+- A full thread recycles only its oldest message instead of wiping the thread.
+- Suppressing the native notify stops a message from registering at all, so notifications are only reworded.
 - Gangs tab: the fallen list shows newest first. History timelines scroll to the top when opened.
 
 ### 7. Debug and dev tools added
@@ -303,18 +319,22 @@ In the CET window or as hotkeys:
 - a toggle that makes V invisible;
 - "Test spot (verbose)" (why each guard post failed);
 - stronghold candidates CSV export;
-- **stronghold completion report CSV** (each row's eligible gangs right now).
+- **stronghold completion report CSV** (each row's eligible gangs right now);
+- **gang vehicle list CSV** (every gang vehicle record, and whether the mod uses it);
+- **gang looks CSV** (`LookDump.reds`): every gang Character record with rarity, default appearance, visual tags and
+  all appearances of its entity template. `build/resolve_look_templates.py` adds the template's path, outside the game.
 
 On-screen debug categories now cover strongholds. `data/debug_onscreen.log` mirrors every debug line and is flushed
 on every write. Guard state changes and Distract Enemies log with prefixes you can search for
 (`GRLog` text is still Spanish).
 
 ### 8. Open items and next steps
-- **Gang look dump (planned):** a dev hotkey that lists every Character record and appearance per gang, for curating
+- **Gang look export:** built (section 7); still to run in game and resolve the template paths, then use it to curate
   the chrome-upgrade list (`cyberlooks.lua`).
 - Two guards can respond to one Distract Enemies cast (see section 3). Possible fix: keep only the latest preview.
-- **[untested]** items to watch: the 5-day relocation and moving-soon SMS, and bounty enemies possibly spawning in
-  walls (reported, not investigated).
+- **[untested]** items to watch: the 5-day relocation and moving-soon SMS, the 1 m spawn spacing, and whether a
+  recycled phone slot moves to the bottom of its thread. (The bounty enemies "in a wall" were in a kiosk with a door,
+  so not a bug.)
 - Before 1.6.0 goes to `main`: run a full in-game pass on an
   existing save for the territory migration and the stronghold site fallback.
 
@@ -331,7 +351,8 @@ Source tree for our changes to NovaAntonsito's Gang Retaliation (Cyberpunk 2077)
   - `War.reds`: `GRTerritory`, skirmishes
   - `Detection.reds`: flee and promotion
 - `r6/tweaks/GangRetaliation/` TweakXL (`intel.yaml`: map marker variants and the GANG RETALIATION filter group)
-- `archive/pc/mod/` compiled archives (`GangRetaliationBanners.archive` = stronghold banners)
+- `archive/pc/mod/` compiled archives (`GangRetaliationBanners.archive` = stronghold banners,
+  `GangRetaliationGangPhones.archive` = per-gang phone contacts, built by `build/build_gang_phones.py`)
 - `bin/x64/plugins/cyber_engine_tweaks/mods/GangRetaliation/` CET Lua (roster, messages, settings window, debug tools)
 - `build/` release script and the banner atlas sources (WolvenKit project: `../../WolvenkitProjects/gangretaliation`)
 - `docs/` diffs and change summaries

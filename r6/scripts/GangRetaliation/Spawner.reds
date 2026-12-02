@@ -772,15 +772,68 @@ public class GRSpawner extends ScriptableSystem {
         return true;
     }
 
+    // 2026-12-01 (RedFalcon: "can we also try to stagger the enemies a meter apart when spawning? and then if not
+    // possible pick any available spot?"): up to 8 tries around the leader (fanning out, then closer in); the first
+    // valid spot at least 1 m from everyone already spawned in this encounter wins, else the first valid spot at all,
+    // else the leader's own spot as before.
     private func EscortSpot(leader: Vector4, index: Int32) -> Vector4 {
-        let angle: Float = Cast<Float>(index) * 2.4 + RandRangeF(-0.4, 0.4);
-        let radius: Float = RandRangeF(2.5, 5.0);
-        let raw: Vector4 = leader + new Vector4(CosF(angle) * radius, SinF(angle) * radius, 1.0, 0.0);
-        let pos: Vector4 = GameInstance.GetNavigationSystem(this.GetGameInstance()).GetNearestNavmeshPointBelowOnlyHumanNavmesh(raw, 1.0, 5);
-        if Vector4.IsZero(pos) || AbsF(pos.Z - leader.Z) > 1.5 || !this.IsClearSpot(pos) {
-            return leader;
+        let nav: ref<NavigationSystem> = GameInstance.GetNavigationSystem(this.GetGameInstance());
+        let fallback: Vector4 = Vector4.EmptyVector();
+        let k: Int32 = 0;
+        while k < 8 {
+            let angle: Float = Cast<Float>(index) * 2.4 + Cast<Float>(k) * 0.8 + RandRangeF(-0.4, 0.4);
+            let radius: Float = k < 4 ? RandRangeF(2.5, 5.0) : RandRangeF(1.5, 3.0);
+            let raw: Vector4 = leader + new Vector4(CosF(angle) * radius, SinF(angle) * radius, 1.0, 0.0);
+            let pos: Vector4 = nav.GetNearestNavmeshPointBelowOnlyHumanNavmesh(raw, 1.0, 5);
+            if !Vector4.IsZero(pos) && AbsF(pos.Z - leader.Z) <= 1.5 && this.IsClearSpot(pos) {
+                if this.IsSpaced(pos, this.m_spawnPositions) {
+                    return pos;
+                }
+                if Vector4.IsZero(fallback) {
+                    fallback = pos;
+                }
+            }
+            k += 1;
         }
-        return pos;
+        return Vector4.IsZero(fallback) ? leader : fallback;
+    }
+
+    // True if pos is at least 1 m from every position in taken.
+    public func IsSpaced(pos: Vector4, taken: array<Vector4>) -> Bool {
+        for t in taken {
+            if !Vector4.IsZero(t) && Vector4.Distance(pos, t) < 1.0 {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public func SpawnedPositions() -> array<Vector4> {
+        return this.m_spawnPositions;
+    }
+
+    // A group member's spot around a raid/gang-war anchor: up to 12 random tries within +-jitter; the first valid one
+    // at least 1 m from everything in taken wins, else the first valid one at all, else the anchor. Valid = walkable
+    // floor, within maxDZ of the anchor's height, IsClearSpot, and (if hideFrom is set) hidden from V.
+    public func GroupSpot(at: Vector4, jitter: Float, maxDZ: Float, taken: array<Vector4>, hideFrom: ref<PlayerPuppet>) -> Vector4 {
+        let nav: ref<NavigationSystem> = GameInstance.GetNavigationSystem(this.GetGameInstance());
+        let fallback: Vector4 = Vector4.EmptyVector();
+        let k: Int32 = 0;
+        while k < 12 {
+            let raw: Vector4 = at + new Vector4(RandRangeF(-jitter, jitter), RandRangeF(-jitter, jitter), 1.0, 0.0);
+            let pos: Vector4 = nav.GetNearestNavmeshPointBelowOnlyHumanNavmesh(raw, 1.0, 5);
+            if !Vector4.IsZero(pos) && AbsF(pos.Z - at.Z) <= maxDZ && this.IsClearSpot(pos)
+                && (!IsDefined(hideFrom) || this.IsHiddenFromPlayer(hideFrom, pos)) {
+                if this.IsSpaced(pos, taken) {
+                    return pos;
+                }
+                if Vector4.IsZero(fallback) {
+                    fallback = pos;
+                }
+            }
+            k += 1;
+        }
+        return Vector4.IsZero(fallback) ? at : fallback;
     }
 
     public func FindWarSpot(angle: Float, distance: Float) -> Vector4 {
@@ -3725,12 +3778,8 @@ public class GRSpawner extends ScriptableSystem {
         let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance());
         let i: Int32 = 0;
         while i < ArraySize(list) {
-            let raw: Vector4 = at + new Vector4(RandRangeF(-2.0, 2.0) + Cast<Float>(i) * 0.6, RandRangeF(-2.0, 2.0), 0.0, 0.0);
-            let pos: Vector4 = GameInstance.GetNavigationSystem(this.GetGameInstance()).GetNearestNavmeshPointBelowOnlyHumanNavmesh(raw + new Vector4(0.0, 0.0, 1.0, 0.0), 1.0, 5);
-            if Vector4.IsZero(pos) || AbsF(pos.Z - at.Z) > 1.0 || !this.IsClearSpot(pos)
-                    || (IsDefined(player) && !this.IsHiddenFromPlayer(player, pos)) {
-                pos = at;
-            }
+            // 2026-12-01: 1 m spacing from everyone already spawned (both sides), see GroupSpot.
+            let pos: Vector4 = this.GroupSpot(at, 2.0, 1.0, this.m_spawnPositions, player);
             this.SpawnAt(0, list[i], "", pos, orientation, "", "");
             i += 1;
         }

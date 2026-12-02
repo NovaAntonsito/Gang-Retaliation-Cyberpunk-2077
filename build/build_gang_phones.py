@@ -1,0 +1,203 @@
+"""Builds archive/pc/mod/GangRetaliationGangPhones.archive: one phone contact per gang, so a Nemesis's threat and
+return texts arrive from (and stay in a thread under) their own gang.
+
+  python -I build/build_gang_phones.py
+
+Why a separate archive: GangRetaliation.archive is Nova's (journal, menu, localization, gig markers); repacking it
+risks losing content. ArchiveXL merges this second journal and second set of localization files at load
+(see GangRetaliation.archive.xl). The contacts are cloned from the existing "gr_unknown" contact so every field
+matches what the game already accepts.
+
+Per gang: contact id gr_gang_<gang lowercase>, display name GR_Phone_Gang_<Gang>, one thread gr_threats with slots
+sms_01..sms_15 (01-12 ambush threats, 13-15 return texts - the same ranges Phone.reds uses on gr_unknown).
+Each slot has its OWN localization key GR_Phone_Gang_<Gang>_Sms_NN, filled with the generic line
+(GR_Phone_Sms_NN) unless build/gang_phone_lines.json overrides it - so gang-specific taunts later only need that
+data file and a rebuild, no code change.
+
+Never touches the game folder. WolvenKit.CLI is only given input/output paths (see NOTES: no unlisted options).
+"""
+import copy
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+MOD = HERE.parent                                     # Working/GangRetaliation
+ROOT = MOD.parent.parent                              # CYBERPUNK MODS
+CLI = ROOT / "Tools" / "WolvenKit.Console-10.0.0-beta.1" / "WolvenKit.CLI.exe"
+SOURCE_ARCHIVE = MOD / "archive" / "pc" / "mod" / "GangRetaliation.archive"
+OUT_NAME = "GangRetaliationGangPhones"
+OUT_ARCHIVE = MOD / "archive" / "pc" / "mod" / f"{OUT_NAME}.archive"
+LINES = HERE / "gang_phone_lines.json"
+LANGS = ["en-us", "es-es", "es-mx"]
+SLOTS = 15
+SIG_LINE = "\n\u00a0"                  # must match GRPhone.SigPlaceholder() in Phone.reds
+
+# gang key (as used everywhere in the mod) -> display name (RedFalcon, 2026-12-01)
+GANGS = {
+    "SixthStreet": "6th Street Patriots",
+    "Animals": "The Animals",
+    "Barghest": "Barghest Peacekeeping Force",
+    "Maelstrom": "Maelstrom motherfucker",
+    "Scavengers": "Scavengers",
+    "TygerClaws": "Tyger Claw Dynasty",
+    "Valentinos": "Valentino Familia",
+    "VoodooBoys": "DA V00D00 B0Y5",
+    "Wraiths": "Wraith Brotherhood",
+}
+
+JOURNAL_DEPOT = Path("gangretaliation/journal/gangretaliation_gangphones.journal")
+LOC_DEPOT = "gangretaliation/localization/{lang}/onscreens/gangretaliation_gangphones.json"
+
+
+def fail(msg):
+    sys.exit("BUILD FAILED: " + msg)
+
+
+def run(*args):
+    r = subprocess.run([str(CLI), *[str(a) for a in args]], capture_output=True, text=True, errors="replace")
+    if r.returncode != 0 or "Error" in r.stdout:
+        print(r.stdout[-2000:], r.stderr[-1000:])
+        fail("WolvenKit.CLI " + " ".join(str(a) for a in args[:1]) + " failed")
+    return r.stdout
+
+
+def find_handle(node, type_name, entry_id):
+    if isinstance(node, dict):
+        data = node.get("Data")
+        if isinstance(data, dict) and data.get("$type") == type_name and data.get("id") == entry_id:
+            return node
+        for v in node.values():
+            found = find_handle(v, type_name, entry_id)
+            if found:
+                return found
+    elif isinstance(node, list):
+        for v in node:
+            found = find_handle(v, type_name, entry_id)
+            if found:
+                return found
+    return None
+
+
+def renumber(node, counter):
+    if isinstance(node, dict):
+        if "HandleId" in node:
+            node["HandleId"] = str(counter[0])
+            counter[0] += 1
+        for v in node.values():
+            renumber(v, counter)
+    elif isinstance(node, list):
+        for v in node:
+            renumber(v, counter)
+
+
+def contact_id(gang):
+    return "gr_gang_" + gang.lower()
+
+
+def main():
+    if not CLI.is_file():
+        fail(f"WolvenKit.CLI not found at {CLI}")
+    overrides = json.loads(LINES.read_text(encoding="utf-8")) if LINES.is_file() else {}
+
+    work = Path(tempfile.gettempdir()) / "gr_gangphones_build"     # system temp: no OneDrive locks
+    if work.exists():
+        shutil.rmtree(work)
+    raw, ser, stage = work / "raw", work / "ser", work / "stage" / OUT_NAME
+    for p in (raw, ser, stage):
+        p.mkdir(parents=True)
+
+    print("== extracting the template contact and generic lines from GangRetaliation.archive")
+    run("extract", SOURCE_ARCHIVE, "-o", raw, "-r", r"(gangretaliation\.journal|gangretaliation\.json)$")
+    run("convert", "serialize", raw / "gangretaliation/journal/gangretaliation.journal", "-o", ser)
+    journal = json.loads((ser / "gangretaliation.journal.json").read_text(encoding="utf-8"))
+    generic = {}
+    loc_template = None
+    for lang in LANGS:
+        (ser / lang).mkdir()
+        run("convert", "serialize", raw / f"gangretaliation/localization/{lang}/onscreens/gangretaliation.json", "-o", ser / lang)
+        loc = json.loads((ser / lang / "gangretaliation.json.json").read_text(encoding="utf-8"))
+        loc_template = loc_template or loc
+        entries = loc["Data"]["RootChunk"]["root"]["Data"]["entries"]
+        generic[lang] = {e["secondaryKey"]: e.get("femaleVariant") or e.get("maleVariant") or "" for e in entries}
+        for n in range(1, SLOTS + 1):
+            if not generic[lang].get(f"GR_Phone_Sms_{n:02d}"):
+                fail(f"{lang}: generic line GR_Phone_Sms_{n:02d} missing")
+
+    print("== building the journal")
+    rc = journal["Data"]["RootChunk"]
+    template = find_handle(rc, "gameJournalContact", "gr_unknown")
+    contacts_folder = find_handle(rc, "gameJournalPrimaryFolderEntry", "contacts")
+    if not template or not contacts_folder:
+        fail("template contact gr_unknown or the contacts folder not found")
+    new_contacts = []
+    for gang in GANGS:
+        h = copy.deepcopy(template)
+        c = h["Data"]
+        c["id"] = contact_id(gang)
+        c["name"]["value"] = f"GR_Phone_Gang_{gang}"
+        conv = c["entries"][0]["Data"]
+        conv["id"] = "gr_threats"
+        conv["title"]["value"] = f"GR_Phone_Gang_{gang}"
+        msgs = [m for m in conv["entries"] if m["Data"]["id"] in {f"sms_{n:02d}" for n in range(1, SLOTS + 1)}]
+        if len(msgs) != SLOTS:
+            fail("template thread doesn't have sms_01..sms_15")
+        for m in msgs:
+            m["Data"]["text"]["value"] = f"GR_Phone_Gang_{gang}_Sms_{m['Data']['id'][4:]}"
+        conv["entries"] = msgs
+        c["entries"] = [c["entries"][0]]
+        new_contacts.append(h)
+    contacts_folder["Data"]["entries"] = new_contacts
+    root_folder = rc["entry"]["Data"]
+    root_folder["entries"] = [contacts_folder]
+    renumber(rc, [0])
+    (ser / "out_journal").mkdir()
+    jpath = ser / "out_journal" / (JOURNAL_DEPOT.name + ".json")
+    jpath.write_text(json.dumps(journal, indent=2, ensure_ascii=False), encoding="utf-8")
+    (stage / JOURNAL_DEPOT.parent).mkdir(parents=True)
+    run("convert", "deserialize", jpath, "-o", stage / JOURNAL_DEPOT.parent)
+
+    print("== building the localization files")
+    for lang in LANGS:
+        loc = copy.deepcopy(loc_template)
+        sample = loc["Data"]["RootChunk"]["root"]["Data"]["entries"][0]
+        entries = []
+        def add(key, text):
+            e = copy.deepcopy(sample)
+            e["secondaryKey"], e["femaleVariant"], e["maleVariant"], e["primaryKey"] = key, text, "", "0"
+            entries.append(e)
+        for gang, name in GANGS.items():
+            add(f"GR_Phone_Gang_{gang}", name)
+            for n in range(1, SLOTS + 1):
+                line = overrides.get(lang, {}).get(gang, {}).get(f"{n:02d}") or generic[lang][f"GR_Phone_Sms_{n:02d}"]
+                # 2026-12-01 (RedFalcon: "can you add a carriage return to the original text?"): a second line holding one
+                # non-breaking space, so the phone sizes the bubble for two lines; Phone.reds replaces it with the
+                # Nemesis's signature (a signature added only at draw time was clipped out of the one-line bubble).
+                line = line.rstrip() + SIG_LINE
+                add(f"GR_Phone_Gang_{gang}_Sms_{n:02d}", line)
+        loc["Data"]["RootChunk"]["root"]["Data"]["entries"] = entries
+        depot = Path(LOC_DEPOT.format(lang=lang))
+        (ser / "out_loc" / lang).mkdir(parents=True)
+        lpath = ser / "out_loc" / lang / (depot.name + ".json")
+        lpath.write_text(json.dumps(loc, indent=2, ensure_ascii=False), encoding="utf-8")
+        (stage / depot.parent).mkdir(parents=True)
+        run("convert", "deserialize", lpath, "-o", stage / depot.parent)
+
+    print("== packing")
+    out = work / "out"
+    out.mkdir()
+    run("pack", stage, "-o", out)
+    packed = out / f"{OUT_NAME}.archive"
+    if not packed.is_file():
+        fail("pack produced no archive")
+    shutil.copy2(packed, OUT_ARCHIVE)
+    print(f"OK: {OUT_ARCHIVE} ({OUT_ARCHIVE.stat().st_size} bytes)")
+    for gang in GANGS:
+        print(f"   {contact_id(gang):24} {GANGS[gang]}")
+
+
+if __name__ == "__main__":
+    main()

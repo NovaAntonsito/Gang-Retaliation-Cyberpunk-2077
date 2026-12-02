@@ -1958,7 +1958,58 @@ local function benchStep(delta)
     end
 end
 
+-- 2026-12-01 (RedFalcon: "can you add the enemy look export button"): polls GRLookDump (LookDump.reds) while its
+-- entity templates load, then writes gang_looks_export.csv in this mod's folder.
+local function pollLookDump()
+    if not GR.lookDump then return end
+    local sys = getSystem("GangRetaliation.GRLookDump")
+    if not sys then GR.lookDump = nil return end
+    if not sys:Tick() then return end
+    GR.lookDump = nil
+    local inEscorts = {}
+    for gang, list in pairs(Escorts) do
+        if type(list) == "table" then
+            for _, rec in ipairs(list) do inEscorts[rec] = gang end
+        end
+    end
+    local function q(v)
+        v = tostring(v or "")
+        if v:find('[,"]') then v = '"' .. v:gsub('"', '""') .. '"' end
+        return v
+    end
+    local rows = {}
+    for line in (sys:Result() or ""):gmatch("[^\n]+") do
+        local gang, rec, rarity, default, tags, hash, apps = line:match("^(.-)|(.-)|(.-)|(.-)|(.-)|(.-)|(.*)$")
+        if gang then
+            local count = 0
+            for _ in apps:gmatch("[^;]+") do count = count + 1 end
+            table.insert(rows, { gang, rec, rarity, default, tags, inEscorts[rec] and "yes" or "no", hash, count, apps })
+        end
+    end
+    table.sort(rows, function(a, b)
+        if a[1] ~= b[1] then return a[1] < b[1] end
+        if a[6] ~= b[6] then return a[6] > b[6] end
+        return a[2] < b[2]
+    end)
+    local out = { "gang,record,rarity,default_appearance,visual_tags,in_escort_list,template_hash,appearance_count,appearances" }
+    for _, r in ipairs(rows) do
+        local cells = {}
+        for k, v in ipairs(r) do cells[k] = q(v) end
+        table.insert(out, table.concat(cells, ","))
+    end
+    local file = io.open("gang_looks_export.csv", "w")
+    if not file then
+        GR.lastAction = "could not open gang_looks_export.csv for write"
+        return
+    end
+    file:write(table.concat(out, "\n") .. "\n")
+    file:close()
+    GR.lastAction = string.format("wrote gang_looks_export.csv (%d gang characters)", #rows)
+    debugLog("LookDump: " .. GR.lastAction)
+end
+
 registerForEvent("onUpdate", function(delta)
+    pcall(pollLookDump)
     if GR.dev then
         local okF, errF = pcall(updateFly, delta)
         if not okF then
@@ -2390,6 +2441,19 @@ registerForEvent("onDraw", function()
                     file:write(table.concat(out, "\n") .. "\n")
                     file:close()
                     return string.format("wrote gang_vehicles_export.csv (%d vehicles, %d in use)", #rows, inUse)
+                end)
+                GR.lastAction = ok and res or tostring(res)
+            end
+            if GR.lookDump then
+                local sysLD = getSystem("GangRetaliation.GRLookDump")
+                ImGui.Text("Exporting gang looks... templates loaded " .. (sysLD and sysLD:Progress() or "?"))
+            elseif ImGui.Button("Debug: export gang looks (CSV)") then
+                local ok, res = pcall(function()
+                    local sysLD = getSystem("GangRetaliation.GRLookDump")
+                    if not sysLD then return "no GRLookDump system" end
+                    local n = sysLD:Begin()
+                    GR.lookDump = true
+                    return "loading " .. tostring(n) .. " gang character templates..."
                 end)
                 GR.lastAction = ok and res or tostring(res)
             end

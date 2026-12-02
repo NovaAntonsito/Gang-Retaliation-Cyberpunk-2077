@@ -1,12 +1,19 @@
 journal:
   - gangretaliation\journal\gangretaliation.journal
+  - gangretaliation\journal\gangretaliation_gangphones.journal
 
 localization:
   onscreens:
-    en-us: gangretaliation\localization\en-us\onscreens\gangretaliation.json
-    es-es: gangretaliation\localization\es-es\onscreens\gangretaliation.json
-    es-mx: gangretaliation\localization\es-mx\onscreens\gangretaliation.json
+    en-us:
+      - gangretaliation\localization\en-us\onscreens\gangretaliation.json
+      - gangretaliation\localization\en-us\onscreens\gangretaliation_gangphones.json
+    es-es:
+      - gangretaliation\localization\es-es\onscreens\gangretaliation.json
+      - gangretaliation\localization\es-es\onscreens\gangretaliation_gangphones.json
+    es-mx:
+      - gangretaliation\localization\es-mx\onscreens\gangretaliation.json
+      - gangretaliation\localization\es-mx\onscreens\gangretaliation_gangphones.json
 
 streaming:
   blocks:
-    - gangretaliation\gig\all.streamingblock
+    - gangretaliation\gigll.streamingblock
