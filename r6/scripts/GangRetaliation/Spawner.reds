@@ -150,6 +150,12 @@ public class GRSpawner extends ScriptableSystem {
     // pose and its anchor deleted BEFORE streaming can touch it, no re-posing while parked; back within 80m
     // it's un-parked and re-poses through the normal paced path (hysteresis avoids edge flapping).
     private let m_workspotParked: array<Bool>;
+    // 2026-12-01 (RedFalcon, "10"): when an alerted/investigating guard (no sight of V) started reacting, and until
+    // when alert-only signals are ignored after it was sent back to relaxed.
+    private let m_workspotReactSince: array<Float>;
+    private let m_workspotAlertMuteUntil: array<Float>;
+    // 2026-12-01 (RedFalcon: "can we look for a new home?"): walks home issued since the guard was last within 3 m.
+    private let m_workspotHomeWalks: array<Int32>;
     // 2026-11-30 (Distract Enemies, user: "some were in poses when selected and never did anything") - the
     // highlight the player sees while AIMING the hack is a separate vanilla preview (device's
     // forceVisionAppearanceOnNPC game effect, effectors.swift SendForceVisionApperaceEvent: owner = the NPC,
@@ -6029,6 +6035,33 @@ public class GRSpawner extends ScriptableSystem {
         GRLog("Guarida: " + this.GuardLabel(i, npc) + " entra al sistema de poses al calmarse (aparecio en combate)");
     }
 
+    // 2026-12-01 (RedFalcon: "can we look for a new home?"): rings 2/4/6/8 m around the unreachable post, 8 directions
+    // each; a spot needs walkable floor, height within 3 m of the post, IsClearSpot, and a walkable path from where
+    // the guard stands now. Closest ring wins. Empty vector if nothing passes.
+    private func FindNewHome(actor: ref<GameObject>, home: Vector4) -> Vector4 {
+        let gi: GameInstance = this.GetGameInstance();
+        let nav: ref<NavigationSystem> = GameInstance.GetNavigationSystem(gi);
+        let from: Vector4 = actor.GetWorldPosition();
+        let rings: array<Float> = [2.0, 4.0, 6.0, 8.0];
+        let base: Float = RandRangeF(0.0, 2.0 * Pi());
+        for radius in rings {
+            let k: Int32 = 0;
+            while k < 8 {
+                let angle: Float = base + 2.0 * Pi() * Cast<Float>(k) / 8.0;
+                let raw: Vector4 = home + new Vector4(CosF(angle) * radius, SinF(angle) * radius, 1.0, 0.0);
+                let pos: Vector4 = nav.GetNearestNavmeshPointBelowOnlyHumanNavmesh(raw, 2.0, 5);
+                if !Vector4.IsZero(pos) && AbsF(pos.Z - home.Z) <= 3.0 && this.IsClearSpot(pos) {
+                    let path: ref<NavigationPath> = nav.CalculatePathOnlyHumanNavmesh(from, pos, NavGenAgentSize.Human, 1.0);
+                    if IsDefined(path) && ArraySize(path.path) >= 2 && Vector4.Distance(path.path[ArraySize(path.path) - 1], pos) < 1.0 {
+                        return pos;
+                    }
+                }
+                k += 1;
+            }
+        }
+        return Vector4.EmptyVector();
+    }
+
     private func FindWorkspotIndex(id: EntityID) -> Int32 {
         let i: Int32 = 0;
         while i < ArraySize(this.m_workspotAnchorIDs) {
@@ -6396,6 +6429,9 @@ public class GRSpawner extends ScriptableSystem {
         ArrayPush(this.m_workspotSilentDrops, 0);
         ArrayPush(this.m_workspotInvest, new GRDeviceInvestigation());
         ArrayPush(this.m_workspotParked, false);
+        ArrayPush(this.m_workspotReactSince, 0.0);
+        ArrayPush(this.m_workspotAlertMuteUntil, 0.0);
+        ArrayPush(this.m_workspotHomeWalks, 0);
         this.m_workspotLoopOn = true;
     }
 
@@ -6431,6 +6467,9 @@ public class GRSpawner extends ScriptableSystem {
         ArrayErase(this.m_workspotSilentDrops, i);
         ArrayErase(this.m_workspotInvest, i);
         ArrayErase(this.m_workspotParked, i);
+        ArrayErase(this.m_workspotReactSince, i);
+        ArrayErase(this.m_workspotAlertMuteUntil, i);
+        ArrayErase(this.m_workspotHomeWalks, i);
     }
 
     // Called every Tick() while the loop is on. For each enrolled guard neither currently posed nor
@@ -6525,7 +6564,31 @@ public class GRSpawner extends ScriptableSystem {
                 || (IsDefined(puppet.GetStimReactionComponent()) && puppet.GetStimReactionComponent().IsAlertedByDeadBody())
                 || (IsDefined(activeReaction) && now <= activeReaction.validTillTimeStamp)
                 || puppet.HasActiveQuickHackUpload() || whistled || investigating;
+            // 2026-12-01 (RedFalcon: "it feels like these guys (bounty) have been searching for a while" -> cap at 10 s):
+            // a guard that only heard something (alerted / dead body / native reaction - not Bait, Distract or a hack
+            // upload, and not combat) and never went hostile had nothing to end its search: the game can keep an NPC
+            // Alerted for minutes, and this loop never re-posed it meanwhile. After 10 s of that it's set Relaxed,
+            // sent home to pose, and alert-only signals are ignored for 30 s (the dead-body flag never clears).
+            let alertOnly: Bool = reactionBreak && !combatBreak && !whistled && !investigating && !puppet.HasActiveQuickHackUpload();
+            if alertOnly && now < this.m_workspotAlertMuteUntil[i] {
+                reactionBreak = false;
+            } else if alertOnly {
+                if this.m_workspotReactSince[i] <= 0.0 {
+                    this.m_workspotReactSince[i] = now;
+                } else if now - this.m_workspotReactSince[i] >= 10.0 {
+                    NPCPuppet.ChangeHighLevelState(puppet as NPCPuppet, gamedataNPCHighLevelState.Relaxed);
+                    this.m_workspotAlertMuteUntil[i] = now + 30.0;
+                    this.m_workspotReactSince[i] = 0.0;
+                    this.m_workspotDistractedUntil[i] = now;
+                    this.m_workspotHomeWalks[i] = 0;
+                    reactionBreak = false;
+                    GRLog("Guarida: " + EntityID.ToDebugString(actorID) + " deja de investigar tras 10 s sin ver a V, vuelve a su puesto");
+                }
+            } else {
+                this.m_workspotReactSince[i] = 0.0;
+            }
             if combatBreak || reactionBreak {
+                this.m_workspotHomeWalks[i] = 0;
                 // 2026-11-30 (user: "distract enemies isnt cast directly on the enemy its cast on a
                 // nearby object that affects the enemy") - explains why HasActiveQuickHackUpload() (which
                 // only ever reads true on the NPC that's directly being hacked) could never catch it, and
@@ -6711,7 +6774,27 @@ public class GRSpawner extends ScriptableSystem {
                     // hold off posing until it arrives or the walk times out.
                     let home: Vector4 = i < ArraySize(this.m_workspotHomePos) ? this.m_workspotHomePos[i] : actor.GetWorldPosition();
                     let homeDist: Float = Vector4.Distance2D(actor.GetWorldPosition(), home);
+                    if !Vector4.IsZero(home) && homeDist > 3.0 && this.m_workspotHomeWalks[i] >= 2 {
+                        // Two walks home already ended more than 3 m short: the post can't be reached from here.
+                        let moved: Vector4 = this.FindNewHome(actor, home);
+                        this.m_workspotHomeWalks[i] = 0;
+                        if Vector4.IsZero(moved) {
+                            this.m_workspotHomePos[i] = actor.GetWorldPosition();
+                            GRLog("Guarida: " + EntityID.ToDebugString(actorID) + " no llega a su puesto ni a otro cercano: posa donde esta (a "
+                                + FloatToStringPrec(homeDist, 1) + " m del puesto)");
+                        } else {
+                            this.m_workspotHomePos[i] = moved;
+                            GRLog("Guarida: " + EntityID.ToDebugString(actorID) + " no llega a su puesto (" + FloatToStringPrec(homeDist, 1)
+                                + " m): nuevo puesto a " + FloatToStringPrec(Vector4.Distance2D(moved, home), 1) + " m del original");
+                        }
+                        home = this.m_workspotHomePos[i];
+                        homeDist = Vector4.Distance2D(actor.GetWorldPosition(), home);
+                    }
+                    if homeDist <= 3.0 {
+                        this.m_workspotHomeWalks[i] = 0;
+                    }
                     if !Vector4.IsZero(home) && homeDist > 3.0 {
+                        this.m_workspotHomeWalks[i] += 1;
                         let travelTime: Float = homeDist / 1.2 + 5.0;
                         if travelTime < 8.0 {
                             travelTime = 8.0;
