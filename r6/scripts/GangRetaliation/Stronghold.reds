@@ -1607,8 +1607,9 @@ public class GRStronghold extends ScriptableSystem {
         leader.record = this.m_records[member];
         leader.appearance = this.m_appearances[member];
         leader.speaker = this.m_speakers[member];
-        leader.angle = 0.0;
-        leader.radius = 0.0;
+        // 2026-12-01 (RedFalcon: "let's spawn the bounty target 0-2 m from center"): was exactly on the point.
+        leader.angle = RandRangeF(0.0, 2.0 * Pi());
+        leader.radius = RandRangeF(0.0, 2.0);
         ArrayPush(this.m_pending, leader);
         let guards: array<String>;
         let records: String = this.m_siteGuards[site];

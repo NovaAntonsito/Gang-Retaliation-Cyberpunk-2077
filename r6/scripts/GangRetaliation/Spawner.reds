@@ -4498,23 +4498,12 @@ public class GRSpawner extends ScriptableSystem {
                     watch.returnedHome = true;
                     watch.lastHomeMoveAt = this.Now();
                     NPCPuppet.ChangeHighLevelState(npc as NPCPuppet, gamedataNPCHighLevelState.Relaxed);
-                    GRMoveTo(npc as NPCPuppet, this.m_spawnPositions[i], moveMovementType.Walk, 1.0);
-                    GRLog("Guarida: " + this.GuardLabel(i, npc) + " termina de investigar y vuelve a su puesto");
-                }
-                // 2026-11-30 (user: "does the walk back to spot need to be reinforced?" / "right, as long
-                // as they arent hostile as then they would be in combat") - the one-shot GRMoveTo above can
-                // get silently cancelled by TickWorkspotLoop's pose-release branch (any guard whose pose
-                // breaks via NearbyGuardIsAware's awareness chain has its AIMoveToCommand cancelled, even if
-                // it never personally re-engaged). Re-issues the walk-home order every 5s while the guard is
-                // still held, already past the look-around delay, genuinely not hostile (a hostile guard is
-                // fighting, not walking home - don't fight its own combat movement), and not yet actually
-                // back near its post.
-                if watch.holdingNeutral && watch.returnedHome && !hostile
-                    && this.Now() - watch.lastHomeMoveAt >= 5.0
-                    && Vector4.Distance2D(npc.GetWorldPosition(), this.m_spawnPositions[i]) > 2.0 {
-                    watch.lastHomeMoveAt = this.Now();
-                    GRMoveTo(npc as NPCPuppet, this.m_spawnPositions[i], moveMovementType.Walk, 1.0);
-                    GRLog("Guarida: " + this.GuardLabel(i, npc) + " reafirma el regreso a su puesto (orden de movimiento posiblemente cancelada)");
+                    // 2026-12-01 (RedFalcon: "we can use the idle pose system for both"): the walk home is now
+                    // TickWorkspotLoop's job - it already walks a guard more than 3 m from its post back (with a
+                    // travel timeout that re-sends the walk), then poses it. This used to send its own GRMoveTo to
+                    // m_spawnPositions and re-send it every 5 s, a second copy of the same job.
+                    this.HandHomeToPoseLoop(i, npc);
+                    GRLog("Guarida: " + this.GuardLabel(i, npc) + " termina de investigar y vuelve a su puesto (sistema de poses)");
                 }
                 if !watch.nearLogged {
                     if distance < 40.0 {
@@ -6020,6 +6009,24 @@ public class GRSpawner extends ScriptableSystem {
         this.m_workspotPatrolDest[index] = dest;
         this.m_workspotPatrolUntil[index] = now + RandRangeF(15.0, 30.0);
         return true;
+    }
+
+    // A calmed stronghold guard (TickGuards, after the 10 s look-around) is walked home and re-posed by the pose
+    // loop: clear its grace window so the loop acts on the next tick. A guard that spawned mid-fight was never
+    // enrolled (SpawnAt skips enrolling while the squad is in combat), so enroll it now with its post as home.
+    private func HandHomeToPoseLoop(i: Int32, npc: ref<ScriptedPuppet>) {
+        let id: EntityID = npc.GetEntityID();
+        let w: Int32 = 0;
+        while w < ArraySize(this.m_workspotGuardIDs) {
+            if this.m_workspotGuardIDs[w] == id {
+                this.m_workspotDistractedUntil[w] = this.Now();
+                this.m_workspotPatrolUntil[w] = 0.0;
+                return;
+            }
+            w += 1;
+        }
+        this.EnrollWorkspotGuard(id, TDBID.ToStringDEBUG(npc.GetRecordID()), this.m_spawnPositions[i]);
+        GRLog("Guarida: " + this.GuardLabel(i, npc) + " entra al sistema de poses al calmarse (aparecio en combate)");
     }
 
     private func FindWorkspotIndex(id: EntityID) -> Int32 {
