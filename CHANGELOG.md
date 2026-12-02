@@ -59,6 +59,7 @@
 - Fleeing Nemeses that kept following you.
 - Chase crews always knowing where you were after you got out of your car, which made hiding impossible.
 - Hurt gang war fighters being forced to flee the moment you left combat.
+- Bounties whose target was already dead or gone (for example after loading an older save) staying open forever. They now fail on load: "The target skipped town."
 - Encounters being built for gangs the mod doesn't track (for example, the Aldecados).
 
 
@@ -119,6 +120,7 @@
 - Némesis que huían pero seguían persiguiéndote.
 - Las tripulaciones de persecución siempre sabían dónde estabas después de bajarte del auto, así que era imposible esconderse.
 - Combatientes heridos de las guerras de pandillas obligados a huir en cuanto salías del combate.
+- Recompensas cuyo objetivo ya estaba muerto o ya no existía (por ejemplo, al cargar una partida anterior) que quedaban abiertas para siempre. Ahora fallan al cargar: "El objetivo se fue de la ciudad."
 - Encuentros que se armaban para pandillas que el mod no sigue (por ejemplo, los Aldecados).
 
 

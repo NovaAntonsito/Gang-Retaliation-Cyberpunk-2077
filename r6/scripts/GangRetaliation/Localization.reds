@@ -365,6 +365,7 @@ public class GREnglish extends ModLocalizationPackage {
         this.Text("GR-BountyReason-1", "Time ran out");
         this.Text("GR-BountyReason-2", "Someone else got there first");
         this.Text("GR-BountyReason-3", "You never took the job");
+        this.Text("GR-BountyReason-4", "The target skipped town");
         this.Text("GR-BountyOfferTag", "Offer");
         this.Text("GR-BountyAcceptedTag", "Accepted");
         this.Text("GR-BountyAccept", "Accept contract");
@@ -941,6 +942,7 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-BountyReason-1", "Se acabó el plazo");
         this.Text("GR-BountyReason-2", "Alguien se te adelantó");
         this.Text("GR-BountyReason-3", "Nunca aceptaste el trabajo");
+        this.Text("GR-BountyReason-4", "El objetivo se fue de la ciudad");
         this.Text("GR-BountyOfferTag", "Oferta");
         this.Text("GR-BountyAcceptedTag", "Aceptado");
         this.Text("GR-BountyAccept", "Aceptar contrato");
