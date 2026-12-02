@@ -1991,11 +1991,22 @@ local function pollLookDump()
         if a[6] ~= b[6] then return a[6] > b[6] end
         return a[2] < b[2]
     end)
-    local out = { "gang,record,rarity,default_appearance,visual_tags,in_escort_list,template_hash,appearance_count,appearances" }
+    -- 2026-12-01 (RedFalcon: "for each record, have a row for every appearance"): one row per record + appearance, in
+    -- the template's own order (appearance_index 1..appearance_count); a record with no appearances keeps one row.
+    local out = { "gang,record,rarity,default_appearance,visual_tags,in_escort_list,template_hash,appearance_count,appearance_index,appearance" }
+    local lines = 0
     for _, r in ipairs(rows) do
-        local cells = {}
-        for k, v in ipairs(r) do cells[k] = q(v) end
-        table.insert(out, table.concat(cells, ","))
+        local apps = {}
+        for a in tostring(r[9] or ""):gmatch("[^;]+") do table.insert(apps, a) end
+        if #apps == 0 then apps = { "" } end
+        for i, a in ipairs(apps) do
+            local cells = {}
+            for k = 1, 8 do cells[k] = q(r[k]) end
+            cells[9] = a ~= "" and tostring(i) or ""
+            cells[10] = q(a)
+            table.insert(out, table.concat(cells, ","))
+            lines = lines + 1
+        end
     end
     local file = io.open("gang_looks_export.csv", "w")
     if not file then
@@ -2004,7 +2015,7 @@ local function pollLookDump()
     end
     file:write(table.concat(out, "\n") .. "\n")
     file:close()
-    GR.lastAction = string.format("wrote gang_looks_export.csv (%d gang characters)", #rows)
+    GR.lastAction = string.format("wrote gang_looks_export.csv (%d gang characters, %d rows)", #rows, lines)
     debugLog("LookDump: " .. GR.lastAction)
 end
 
