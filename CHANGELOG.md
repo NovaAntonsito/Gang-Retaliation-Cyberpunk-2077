@@ -1,5 +1,163 @@
 # Changelog - Gang Retaliation
 
+## [1.6.0] - 2026-12-01
+
+### English
+
+#### Added
+- **Stronghold guards now behave like a real base.** Guards start out calm, standing around in real idle poses: checking weapons, smoking, on the phone, sitting or kneeling, or walking short patrols. Netrunners work on tablets and leaders relax. Guards only turn hostile once they actually notice you: they see you, you hit them, or a teammate right next to them raises the alarm.
+- **Stealth at strongholds.**
+  - Break contact (hide, or get about 50 m from the base) and guards look around for 10 seconds, then walk back to their posts and settle in again.
+  - A guard you actually shot takes it personally and keeps after you until you're 50 m from *them*.
+  - Bodies get found and searched for, and hiding works.
+  - Get 100 m away and the stronghold resets. Anyone still standing is first promoted, knocked out or recorded as having held you off.
+  - Strongholds appear from further away when you're driving, so you don't roll up on an empty base.
+  - Running isn't a clean escape: guards already out chasing you keep chasing after the reset, and a new ambush can find you on the way. Guards still fighting back at the base give up.
+- **Quickhacks work on idle guards.**
+  - **Bait** pulls a guard out of its pose to investigate.
+  - **Distract Enemies** sends the guard that's highlighted while you aim over to the device, then back to its post.
+  - Any quickhack being uploaded on a guard breaks its pose.
+- **Hand-picked stronghold locations.** 153 curated sites replace the old automatic list.
+  - A gang can set up in neighborhoods it actually controls.
+  - Sites tied to a gig, quest or cyberpsycho are never used until you've completed that content, so a stronghold can't get in its way.
+  - Sites tied to a minor activity belong to that activity's gang, and open to other gangs once you've completed it.
+  - Dogtown sites need Phantom Liberty.
+- **Strongholds move if left alone.** After 5 in-game days at 100% intel without a visit, the gang moves and its intel resets. You get a text the day before.
+- **Rank icons over Nemeses.** Each Nemesis shows an icon for their rank above their head: a soldier icon, lieutenant chevrons, or three skulls for a boss. They now appear for every Nemesis, including ones that spawn right next to you (raids, ambushes, gang events, loading a save next to a stronghold), where the old skull never showed up.
+- Survivors at their own stronghold "held you off" instead of "escaped", and earn more renown for it (+2 the first time, +3 after that).
+- **Gang cars act like a crew.**
+  - Get into a vehicle and they run back to their car: passengers board first, and the driver follows within a few seconds.
+  - If the driver dies or is knocked out, someone else takes the wheel and the body is pulled out.
+  - If you run off on foot, they only drive after you if they actually saw you, and only to where they last saw you. Then they get out and search.
+- **Hiding pays off.** Lose an ambush or chase and every Nemesis in it "chased you off". A badly hurt crew member who makes it out can become a new Nemesis who "ran you out of town".
+- **Every gang texts from its own contact.** Threats and return texts now arrive from 6th Street Patriots, The Animals, Barghest Peacekeeping Force, Maelstrom motherfucker, Scavengers, Tyger Claw Dynasty, Valentino Familia, DA V00D00 B0Y5 or Wraith Brotherhood, each in its own thread.
+
+#### Changed
+- A stronghold falls once all of its Nemeses are down; you no longer have to hunt every last regular member. Regular members left standing after that aren't promoted, unless they actually fled.
+- Gang territory is now stored by the mod's native scripts instead of Lua, which is faster and saved per campaign. Existing saves are converted automatically the first time you load them.
+- Ambush and raid districts were reviewed: 47 districts are excluded, and Corpo Plaza, Downtown, City Center and North Badlands have half the usual chance.
+- Ambushes now wait up to 5 minutes before giving up, so hiding is a real option. Break contact for 30 seconds and the ambush or chase ends, and a Nemesis who lost you is said to have chased you off. Ambushers no longer magically know where you are once you've slipped away.
+- A gang car coming for you turns into a chase if you get into a vehicle before they get out. Ambush cars arrive mostly from ahead or behind and face you; chase cars come from behind or a side street, never in front of you, and never on an overpass.
+- Fleeing gang members, Nemeses included, now actually run away instead of vanishing. They're gone once they're 200 m away, or out of sight for 5 seconds past 40 m, and a fleeing Nemesis keeps its boss health bar until then. Badly hurt survivors who still have both legs walk away the same way.
+- The last man standing can flee even when you're in your car, and a passenger gets out of the car to run. Only a driver stays put.
+- Badly hurt survivors of an ambush, chase, raid or gang war are judged when the whole encounter ends, not the moment you leave combat.
+- Nemesis texts are signed with the Nemesis's name and nickname, both in the notification and in the phone thread, and the signature stays after reloading.
+- A full phone thread now only drops its oldest message instead of clearing the whole thread.
+- Escorts, stronghold guards, raiders and gang war fighters spawn at least 1 m apart when there's room.
+- A bounty target now spawns right at the marked spot (within 2 m), with its escorts around it.
+- An alerted guard that isn't fighting investigates for up to 10 seconds, and a guard that can't reach its post picks a new one nearby.
+- Reaching 100% intel shows a single notification: "{gang} Stronghold Located."
+- The fallen list on the GANGS screen shows the most recent first.
+
+#### Fixed
+- Several crashes around strongholds:
+  - opening the map or a menu while a stronghold was loading;
+  - walking up to a large base;
+  - walking, driving or fast-travelling away from one.
+- Strongholds that never reported "fallen" even with everyone dead.
+- Only the boss appearing at some strongholds (cramped sites such as garages).
+- Voodoo Boys strongholds having no guards.
+- Territory showing Maelstrom as the owner of every district. Affected saves are repaired on load.
+- Ambushes and strongholds that never ended with no enemies left, and vehicle ambushes whose crew got out far away and were never found.
+- Gang war fighters spawning inside objects.
+- Fleeing NPCs freezing in place or turning up again. They now keep running until they're really gone, and only then do you get the "fled" message.
+- Fleeing Nemeses that kept following you.
+- Chase crews always knowing where you were after you got out of your car, which made hiding impossible.
+- Hurt gang war fighters being forced to flee the moment you left combat.
+- Bounties whose target was already dead or gone (for example after loading an older save) staying open forever. They now fail on load: "The target skipped town."
+- Encounters being built for gangs the mod doesn't track (for example, the Aldecados).
+
+
+### Español
+
+#### Añadido
+- **Los guardias de las guaridas ahora se comportan como una base de verdad.** Los guardias empiezan tranquilos, en poses reales: revisando el arma, fumando, con el teléfono, sentados o arrodillados, o haciendo rondas cortas. Los netrunners trabajan con tablets y los jefes se relajan. Solo se ponen hostiles cuando realmente te notan: te ven, los golpeás, o un compañero que tienen al lado da la alarma.
+- **Sigilo en las guaridas.**
+  - Si cortás el contacto (te escondés o te alejás unos 50 m de la base), los guardias miran alrededor durante 10 segundos, después vuelven a sus puestos y retoman su pose.
+  - Un guardia al que le disparaste se lo toma como algo personal y te sigue hasta que estés a 50 m de *él*.
+  - Encuentran los cuerpos y salen a buscarte, y esconderte funciona.
+  - Si te alejás 100 m, la guarida se reinicia. Antes, quien siga en pie es ascendido, queda inconsciente o queda registrado como que te hizo frente.
+  - Las guaridas aparecen desde más lejos cuando vas manejando, así no llegás a una base vacía.
+  - Huir no es una salida limpia: los guardias que ya salieron a perseguirte siguen persiguiéndote después del reinicio, y una nueva emboscada puede encontrarte en el camino. Los que siguen peleando en la base se rinden.
+- **Los hackeos rápidos funcionan con los guardias en pose.**
+  - **Señuelo** (Bait) saca al guardia de su pose para investigar.
+  - **Distraer enemigos** (Distract Enemies) manda al guardia que se resalta mientras apuntás hasta el dispositivo, y después lo devuelve a su puesto.
+  - Cualquier hackeo rápido que se esté cargando sobre un guardia rompe su pose.
+- **Ubicaciones de guaridas elegidas a mano.** 153 sitios seleccionados reemplazan la vieja lista automática.
+  - Una pandilla puede instalarse en los barrios que realmente controla.
+  - Los sitios ligados a un encargo, misión o ciberpsicópata no se usan hasta que completes ese contenido, así una guarida no se interpone.
+  - Los sitios ligados a una actividad menor son de la pandilla de esa actividad, y se abren a otras pandillas una vez que la completaste.
+  - Los sitios de Dogtown requieren Phantom Liberty.
+- **Las guaridas se mudan si no las visitás.** Tras 5 días de juego con 100% de intel sin visitarla, la pandilla se muda y su intel vuelve a cero. Recibís un mensaje el día anterior.
+- **Íconos de rango sobre los Némesis.** Cada Némesis muestra sobre la cabeza un ícono de su rango: un ícono de soldado, galones de teniente, o tres calaveras para un jefe. Ahora aparecen para todos los Némesis, incluidos los que aparecen justo al lado tuyo (redadas, emboscadas, eventos de pandilla, al cargar una partida junto a una guarida), donde la vieja calavera nunca se veía.
+- Los sobrevivientes en su propia guarida "te hicieron frente" en vez de "escaparon", y ganan más renombre por eso (+2 la primera vez, +3 después).
+- **Los autos de pandilla actúan como una tripulación.**
+  - Si te subís a un vehículo, corren de vuelta a su auto: primero suben los pasajeros, y el conductor los sigue en pocos segundos.
+  - Si el conductor muere o queda inconsciente, otro toma el volante y sacan el cuerpo.
+  - Si te vas a pie, solo te siguen con el auto si realmente te vieron, y solo hasta donde te vieron por última vez. Ahí se bajan y te buscan.
+- **Esconderse rinde.** Si perdés una emboscada o persecución, cada Némesis que estaba en ella "te hizo huir". Un tripulante muy herido que logra salir puede convertirse en un nuevo Némesis que "te echó de la ciudad".
+- **Cada pandilla escribe desde su propio contacto.** Las amenazas y los mensajes de regreso ahora llegan de 6th Street Patriots, The Animals, Barghest Peacekeeping Force, Maelstrom motherfucker, Scavengers, Tyger Claw Dynasty, Valentino Familia, DA V00D00 B0Y5 o Wraith Brotherhood, cada uno en su propio hilo.
+
+#### Cambiado
+- Una guarida cae cuando caen todos sus Némesis; ya no hace falta cazar hasta el último miembro común. Los miembros comunes que queden en pie después de eso no son ascendidos, salvo que realmente hayan huido.
+- El territorio de las pandillas ahora lo guardan los scripts nativos del mod en vez de Lua, que es más rápido y se guarda por campaña. Las partidas existentes se convierten automáticamente la primera vez que las cargás.
+- Se revisaron los distritos para emboscadas y redadas: 47 distritos quedan excluidos, y Corpo Plaza, Downtown, City Center y North Badlands tienen la mitad de la probabilidad habitual.
+- Las emboscadas ahora esperan hasta 5 minutos antes de rendirse, así que esconderse es una opción real. Si cortás el contacto 30 segundos, la emboscada o persecución termina, y un Némesis que te perdió queda como que te hizo huir. Los emboscadores ya no saben mágicamente dónde estás una vez que te escabulliste.
+- Un auto de pandilla que viene por vos pasa a perseguirte si te subís a un vehículo antes de que se bajen. Los autos de emboscada llegan sobre todo por delante o por detrás y de frente a vos; los de persecución vienen por detrás o por una calle lateral, nunca delante tuyo y nunca sobre un paso elevado.
+- Los pandilleros que huyen, Némesis incluidos, ahora corren de verdad en vez de desaparecer. Se van cuando están a 200 m, o 5 segundos fuera de vista a más de 40 m, y un Némesis que huye conserva su barra de vida de jefe hasta entonces. Los sobrevivientes muy heridos que conservan las dos piernas se alejan caminando de la misma forma.
+- El último en pie puede huir aunque estés en tu auto, y un pasajero se baja del auto para correr. Solo el conductor se queda.
+- Los sobrevivientes muy heridos de una emboscada, persecución, redada o guerra de pandillas se evalúan cuando termina todo el encuentro, no en el momento en que salís del combate.
+- Los mensajes de los Némesis llegan firmados con el nombre y el apodo del Némesis, tanto en la notificación como en el hilo del teléfono, y la firma se conserva al recargar.
+- Un hilo del teléfono lleno ahora solo descarta su mensaje más viejo en vez de vaciar todo el hilo.
+- Escoltas, guardias de guaridas, asaltantes y combatientes de guerras de pandillas aparecen al menos a 1 m entre sí cuando hay lugar.
+- El objetivo de una recompensa ahora aparece justo en el punto marcado (a menos de 2 m), con sus escoltas alrededor.
+- Un guardia alertado que no está peleando investiga hasta 10 segundos, y un guardia que no puede llegar a su puesto elige uno nuevo cerca.
+- Llegar al 100% de intel muestra una sola notificación: "Guarida de {gang} Localizada."
+- La lista de caídos en la pantalla PANDILLAS muestra primero los más recientes.
+
+#### Arreglado
+- Varios cierres del juego alrededor de las guaridas:
+  - al abrir el mapa o un menú mientras cargaba una guarida;
+  - al acercarse a una base grande;
+  - al alejarse de una, caminando, manejando o con viaje rápido.
+- Guaridas que nunca mostraban "caída" aun con todos muertos.
+- Solo aparecía el jefe en algunas guaridas (sitios estrechos, como garajes).
+- Las guaridas de los Voodoo Boys no tenían guardias.
+- El territorio mostraba a Maelstrom como dueño de todos los distritos. Las partidas afectadas se reparan al cargar.
+- Emboscadas y guaridas que nunca terminaban sin enemigos en pie, y emboscadas en vehículo cuya tripulación se bajaba lejos y nunca se encontraba.
+- Combatientes de las guerras de pandillas que aparecían dentro de objetos.
+- NPCs que huían y se quedaban congelados o volvían a aparecer. Ahora siguen corriendo hasta que realmente se van, y recién ahí llega el mensaje de "huyó".
+- Némesis que huían pero seguían persiguiéndote.
+- Las tripulaciones de persecución siempre sabían dónde estabas después de bajarte del auto, así que era imposible esconderse.
+- Combatientes heridos de las guerras de pandillas obligados a huir en cuanto salías del combate.
+- Recompensas cuyo objetivo ya estaba muerto o ya no existía (por ejemplo, al cargar una partida anterior) que quedaban abiertas para siempre. Ahora fallan al cargar: "El objetivo se fue de la ciudad."
+- Encuentros que se armaban para pandillas que el mod no sigue (por ejemplo, los Aldecados).
+
+
+## [1.5.7] - 2026-11-24
+
+### English
+
+#### Added
+- **Gang vehicles can now chase you while you're driving.** An ambush/raid used to simply not happen at all while you were in a vehicle - now a gang car spawns behind or beside you (never ahead) on solid, properly-placed ground and gives chase, already hostile so it opens fire right away, bringing along an escort or two when there's room for them. If you get out of your own vehicle they stop and get out too; get back in and they remount and resume the chase. Driving far enough away (new **Vehicle Chase Escape Distance** setting, 100-2000m, default 300m) while they're still chasing ends it cleanly with "...was evaded, but they vow to get you next time"; taking them down - however the chase ends, whether they're neutralized, fought on foot after dismounting, or their car gets wrecked - ends it just as cleanly.
+- **Named interiors and other out-of-place spots are now excluded from ambush/raid spawns.** Gang encounters no longer trigger inside places like Konpeki Plaza, specific Arasaka Tower floors, apartments, clinics, and a number of other named locations that never made sense for a street ambush.
+
+#### Fixed
+- "Fled"/"escaped" notifications could fire well before the Nemesis was actually gone - sometimes while still standing in plain sight - now they only fire once the Nemesis is genuinely out of sight and gone.
+- Several CET debug buttons only printed to the console and never showed on the on-screen debug overlay.
+- History/Gang History detail timelines now scroll to the top automatically when opened.
+
+### Español
+
+#### Añadido
+- **Los vehículos de pandilla ahora pueden perseguirte mientras conducís.** Antes una emboscada/redada directamente no pasaba nada mientras estabas en un vehículo - ahora un auto de pandilla aparece detrás o al costado tuyo (nunca adelante) en un lugar firme y bien ubicado, y te da caza, ya hostil para disparar de inmediato, trayendo uno o dos escoltas cuando hay lugar para ellos. Si te bajás de tu propio vehículo ellos se detienen y también se bajan; si volvés a subir, vuelven a montarse y retoman la persecución. Alejarte lo suficiente (nuevo ajuste **Distancia de escape de persecución en vehículo**, 100-2000m, por defecto 300m) mientras todavía te persiguen termina la persecución de forma limpia con un "...fue esquivado, pero jura atraparte la próxima vez"; derribarlos - sin importar cómo termine la persecución, ya sea que queden neutralizados, peleen a pie tras bajarse, o su auto quede destrozado - la termina igual de limpio.
+- **Los interiores con nombre y otros lugares fuera de lugar ahora quedan excluidos de las emboscadas/redadas.** Los encuentros de pandilla ya no se disparan dentro de lugares como Konpeki Plaza, pisos específicos de la Torre Arasaka, apartamentos, clínicas y varias otras ubicaciones con nombre que nunca tuvieron sentido para una emboscada callejera.
+
+#### Arreglado
+- Los avisos de "fled"/"escaped" podían dispararse bastante antes de que el Némesis realmente se hubiera ido - a veces mientras todavía estaba a la vista - ahora solo se disparan una vez que el Némesis realmente está fuera de la vista y se fue.
+- Varios botones de debug de CET solo imprimían en la consola y nunca aparecían en el overlay de debug en pantalla.
+- Las líneas de tiempo de Historial/Historial de Pandilla ahora se desplazan hasta arriba automáticamente al abrirse.
+
 ## [1.5.6] - 2026-11-23
 
 ### English

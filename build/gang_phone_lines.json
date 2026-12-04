@@ -1,0 +1,6 @@
+{
+  "_comment": "Optional gang-specific phone lines for build_gang_phones.py. Layout: { \"<lang>\": { \"<GangKey>\": { \"<slot 01-15>\": \"text\" } } }. Slots 01-12 = ambush threats, 13-15 = return texts. Anything missing falls back to the generic line (GR_Phone_Sms_NN). Gang keys: Maelstrom, TygerClaws, Valentinos, SixthStreet, Animals, VoodooBoys, Wraiths, Scavengers, Barghest. Languages: en-us, es-es, es-mx. Rebuild with python -I build/build_gang_phones.py.",
+  "en-us": {},
+  "es-es": {},
+  "es-mx": {}
+}

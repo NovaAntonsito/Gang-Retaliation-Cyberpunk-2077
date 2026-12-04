@@ -1960,6 +1960,13 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
         countText.Reparent(panel);
 
         this.BuildHistoryRows(panel, hist, entry.name, "");
+        // 2026-11-24, user's call: open the timeline scrolled to the top, not wherever the scroll
+        // position happened to be left at from a previous tab/sub-tab. m_detailScroller drives its
+        // scrollbar via VerticalScrollBarRef (two-way auto sync - see the ink scrollbar pattern notes),
+        // so this alone is enough; no manual grip/slider sync needed or wanted alongside it.
+        if IsDefined(this.m_detailScroller) {
+            this.m_detailScroller.SetScrollPosition(0.0);
+        }
     }
 
     // sub-tab 2, Gang History: every event tagged with the selected member's whole gang (gangFilter = gangKey).
@@ -1983,6 +1990,9 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
         countText.Reparent(panel);
 
         this.BuildHistoryRows(panel, hist, "", entry.gangKey);
+        if IsDefined(this.m_detailScroller) {
+            this.m_detailScroller.SetScrollPosition(0.0);
+        }
     }
 
     private func BuildHistoryRows(panel: ref<inkVerticalPanel>, hist: ref<GRChronData>, memberFilter: String, gangFilter: String) {
@@ -2251,6 +2261,20 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
                     }
                 }
             }
+        }
+        // 2026-11-30 (user: "can we reorder the fallen list from most recent to oldest instead of how
+        // it is now which is oldest to newest") - `entries` (from GRMenuData.GetEntries()) comes back in
+        // the order nemeses were created, so pushing straight into `fallen` above kept that same
+        // oldest-first order. In-place reversal (plain index swap, no array-reverse intrinsic needed) -
+        // the rest of the fallen-row UI (AddFallen, the collapsed/expanded scroll row, card selection by
+        // index) is built from this same array afterward, so reversing here is the only change needed.
+        let fallenCount: Int32 = ArraySize(fallen);
+        let fk: Int32 = 0;
+        while fk < fallenCount / 2 {
+            let tmp: ref<GRMenuEntry> = fallen[fk];
+            fallen[fk] = fallen[fallenCount - 1 - fk];
+            fallen[fallenCount - 1 - fk] = tmp;
+            fk += 1;
         }
         if !IsDefined(selected) {
             if IsDefined(boss) {

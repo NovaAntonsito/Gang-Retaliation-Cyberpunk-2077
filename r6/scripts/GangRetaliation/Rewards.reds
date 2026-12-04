@@ -1485,6 +1485,12 @@ public class GRZoneCircleData extends GameplayRoleMappinData {
 }
 
 public class GRBounties extends ScriptableSystem {
+    // 2026-12-01 (RedFalcon): bounties live in the save but Nemeses live in the mod's own data, so loading an older save
+    // can leave a contract whose target is already dead or gone. Checked once per load (CheckTargetsOnLoad).
+    private let m_loadChecked: Bool;
+    // Sim time after which the load check may run (set on the first tick after a load, +15 s), so the roster Lua
+    // pushes (GRMenuData) is surely the loaded campaign's and not left over from the previous save.
+    private let m_loadCheckAfter: Float;
     private persistent let m_ids: array<Int32>;
     private persistent let m_fixers: array<Int32>;
     private persistent let m_conds: array<Int32>;
@@ -2281,8 +2287,49 @@ public class GRBounties extends ScriptableSystem {
         this.m_notifyAt = now + 4.0;
     }
 
+    private func OnRestored(saveVersion: Int32, gameVersion: Int32) {
+        this.m_loadChecked = false;
+        this.m_loadCheckAfter = 0.0;
+    }
+
+    // Once per load, after the roster has arrived from Lua: every open contract (accepted or offered) whose target is
+    // missing from the roster or already fallen fails with reason 4, "The target skipped town".
+    private func CheckTargetsOnLoad(entries: array<ref<GRMenuEntry>>) {
+        this.m_loadChecked = true;
+        this.Repair();
+        let today: Int32 = this.Today();
+        let failed: Int32 = 0;
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_ids) {
+            if GRBounties.IsOpenState(this.m_states[i]) {
+                let entry: ref<GRMenuEntry> = this.FindEntry(this.m_ids[i]);
+                if !IsDefined(entry) || entry.dead {
+                    GRLog("Bounty: al cargar, el objetivo #" + IntToString(this.m_ids[i]) + (IsDefined(entry) ? " ya cayo" : " no existe en esta campana"));
+                    this.Fail(i, 4, today);
+                    failed += 1;
+                }
+            }
+            i += 1;
+        }
+        if failed > 0 {
+            this.RefreshZones();
+        }
+        GRLog("Bounty: revision al cargar, " + IntToString(ArraySize(entries)) + " Nemesis en la lista, " + IntToString(failed) + " contrato(s) fallido(s) por objetivo ausente");
+    }
+
     public func Tick() {
         let today: Int32 = this.Today();
+        if !this.m_loadChecked {
+            let simNow: Float = EngineTime.ToFloat(GameInstance.GetSimTime(this.GetGameInstance()));
+            if this.m_loadCheckAfter <= 0.0 {
+                this.m_loadCheckAfter = simNow + 15.0;
+            } else if simNow >= this.m_loadCheckAfter {
+                let loaded: array<ref<GRMenuEntry>> = this.Entries();
+                if ArraySize(loaded) > 0 {
+                    this.CheckTargetsOnLoad(loaded);
+                }
+            }
+        }
         if this.m_lastDay != today + 1 {
             let entries: array<ref<GRMenuEntry>> = this.Entries();
             if ArraySize(entries) > 0 {
@@ -2737,6 +2784,9 @@ public class GRBounties extends ScriptableSystem {
         }
         if reason == 3 {
             why = "V lo abatio sin haber aceptado el contrato";
+        }
+        if reason == 4 {
+            why = "el objetivo ya no existe o ya cayo (partida anterior)";
         }
         GRLog("Bounty: fallido #" + IntToString(this.m_ids[i]) + " (" + why + (wasOffer ? ", era una oferta" : "") + ")");
         let text: String = StrReplaceAll(this.Text("GR-BountyFailedMsg"), "{name}", this.NameOf(this.m_ids[i]));

@@ -2,6 +2,72 @@ module GangRetaliation
 
 public class GRPhone extends ScriptableSystem {
     private let m_queue: wref<JournalNotificationQueue>;
+    // 2026-11-30: reverted the title-retitle approach (back to native "Unknown Caller"/"NCPD" - simpler,
+    // and that's as far as the native UI can correctly go anyway: GetLocalizedName() only ever reads a
+    // name baked once into that CONTACT's own journal resource, nemeses aren't a small enumerable set we
+    // could pre-author a matching real contact for the way gr_ncpd's one fixed "NCPD" contact works).
+    // Personal touch instead goes into the MESSAGE BODY as a signature line, which the popup wrap below
+    // can freely override per-instance. Keyed by entry ref (not path string - a ref compare is simpler
+    // and doesn't need a path-reconstruction helper). Empty string = no signature for this entry (TWR/NCPD
+    // messages aren't personal, so they're never registered here at all).
+    // 2026-12-01 (RedFalcon: "name signatures not added to the text messages"): was an in-memory entry-ref list, so
+    // only the arrival popup ever got the signature and it was gone after a reload. Now keyed by the message's journal
+    // entry hash and saved with the game (persistent rejects String, so the signature is stored as a CName), and also
+    // applied to the message bubble in the phone's conversation view (MessangerItemRenderer wrap below). A reused slot
+    // simply overwrites its signature.
+    private persistent let m_sigHashes: array<Int32>;
+    private persistent let m_sigNames: array<CName>;
+    // 2026-12-01 (RedFalcon: "go in order for now, but just drop the oldest"): last slot used per thread range
+    // ("contact/conversation/first"), so a full range recycles only its oldest message instead of wiping the thread.
+    private persistent let m_lastSlotKeys: array<CName>;
+    private persistent let m_lastSlots: array<Int32>;
+
+    private func RememberSender(entry: wref<JournalEntry>, signature: String) {
+        if !IsDefined(entry) {
+            return;
+        }
+        let hash: Int32 = GameInstance.GetJournalManager(this.GetGameInstance()).GetEntryHash(entry);
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_sigHashes) {
+            if this.m_sigHashes[i] == hash {
+                this.m_sigNames[i] = StringToName(signature);
+                return;
+            }
+            i += 1;
+        }
+        ArrayPush(this.m_sigHashes, hash);
+        ArrayPush(this.m_sigNames, StringToName(signature));
+    }
+
+    public func LookupSender(entry: wref<JournalEntry>) -> String {
+        if !IsDefined(entry) {
+            return "";
+        }
+        let hash: Int32 = GameInstance.GetJournalManager(this.GetGameInstance()).GetEntryHash(entry);
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_sigHashes) {
+            if this.m_sigHashes[i] == hash {
+                return NameToString(this.m_sigNames[i]);
+            }
+            i += 1;
+        }
+        return "";
+    }
+
+    // The gang contacts' message text ends with this second line (see build/build_gang_phones.py SIG_LINE): it makes
+    // the phone size the bubble for two lines, and is replaced by the signature when drawn.
+    public static func SigPlaceholder() -> String {
+        return "\n ";
+    }
+
+    // The message text without the signature placeholder line.
+    public static func BaseText(text: String) -> String {
+        let tail: String = GRPhone.SigPlaceholder();
+        if StrEndsWith(text, tail) {
+            return StrLeft(text, StrLen(text) - StrLen(tail));
+        }
+        return text;
+    }
 
     public static func Get(gi: GameInstance) -> ref<GRPhone> {
         return GameInstance.GetScriptableSystemsContainer(gi).Get(n"GangRetaliation.GRPhone") as GRPhone;
@@ -11,34 +77,68 @@ public class GRPhone extends ScriptableSystem {
         this.m_queue = queue;
     }
 
-    public func SendThreat(from: String, fallbackText: String) -> Bool {
-        return this.SendJournalSms("gr_unknown", "gr_threats", 1, 12, from, fallbackText);
+    // 2026-12-01 (RedFalcon: per-gang contacts "for a little more personalization"; "the messages should now only
+    // need to be signed by their name with their nickname"): threats (slots 1-12) and return texts (13-15) come from
+    // the Nemesis's own gang contact (gr_gang_<gang>, built by build/build_gang_phones.py into
+    // GangRetaliationGangPhones.archive), signed with just their name and nickname. If that contact isn't in the
+    // journal (archive missing), they fall back to "Unknown number" with the old name + gang signature.
+    public func SendThreat(from: String, gang: String, fallbackText: String) -> Bool {
+        let contact: String = this.GangContact(gang);
+        if StrLen(contact) > 0 {
+            return this.SendJournalSms(contact, "gr_threats", 1, 12, from, "   - " + from, fallbackText);
+        }
+        return this.SendJournalSms("gr_unknown", "gr_threats", 1, 12, from, this.Signature(from, gang), fallbackText);
     }
 
-    public func SendReturn(from: String, fallbackText: String) -> Bool {
-        return this.SendJournalSms("gr_unknown", "gr_threats", 13, 15, from, fallbackText);
+    public func SendReturn(from: String, gang: String, fallbackText: String) -> Bool {
+        let contact: String = this.GangContact(gang);
+        if StrLen(contact) > 0 {
+            return this.SendJournalSms(contact, "gr_threats", 13, 15, from, "   - " + from, fallbackText);
+        }
+        return this.SendJournalSms("gr_unknown", "gr_threats", 13, 15, from, this.Signature(from, gang), fallbackText);
+    }
+
+    // "gr_gang_maelstrom" etc. if that gang's contact exists in the journal, else "".
+    public func GangContact(gang: String) -> String {
+        if StrLen(gang) == 0 {
+            return "";
+        }
+        let id: String = "gr_gang_" + StrLower(gang);
+        let journal: ref<JournalManager> = GameInstance.GetJournalManager(this.GetGameInstance());
+        return IsDefined(journal.GetEntryByString("contacts/" + id, "gameJournalContact")) ? id : "";
     }
 
     public func SendTWR(first: Int32, fallbackText: String) -> Bool {
-        return this.SendJournalSms("gr_unknown", "gr_threats", first, first + 2, "TWR", fallbackText);
+        return this.SendJournalSms("gr_unknown", "gr_threats", first, first + 2, "TWR", "", fallbackText);
     }
 
     public func SendBounty(deducted: Bool, fallbackText: String) -> Bool {
         if deducted {
-            return this.SendJournalSms("gr_ncpd", "gr_bounty", 7, 9, "NCPD", fallbackText);
+            return this.SendJournalSms("gr_ncpd", "gr_bounty", 7, 9, "NCPD", "", fallbackText);
         }
-        return this.SendJournalSms("gr_ncpd", "gr_bounty", 1, 6, "NCPD", fallbackText);
+        return this.SendJournalSms("gr_ncpd", "gr_bounty", 1, 6, "NCPD", "", fallbackText);
     }
 
-    private func SendJournalSms(contactId: String, conversationId: String, first: Int32, last: Int32, from: String, fallbackText: String) -> Bool {
+    // "   - Rico Alvarez (Maelstrom)" - appended to the message body as the personal touch, since the
+    // native popup title can't be (see the class comment above). Empty gang = no signature (TWR/NCPD).
+    private func Signature(from: String, gang: String) -> String {
+        if StrLen(gang) == 0 {
+            return "";
+        }
+        return "   - " + from + " (" + GRIntelSystem.GangLabel(gang) + ")";
+    }
+
+    private func SendJournalSms(contactId: String, conversationId: String, first: Int32, last: Int32, from: String, signature: String, fallbackText: String) -> Bool {
         let journal: ref<JournalManager> = GameInstance.GetJournalManager(this.GetGameInstance());
         let contact: String = "contacts/" + contactId;
         if !IsDefined(journal.GetEntryByString(contact, "gameJournalContact")) {
             GRLog("SMS: falta el journal del mod, solo aviso");
-            return this.SendSms(from, fallbackText);
+            return this.SendSms(from, StrLen(signature) > 0 ? fallbackText + "\n\n" + signature : fallbackText);
         }
         let next: Int32 = this.NextSlot(contactId, conversationId, first, last);
         this.ActivateSlot(contactId, conversationId, next, true);
+        let path: String = contact + "/" + conversationId + "/sms_" + GRPhone.Pad(next);
+        this.RememberSender(journal.GetEntryByString(path, "gameJournalPhoneMessage"), signature);
         GRLog("SMS al telefono: sms_" + GRPhone.Pad(next) + " (" + from + ")");
         return true;
     }
@@ -71,13 +171,30 @@ public class GRPhone extends ScriptableSystem {
             }
             i += 1;
         }
-        if next == 0 {
-            i = first;
-            while i <= last {
-                journal.ChangeEntryState(thread + GRPhone.Pad(i), "gameJournalPhoneMessage", gameJournalEntryState.Inactive, JournalNotifyOption.DoNotNotify);
-                i += 1;
+        let key: CName = StringToName(contactId + "/" + conversationId + "/" + IntToString(first));
+        let k: Int32 = 0;
+        let found: Int32 = -1;
+        while k < ArraySize(this.m_lastSlotKeys) {
+            if Equals(this.m_lastSlotKeys[k], key) {
+                found = k;
             }
+            k += 1;
+        }
+        if next == 0 {
+            // Every slot in the range is showing: recycle only the oldest one (the slot after the last one used, in
+            // order), which takes that message out of the thread before it comes back as the new text.
             next = first;
+            if found >= 0 && this.m_lastSlots[found] >= first && this.m_lastSlots[found] < last {
+                next = this.m_lastSlots[found] + 1;
+            }
+            journal.ChangeEntryState(thread + GRPhone.Pad(next), "gameJournalPhoneMessage", gameJournalEntryState.Inactive, JournalNotifyOption.DoNotNotify);
+            GRLog("SMS: hilo contacts/" + contactId + "/" + conversationId + " lleno, se recicla el mensaje mas viejo (sms_" + GRPhone.Pad(next) + ")");
+        }
+        if found >= 0 {
+            this.m_lastSlots[found] = next;
+        } else {
+            ArrayPush(this.m_lastSlotKeys, key);
+            ArrayPush(this.m_lastSlots, next);
         }
         return next;
     }
@@ -176,4 +293,60 @@ protected cb func OnPlayerAttach(playerPuppet: ref<GameObject>) -> Bool {
         }
     }
     return result;
+}
+
+// 2026-11-30: no longer touches the popup's title (see GRPhone's class comment - the native title is a
+// baked-per-contact name, "Unknown Caller"/"NCPD", and stays that way). Appends a signature line to the
+// message BODY instead, re-deriving the same text+truncation ShowNotification() (vanilla, final, not
+// wrapped directly here) already computed, since there's no getter to read back what it set on m_text -
+// only entry.GetText()/m_maxMessageSize themselves (both accessible here) are the real source data to
+// recompute from. Only fires for a journal entry GRPhone recognizes as its own with a real signature (any
+// other phone message in the game, vanilla or otherwise, finds no match and is left untouched).
+@wrapMethod(PhoneMessageNotificationsGameController)
+protected cb func OnInitialize() -> Bool {
+    let result: Bool = wrappedMethod();
+    let phone: ref<GRPhone> = GRPhone.Get(this.m_player.GetGame());
+    if IsDefined(phone) {
+        let signature: String = phone.LookupSender(this.m_data.journalEntry);
+        if StrLen(signature) > 0 {
+            let entry: wref<JournalPhoneMessage> = this.m_data.journalEntry as JournalPhoneMessage;
+            if IsDefined(entry) {
+                // GetText() is the localization KEY (vanilla resolves it with GetLocalizedText, see
+                // newHudPhoneGameController); SetText(key + anything) only shows the key's text.
+                let text: String = GRPhone.BaseText(GetLocalizedText(entry.GetText()));
+                if StrLen(text) > this.m_maxMessageSize {
+                    text = StrLeft(text, this.m_maxMessageSize) + "...";
+                }
+                inkTextRef.SetText(this.m_text, text + "\n\n" + signature);
+            }
+        }
+    }
+    return result;
+}
+
+// 2026-12-01 (RedFalcon: "name signatures not added to the text messages"): the conversation view in the phone builds
+// each bubble from the journal message's fixed text (MessangerItemRenderer.OnJournalEntryUpdated, vanilla
+// messengerRenderers). For one of our messages with a remembered signature, append it the same way the popup does.
+@wrapMethod(MessangerItemRenderer)
+protected func OnJournalEntryUpdated(entry: wref<JournalEntry>, extraData: ref<IScriptable>) -> Void {
+    wrappedMethod(entry, extraData);
+    let message: wref<JournalPhoneMessage> = entry as JournalPhoneMessage;
+    if !IsDefined(message) {
+        return;
+    }
+    let player: ref<PlayerPuppet> = GetPlayer(GetGameInstance());
+    if !IsDefined(player) {
+        return;
+    }
+    let phone: ref<GRPhone> = GRPhone.Get(player.GetGame());
+    if !IsDefined(phone) {
+        return;
+    }
+    let signature: String = phone.LookupSender(message);
+    if StrLen(signature) > 0 {
+        // The bubble is sized for the journal text, which for gang contacts already has an empty second line
+        // (GRPhone.SigPlaceholder); the signature replaces it. (Appending lines at draw time was clipped.)
+        // 2026-12-01: GetText() is the localization key, not the text - resolve it first (sending key + signature made
+        // the label show only the key's text, which is why the signature never appeared).
+        inkTextRef.SetText(this.m_labelPathRef, GRPhone.BaseText(GetLocalizedText(message.GetText())) + "\n" + signature);    }
 }

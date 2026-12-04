@@ -242,6 +242,26 @@ public class GRSettings extends ScriptableSystem {
     public let ambushSmsSeconds: Int32 = 60;
 
     @runtimeProperty("ModSettings.mod", "GR-ModName")
+    @runtimeProperty("ModSettings.category", "GR-CatAmbush")
+    @runtimeProperty("ModSettings.category.order", "30")
+    @runtimeProperty("ModSettings.displayName", "GR-SetHomeSafeDistance")
+    @runtimeProperty("ModSettings.description", "GR-SetHomeSafeDistanceDesc")
+    @runtimeProperty("ModSettings.step", "10")
+    @runtimeProperty("ModSettings.min", "0")
+    @runtimeProperty("ModSettings.max", "200")
+    public let homeSafeDistance: Int32 = 60;
+
+    @runtimeProperty("ModSettings.mod", "GR-ModName")
+    @runtimeProperty("ModSettings.category", "GR-CatAmbush")
+    @runtimeProperty("ModSettings.category.order", "30")
+    @runtimeProperty("ModSettings.displayName", "GR-SetVehicleChaseDistance")
+    @runtimeProperty("ModSettings.description", "GR-SetVehicleChaseDistanceDesc")
+    @runtimeProperty("ModSettings.step", "50")
+    @runtimeProperty("ModSettings.min", "100")
+    @runtimeProperty("ModSettings.max", "2000")
+    public let vehicleChaseEvadeDistance: Int32 = 300;
+
+    @runtimeProperty("ModSettings.mod", "GR-ModName")
     @runtimeProperty("ModSettings.category", "GR-CatGig")
     @runtimeProperty("ModSettings.category.order", "40")
     @runtimeProperty("ModSettings.displayName", "GR-SetGigEnabled")
@@ -402,9 +422,27 @@ public class GRSettings extends ScriptableSystem {
     @runtimeProperty("ModSettings.mod", "GR-ModName")
     @runtimeProperty("ModSettings.category", "GR-CatDebug")
     @runtimeProperty("ModSettings.category.order", "90")
+    @runtimeProperty("ModSettings.displayName", "GR-SetDistrictPanel")
+    @runtimeProperty("ModSettings.description", "GR-SetDistrictPanelDesc")
+    public let districtPanelEnabled: Bool = false;
+
+    @runtimeProperty("ModSettings.mod", "GR-ModName")
+    @runtimeProperty("ModSettings.category", "GR-CatDebug")
+    @runtimeProperty("ModSettings.category.order", "90")
     @runtimeProperty("ModSettings.displayName", "GR-SetDebugOnScreen")
     @runtimeProperty("ModSettings.description", "GR-SetDebugOnScreenDesc")
     public let debugOnScreen: Bool = false;
+
+    // 2026-11-29 (user's call: separate toggle from the general debug log) - previously RefreshMappins()
+    // showed every gang's stronghold mappin (and, via the same code path, a Lair-bounty contract's zone
+    // pin) regardless of real intel progress whenever debugLog was on, so turning on log spam also spoiled
+    // not-yet-discovered locations. Own switch now, default off.
+    @runtimeProperty("ModSettings.mod", "GR-ModName")
+    @runtimeProperty("ModSettings.category", "GR-CatDebug")
+    @runtimeProperty("ModSettings.category.order", "90")
+    @runtimeProperty("ModSettings.displayName", "GR-SetRevealHiddenSites")
+    @runtimeProperty("ModSettings.description", "GR-SetRevealHiddenSitesDesc")
+    public let revealHiddenSites: Bool = false;
 
     @runtimeProperty("ModSettings.mod", "GR-ModName")
     @runtimeProperty("ModSettings.category", "GR-CatDebug")

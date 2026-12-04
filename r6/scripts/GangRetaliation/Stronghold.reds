@@ -16,17 +16,13 @@ public class GRStronghold extends ScriptableSystem {
     private let m_candCount: Int32;
     private let m_candGangs: array<String>;
     private let m_candIds: array<String>;
-    private let m_candVariants: array<Int32>;
-    private let m_candHashes: array<Uint32>;
-    private let m_candJournalHashes: array<Uint32>;
-    private let m_candJournalDone: Bool;
-    private let m_journalFound: Int32;
-    private let m_journalSame: Int32;
-    private let m_journalExample: String;
+    private let m_candNeighborhoods: array<String>;
+    private let m_candTypes: array<String>;
+    private let m_candFacts: array<String>;
     private let m_candPos: array<Vector4>;
+    private let m_candNames: array<String>;
     private let m_candKnown: array<Bool>;
     private let m_candBad: array<Bool>;
-    private let m_candFound: Int32;
     // Puntos de caza descartados por estar bajo tierra/cubiertos (solo esta sesion; se vuelven a descubrir con el rayo).
     private let m_coverPos: array<Vector4>;
 
@@ -35,16 +31,7 @@ public class GRStronghold extends ScriptableSystem {
     private let m_ticks: Int32;
     private let m_scanTick: Int32;
     private let m_scanDone: Bool;
-    private let m_scanTries: Int32;
     private let m_scanLogged: Bool;
-    private let m_scanTotal: Int32;
-    private let m_scanVariant: Int32;
-    private let m_scanPoi: Int32;
-    private let m_scanStatic: Int32;
-    private let m_scanJournal: Int32;
-    private let m_scanUnmatched: Int32;
-    private let m_scanSecure: Int32;
-    private let m_scanExample: String;
     private let m_choiceWait: Int32;
 
     private let m_visitSite: Int32;
@@ -62,10 +49,16 @@ public class GRStronghold extends ScriptableSystem {
     private let m_records: array<String>;
     private let m_appearances: array<String>;
     private let m_speakers: array<String>;
+    private let m_ranks: array<Int32>;
 
     private let m_active: Bool;
     private let m_activeSite: Int32;
     private let m_activePos: Vector4;
+    // 2026-12-01 (RedFalcon: "make the stronghold spawn in happen from further away when driving since vehicles are
+    // faster"): reset distance for the active stronghold. 100 m normally; 180 m when it was spawned from a vehicle at
+    // up to 150 m (otherwise the 100 m reset would remove it the instant it spawned). Drops back to 100 m as soon as
+    // V has been within 100 m of it, so parking 120 m out and walking in doesn't reset it, and chasers still work.
+    private let m_resetDistance: Float;
     private let m_cleared: Bool;
 
     private let m_pending: array<ref<GRPendingPost>>;
@@ -128,10 +121,24 @@ public class GRStronghold extends ScriptableSystem {
     }
 
     public static func SpawnDistance() -> Float { return 70.0; }
+    // 2026-12-01: while V is driving (see m_resetDistance).
+    public static func SpawnDistanceDriving() -> Float { return 150.0; }
+    public static func CheckDistanceDriving() -> Float { return 220.0; }
     public static func ForcedDistance() -> Float { return 45.0; }
     public static func SightWait() -> Int32 { return 8; }
     public static func GroundWait() -> Int32 { return 10; }
-    public static func SpotWait() -> Int32 { return 5; }
+    // Raised 5 -> 20, 2026-11-27 (user: "a single enemy at a stronghold is silly") - confirmed in game via
+    // gamelog.log: arriving at a Tyger Claws stronghold logged "posts 1/20 (navmesh loaded)" then "first
+    // attempt, 1 appear, 19 still without a spot" - every post but the boss's own fixed center point gave
+    // up permanently (FillPosts, post.waited >= SpotWait()) within 5 real seconds because the surrounding
+    // area's navmesh genuinely hadn't finished streaming in yet (confirmed - PostSpot's own
+    // GetNearestNavmeshPointBelowOnlyHumanNavmesh call returns a zero vector until that chunk loads). Once
+    // a post's waited counter hits the limit it's gone for good for that visit (ArrayErase from m_pending,
+    // this.m_failed += 1) - there's no second chance, so the timeout has to outlast realistic streaming
+    // time, not just the "is this point fundamentally unreachable" case it was tuned for. Also used by
+    // Revalidate()'s own separate retry budget (m_visitTries < SpotWait()) for the same reason - a slower
+    // give-up there means more chances to find a well-navmeshed stronghold center before settling.
+    public static func SpotWait() -> Int32 { return 20; }
     public static func CheckDistance() -> Float { return 150.0; }
     public static func MinPosts() -> Int32 { return 14; }
 
@@ -143,22 +150,36 @@ public class GRStronghold extends ScriptableSystem {
         }
     }
 
+    // 2026-11-30: positions now come straight from the curated candidate pool instead of a separate
+    // hardcoded constant per gang - every gang's own "Always <Gang>" rows guarantee at least one, except
+    // Barghest's (all 3 are in Dogtown) which stay ineligible pre-EP1 by design, same as the old
+    // `if IsEP1() { AddSite("Barghest", ...) }` special case this replaces. A gang only gets a site
+    // registered once it actually has an eligible row - generalizes that same guard to any gang, not just
+    // Barghest, so none of them ever end up anchored at an empty (0,0,0) fallback.
     private func EnsureSites() {
         if ArraySize(this.m_siteGangs) > 0 {
             return;
         }
-        this.AddSite("Animals", -2405.2426757813, -2084.2224121094, 9.0001068115234);
-        if IsEP1() {
-            this.AddSite("Barghest", -1825.90527, -2639.56909, 40.3169174);
+        this.EnsureCandidates();
+        let gangs: array<String> = GRIntelSystem.Gangs();
+        for gang in gangs {
+            if this.HasCandidates(gang) {
+                let pos: Vector4 = this.FirstEligiblePosition(gang);
+                this.AddSite(gang, pos.X, pos.Y, pos.Z);
+            }
         }
-        this.AddSite("Maelstrom", -1183.3427734375, 1302.7615966797, 18.575248718262);
-        this.AddSite("Scavengers", -860.226562, 2793.70581, 38.5733261);
-        this.AddSite("SixthStreet", 63.618316650391, -1828.0014648438, -10.104141235352);
-        this.AddSite("TygerClaws", -361.50540161133, 557.77117919922, 31.197227478027);
-        this.AddSite("Valentinos", -823.60107421875, -388.01766967773, 8.1999969482422);
-        this.AddSite("VoodooBoys", -1964.0188, -1952.28345, 18.1248322);
-        this.AddSite("Wraiths", 4025.73438, 6.36502838, 118.74411);
         this.ApplyChoices();
+    }
+
+    private func FirstEligiblePosition(gang: String) -> Vector4 {
+        let i: Int32 = 0;
+        while i < this.m_candCount {
+            if this.IsRowEligible(i, gang) {
+                return this.m_candPos[i];
+            }
+            i += 1;
+        }
+        return Vector4.EmptyVector();
     }
 
     private func AddSite(gang: String, x: Float, y: Float, z: Float) {
@@ -202,7 +223,7 @@ public class GRStronghold extends ScriptableSystem {
     private func RefreshMappins() {
         let intel: ref<GRIntelSystem> = GRIntelSystem.Get(this.GetGameInstance());
         let settings: ref<GRSettings> = GRSettings.Get(this.GetGameInstance());
-        let debugAll: Bool = IsDefined(settings) && settings.debugLog;
+        let debugAll: Bool = IsDefined(settings) && settings.revealHiddenSites;
         let i: Int32 = 0;
         while i < ArraySize(this.m_siteGangs) {
             let located: Bool = !IsDefined(intel) || intel.IsLocated(this.m_siteGangs[i]);
@@ -246,6 +267,7 @@ public class GRStronghold extends ScriptableSystem {
         ArrayClear(this.m_records);
         ArrayClear(this.m_appearances);
         ArrayClear(this.m_speakers);
+        ArrayClear(this.m_ranks);
         let i: Int32 = 0;
         while i < ArraySize(this.m_siteGangs) {
             this.m_siteMembers[i] = 0;
@@ -254,7 +276,7 @@ public class GRStronghold extends ScriptableSystem {
         }
     }
 
-    public func AddMember(gang: String, nemesisId: Int32, recordID: String, appearance: String, speaker: String) {
+    public func AddMember(gang: String, nemesisId: Int32, recordID: String, appearance: String, speaker: String, rank: Int32) {
         let site: Int32 = this.FindSite(gang);
         if site < 0 || this.m_siteMembers[site] >= 20 {
             return;
@@ -264,6 +286,7 @@ public class GRStronghold extends ScriptableSystem {
         ArrayPush(this.m_records, recordID);
         ArrayPush(this.m_appearances, appearance);
         ArrayPush(this.m_speakers, speaker);
+        ArrayPush(this.m_ranks, rank);
         this.m_siteMembers[site] = this.m_siteMembers[site] + 1;
     }
 
@@ -349,11 +372,10 @@ public class GRStronghold extends ScriptableSystem {
     // Devuelve la posicion del POI (Z original); surfaceZ = superficie mas alta medida (0 si no hay datos); useZ = Z a usar para pin y spawn (la del suelo si validated).
     public func HasHuntCandidates(gang: String) -> Bool {
         let site: Int32 = this.FindSite(gang);
-        this.ScanMappins();
         let lair: Vector4 = site >= 0 ? this.m_sitePos[site] : Vector4.EmptyVector();
         let i: Int32 = 0;
         while i < this.m_candCount {
-            if Equals(this.m_candGangs[i], gang) && this.m_candKnown[i] && !this.m_candBad[i] {
+            if this.IsRowEligible(i, gang) && !this.m_candBad[i] {
                 if site < 0 || Vector4.Distance2D(this.m_candPos[i], lair) > 150.0 {
                     return true;
                 }
@@ -363,18 +385,20 @@ public class GRStronghold extends ScriptableSystem {
         return site >= 0 && Vector4.Distance2D(this.m_siteFixed[site], lair) > 150.0;
     }
 
+    // 2026-11-30: no longer verifies the candidate against live surface/navmesh data before offering it
+    // (SurfaceVerdict, removed) - positions are the user's curated NewCoords, trusted directly the same
+    // way strongholds trust them now. validated/surfaceZ/useZ stay in the signature since RevalidateHunt
+    // (Rewards.reds) still re-checks the actual chosen point's surface/reachability as V gets closer
+    // (kept - see Stronghold overhaul notes, that recheck is about the random circle-offset spawn point,
+    // not about verifying the anchor is real).
     public func PickHuntSpot(gang: String, nemesisId: Int32, out validated: Bool, out surfaceZ: Float, out useZ: Float) -> Vector4 {
-        validated = false;
-        surfaceZ = 0.0;
-        useZ = 0.0;
         let site: Int32 = this.FindSite(gang);
-        this.ScanMappins();
         let lair: Vector4 = site >= 0 ? this.m_sitePos[site] : Vector4.EmptyVector();
         let good: array<Int32>;
         let loose: array<Int32>;
         let i: Int32 = 0;
         while i < this.m_candCount {
-            if Equals(this.m_candGangs[i], gang) && this.m_candKnown[i] && !this.m_candBad[i] && !this.IsCovered(this.m_candPos[i]) {
+            if this.IsRowEligible(i, gang) && !this.m_candBad[i] && !this.IsCovered(this.m_candPos[i]) {
                 let pos: Vector4 = this.m_candPos[i];
                 if site < 0 || Vector4.Distance2D(pos, lair) > 150.0 {
                     if !this.IsNearOtherSite(-1, pos, 150.0) && !this.IsNearMappin(true, pos, 150.0) && !this.IsNearMappin(false, pos, 60.0) {
@@ -386,51 +410,32 @@ public class GRStronghold extends ScriptableSystem {
             }
             i += 1;
         }
-        let goodCount: Int32 = ArraySize(good);
-        let looseCount: Int32 = ArraySize(loose);
         let label: String = "";
         let cand: Int32 = -1;
-        let covered: Int32 = 0;
-        let verdict: Int32 = 0;
-        while cand < 0 && ArraySize(good) > 0 {
-            let pick: Int32 = Min(RandRange(0, ArraySize(good)), ArraySize(good) - 1);
-            let idx: Int32 = good[pick];
-            ArrayErase(good, pick);
-            verdict = this.SurfaceVerdict(nemesisId, this.m_candPos[idx], this.m_candIds[idx], validated, surfaceZ, useZ);
-            if verdict == 2 {
-                covered += 1;
-            } else {
-                cand = idx;
-            }
-        }
-        while cand < 0 && ArraySize(loose) > 0 {
-            let pick2: Int32 = Min(RandRange(0, ArraySize(loose)), ArraySize(loose) - 1);
-            let idx2: Int32 = loose[pick2];
-            ArrayErase(loose, pick2);
-            verdict = this.SurfaceVerdict(nemesisId, this.m_candPos[idx2], this.m_candIds[idx2], validated, surfaceZ, useZ);
-            if verdict == 2 {
-                covered += 1;
-            } else {
-                cand = idx2;
-                label = " (cerca de una mision o zona segura: no habia otro)";
-            }
+        if ArraySize(good) > 0 {
+            cand = good[Min(RandRange(0, ArraySize(good)), ArraySize(good) - 1)];
+        } else if ArraySize(loose) > 0 {
+            cand = loose[Min(RandRange(0, ArraySize(loose)), ArraySize(loose) - 1)];
+            label = " (cerca de una mision o zona segura: no habia otro)";
         }
         if cand >= 0 {
-            GRLog("Caza #" + IntToString(nemesisId) + " (" + gang + "): punto en " + this.m_candIds[cand] + label + " | " + IntToString(goodCount) + " validos, "
-                + IntToString(looseCount) + " de reserva, " + IntToString(covered) + " descartados (bajo tierra/cubierto)");
-            this.LogSurface(nemesisId, this.m_candPos[cand], verdict, validated, surfaceZ, useZ);
+            validated = true;
+            surfaceZ = this.m_candPos[cand].Z;
+            useZ = this.m_candPos[cand].Z;
+            GRLog("Caza #" + IntToString(nemesisId) + " (" + gang + "): punto en " + this.m_candIds[cand] + label + " | " + IntToString(ArraySize(good))
+                + " validos, " + IntToString(ArraySize(loose)) + " de reserva");
             return this.m_candPos[cand];
         }
         if site >= 0 && Vector4.Distance2D(this.m_siteFixed[site], lair) > 150.0 && !this.IsCovered(this.m_siteFixed[site]) {
-            verdict = this.SurfaceVerdict(nemesisId, this.m_siteFixed[site], "sitio fijo", validated, surfaceZ, useZ);
-            if verdict != 2 {
-                GRLog("Caza #" + IntToString(nemesisId) + " (" + gang + "): sin POI de la banda con posicion, punto en su sitio fijo (la guarida se mudo) | "
-                    + IntToString(covered) + " POI descartados (bajo tierra/cubierto)");
-                this.LogSurface(nemesisId, this.m_siteFixed[site], verdict, validated, surfaceZ, useZ);
-                return this.m_siteFixed[site];
-            }
+            validated = true;
+            surfaceZ = this.m_siteFixed[site].Z;
+            useZ = this.m_siteFixed[site].Z;
+            GRLog("Caza #" + IntToString(nemesisId) + " (" + gang + "): sin POI de la banda con posicion, punto en su sitio fijo (la guarida se mudo)");
+            return this.m_siteFixed[site];
         }
         validated = false;
+        surfaceZ = 0.0;
+        useZ = 0.0;
         return Vector4.EmptyVector();
     }
 
@@ -441,54 +446,6 @@ public class GRStronghold extends ScriptableSystem {
             }
         }
         return false;
-    }
-
-    // Evalua un punto contra la superficie. Si esta cubierto lo anota (no se vuelve a elegir) y deja el log. Devuelve 0 sin datos, 1 en superficie, 2 cubierto.
-    // validated/surfaceZ/useZ quedan para el ultimo punto evaluado.
-    private func SurfaceVerdict(nemesisId: Int32, pos: Vector4, label: String, out validated: Bool, out surfaceZ: Float, out useZ: Float) -> Int32 {
-        let top: Float = 0.0;
-        let floorZ: Float = pos.Z;
-        validated = false;
-        surfaceZ = 0.0;
-        useZ = pos.Z;
-        let verdict: Int32 = GRSurfaceCheck(this.GetGameInstance(), pos, top, floorZ);
-        if verdict == 0 {
-            return 0;
-        }
-        surfaceZ = top;
-        if verdict == 2 {
-            this.MarkCovered(pos);
-            GRLog("Caza #" + IntToString(nemesisId) + ": POI " + label + " cubierto (superficie Z=" + FloatToStringPrec(top, 1) + ", POI Z=" + FloatToStringPrec(pos.Z, 1) + "), descartado");
-            return 2;
-        }
-        // Alcanzabilidad por navmesh solo con V a <= 80 m en planta (mas lejos el navmesh da falsos "sin camino"). reach == 2 no descarta el POI: BeginHunt reubica el spawn si no hay camino.
-        let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance());
-        let pathLen: Float = 0.0;
-        let straight: Float = 0.0;
-        let reach: Int32 = -1;
-        if IsDefined(player) && Vector4.Distance2D(player.GetWorldPosition(), pos) <= 80.0 {
-            reach = GRReachFromPlayer(this.GetGameInstance(), new Vector4(pos.X, pos.Y, floorZ, 1.0), pathLen, straight);
-        }
-        if reach == 2 {
-            GRLog("Caza #" + IntToString(nemesisId) + ": POI " + label + " sin camino por navmesh (" + GRReachText(reach, pathLen, straight) + "), se conserva");
-        }
-        // Techo bajo (1,5 a 6 m): puede ser un interior; solo se valida si el navmesh confirma el camino.
-        if IsDefined(player) && Vector4.Distance2D(player.GetWorldPosition(), pos) <= 150.0 && !(reach == 0 && GRLowRoof(top, pos.Z)) {
-            validated = true;
-            useZ = floorZ;
-        }
-        return 1;
-    }
-
-    private func LogSurface(nemesisId: Int32, pos: Vector4, verdict: Int32, validated: Bool, surfaceZ: Float, useZ: Float) {
-        if validated {
-            GRLog("Caza #" + IntToString(nemesisId) + ": punto validado en superficie (Z=" + FloatToStringPrec(useZ, 1) + ", superficie mas alta " + FloatToStringPrec(surfaceZ, 1)
-                + ", POI Z=" + FloatToStringPrec(pos.Z, 1) + ")");
-        } else if verdict == 1 {
-            GRLog("Caza #" + IntToString(nemesisId) + ": punto sin validar (hay colision pero V esta a mas de 150 m), se revalida a < 200 m");
-        } else {
-            GRLog("Caza #" + IntToString(nemesisId) + ": punto sin validar (sin colision cargada en el POI), se revalida cuando V este a < 200 m");
-        }
     }
 
     // Lo usa GRBounties al revalidar de cerca: anota el punto como cubierto para que PickHuntSpot no lo vuelva a elegir.
@@ -515,6 +472,19 @@ public class GRStronghold extends ScriptableSystem {
         return this.m_active;
     }
 
+    // 2026-11-30 (user's call: "make the 100m chase locked on the centerpoint... once V is more than 100m
+    // from the center of the stronghold spawn, they begin deescalation") - GRSpawner.TickGuards needs the
+    // site's own anchor, not each guard's current (possibly wandered-off) position, to decide that.
+    public func GetActivePos() -> Vector4 {
+        return this.m_activePos;
+    }
+
+    // Used by Detection.reds to exclude a leftover mook from "escaped" Nemesis promotion once this fight's
+    // actual Nemeses are already all down - see AllNemesesNeutralized().
+    public func IsActiveSiteCleared() -> Bool {
+        return this.m_active && this.m_cleared;
+    }
+
     public func GetActiveGang() -> String {
         if !this.m_active {
             return "";
@@ -532,6 +502,17 @@ public class GRStronghold extends ScriptableSystem {
 
     public func GetNearestDistance() -> Float {
         return this.GetSiteDistance(this.FindNearest(false));
+    }
+
+    // Debug-only: the guard roster (no Nemeses) for whichever known site is nearest V right now, for the
+    // guard-preview spawn tool (SpawnGuardPreview) - so standing at a stronghold's coordinates and pressing
+    // the key just works, without needing a separate gang-selection step.
+    public func GetNearestGuards() -> String {
+        let site: Int32 = this.FindNearest(false);
+        if !this.IsValidSite(site) {
+            return "";
+        }
+        return this.m_siteGuards[site];
     }
 
     public func GetSiteDistance(site: Int32) -> Float {
@@ -635,12 +616,49 @@ public class GRStronghold extends ScriptableSystem {
                 radius = 17.0;
                 angle = 2.0 * Pi() * Cast<Float>(i - 13) / 7.0 + 0.4;
             }
-            if !Vector4.IsZero(this.FindPost(spawner, center, angle, radius)) {
+            let none: array<Vector4>;
+            if !Vector4.IsZero(this.FindPost(spawner, center, angle, radius, none)) {
                 ok += 1;
             }
             i += 1;
         }
         return ok;
+    }
+
+    // Debug-only: same 20-point ring layout as TestSite(), but reports PostSpotReason() for every point
+    // that failed instead of just a pass/fail count - added 2026-11-27 to root-cause a site stuck at 1/20
+    // across many sessions/restarts despite the user confirming plenty of real physical room there (ruled
+    // out navmesh-streaming lag, which SpotWait() already covers). Only checks the primary (scale 1.0)
+    // candidate per point, not FindPost's own smaller fallback scales (0.7/0.4) - close enough to diagnose
+    // the dominant failure reason without tripling the output.
+    public func TestSiteVerbose(x: Float, y: Float, z: Float) -> String {
+        let spawner: ref<GRSpawner> = GRSpawner.Get(this.GetGameInstance());
+        let center: Vector4 = new Vector4(x, y, z, 1.0);
+        let detail: String = "";
+        let ok: Int32 = 0;
+        let i: Int32 = 0;
+        while i < 20 {
+            let radius: Float = 0.0;
+            let angle: Float = 0.0;
+            if i >= 1 && i < 5 {
+                radius = 5.0;
+                angle = Cast<Float>(i) * 2.1;
+            } else if i >= 5 && i < 13 {
+                radius = 10.0;
+                angle = 2.0 * Pi() * Cast<Float>(i - 5) / 8.0;
+            } else if i >= 13 {
+                radius = 17.0;
+                angle = 2.0 * Pi() * Cast<Float>(i - 13) / 7.0 + 0.4;
+            }
+            let reason: String = spawner.PostSpotReason(center, angle, radius);
+            if Equals(reason, "ok") {
+                ok += 1;
+            } else {
+                detail += "[" + IntToString(i) + "] r=" + FloatToStringPrec(radius, 1) + " a=" + FloatToStringPrec(angle, 2) + ": " + reason + " | ";
+            }
+            i += 1;
+        }
+        return IntToString(ok) + "/20 ok | " + detail;
     }
 
 
@@ -676,77 +694,122 @@ public class GRStronghold extends ScriptableSystem {
         }
     }
 
+    // 2026-11-30: rebuilt around the user's hand-curated 153-row export (Other/
+    // stronghold_candidates_export.xlsx) - positions are NewCoords, trusted directly, so there is no more
+    // live mappin-discovery/journal-hash matching step. Every row is "known" the instant it's loaded;
+    // EnsureJournalHashes/FindCandidate/IsSafeVariant's POI-matching half are gone with it (ScanMappins
+    // below keeps only the quest/safe-zone mappin collection IsNearMappin still legitimately needs).
     private func EnsureCandidates() {
         if this.m_candLoaded {
             return;
         }
         this.m_candLoaded = true;
-        let gangs: array<String> = GRStrongholdCandidates.Gangs();
-        let ids: array<String> = GRStrongholdCandidates.Ids();
-        let variants: array<Int32> = GRStrongholdCandidates.Variants();
-        let hashes: array<Uint32> = GRStrongholdCandidates.JournalHashes();
-        this.m_candGangs = gangs;
-        this.m_candIds = ids;
-        this.m_candVariants = variants;
-        this.m_candHashes = hashes;
-        this.m_candCount = Min(Min(ArraySize(gangs), ArraySize(ids)), Min(ArraySize(variants), ArraySize(hashes)));
+        this.m_candGangs = GRStrongholdCandidates.Gangs();
+        this.m_candIds = GRStrongholdCandidates.Ids();
+        this.m_candNeighborhoods = GRStrongholdCandidates.Neighborhoods();
+        this.m_candTypes = GRStrongholdCandidates.Types();
+        this.m_candFacts = GRStrongholdCandidates.CompletionFacts();
+        let xs: array<Float> = GRStrongholdCandidates.PosX();
+        let ys: array<Float> = GRStrongholdCandidates.PosY();
+        let zs: array<Float> = GRStrongholdCandidates.PosZ();
+        this.m_candCount = Min(GRStrongholdCandidates.Count(), Min(ArraySize(xs), Min(ArraySize(ys), ArraySize(zs))));
         let i: Int32 = 0;
         while i < this.m_candCount {
-            ArrayPush(this.m_candPos, Vector4.EmptyVector());
-            ArrayPush(this.m_candKnown, false);
+            ArrayPush(this.m_candPos, new Vector4(xs[i], ys[i], zs[i], 1.0));
+            ArrayPush(this.m_candNames, this.m_candIds[i]);
+            ArrayPush(this.m_candKnown, true);
             ArrayPush(this.m_candBad, false);
             i += 1;
         }
     }
 
-    private func EnsureJournalHashes() {
-        if this.m_candJournalDone {
-            return;
-        }
-        let journal: ref<JournalManager> = GameInstance.GetJournalManager(this.GetGameInstance());
-        if !IsDefined(journal) {
-            return;
-        }
-        this.m_candJournalDone = true;
-        let paths: array<String> = GRStrongholdCandidates.Paths();
-        let i: Int32 = 0;
-        while i < this.m_candCount {
-            let hash: Uint32 = 0u;
-            if i < ArraySize(paths) {
-                let entry: wref<JournalEntry> = journal.GetEntryByString(paths[i], "gameJournalPointOfInterestMappin");
-                if IsDefined(entry) {
-                    hash = Cast<Uint32>(journal.GetEntryHash(entry));
-                    this.m_journalFound += 1;
-                    if hash == this.m_candHashes[i] {
-                        this.m_journalSame += 1;
-                    } else if StrLen(this.m_journalExample) == 0 {
-                        this.m_journalExample = this.m_candIds[i] + ": estatico " + ToString(this.m_candHashes[i]) + ", journal " + ToString(hash);
-                    }
-                }
-            }
-            ArrayPush(this.m_candJournalHashes, hash);
-            i += 1;
-        }
+    // Dogtown lockout - overrides every other rule. Generalizes the old Barghest-only IsEP1() gate in
+    // EnsureSites() (now removed) to every Dogtown-neighborhood row regardless of gang/type.
+    private func IsDogtownLocked(neighborhood: String) -> Bool {
+        return StrBeginsWith(neighborhood, "Dogtown") && !IsEP1();
     }
 
-    private func FindCandidate(hash: Uint32, out byJournal: Bool) -> Int32 {
-        byJournal = false;
-        let i: Int32 = 0;
-        while i < this.m_candCount {
-            if this.m_candHashes[i] == hash {
-                return i;
-            }
-            i += 1;
+    // Real completion check for a Gig/Quest/Cyberpsycho/Minor Activity row's gating id, resolved
+    // 2026-11-30 via WolvenKit.CLI (see StrongholdCandidates.CompletionFacts()' header comment for the
+    // full method). "NONE" = no gate (Always* rows). "JOURNAL" = the one id (q110_voodoo) that's a real
+    // main quest, checked via the same JournalManager pattern GRSpawner.GetQuestGateRequirement() already
+    // uses. "UNRESOLVED" = fails closed (never completes) - the row stays exclusive to its own gang.
+    private func IsRowIdComplete(fact: String) -> Bool {
+        if Equals(fact, "NONE") {
+            return true;
         }
-        i = 0;
-        while i < ArraySize(this.m_candJournalHashes) {
-            if this.m_candJournalHashes[i] == hash && hash != 0u {
-                byJournal = true;
-                return i;
-            }
-            i += 1;
+        if Equals(fact, "UNRESOLVED") {
+            return false;
         }
-        return -1;
+        if Equals(fact, "JOURNAL") {
+            let journal: ref<JournalManager> = GameInstance.GetJournalManager(this.GetGameInstance());
+            if !IsDefined(journal) {
+                return false;
+            }
+            let entry: wref<JournalEntry> = journal.GetEntryByString("quests/main_quest/act_01/q110_voodoo", "gameJournalQuest");
+            return IsDefined(entry) && Equals(journal.GetEntryState(entry), gameJournalEntryState.Succeeded);
+        }
+        let quests: ref<QuestsSystem> = GameInstance.GetQuestsSystem(this.GetGameInstance());
+        return IsDefined(quests) && quests.GetFact(StringToName(fact)) > 0;
+    }
+
+    private func HasTerritoryFoothold(neighborhood: String, gang: String) -> Bool {
+        let territory: ref<GRTerritory> = GRTerritory.Get(this.GetGameInstance());
+        if !IsDefined(territory) {
+            return false;
+        }
+        let gangs: array<String> = territory.DistrictGangs(neighborhood);
+        for g in gangs {
+            if Equals(g, gang) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Core eligibility rule for a candidate row - see the user's original spec (NOTES.md "Stronghold
+    // overhaul") and StrongholdCandidates.reds' header comment for the full Type taxonomy.
+    public func IsRowEligible(index: Int32, gang: String) -> Bool {
+        if index < 0 || index >= this.m_candCount {
+            return false;
+        }
+        if this.IsDogtownLocked(this.m_candNeighborhoods[index]) {
+            return false;
+        }
+        let typ: String = this.m_candTypes[index];
+        if StrBeginsWith(typ, "Always ") {
+            let suffix: String = StrReplace(typ, "Always ", "");
+            if Equals(suffix, "Free") {
+                return this.HasTerritoryFoothold(this.m_candNeighborhoods[index], gang);
+            }
+            return Equals(suffix, gang);
+        }
+        // 2026-12-01 (RedFalcon): only a Minor Activity row is always open to its own gang (the vanilla
+        // encounter there already belongs to that gang). Gig / Quest / Cyberpsycho rows are closed to EVERY
+        // gang until V completes them - a stronghold there could break the vanilla content. Once complete,
+        // any of these rows opens with the same foothold rule as "Always Free". Any other/unknown type is
+        // treated like a Gig (fails closed).
+        if Equals(typ, "Minor Activity") && Equals(this.m_candGangs[index], gang) {
+            return true;
+        }
+        return this.IsRowIdComplete(this.m_candFacts[index]) && this.HasTerritoryFoothold(this.m_candNeighborhoods[index], gang);
+    }
+
+    // Hard blocks only (Dogtown without Phantom Liberty, or a Gig/Quest/Cyberpsycho row V hasn't completed).
+    // Used to revalidate a gang's saved site on load: unlike IsRowEligible it ignores territory footholds,
+    // so a stronghold doesn't jump on reload just because its gang lost influence in a war.
+    private func IsRowBlocked(index: Int32) -> Bool {
+        if index < 0 || index >= this.m_candCount {
+            return true;
+        }
+        if this.IsDogtownLocked(this.m_candNeighborhoods[index]) {
+            return true;
+        }
+        let typ: String = this.m_candTypes[index];
+        if StrBeginsWith(typ, "Always ") || Equals(typ, "Minor Activity") {
+            return false;
+        }
+        return !this.IsRowIdComplete(this.m_candFacts[index]);
     }
 
     private func IsSafeVariant(variant: gamedataMappinVariant) -> Bool {
@@ -770,6 +833,9 @@ public class GRStronghold extends ScriptableSystem {
             || Equals(variant, gamedataMappinVariant.Zzz21_ServicePointGlamdocVariant);
     }
 
+    // 2026-11-30: no longer discovers/matches candidate POIs (see EnsureCandidates) - kept only for the
+    // quest/safe-zone mappin positions IsNearMappin() still legitimately uses to avoid overlapping a
+    // chosen candidate with unrelated live content.
     private func ScanMappins() {
         this.EnsureCandidates();
         if this.m_scanDone && this.m_ticks - this.m_scanTick < 5 {
@@ -781,18 +847,10 @@ public class GRStronghold extends ScriptableSystem {
         }
         this.m_scanDone = true;
         this.m_scanTick = this.m_ticks;
-        this.EnsureJournalHashes();
         let all: array<ref<IMappin>>;
         system.GetMappins(gamemappinsMappinTargetType.Map, all);
         ArrayClear(this.m_questPos);
         ArrayClear(this.m_safePos);
-        this.m_scanTotal = ArraySize(all);
-        this.m_scanVariant = 0;
-        this.m_scanPoi = 0;
-        this.m_scanStatic = 0;
-        this.m_scanJournal = 0;
-        this.m_scanUnmatched = 0;
-        this.m_scanSecure = 0;
         let i: Int32 = 0;
         while i < ArraySize(all) {
             let mappin: ref<IMappin> = all[i];
@@ -802,91 +860,31 @@ public class GRStronghold extends ScriptableSystem {
                     ArrayPush(this.m_questPos, mappin.GetWorldPosition());
                 } else if this.IsSafeVariant(variant) {
                     ArrayPush(this.m_safePos, mappin.GetWorldPosition());
-                } else if Equals(variant, gamedataMappinVariant.OutpostVariant) || Equals(variant, gamedataMappinVariant.GangWatchVariant) {
-                    this.m_scanVariant += 1;
-                    let poi: ref<PointOfInterestMappin> = mappin as PointOfInterestMappin;
-                    if IsDefined(poi) {
-                        this.m_scanPoi += 1;
-                        let hash: Uint32 = poi.GetJournalPathHash();
-                        let byJournal: Bool = false;
-                        let cand: Int32 = this.FindCandidate(hash, byJournal);
-                        if cand >= 0 {
-                            let pos: Vector4 = poi.GetWorldPosition();
-                            pos.W = 1.0;
-                            this.m_candPos[cand] = pos;
-                            this.m_candKnown[cand] = true;
-                            if byJournal {
-                                this.m_scanJournal += 1;
-                            } else {
-                                this.m_scanStatic += 1;
-                            }
-                            if poi.IsInsideSecurityAreaTrigger() {
-                                this.m_scanSecure += 1;
-                            }
-                        } else {
-                            this.m_scanUnmatched += 1;
-                            if StrLen(this.m_scanExample) == 0 {
-                                this.m_scanExample = ToString(hash);
-                            }
-                        }
-                    }
                 }
-            }
-            i += 1;
-        }
-        this.m_candFound = 0;
-        i = 0;
-        while i < this.m_candCount {
-            if this.m_candKnown[i] {
-                this.m_candFound += 1;
             }
             i += 1;
         }
     }
 
     private func LogScan() {
-        this.Log("Guaridas auto: escaneo de mappins (Map): " + IntToString(this.m_scanTotal) + " mappins, " + IntToString(this.m_scanVariant)
-            + " outpost/gangwatch (" + IntToString(this.m_scanPoi) + " son POI) | candidatos con posicion " + IntToString(this.m_candFound) + "/"
-            + IntToString(this.m_candCount) + " (por hash estatico " + IntToString(this.m_scanStatic) + ", por plan B journal "
-            + IntToString(this.m_scanJournal) + ") | POI sin candidato " + IntToString(this.m_scanUnmatched)
-            + (StrLen(this.m_scanExample) > 0 ? " (ej. hash " + this.m_scanExample + ")" : "") + " | candidatos dentro de area de seguridad "
-            + IntToString(this.m_scanSecure) + " | mappins de mision " + IntToString(ArraySize(this.m_questPos)) + ", de zona segura "
-            + IntToString(ArraySize(this.m_safePos)));
-        this.Log("Guaridas auto: hash estatico vs journal: " + IntToString(this.m_journalSame) + " iguales de " + IntToString(this.m_journalFound)
-            + " paths que el journal conoce (de " + IntToString(this.m_candCount) + " candidatos)"
-            + (StrLen(this.m_journalExample) > 0 ? " | distinto, ej. " + this.m_journalExample : ""));
         let line: String = "";
         let g: Int32 = 0;
         while g < ArraySize(this.m_gangList) {
             let total: Int32 = 0;
-            let known: Int32 = 0;
             let i: Int32 = 0;
             while i < this.m_candCount {
                 if Equals(this.m_candGangs[i], this.m_gangList[g]) {
                     total += 1;
-                    if this.m_candKnown[i] {
-                        known += 1;
-                    }
                 }
                 i += 1;
             }
             if StrLen(line) > 0 {
                 line += ", ";
             }
-            line += this.m_gangList[g] + " " + IntToString(known) + "/" + IntToString(total);
+            line += this.m_gangList[g] + " " + IntToString(total);
             g += 1;
         }
-        this.Log("Guaridas auto: candidatos con posicion por banda: " + line);
-        if this.m_scanPoi == 0 {
-            let system: ref<MappinSystem> = GameInstance.GetMappinSystem(this.GetGameInstance());
-            let world: array<ref<IMappin>>;
-            let minimap: array<ref<IMappin>>;
-            system.GetMappins(gamemappinsMappinTargetType.World, world);
-            system.GetMappins(gamemappinsMappinTargetType.Minimap, minimap);
-            this.Log("Guaridas auto: ningun POI outpost/gangwatch en GetMappins(Map) (" + IntToString(this.m_scanVariant)
-                + " mappins de esas variantes en total): los POI sin descubrir no aparecen o no son PointOfInterestMappin. Otras listas: World "
-                + IntToString(ArraySize(world)) + ", Minimap " + IntToString(ArraySize(minimap)) + " mappins. Todas las bandas siguen en el sitio fijo");
-        }
+        this.Log("Guaridas: " + IntToString(this.m_candCount) + " candidatos curados en total (NewCoords, sin escaneo de mappins) | por banda propia: " + line);
     }
 
     private func GetChosen(site: Int32) -> Int32 {
@@ -915,7 +913,13 @@ public class GRStronghold extends ScriptableSystem {
                 let cand: Int32 = this.m_chosen[slot] - 1;
                 let x: Float = this.m_chosenX[slot];
                 let y: Float = this.m_chosenY[slot];
-                if cand < this.m_candCount && Equals(this.m_candGangs[cand], this.m_siteGangs[i]) && (AbsF(x) > 0.01 || AbsF(y) > 0.01) {
+                // 2026-12-01: was "row's own gang only", which threw away a legitimate move onto an Always Free
+                // row or another gang's completed row on every reload. Now any row is kept unless it's hard-blocked
+                // (an uncompleted Gig/Quest/Cyberpsycho, or Dogtown without PL) - that sends a gang sitting on one
+                // back to its own site. The saved position must also match the row (within 5 m): the old gang check
+                // was what caught saves from before the curated table, whose row indexes now point at other sites.
+                if cand >= 0 && cand < this.m_candCount && !this.IsRowBlocked(cand) && (AbsF(x) > 0.01 || AbsF(y) > 0.01)
+                    && Vector4.Distance2D(new Vector4(x, y, 0.0, 1.0), this.m_candPos[cand]) < 5.0 {
                     this.m_sitePos[i] = new Vector4(x, y, this.m_chosenZ[slot], 1.0);
                     this.Log("Guarida (" + this.m_siteGangs[i] + "): en " + this.m_candIds[cand] + " (eleccion guardada en la partida)");
                 } else {
@@ -959,8 +963,7 @@ public class GRStronghold extends ScriptableSystem {
         if hasPlayer {
             playerPos = player.GetWorldPosition();
         }
-        let outposts: array<Int32>;
-        let watches: array<Int32>;
+        let candidates: array<Int32>;
         let nMission: Int32 = 0;
         let nSafe: Int32 = 0;
         let nOther: Int32 = 0;
@@ -969,7 +972,7 @@ public class GRStronghold extends ScriptableSystem {
         let nBad: Int32 = 0;
         let i: Int32 = 0;
         while i < this.m_candCount {
-            if i != exclude && Equals(this.m_candGangs[i], gang) {
+            if i != exclude && this.IsRowEligible(i, gang) {
                 let pos: Vector4 = this.m_candPos[i];
                 if !this.m_candKnown[i] {
                     nNoPos += 1;
@@ -983,24 +986,18 @@ public class GRStronghold extends ScriptableSystem {
                     nSafe += 1;
                 } else if this.IsNearMappin(true, pos, 150.0) {
                     nMission += 1;
-                } else if this.m_candVariants[i] == 0 {
-                    ArrayPush(outposts, i);
                 } else {
-                    ArrayPush(watches, i);
+                    ArrayPush(candidates, i);
                 }
             }
             i += 1;
         }
         discarded = "descartados: mision " + IntToString(nMission) + ", zona segura " + IntToString(nSafe) + ", cerca de otra "
             + IntToString(nOther) + ", cerca de V " + IntToString(nPlayer) + " | sin posicion " + IntToString(nNoPos) + ", sin puestos "
-            + IntToString(nBad) + " | validos: " + IntToString(ArraySize(outposts)) + " outpost, " + IntToString(ArraySize(watches)) + " gangwatch";
-        let count: Int32 = ArraySize(outposts);
+            + IntToString(nBad) + " | validos: " + IntToString(ArraySize(candidates));
+        let count: Int32 = ArraySize(candidates);
         if count > 0 {
-            return outposts[Min(RandRange(0, count), count - 1)];
-        }
-        count = ArraySize(watches);
-        if count > 0 {
-            return watches[Min(RandRange(0, count), count - 1)];
+            return candidates[Min(RandRange(0, count), count - 1)];
         }
         return -1;
     }
@@ -1033,8 +1030,8 @@ public class GRStronghold extends ScriptableSystem {
     }
 
     private func LogChosen(site: Int32, cand: Int32, discarded: String) {
-        this.Log("Guarida (" + this.m_siteGangs[site] + "): elegida " + this.m_candIds[cand] + " (" + (this.m_candVariants[cand] == 0 ? "outpost" : "gangwatch")
-            + ") a " + IntToString(Cast<Int32>(this.GetSiteDistance(site))) + " m de V | " + discarded);
+        this.Log("Guarida (" + this.m_siteGangs[site] + "): elegida " + this.m_candIds[cand]
+            + " a " + IntToString(Cast<Int32>(this.GetSiteDistance(site))) + " m de V | " + discarded);
     }
 
     private func Relocate(site: Int32, reason: String) -> Bool {
@@ -1061,17 +1058,12 @@ public class GRStronghold extends ScriptableSystem {
 
     private func TickCandidates() {
         this.m_ticks += 1;
+        // 2026-11-30: candidates are curated NewCoords, available instantly (no more live-discovery
+        // retry/wait loop needed before the first log/choice).
         if !this.m_scanLogged {
-            if this.m_ticks < 3 || (this.m_ticks - 3) % 5 != 0 {
-                return;
-            }
-            this.ScanMappins();
-            this.m_scanTries += 1;
-            if this.m_candFound > 0 || this.m_scanTries >= 6 {
-                this.m_scanLogged = true;
-                this.LogScan();
-            }
-            return;
+            this.EnsureCandidates();
+            this.m_scanLogged = true;
+            this.LogScan();
         }
         if this.m_choiceWait > 0 {
             this.m_choiceWait -= 1;
@@ -1128,7 +1120,7 @@ public class GRStronghold extends ScriptableSystem {
     private func HasCandidates(gang: String) -> Bool {
         let i: Int32 = 0;
         while i < this.m_candCount {
-            if Equals(this.m_candGangs[i], gang) {
+            if this.IsRowEligible(i, gang) {
                 return true;
             }
             i += 1;
@@ -1280,8 +1272,7 @@ public class GRStronghold extends ScriptableSystem {
         let pos: Vector4 = this.m_sitePos[site];
         return gang + ": " + this.SiteLabel(site) + " @ " + FloatToStringPrec(pos.X, 1) + ", " + FloatToStringPrec(pos.Y, 1) + ", "
             + FloatToStringPrec(pos.Z, 1) + " | " + IntToString(Cast<Int32>(this.GetSiteDistance(site))) + " m from V, "
-            + IntToString(this.m_siteMembers[site]) + " inside | candidates with position " + IntToString(this.m_candFound) + "/"
-            + IntToString(this.m_candCount);
+            + IntToString(this.m_siteMembers[site]) + " inside | " + IntToString(this.m_candCount) + " candidates curated";
     }
 
 
@@ -1302,7 +1293,13 @@ public class GRStronghold extends ScriptableSystem {
                 return;
             }
             let gang: String = this.m_siteGangs[this.m_activeSite];
-            if this.m_populating {
+            // 2026-12-01 (user's diagnosis after several misdiagnosed crashes: "Opening the menu or map or
+            // any overlay freezes the game. If done while loading the enemies in the stronghold i think it
+            // crashes the script") - FillPosts is exactly "loading the enemies in" (staggered guard
+            // CreateEntity calls); skip it entirely for this tick while any menu/overlay is open instead of
+            // issuing a fresh spawn call right as the game is about to freeze or just as it's unfreezing -
+            // it simply resumes where it left off once the menu closes, no state lost.
+            if this.m_populating && !GRIsInMenu(this.GetGameInstance()) {
                 this.FillPosts(spawner, player);
                 if !this.m_active {
                     return;
@@ -1321,7 +1318,7 @@ public class GRStronghold extends ScriptableSystem {
                 }
                 return;
             }
-            if !this.m_populating && !this.m_cleared && spawner.CountStanding() == 0 {
+            if !this.m_populating && !this.m_cleared && spawner.AllNemesesNeutralized() {
                 this.m_cleared = true;
                 ArrayPush(this.m_events, "cleared:" + gang);
                 this.Log("Guarida (" + gang + "): tomada");
@@ -1334,15 +1331,53 @@ public class GRStronghold extends ScriptableSystem {
                     this.MarkLocated(gang, "guarida tomada");
                 }
             }
-            if Vector4.Distance2D(player.GetWorldPosition(), this.m_activePos) > 250.0 && !player.IsInCombat() {
-                spawner.DespawnAll();
+            // 2026-11-30 (user: "let's make it calculate promotions once V is 200m away. Basically that
+            // should reset the stronghold") - a hard safety net on top of TickGuards' own per-guard
+            // de-escalation (Spawner.reds): if that system ever fails to calm a guard down (the whole
+            // multi-round bug hunt this session), player.IsInCombat() can stay stuck true indefinitely,
+            // which permanently blocks the plain >250m/not-in-combat cleanup below from ever firing at
+            // all. This check doesn't care about combat state - once V is a flat 200m from the site's
+            // anchor, the encounter is over regardless. Calls GRDetection's real combat-ended processing
+            // (GRDetectionCall.CombatEnded(), the same path the native combat-end callback already uses -
+            // Detection.reds's HandleCall/OnPlayerCombatEnded) BEFORE despawning, so every still-live guard
+            // gets a genuine promotion/knockout/escape decision from its actual health and awareness
+            // first, instead of just vanishing with no consequence.
+            // 2026-12-01 (RedFalcon): reset distance 200 -> 100 m ("200 seems pretty far to lock it down"), and guards
+            // still fighting V are no longer reset: GRSpawner.ReleaseStronghold() leaves them as "chaser" leftovers
+            // under native combat (kills still tracked), so running away stays risky - and the encounter slot is
+            // freed, so an ambush can land on top of the chase.
+            let fromCenter: Float = Vector4.Distance2D(player.GetWorldPosition(), this.m_activePos);
+            if fromCenter <= 100.0 || this.m_resetDistance < 100.0 {
+                this.m_resetDistance = 100.0;
+            }
+            if fromCenter > this.m_resetDistance {
+                // Promotions first (they need the guards still in the world). Same day, RedFalcon: "remove the promotion
+                // blocker. I think it still makes sense" - runs even with guards still fighting: badly hurt ones get their
+                // escape/"held V off" chance (including fighters inside 50 m that are about to be removed). It clears
+                // Detection's fight list, so nobody is promoted twice; a chaser V hits again is re-added on that hit.
+                // Guards about to become chasers are skipped by this pass (GRSpawner.WillBecomeChaser) and evaluated only
+                // once their chase ends ("ones switched to chasers should not be promoted until that is completed").
+                let det: ref<GRDetection> = GRDetection.Get(this.GetGameInstance());
+                if IsDefined(det) {
+                    let noId: EntityID;
+                    spawner.BeginRelease(this.m_activePos);
+                    det.HandleCall(GRDetectionCall.CombatEnded(), noId);
+                    spawner.EndRelease();
+                }
+                let chasers: Int32 = spawner.ReleaseStronghold(this.m_activePos);
                 this.m_active = false;
                 this.StopPopulating();
                 ArrayPush(this.m_events, "left:" + gang);
-                this.Log("Guarida (" + gang + "): V se fue, se recogen");
+                if chasers > 0 {
+                    this.Log("Guarida (" + gang + "): V a mas de " + FloatToStringPrec(this.m_resetDistance, 0) + " m, se calculan ascensos y se reinicia la guarida; " + IntToString(chasers) + " siguen persiguiendo a V por su cuenta");
+                } else {
+                    this.Log("Guarida (" + gang + "): V a mas de " + FloatToStringPrec(this.m_resetDistance, 0) + " m, se calculan ascensos y se reinicia la guarida");
+                }
             }
             return;
         }
+
+        this.TickIntelExpiry();
 
         if this.TryHunt(spawner, player) {
             return;
@@ -1354,9 +1389,10 @@ public class GRStronghold extends ScriptableSystem {
             return;
         }
         let distance: Float = this.GetSiteDistance(site);
+        let driving: Bool = VehicleComponent.IsMountedToVehicle(this.GetGameInstance(), player);
         if this.m_visitSite != site + 1 {
             this.m_visitSite = 0;
-            if distance > GRStronghold.CheckDistance() {
+            if distance > (driving ? GRStronghold.CheckDistanceDriving() : GRStronghold.CheckDistance()) {
                 return;
             }
             this.m_visitSite = site + 1;
@@ -1366,14 +1402,15 @@ public class GRStronghold extends ScriptableSystem {
             if this.Revalidate(spawner, site, false) == 2 {
                 return;
             }
-        } else if distance > 200.0 {
+        } else if distance > (driving ? 250.0 : 200.0) {
             this.m_visitSite = 0;
             return;
         }
-        if distance > GRStronghold.SpawnDistance() {
+        if distance > (driving ? GRStronghold.SpawnDistanceDriving() : GRStronghold.SpawnDistance()) {
             return;
         }
-        let blocker: String = spawner.GetAmbushBlocker();
+        // 2026-12-01: strongholds always spawn (combat, vehicle, etc. no longer block) - see GetStrongholdBlocker.
+        let blocker: String = spawner.GetStrongholdBlocker();
         if StrLen(blocker) > 0 {
             return;
         }
@@ -1383,7 +1420,42 @@ public class GRStronghold extends ScriptableSystem {
             }
             this.m_visitNear = true;
         }
+        this.m_resetDistance = distance > 100.0 ? 180.0 : 100.0;
+        if driving {
+            this.Log("Guarida: V en vehiculo a " + FloatToStringPrec(distance, 0) + " m, aparece desde mas lejos (se reinicia a "
+                + FloatToStringPrec(this.m_resetDistance, 0) + " m hasta que V se acerque a 100 m)");
+        }
         this.BeginPopulate(spawner, player, site);
+    }
+
+    // User request 2026-11-28: once a gang's stronghold is fully located (100% intel), if V never goes
+    // and clears it within 5 in-game days, the gang gets the hint and moves - same Relocate()/ResetIntel()
+    // pair already used when V actually does clear it (see "tomada" above), just on a timeout instead of a
+    // fight. Only runs when no stronghold fight is currently active (caller already returns early for that).
+    private func TickIntelExpiry() {
+        let intel: ref<GRIntelSystem> = GRIntelSystem.Get(this.GetGameInstance());
+        if !IsDefined(intel) {
+            return;
+        }
+        let gangs: array<String> = GRIntelSystem.Gangs();
+        for gang in gangs {
+            let days: Float = intel.DaysSinceLocated(gang);
+            // One day before the move, warn once via SMS (handled in Lua's strongholdEvents()) - gated on
+            // m_moveWarned so it fires exactly once per located period, not every tick between day 4 and 5.
+            if days >= 4.0 && !intel.WasMoveWarned(gang) {
+                intel.MarkMoveWarned(gang);
+                ArrayPush(this.m_events, "movingsoon:" + gang);
+                this.Log("Guarida (" + gang + "): aviso de mudanza, queda 1 dia");
+            }
+            if days >= 5.0 {
+                let site: Int32 = this.FindSite(gang);
+                if site >= 0 {
+                    this.Log("Guarida (" + gang + "): localizada 5 dias sin que V la visite, se muda");
+                    this.Relocate(site, "5 dias localizada sin visita");
+                }
+                intel.ResetIntel(gang, "5 dias localizada sin visita, la banda se muda");
+            }
+        }
     }
 
     private func StopPopulating() {
@@ -1536,8 +1608,9 @@ public class GRStronghold extends ScriptableSystem {
         leader.record = this.m_records[member];
         leader.appearance = this.m_appearances[member];
         leader.speaker = this.m_speakers[member];
-        leader.angle = 0.0;
-        leader.radius = 0.0;
+        // 2026-12-01 (RedFalcon: "let's spawn the bounty target 0-2 m from center"): was exactly on the point.
+        leader.angle = RandRangeF(0.0, 2.0 * Pi());
+        leader.radius = RandRangeF(0.0, 2.0);
         ArrayPush(this.m_pending, leader);
         let guards: array<String>;
         let records: String = this.m_siteGuards[site];
@@ -1588,8 +1661,22 @@ public class GRStronghold extends ScriptableSystem {
                 member.record = this.m_records[i];
                 member.appearance = this.m_appearances[i];
                 member.speaker = this.m_speakers[i];
-                member.angle = Cast<Float>(slot) * 2.1;
-                member.radius = slot == 0 ? 0.0 : RandRangeF(4.0, 6.0);
+                // 2026-11-29 (user's call: "the boss and all the lieutenants and soldiers were grouped
+                // up on each other" - a single grenade could wipe the whole roster): Nemeses used to be
+                // packed within 4-6m of dead center (boss literally AT center, radius 0.0). Rank now sets
+                // a distinct band - boss stays close to the site's heart (0-6m, same as before), each
+                // rank out from there gets progressively wider so a single blast can't catch them all,
+                // soldiers landing in the same outer band as the plain guards. Jitter added to the angle
+                // spacing so they don't land in a perfectly rigid ring.
+                member.angle = Cast<Float>(slot) * 2.1 + RandRangeF(-0.3, 0.3);
+                let rank: Int32 = this.m_ranks[i];
+                if rank >= 3 {
+                    member.radius = RandRangeF(0.0, 6.0);
+                } else if rank == 2 {
+                    member.radius = RandRangeF(6.0, 15.0);
+                } else {
+                    member.radius = RandRangeF(6.0, 18.0);
+                }
                 ArrayPush(this.m_pending, member);
                 slot += 1;
             }
@@ -1601,16 +1688,22 @@ public class GRStronghold extends ScriptableSystem {
             guards = StrSplit(records, ",");
         }
         let count: Int32 = ArraySize(guards);
-        let inner: Int32 = Min(count, 8);
+        // Dropped the fixed inner/outer ring-and-slot formula, 2026-11-27 (user's call: "i'd rather use
+        // the random ring now that we are trying to be a bit more realistic and they can move") - every
+        // guard now gets a fully independent random angle/radius instead of a deterministic slot angle
+        // with only +-0.2 rad of jitter on top. Confirmed empirically this session: a cramped/pillared
+        // site (Tyger Claws garage) got stuck placing only 1-10/20 guards with the old fixed-angle rings
+        // (FindPost's own fallback only nudges angle a little while shrinking radius toward center, so a
+        // ray that starts blocked by a wall/pillar stays blocked on every retry) while the debug guard
+        // preview tool - which already used a full random spread - placed guards fine from the same spot.
+        // No formation to hold here anyway now that guards patrol/pose independently rather than needing
+        // to stay in a tight ring.
         i = 0;
         while i < count {
-            let outer: Bool = i >= inner;
-            let ring: Int32 = outer ? count - inner : inner;
-            let ringSlot: Int32 = outer ? i - inner : i;
             let guard: ref<GRPendingPost> = new GRPendingPost();
             guard.record = guards[i];
-            guard.angle = 2.0 * Pi() * Cast<Float>(ringSlot) / Cast<Float>(Max(ring, 1)) + (outer ? 0.4 : 0.0) + RandRangeF(-0.2, 0.2);
-            guard.radius = outer ? RandRangeF(14.0, 20.0) : RandRangeF(8.0, 12.0);
+            guard.angle = RandRangeF(0.0, 2.0 * Pi());
+            guard.radius = RandRangeF(6.0, 18.0);
             ArrayPush(this.m_pending, guard);
             i += 1;
         }
@@ -1647,8 +1740,13 @@ public class GRStronghold extends ScriptableSystem {
             let post: ref<GRPendingPost> = this.m_pending[i];
             let done: Bool = false;
             post.waited += 1;
-            if !post.hasPos {
-                let found: Vector4 = this.FindPost(spawner, center, post.angle, post.radius);
+            // 2026-12-01: a Nemesis still loose as a chaser from this stronghold's last reset (or anywhere else in
+            // the world) doesn't get spawned a second time at its post.
+            if post.nemesisId > 0 && spawner.IsNemesisSpawned(post.nemesisId) {
+                this.Log(this.ActiveLabel() + ": Nemesis #" + IntToString(post.nemesisId) + " ya anda suelto (persiguiendo a V), no se genera en su puesto");
+                done = true;
+            } else if !post.hasPos {
+                let found: Vector4 = this.FindPost(spawner, center, post.angle, post.radius, this.TakenPosts(spawner));
                 if !Vector4.IsZero(found) {
                     post.pos = found;
                     post.hasPos = true;
@@ -1660,7 +1758,7 @@ public class GRStronghold extends ScriptableSystem {
                     waitSpot += 1;
                 }
             }
-            if post.hasPos {
+            if !done && post.hasPos {
                 let groundZ: Float = 0.0;
                 let ground: Bool = spawner.GroundBelow(post.pos, groundZ);
                 let seen: Bool = spawner.IsPostSeen(player, post.pos);
@@ -1748,15 +1846,92 @@ public class GRStronghold extends ScriptableSystem {
             + " aparecieron a la vista) | bajados al suelo " + IntToString(this.m_fillStats[4]));
     }
 
-    private func FindPost(spawner: ref<GRSpawner>, center: Vector4, angle: Float, radius: Float) -> Vector4 {
+    // 2026-12-01 (RedFalcon: "stagger the enemies a meter apart when spawning? and then if not possible pick any
+    // available spot"): the planned spot and a few sideways nudges at each scale; the first valid one at least 1 m from
+    // every guard already spawned or already given a post wins, else the first valid one at all.
+    private func FindPost(spawner: ref<GRSpawner>, center: Vector4, angle: Float, radius: Float, taken: array<Vector4>) -> Vector4 {
         let tries: array<Float> = [1.0, 0.7, 0.4];
+        let nudges: array<Float> = [0.0, 0.35, -0.35];
+        let fallback: Vector4 = Vector4.EmptyVector();
         for scale in tries {
-            let pos: Vector4 = spawner.PostSpot(center, angle + (1.0 - scale), radius * scale);
-            if !Vector4.IsZero(pos) {
-                return pos;
+            for nudge in nudges {
+                let pos: Vector4 = spawner.PostSpot(center, angle + (1.0 - scale) + nudge, radius * scale);
+                if !Vector4.IsZero(pos) {
+                    if spawner.IsSpaced(pos, taken) {
+                        return pos;
+                    }
+                    if Vector4.IsZero(fallback) {
+                        fallback = pos;
+                    }
+                }
             }
         }
-        return Vector4.EmptyVector();
+        return fallback;
+    }
+
+    private func TakenPosts(spawner: ref<GRSpawner>) -> array<Vector4> {
+        let taken: array<Vector4> = spawner.SpawnedPositions();
+        for post in this.m_pending {
+            if post.hasPos {
+                ArrayPush(taken, post.pos);
+            }
+        }
+        return taken;
+    }
+
+    // Debug tool: dumps the full stronghold candidate pool (GRStrongholdCandidates, ~100 real vanilla
+    // GangWatch/Outpost locations) to CSV - gang, coded id, and world position once ScanMappins() has
+    // resolved it, so the pool can be reviewed outside the game instead of only seeing whichever one each
+    // gang happens to be occupying right now.
+    public func ExportCandidates() -> String {
+        this.EnsureCandidates();
+        this.ScanMappins();
+        let result: String = "Gang,Id,Name,Known,X,Y,Z\n";
+        let i: Int32 = 0;
+        while i < this.m_candCount {
+            let known: Bool = i < ArraySize(this.m_candKnown) && this.m_candKnown[i];
+            let pos: Vector4 = i < ArraySize(this.m_candPos) ? this.m_candPos[i] : Vector4.EmptyVector();
+            // GetDisplayName() only resolves once the mappin has actually been scanned (m_candKnown) - a
+            // name from a previous scan is kept around rather than cleared, so re-running the export after
+            // roaming more of the map fills in names without losing ones already found.
+            let name: String = i < ArraySize(this.m_candNames) ? this.m_candNames[i] : "";
+            result += this.m_candGangs[i] + "," + this.m_candIds[i] + ",\"" + name + "\"," + (known ? "YES" : "no") + ","
+                + FloatToStringPrec(pos.X, 1) + "," + FloatToStringPrec(pos.Y, 1) + "," + FloatToStringPrec(pos.Z, 1) + "\n";
+            i += 1;
+        }
+        return result;
+    }
+
+    // Debug tool: one row per candidate with Gang/Id/Neighborhood/Type/EP1-lockout/Completed (Y/N/NA)
+    // plus EligibleGangsNow - every one of the 9 gangs actually passing IsRowEligible() for that row right
+    // now, pipe-separated - so a "semi-gated" row's full limit chain (Dogtown lockout, own-gang-always,
+    // territory foothold, completion) is checkable in one glance: pre-completion it should list only the
+    // row's own Gang; post-completion, every territory-matching gang too. Mirrors the proven
+    // GRSpawner.DebugQuestGateReport() pattern, generalized to the full 153-row curated pool. "NA" =
+    // Always*-type row, no completion gate to check at all.
+    public func ExportCompletionReport() -> String {
+        this.EnsureCandidates();
+        let allGangs: array<String> = GRIntelSystem.Gangs();
+        let result: String = "Gang,Id,Neighborhood,Type,DogtownLockedNow,Completed,EligibleGangsNow\n";
+        let i: Int32 = 0;
+        while i < this.m_candCount {
+            let fact: String = this.m_candFacts[i];
+            let completed: String = "NA";
+            if !Equals(fact, "NONE") {
+                completed = this.IsRowIdComplete(fact) ? "Y" : "N";
+            }
+            let locked: Bool = this.IsDogtownLocked(this.m_candNeighborhoods[i]);
+            let eligible: String = "";
+            for gang in allGangs {
+                if this.IsRowEligible(i, gang) {
+                    eligible += (StrLen(eligible) > 0 ? "|" : "") + gang;
+                }
+            }
+            result += this.m_candGangs[i] + "," + this.m_candIds[i] + "," + this.m_candNeighborhoods[i] + ","
+                + this.m_candTypes[i] + "," + (locked ? "YES" : "no") + "," + completed + ",\"" + eligible + "\"\n";
+            i += 1;
+        }
+        return result;
     }
 }
 
@@ -2147,6 +2322,16 @@ protected cb func OnInitialize() -> Bool {
 
 public class GRIntelSystem extends ScriptableSystem {
     private persistent let m_values: array<Int32>;
+    // In-game day (GetGameTimeStamp()/86400, see GRSpawner.GetGameDay()) each gang's intel last hit 100% -
+    // -1.0 means "not currently located". Drives the stronghold auto-relocation countdown in
+    // GRStronghold.Tick() (RedFalcon 2026-11-28, user request: "once 100% intel reached start a countdown
+    // of 5 in game days to move stronghold and reset intel to 0" if V never visits).
+    private persistent let m_locatedDay: array<Float>;
+
+    // Whether the "stronghold moving tomorrow" SMS has already fired for this located period - cleared
+    // whenever m_locatedDay resets (RedFalcon 2026-11-29, so the 1-day-left warning only sends once per
+    // countdown instead of every tick between day 4 and day 5).
+    private persistent let m_moveWarned: array<Bool>;
 
     private let m_coinIds: array<EntityID>;
     private let m_coinFlee: array<Bool>;
@@ -2315,6 +2500,43 @@ public class GRIntelSystem extends ScriptableSystem {
         while ArraySize(this.m_values) < count {
             ArrayPush(this.m_values, 0);
         }
+        while ArraySize(this.m_locatedDay) < count {
+            ArrayPush(this.m_locatedDay, -1.0);
+        }
+        while ArraySize(this.m_moveWarned) < count {
+            ArrayPush(this.m_moveWarned, false);
+        }
+    }
+
+    public func WasMoveWarned(gang: String) -> Bool {
+        let index: Int32 = this.GangIndex(gang);
+        if index < 0 || index >= ArraySize(this.m_moveWarned) {
+            return false;
+        }
+        return this.m_moveWarned[index];
+    }
+
+    public func MarkMoveWarned(gang: String) {
+        let index: Int32 = this.GangIndex(gang);
+        if index < 0 {
+            return;
+        }
+        this.EnsureValues();
+        this.m_moveWarned[index] = true;
+    }
+
+    private func Today() -> Float {
+        return GameInstance.GetTimeSystem(this.GetGameInstance()).GetGameTimeStamp() / 86400.0;
+    }
+
+    // -1.0 if the gang isn't currently located (100% intel); otherwise how many in-game days have
+    // passed since it was. GRStronghold.Tick() relocates + resets intel once this reaches 5.
+    public func DaysSinceLocated(gang: String) -> Float {
+        let index: Int32 = this.GangIndex(gang);
+        if index < 0 || index >= ArraySize(this.m_locatedDay) || this.m_locatedDay[index] < 0.0 {
+            return -1.0;
+        }
+        return this.Today() - this.m_locatedDay[index];
     }
 
     public func AddIntel(gang: String, amount: Int32, reason: String) -> Int32 {
@@ -2331,11 +2553,14 @@ public class GRIntelSystem extends ScriptableSystem {
         let after: Int32 = Min(100, before + amount);
         this.m_values[index] = after;
         GRLog("Intel: " + gang + " +" + IntToString(after - before) + "% = " + IntToString(after) + "% (" + reason + ")");
-        this.Notify(this.Format(this.Text("GR-IntelGained"), gang, after));
+        let msg: String = this.Format(this.Text("GR-IntelGained"), gang, after);
         if before < 100 && after >= 100 {
+            this.m_locatedDay[index] = this.Today();
+            this.m_moveWarned[index] = false;
             GRLog("Intel: guarida de " + gang + " localizada");
-            this.Notify(this.Format(this.Text("GR-IntelLocated"), gang, after));
+            msg += "\n" + this.Format(this.Text("GR-IntelLocated"), gang, after);
         }
+        this.Notify(msg);
         return after;
     }
 
@@ -2346,6 +2571,8 @@ public class GRIntelSystem extends ScriptableSystem {
         }
         this.EnsureValues();
         this.m_values[index] = 100;
+        this.m_locatedDay[index] = this.Today();
+        this.m_moveWarned[index] = false;
         GRLog("Intel: guarida de " + gang + " localizada (" + reason + ")");
     }
 
@@ -2360,6 +2587,8 @@ public class GRIntelSystem extends ScriptableSystem {
         }
         let before: Int32 = this.m_values[index];
         this.m_values[index] = 0;
+        this.m_locatedDay[index] = -1.0;
+        this.m_moveWarned[index] = false;
         GRLog("Intel: " + gang + " " + IntToString(before) + "% -> 0% (" + reason + ")");
     }
 

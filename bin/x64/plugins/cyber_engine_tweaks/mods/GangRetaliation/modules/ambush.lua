@@ -105,20 +105,21 @@ function Ambush.allHomes(campaign)
     return list
 end
 
-function Ambush.homeFactor(pos, campaign)
+function Ambush.homeFactor(pos, campaign, homeSafe)
+    homeSafe = homeSafe or Ambush.homeSafe
     local nearest = math.huge
     for _, home in ipairs(Ambush.allHomes(campaign)) do
         nearest = math.min(nearest, distance2D(pos.x, pos.y, home.x, home.y))
     end
-    if nearest <= Ambush.homeSafe then return 0, nearest end
+    if nearest <= homeSafe then return 0, nearest end
     if nearest >= Ambush.homeFull then return 1, nearest end
-    return (nearest - Ambush.homeSafe) / (Ambush.homeFull - Ambush.homeSafe), nearest
+    return (nearest - homeSafe) / (Ambush.homeFull - homeSafe), nearest
 end
 
-function Ambush.nearHome(campaign)
+function Ambush.nearHome(campaign, homeSafe)
     local player = Game.GetPlayer()
     if not player then return false end
-    local factor, distance = Ambush.homeFactor(player:GetWorldPosition(), campaign)
+    local factor, distance = Ambush.homeFactor(player:GetWorldPosition(), campaign, homeSafe)
     return math.random() > factor, distance
 end
 

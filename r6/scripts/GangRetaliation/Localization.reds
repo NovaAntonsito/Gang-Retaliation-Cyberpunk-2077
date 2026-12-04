@@ -51,6 +51,8 @@ public class GREnglish extends ModLocalizationPackage {
         this.Text("GR-SetKnockoutChanceDesc", "Chance that a gang member you leave unconscious (while aware of you) becomes a Nemesis. Fled and wounded-escape still always count.");
         this.Text("GR-SetDebugLog", "Debug log");
         this.Text("GR-SetDebugLogDesc", "Writes detailed messages to the redscript log and the CET console.");
+        this.Text("GR-SetRevealHiddenSites", "Reveal hidden strongholds/contracts");
+        this.Text("GR-SetRevealHiddenSitesDesc", "Shows every gang's stronghold map pin (and a Lair bounty's zone pin) even before you've located it through normal intel. Independent of the debug log setting - for testing placement, not meant for normal play.");
         this.Text("GR-SetDebugOnScreen", "On-screen debug log");
         this.Text("GR-SetDebugOnScreenDesc", "Shows debug messages in a scrolling panel while you play, so you don't need to wait for gamelog.log to flush. Independent of the debug log setting above - turn on either, both, or neither. Use the three checkboxes below to pick which categories actually show up.");
         this.Text("GR-SetDebugOnScreenDetection", "On-screen: Detection & Flee");
@@ -62,7 +64,7 @@ public class GREnglish extends ModLocalizationPackage {
         this.Text("GR-SetDebugOnScreenStronghold", "On-screen: Strongholds");
         this.Text("GR-SetDebugOnScreenStrongholdDesc", "Stronghold placement/scanning messages (location picks, moves, revalidation). These always write to gamelog.log regardless of the debug log setting - this only controls whether they also show on screen.");
         this.Text("GR-CatAbout", "About");
-        this.Text("GR-SetVersion", "Gang Retaliation v1.5.6");
+        this.Text("GR-SetVersion", "Gang Retaliation v1.6.0");
         this.Text("GR-SetVersionDesc", "Informational only. Toggling this has no effect.");
         this.Text("GR-CatHud", "HUD");
         this.Text("GR-SetNameplateScale", "Enemy health bar size");
@@ -71,6 +73,8 @@ public class GREnglish extends ModLocalizationPackage {
         this.Text("GR-SetFleeMarkDesc", "A yellow line marks the health at which this ganger runs away if left last standing. Only shown when they really can flee.");
         this.Text("GR-SetThreatPanel", "Threats panel");
         this.Text("GR-SetThreatPanelDesc", "During combat, lists the enemies targeting you with a small health bar each.");
+        this.Text("GR-SetDistrictPanel", "District panel");
+        this.Text("GR-SetDistrictPanelDesc", "Shows your current district's full chain (region down to sub-area) just under the minimap. Independent of the on-screen debug log.");
         this.Text("GR-SetThreatX", "Threats panel X");
         this.Text("GR-SetThreatXDesc", "Horizontal position in 4K units (scaled to your resolution).");
         this.Text("GR-SetThreatY", "Threats panel Y");
@@ -100,11 +104,19 @@ public class GREnglish extends ModLocalizationPackage {
         this.Text("GR-RankBoss", "Boss");
         this.Text("GR-MsgEscaped", "%s got away wounded. They will remember you.");
         this.Text("GR-MsgEscapedDismembered", "%s slipped away missing some meat. Your days are numbered.");
+        // 2026-11-30 (user's call: a mook left standing at their own stronghold isn't "escaping" V, they
+        // held their ground and defended it - separate wording from the generic ambush/raid "escaped").
+        this.Text("GR-MsgEscapedStronghold", "%s successfully held you off and has been recognized with some new chrome. They'll be back to finish the job.");
+        this.Text("GR-MsgEscapedStrongholdDismembered", "%s successfully held you off despite losing a limb and has been recognized with some new chrome. They plan on taking one of yours in return.");
         this.Text("GR-MsgKnockedOut", "%s upgraded their chrome, vowing revenge.");
         this.Text("GR-MsgKnockedOutDismembered", "%s awoke with new chrome. They won't forget this.");
         this.Text("GR-MsgGangFull", "%s already has its maximum of Nemeses.");
         this.Text("GR-MsgAgainEscaped", "%s escaped you again. They are getting stronger.");
         this.Text("GR-MsgAgainEscapedDismembered", "%s escaped you again. They are injured but getting stronger.");
+        this.Text("GR-MsgAgainEscapedStronghold", "%s chased you off like the scared mouse that you are. They are moving up the ranks and keeping their eye on you.");
+        this.Text("GR-MsgAgainEscapedStrongholdDismembered", "%s has forced you to turn tail. They have earned more chrome and more accolades. They vow to tear you to pieces.");
+        this.Text("GR-MsgChasedOff", "%s ran you out of town. They look forward to running you through next time.");
+        this.Text("GR-MsgChasedOffDismembered", "Despite losing a limb, %s chased you away. They have earned new chrome and a seat at the table.");
         this.Text("GR-MsgAgainFled", "%s ran from you again. They will come back for you.");
         this.Text("GR-MsgAgainFledDismembered", "%s ran from you again, injured. They will come back for you.");
         this.Text("GR-MsgAgainKnockedOut", "%s came to again, vowing revenge.");
@@ -155,7 +167,7 @@ public class GREnglish extends ModLocalizationPackage {
         this.Text("GR-IntelDone", "Data extracted");
         this.Text("GR-IntelFailed", "Extraction interrupted");
         this.Text("GR-IntelGained", "{gang} intel: {pct} %");
-        this.Text("GR-IntelLocated", "{gang} stronghold located");
+        this.Text("GR-IntelLocated", "{gang} Stronghold Located.");
         this.Text("GR-IntelShardName-Maelstrom", "Maelstrom Intel Shard");
         this.Text("GR-IntelShardName-TygerClaws", "Tyger Claws Intel Shard");
         this.Text("GR-IntelShardName-Valentinos", "Valentinos Intel Shard");
@@ -239,6 +251,11 @@ public class GREnglish extends ModLocalizationPackage {
         this.Text("GR-SmsReturn-1", "You left me for dead. Big mistake. I'm more chrome than meat now.");
         this.Text("GR-SmsReturn-2", "Surprise, merc. The ripperdoc put me back together. Guess who's next?");
         this.Text("GR-SmsReturn-3", "Should've finished the job. Now I've got new toys and your name on them.");
+        this.Text("GR-SmsCallerUnknown", "Unknown Caller");
+        this.Text("GR-SmsMovingSoon-1", "Hey V. A little bird told me that the %s are moving their base tomorrow. Just thought you should know.");
+        this.Text("GR-SmsMovingSoon-2", "Word on the street is that tomorrow the %s are finding a new home. Do with that what you will.");
+        this.Text("GR-SmsMovingSoon-3", "Tomorrow is moving day for the %s. Maybe you make sure all their trucks are loaded.");
+        this.Text("GR-SmsMovingSoon-4", "You don't know who I am, but I'm going straight. Tomorrow the %s are relocating. Just FYI.");
         this.Text("GR-Origin-returned", "came back from the dead rebuilt with chrome");
         this.Text("GR-Origin-returnedknockout", "knocked out by you and upgraded with chrome");
         this.Text("GR-UiSpawn", "Spawn");
@@ -255,6 +272,7 @@ public class GREnglish extends ModLocalizationPackage {
         this.Text("GR-UiWeaponTarget", "Debug: check target hands");
         this.Text("GR-MsgFled", "%s ran away. They will come back for you.");
         this.Text("GR-MsgFledDismembered", "%s ran away, well, most of them did. Watch your back.");
+        this.Text("GR-MsgEvaded", "%s was evaded, but they vow to get you next time.");
 
         this.Text("GR-Gang-Maelstrom", "Maelstrom");
         this.Text("GR-Gang-TygerClaws", "Tyger Claw");
@@ -347,6 +365,7 @@ public class GREnglish extends ModLocalizationPackage {
         this.Text("GR-BountyReason-1", "Time ran out");
         this.Text("GR-BountyReason-2", "Someone else got there first");
         this.Text("GR-BountyReason-3", "You never took the job");
+        this.Text("GR-BountyReason-4", "The target skipped town");
         this.Text("GR-BountyOfferTag", "Offer");
         this.Text("GR-BountyAcceptedTag", "Accepted");
         this.Text("GR-BountyAccept", "Accept contract");
@@ -464,6 +483,10 @@ public class GREnglish extends ModLocalizationPackage {
         this.Text("GR-Taunt-PlayerLow-3", "Almost done. Hold still!");
         this.Text("GR-SetAmbushSms", "Warning SMS (seconds before)");
         this.Text("GR-SetAmbushSmsDesc", "The Nemesis texts V this many seconds before the ambush. 0 = no warning, they attack right away.");
+        this.Text("GR-SetHomeSafeDistance", "Safe House Distance");
+        this.Text("GR-SetHomeSafeDistanceDesc", "Ambushes, raids and vehicle chases never trigger within this many meters of one of V's homes. Beyond this, the chance ramps back up to normal by 300 meters out.");
+        this.Text("GR-SetVehicleChaseDistance", "Vehicle Chase Escape Distance");
+        this.Text("GR-SetVehicleChaseDistanceDesc", "How far V has to get from the chase car (in meters) before it gives up and the Nemesis is marked as evaded.");
         this.Text("GR-UiSmsAmbush", "Debug: SMS + ambush in 15 s");
         this.Text("GR-Sms-1", "I know where you are, V. See you real soon.");
         this.Text("GR-Sms-2", "Thought you'd seen the last of me? Look behind you in a minute.");
@@ -483,6 +506,7 @@ public class GREnglish extends ModLocalizationPackage {
         this.Text("GR-Gig-2", "Nobody hits my crew without hearing from me!");
         this.Text("GR-Gig-3", "Knew the fixer would send you. Been waiting.");
         this.Text("GR-MsgAmbush", "Ambush! %s found you.");
+        this.Text("GR-MsgVehicleChase", "You've got a tail! %s has found you.");
         this.Text("GR-MsgTWRThreat", "%n (%g) texted you: the %g are coming for you. Watch your back.");
         this.Text("GR-MsgTWRRefuse", "%n (%g) turned down your payment. The %g may forget. %n won't.");
         this.Text("GR-Ambush-1", "Remember me, V? 'Cause I remember you.");
@@ -606,6 +630,8 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-SetKnockoutChanceDesc", "Probabilidad de que un pandillero que dejas inconsciente (mientras te tenía detectado) se convierta en Némesis. Las huidas y escapes heridos siempre cuentan.");
         this.Text("GR-SetDebugLog", "Log de depuración");
         this.Text("GR-SetDebugLogDesc", "Escribe mensajes detallados en el log de redscript y en la consola de CET.");
+        this.Text("GR-SetRevealHiddenSites", "Revelar guaridas/contratos ocultos");
+        this.Text("GR-SetRevealHiddenSitesDesc", "Muestra el pin de guarida de cada banda (y el pin de zona de un contrato de Jefe) aunque todavía no lo hayas localizado por inteligencia normal. Independiente del log de depuración - para pruebas de colocación, no pensado para partidas normales.");
         this.Text("GR-SetDebugOnScreen", "Log de depuración en pantalla");
         this.Text("GR-SetDebugOnScreenDesc", "Muestra mensajes de depuración en un panel desplazable mientras juegas, sin esperar a que se vuelque gamelog.log. Es independiente del log de depuración de arriba: activa cualquiera de los dos, ambos, o ninguno. Usa las tres casillas de abajo para elegir que categorias se muestran.");
         this.Text("GR-SetDebugOnScreenDetection", "En pantalla: Deteccion y huida");
@@ -617,7 +643,7 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-SetDebugOnScreenStronghold", "En pantalla: Guaridas");
         this.Text("GR-SetDebugOnScreenStrongholdDesc", "Mensajes de colocacion/escaneo de guaridas (eleccion de ubicacion, mudanzas, revalidacion). Estos siempre se escriben en gamelog.log sin importar el log de depuración - esto solo controla si tambien se muestran en pantalla.");
         this.Text("GR-CatAbout", "Acerca de");
-        this.Text("GR-SetVersion", "Gang Retaliation v1.5.6");
+        this.Text("GR-SetVersion", "Gang Retaliation v1.6.0");
         this.Text("GR-SetVersionDesc", "Solo informativo. Activarlo o desactivarlo no hace nada.");
         this.Text("GR-CatHud", "HUD");
         this.Text("GR-SetNameplateScale", "Tamaño de la barra de vida enemiga");
@@ -626,6 +652,8 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-SetFleeMarkDesc", "Una línea amarilla marca con cuánta vida huye este pandillero si queda último en pie. Solo aparece si de verdad puede huir.");
         this.Text("GR-SetThreatPanel", "Panel de amenazas");
         this.Text("GR-SetThreatPanelDesc", "En combate, lista a los enemigos que te tienen como objetivo, cada uno con una barra de vida pequeña.");
+        this.Text("GR-SetDistrictPanel", "Panel de distrito");
+        this.Text("GR-SetDistrictPanelDesc", "Muestra la cadena completa de tu distrito actual (region hasta sub-zona) justo debajo del minimapa. Independiente del log de depuracion en pantalla.");
         this.Text("GR-SetThreatX", "Panel de amenazas: X");
         this.Text("GR-SetThreatXDesc", "Posición horizontal en unidades 4K (se escala a tu resolución).");
         this.Text("GR-SetThreatY", "Panel de amenazas: Y");
@@ -655,11 +683,17 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-RankBoss", "Jefe");
         this.Text("GR-MsgEscaped", "%s se te ha escapado con vida. No te olvidará.");
         this.Text("GR-MsgEscapedDismembered", "%s se escabulló sin un poco de carne. Tus días están contados.");
+        this.Text("GR-MsgEscapedStronghold", "%s te hizo retroceder y fue reconocido con cyberware nuevo. Volverá a terminar el trabajo.");
+        this.Text("GR-MsgEscapedStrongholdDismembered", "%s te hizo retroceder pese a perder una extremidad y fue reconocido con cyberware nuevo. Planea quitarte una de las tuyas a cambio.");
         this.Text("GR-MsgKnockedOut", "%s mejoró su cyberware, jurando venganza.");
         this.Text("GR-MsgKnockedOutDismembered", "%s despertó con cyberware nuevo. No lo olvidará.");
         this.Text("GR-MsgGangFull", "%s ya tiene el máximo de Némesis.");
         this.Text("GR-MsgAgainEscaped", "%s se te ha vuelto a escapar. Cada vez es más fuerte.");
         this.Text("GR-MsgAgainEscapedDismembered", "%s se te ha vuelto a escapar, herido. Cada vez es más fuerte.");
+        this.Text("GR-MsgAgainEscapedStronghold", "%s te hizo huir como el ratón asustado que eres. Está subiendo de rango y no te quita el ojo de encima.");
+        this.Text("GR-MsgAgainEscapedStrongholdDismembered", "%s te ha obligado a huir. Ha ganado más cyberware y más reconocimiento. Jura hacerte pedazos.");
+        this.Text("GR-MsgChasedOff", "%s te echó de la ciudad. Está deseando atravesarte la próxima vez.");
+        this.Text("GR-MsgChasedOffDismembered", "Pese a perder una extremidad, %s te hizo huir. Se ha ganado cyberware nuevo y un asiento en la mesa.");
         this.Text("GR-MsgAgainFled", "%s ha vuelto a huir de ti. Volverá a por ti.");
         this.Text("GR-MsgAgainFledDismembered", "%s ha vuelto a huir de ti, herido. Volverá a por ti.");
         this.Text("GR-MsgAgainKnockedOut", "%s ha vuelto en sí otra vez, jurando venganza.");
@@ -710,7 +744,7 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-IntelDone", "Datos extraídos");
         this.Text("GR-IntelFailed", "Extracción interrumpida");
         this.Text("GR-IntelGained", "Intel de {gang}: {pct} %");
-        this.Text("GR-IntelLocated", "Guarida de {gang} localizada");
+        this.Text("GR-IntelLocated", "Guarida de {gang} Localizada.");
         this.Text("GR-IntelShardName-Maelstrom", "Shard de Intel de Maelstrom");
         this.Text("GR-IntelShardName-TygerClaws", "Shard de Intel de Tyger Claws");
         this.Text("GR-IntelShardName-Valentinos", "Shard de Intel de Valentinos");
@@ -794,6 +828,11 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-SmsReturn-1", "Me diste por muerto. Gran error. Ahora soy más cromo que carne.");
         this.Text("GR-SmsReturn-2", "Sorpresa, mercenario. El matasanos me volvió a montar. ¿Adivinas quién es el siguiente?");
         this.Text("GR-SmsReturn-3", "Debiste rematarme. Ahora tengo juguetes nuevos y llevan tu nombre.");
+        this.Text("GR-SmsCallerUnknown", "Llamada Desconocida");
+        this.Text("GR-SmsMovingSoon-1", "Oye, V. Un pajarito me contó que los %s mudan su base mañana. Pensé que debías saberlo.");
+        this.Text("GR-SmsMovingSoon-2", "Se rumorea que mañana los %s buscan un nuevo hogar. Haz con eso lo que quieras.");
+        this.Text("GR-SmsMovingSoon-3", "Mañana es día de mudanza para los %s. Capaz y aseguras que carguen bien los camiones.");
+        this.Text("GR-SmsMovingSoon-4", "No sabes quién soy, pero voy a dejarlo limpio. Mañana los %s se mudan. Solo te aviso.");
         this.Text("GR-Origin-returned", "volvió de la muerte reconstruido con cyberware");
         this.Text("GR-Origin-returnedknockout", "dejado inconsciente por ti y mejorado con cyberware");
         this.Text("GR-UiSpawn", "Generar");
@@ -810,6 +849,7 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-UiWeaponTarget", "Debug: revisar las manos del objetivo");
         this.Text("GR-MsgFled", "%s ha huido. Volverá a por ti.");
         this.Text("GR-MsgFledDismembered", "%s huyó, bueno, la mayor parte al menos. Cuídate las espaldas.");
+        this.Text("GR-MsgEvaded", "%s fue esquivado, pero jura atraparte la próxima vez.");
 
         this.Text("GR-Gang-Maelstrom", "Maelstrom");
         this.Text("GR-Gang-TygerClaws", "Tyger Claw");
@@ -902,6 +942,7 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-BountyReason-1", "Se acabó el plazo");
         this.Text("GR-BountyReason-2", "Alguien se te adelantó");
         this.Text("GR-BountyReason-3", "Nunca aceptaste el trabajo");
+        this.Text("GR-BountyReason-4", "El objetivo se fue de la ciudad");
         this.Text("GR-BountyOfferTag", "Oferta");
         this.Text("GR-BountyAcceptedTag", "Aceptado");
         this.Text("GR-BountyAccept", "Aceptar contrato");
@@ -1019,6 +1060,10 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-Taunt-PlayerLow-3", "Ya casi está. ¡No te muevas!");
         this.Text("GR-SetAmbushSms", "SMS de aviso (segundos antes)");
         this.Text("GR-SetAmbushSmsDesc", "El Némesis escribe a V estos segundos antes de la emboscada. 0 = sin aviso, ataca enseguida.");
+        this.Text("GR-SetHomeSafeDistance", "Distancia de casa segura");
+        this.Text("GR-SetHomeSafeDistanceDesc", "Las emboscadas, redadas y persecuciones en vehículo nunca se disparan a menos de esta cantidad de metros de una de las casas de V. Más allá de eso, la probabilidad vuelve a lo normal de forma gradual hasta los 300 metros.");
+        this.Text("GR-SetVehicleChaseDistance", "Distancia de escape de persecución en vehículo");
+        this.Text("GR-SetVehicleChaseDistanceDesc", "Cuánto tiene que alejarse V del auto de persecución (en metros) antes de que se rinda y el Némesis se marque como evadido.");
         this.Text("GR-UiSmsAmbush", "Debug: SMS + emboscada en 15 s");
         this.Text("GR-Sms-1", "Sé dónde estás, V. Nos vemos muy pronto.");
         this.Text("GR-Sms-2", "¿Creías que no me ibas a ver más? Mira detrás de ti en un minuto.");
@@ -1038,6 +1083,7 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-Gig-2", "¡Nadie toca a mi gente sin vérselas conmigo!");
         this.Text("GR-Gig-3", "Sabía que el fixer te mandaría a ti. Te estaba esperando.");
         this.Text("GR-MsgAmbush", "¡Emboscada! %s te ha encontrado.");
+        this.Text("GR-MsgVehicleChase", "¡Te están siguiendo! %s te ha encontrado.");
         this.Text("GR-MsgTWRThreat", "%n (%g) te escribió: los %g van a por ti. Cuídate la espalda.");
         this.Text("GR-MsgTWRRefuse", "%n (%g) rechazó tu pago. Los %g pueden olvidar. %n no.");
         this.Text("GR-Ambush-1", "¿Te acuerdas de mí, V? Porque yo de ti sí.");
