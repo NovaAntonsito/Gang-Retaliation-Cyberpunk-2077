@@ -2818,16 +2818,16 @@ registerForEvent("onDraw", function()
                 debugLog("Reset History Import: historial de la campana borrado, " .. tostring(migrated) .. " evento(s) importado(s) y recargados")
             end
             if GR.lastAction ~= "" then ImGui.TextDisabled(GR.lastAction) end
-            -- 2026-12-05 (RedFalcon): Nemesis list in a collapsible section at the bottom, closed by default.
+            -- 2026-12-05 (RedFalcon): living and dead Nemeses in two collapsible sections, dead underneath, both closed.
             ImGui.Separator()
-            if ImGui.CollapsingHeader(text("GR-UiNemeses", "Nemeses") .. " (" .. tostring(#campaign.nemeses) .. ")###grNemesisList") then
-                if #campaign.nemeses == 0 then
-                    ImGui.Text(text("GR-UiNoData", "No Nemeses yet."))
-                end
-                local spawner = getSpawner()
-                for _, n in ipairs(campaign.nemeses) do
+            local spawner = getSpawner()
+            local living, fallen = {}, {}
+            for _, n in ipairs(campaign.nemeses) do
+                table.insert(n.status == "dead" and fallen or living, n)
+            end
+            local function nemesisRow(n)
                     local dead = n.status == "dead"
-                    ImGui.Text(string.format("#%d %s%s", n.id or 0, Names.display(n, l), dead and (" [" .. text("GR-UiDead", "dead") .. "]") or ""))
+                    ImGui.Text(string.format("#%d %s", n.id or 0, Names.display(n, l)))
                     ImGui.Text(string.format("    %s - %s - %s - %.0f%% - x%d - ren %d", Names.gangLabel(n.gang), rankLabel(n.rank, n.gender), n.origin or "?", n.health or 0, n.encounters or 1, n.renown or 0))
                     if n.recordID then
                         if n.traits and #n.traits > 0 then
@@ -2880,7 +2880,15 @@ registerForEvent("onDraw", function()
                             end
                         end
                     end
+            end
+            if ImGui.CollapsingHeader(text("GR-UiNemeses", "Nemeses") .. " (" .. tostring(#living) .. ")###grNemesisList") then
+                if #living == 0 then
+                    ImGui.Text(text("GR-UiNoData", "No Nemeses yet."))
                 end
+                for _, n in ipairs(living) do nemesisRow(n) end
+            end
+            if ImGui.CollapsingHeader("Dead Nemeses (" .. tostring(#fallen) .. ")###grNemesisDead") then
+                for _, n in ipairs(fallen) do nemesisRow(n) end
             end
         end
     end
