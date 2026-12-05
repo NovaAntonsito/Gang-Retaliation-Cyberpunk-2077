@@ -3,6 +3,8 @@
 -- fighters[gang][i] = { id (string.format with tier n/r/e/b), body, type (melee/ranged/hack), template, source }
 -- looks[gang][appearance] = { body, face (number per gang, or unique / helmet / helmet-dark / helmet-white),
 --     chrome 1-3, promo 1 (soldier) / 2 (lieutenant, boss), skin, fighters = indexes into fighters[gang] }
+-- other[gang][appearance] = { body, fighters } - unusable looks (blank levels / do not use): never picked, only used
+--     to move an existing Nemesis already wearing one onto a roster record
 return {
     fighters = {
         Animals = {
@@ -860,6 +862,33 @@ return {
             ["gang__wraith_wa_warrior__lvl3_01"] = { body = "wa", face = "5", chrome = 2, promo = 1, skin = "04_ca_almond", fighters = { 11, 12, 13, 14, 15, 16 } },
             ["gang__wraith_wa_warrior__lvl3_02"] = { body = "wa", face = "6", chrome = 2, promo = 1, skin = "npc_03_limestone_sick", fighters = { 11, 12, 13, 14, 15, 16 } },
             ["gang__wraith_wa_warrior__lvl3_03"] = { body = "wa", face = "unique", chrome = 1, promo = 1, skin = "04_ca_almond", fighters = { 11, 12, 13, 14, 15, 16 } },
+        },
+    },
+    other = {
+        Animals = {
+            ["gang__animals_mb__coach_fred"] = { body = "mb", fighters = { 1, 2, 3, 4, 5, 6, 8, 11 } },
+            ["gang__animals_mba_hologram_boxer"] = { body = "mb", fighters = { 7, 9, 10, 12, 13 } },
+        },
+        Barghest = {
+        },
+        Maelstrom = {
+        },
+        Scavengers = {
+            ["gang__scavenger_mb__mq303__ganger_01"] = { body = "mb", fighters = { 28 } },
+        },
+        SixthStreet = {
+        },
+        TygerClaws = {
+            ["gang__tyger_ma_hologram_boxer"] = { body = "ma", fighters = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 19, 20 } },
+        },
+        Valentinos = {
+        },
+        VoodooBoys = {
+        },
+        Wraiths = {
+            ["gang__wraith_ma_ghost__lvl2_02"] = { body = "ma", fighters = { 1, 2, 3, 4, 5, 6, 7, 10 } },
+            ["gang__wraith_ma_prisoner__lvl1_01"] = { body = "ma", fighters = { 1, 2, 3, 4, 5, 6, 7, 10 } },
+            ["gang__wraith_ma_prisoner__lvl1_03"] = { body = "ma", fighters = { 1, 2, 3, 4, 5, 6, 7, 10 } },
         },
     },
 }

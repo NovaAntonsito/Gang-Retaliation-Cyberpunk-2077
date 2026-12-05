@@ -26,7 +26,9 @@ public class GREnglish extends ModLocalizationPackage {
         this.Text("GR-SetHealthSoldier", "Soldier health");
         this.Text("GR-SetHealthLieutenant", "Lieutenant health");
         this.Text("GR-SetHealthBoss", "Boss health");
-        this.Text("GR-SetHealthDesc", "Health multiplier for Nemeses of this rank (1 = same as a regular ganger). Escorts are not affected. Applies the next time they show up.");
+        this.Text("GR-SetHealthSoldierDesc", "Soldiers already have +50% health over a regular ganger (1.5x). This is extra on top of that (1 = no extra). Escorts are not affected. Applies the next time they show up.");
+        this.Text("GR-SetHealthLieutenantDesc", "Lieutenants already have +200% health over a regular ganger (3x). This is extra on top of that (1 = no extra). Escorts are not affected. Applies the next time they show up.");
+        this.Text("GR-SetHealthBossDesc", "Bosses already have +350% health over a regular ganger (4.5x). This is extra on top of that (1 = no extra). Escorts are not affected. Applies the next time they show up.");
         this.Text("GR-SetLevelMatchV", "Level based on V");
         this.Text("GR-SetLevelMatchVDesc", "OFF: Nemeses have the level of the district, like any ganger (default). ON: they match V's level, plus the extra per rank below.");
         this.Text("GR-SetLevelPerRank", "Extra levels per rank");
@@ -605,7 +607,9 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-SetHealthSoldier", "Vida de los Soldados");
         this.Text("GR-SetHealthLieutenant", "Vida de los Tenientes");
         this.Text("GR-SetHealthBoss", "Vida de los Jefes");
-        this.Text("GR-SetHealthDesc", "Multiplicador de vida de los Némesis de este rango (1 = igual que un pandillero común). No afecta a la escolta. Se aplica la próxima vez que aparezcan.");
+        this.Text("GR-SetHealthSoldierDesc", "Los Soldados ya tienen +50 % de vida sobre un pandillero común (1,5 veces). Esto es extra sobre eso (1 = nada extra). No afecta a la escolta. Se aplica la próxima vez que aparezcan.");
+        this.Text("GR-SetHealthLieutenantDesc", "Los Tenientes ya tienen +200 % de vida sobre un pandillero común (3 veces). Esto es extra sobre eso (1 = nada extra). No afecta a la escolta. Se aplica la próxima vez que aparezcan.");
+        this.Text("GR-SetHealthBossDesc", "Los Jefes ya tienen +350 % de vida sobre un pandillero común (4,5 veces). Esto es extra sobre eso (1 = nada extra). No afecta a la escolta. Se aplica la próxima vez que aparezcan.");
         this.Text("GR-SetLevelMatchV", "Nivel según V");
         this.Text("GR-SetLevelMatchVDesc", "NO: los Némesis tienen el nivel del distrito, como cualquier pandillero (por defecto). SÍ: tienen el nivel de V, más el extra por rango de abajo.");
         this.Text("GR-SetLevelPerRank", "Niveles extra por rango");

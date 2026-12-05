@@ -834,6 +834,51 @@ local function tryExternalSquad()
     return squad .. ": Nemesis #" .. n.id
 end
 
+-- Roster step 3 (2026-12-04): every living Nemesis wears its rank's roster record (soldier _r, lieutenant _e,
+-- boss _b); Nemeses on a pre-roster vanilla record move to the roster fighter wearing their look. Runs when the
+-- campaign data changes (promotions, demotions, new Nemeses, returns), so the change is in place before the next
+-- spawn. One line per change, always in the CET log + on the on-screen debug panel.
+local function rankLog(msg)
+    print("[GangRetaliation] " .. msg)
+    local sys = getSystem("GangRetaliation.GRSystem")
+    if sys then sys:PushDebugLine(msg) end
+end
+
+local function lookText(n)
+    local look = Roster.look(n.gang, n.appearance)
+    if not n.appearance or n.appearance == "" then return "look sin conocer" end
+    if not look then return "look " .. n.appearance .. " (fuera de la hoja)" end
+    if not look.chrome then return "look " .. n.appearance .. " (no usable)" end
+    return string.format("look %s (cromo %d, promo %d)", n.appearance, look.chrome, look.promo)
+end
+
+local function realignRecords()
+    local campaign = Store.campaign(GR.campaignId)
+    if not campaign then return end
+    for _, n in ipairs(campaign.nemeses) do
+        if n.status ~= "dead" then
+            local old = Roster.realign(n)
+            if old then
+                local _, oldTier = Roster.split(old)
+                local _, newTier = Roster.split(n.recordID)
+                local reason
+                if not oldTier then
+                    reason = "migracion al roster"
+                elseif oldTier == "n" then
+                    reason = "nuevo Nemesis (" .. tostring(n.origin) .. ")"
+                elseif Roster.TIER_ORDER[newTier] > Roster.TIER_ORDER[oldTier] then
+                    reason = "ascenso"
+                else
+                    reason = "degradacion"
+                end
+                rankLog(string.format("Rango: %s - %s, rango %d: %s -> %s | %s", labelOf(n), reason, n.rank or 1,
+                    string.gsub(old, "^Character%.", ""), (string.gsub(n.recordID, "^Character%.", "")), lookText(n)))
+                Store.dirty = true
+            end
+        end
+    end
+end
+
 local function processAppearances()
     local spawner = getSpawner()
     if not spawner or spawner:GetAppearanceReportCount() == 0 then return end
@@ -1651,6 +1696,12 @@ local function update(delta)
     end
 
     if tick then
+        if Store.version ~= GR.rosterVersion or GR.campaignId ~= GR.rosterCampaign then
+            GR.rosterVersion = Store.version
+            GR.rosterCampaign = GR.campaignId
+            local okR, errR = prof("realignRecords", pcall, realignRecords)
+            if not okR then print("[GangRetaliation] Error al ajustar records: " .. tostring(errR)) end
+        end
         prof("processPending", processPending)
         prof("processPendingReveals", processPendingReveals)
         prof("processDeaths", processDeaths)

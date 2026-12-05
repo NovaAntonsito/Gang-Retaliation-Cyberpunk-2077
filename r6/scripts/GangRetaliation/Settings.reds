@@ -93,32 +93,36 @@ public class GRSettings extends ScriptableSystem {
     @runtimeProperty("ModSettings.mod", "GR-ModName")
     @runtimeProperty("ModSettings.category", "GR-CatToughness")
     @runtimeProperty("ModSettings.category.order", "15")
+    // 2026-12-04 roster step 3 (RedFalcon): Nemeses are on rank-rarity records now (soldier Rare 1.5x a regular
+    // ganger, lieutenant Elite 3x, boss Elite + extras 4.5x), so these are extra health on top of that: 0.5-3, default
+    // 1. Renamed from healthSoldier / healthLieutenant / healthBoss so saved values (1-10, defaults 1.5 / 2.5 / 4.0,
+    // which would now stack) reset to 1 once.
     @runtimeProperty("ModSettings.displayName", "GR-SetHealthSoldier")
-    @runtimeProperty("ModSettings.description", "GR-SetHealthDesc")
+    @runtimeProperty("ModSettings.description", "GR-SetHealthSoldierDesc")
     @runtimeProperty("ModSettings.step", "0.25")
-    @runtimeProperty("ModSettings.min", "1.0")
-    @runtimeProperty("ModSettings.max", "10.0")
-    public let healthSoldier: Float = 1.5;
+    @runtimeProperty("ModSettings.min", "0.5")
+    @runtimeProperty("ModSettings.max", "3.0")
+    public let rankHealthSoldier: Float = 1.0;
 
     @runtimeProperty("ModSettings.mod", "GR-ModName")
     @runtimeProperty("ModSettings.category", "GR-CatToughness")
     @runtimeProperty("ModSettings.category.order", "15")
     @runtimeProperty("ModSettings.displayName", "GR-SetHealthLieutenant")
-    @runtimeProperty("ModSettings.description", "GR-SetHealthDesc")
+    @runtimeProperty("ModSettings.description", "GR-SetHealthLieutenantDesc")
     @runtimeProperty("ModSettings.step", "0.25")
-    @runtimeProperty("ModSettings.min", "1.0")
-    @runtimeProperty("ModSettings.max", "10.0")
-    public let healthLieutenant: Float = 2.5;
+    @runtimeProperty("ModSettings.min", "0.5")
+    @runtimeProperty("ModSettings.max", "3.0")
+    public let rankHealthLieutenant: Float = 1.0;
 
     @runtimeProperty("ModSettings.mod", "GR-ModName")
     @runtimeProperty("ModSettings.category", "GR-CatToughness")
     @runtimeProperty("ModSettings.category.order", "15")
     @runtimeProperty("ModSettings.displayName", "GR-SetHealthBoss")
-    @runtimeProperty("ModSettings.description", "GR-SetHealthDesc")
+    @runtimeProperty("ModSettings.description", "GR-SetHealthBossDesc")
     @runtimeProperty("ModSettings.step", "0.25")
-    @runtimeProperty("ModSettings.min", "1.0")
-    @runtimeProperty("ModSettings.max", "10.0")
-    public let healthBoss: Float = 4.0;
+    @runtimeProperty("ModSettings.min", "0.5")
+    @runtimeProperty("ModSettings.max", "3.0")
+    public let rankHealthBoss: Float = 1.0;
 
     @runtimeProperty("ModSettings.mod", "GR-ModName")
     @runtimeProperty("ModSettings.category", "GR-CatToughness")

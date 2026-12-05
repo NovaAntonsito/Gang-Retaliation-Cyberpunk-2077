@@ -56,4 +56,63 @@ function Roster.members(gang, count, quiet)
     return table.concat(ids, ",")
 end
 
+-- 2026-12-04 roster step 3 (RedFalcon): Nemesis records follow rank. soldier = Rare (_r), lieutenant = Elite (_e),
+-- boss = _b (Elite + the boss extras in roster.yaml). A Nemesis made from an ordinary member (_n) moves to _r; a
+-- demotion keeps the look and drops to the lower tier. A Nemesis still on a vanilla record (made before the roster)
+-- moves to the roster fighter whose template carries its current look, keeping the look; one whose look isn't on a
+-- roster template (or not known yet: it is reported after the first spawn) stays as it is.
+local TIER = { "r", "e", "b" }
+Roster.TIER_ORDER = { n = 0, r = 1, e = 2, b = 3 }
+
+-- "Character.gr_<gang>_<archetype>_<NNN>_<tier>_<body>" -> "gr_..._%s_<body>", tier. nil for any other record.
+function Roster.split(recordID)
+    local base, tier, body = string.match(recordID or "", "^Character%.(gr_.+)_([nreb])_(%a%a)$")
+    if not base then return nil end
+    return base .. "_%s_" .. body, tier
+end
+
+-- Sheet data for a look: usable looks have chrome / promo; unusable ones (other) only body + fighters.
+function Roster.look(gang, app)
+    if not gang or not app then return nil end
+    return ((Data.looks or {})[gang] or {})[app] or ((Data.other or {})[gang] or {})[app]
+end
+
+local function guessType(recordID)
+    local r = string.lower(recordID or "")
+    if r:find("netrunner", 1, true) or r:find("techie", 1, true) then return "hack" end
+    if r:find("melee", 1, true) then return "melee" end
+    return "ranged"
+end
+
+-- Roster fighter for a Nemesis on a non-roster record: one that can wear its look, cloned from the same vanilla
+-- record if there is one, else the same fighter type, else the first.
+local function migrationFighter(n)
+    local look = Roster.look(n.gang, n.appearance)
+    if not look or #look.fighters == 0 then return nil end
+    local fighters = Data.fighters[n.gang]
+    local want, typed = guessType(n.recordID), nil
+    for _, i in ipairs(look.fighters) do
+        local f = fighters[i]
+        if f.source == n.recordID then return f.id end
+        if not typed and f.type == want then typed = f.id end
+    end
+    return typed or fighters[look.fighters[1]].id
+end
+
+-- The record a Nemesis should wear for its rank, or nil to leave it alone.
+function Roster.recordFor(n)
+    local pattern = Roster.split(n.recordID) or migrationFighter(n)
+    if not pattern then return nil end
+    return "Character." .. string.format(pattern, TIER[math.max(1, math.min(3, n.rank or 1))])
+end
+
+-- Puts a Nemesis on its rank's record. Returns the old record if it changed, else nil.
+function Roster.realign(n)
+    local want = Roster.recordFor(n)
+    if not want or want == n.recordID then return nil end
+    local old = n.recordID
+    n.recordID = want
+    return old
+end
+
 return Roster

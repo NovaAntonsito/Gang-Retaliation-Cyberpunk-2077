@@ -5282,8 +5282,9 @@ public class GRSpawner extends ScriptableSystem {
         }
         let rank: Int32 = this.RankOfSpeaker(this.m_speakers[index]);
         let id: StatsObjectID = Cast<StatsObjectID>(npc.GetEntityID());
-        let health: Float = rank == 3 ? settings.healthBoss : (rank == 2 ? settings.healthLieutenant : settings.healthSoldier);
-        if health > 1.0 {
+        // Extra over the rank's rarity record (roster step 3): 1 = the record's own health.
+        let health: Float = rank == 3 ? settings.rankHealthBoss : (rank == 2 ? settings.rankHealthLieutenant : settings.rankHealthSoldier);
+        if AbsF(health - 1.0) > 0.01 {
             stats.AddModifier(id, RPGManager.CreateStatModifier(gamedataStatType.Health, gameStatModifierType.Multiplier, health));
         }
         let level: String = "district";
