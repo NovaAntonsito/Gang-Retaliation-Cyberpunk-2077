@@ -1204,9 +1204,11 @@ end
 
 local STRONGHOLD_MAX = 20
 local STRONGHOLD_NEMESES = 5
+local STRONGHOLD_REST_DAYS = 1
 local function pushStronghold()
     local sys = getSystem("GangRetaliation.GRStronghold")
     if not sys then return end
+    GR.strongholdRestUntil = nil
     local campaign = Store.campaign(GR.campaignId)
     if campaign.stronghold then
         campaign.stronghold = nil
@@ -1240,11 +1242,20 @@ local function pushStronghold()
             -- hunt spot, so they are left out of that pick entirely (as if they weren't there) and only used if the 5
             -- places can't be filled otherwise: soldiers first, then lieutenants. The boss is never held back.
             local bounties = getSystem("GangRetaliation.GRBounties")
-            local byRank, hunted = { {}, {}, {} }, { {}, {}, {} }
+            local byRank, hunted, resting = { {}, {}, {} }, { {}, {}, {} }, {}
+            -- 2026-12-04 (RedFalcon): a Nemesis who fled V (or was just made from a fleeing / knocked-out ganger) sits out
+            -- the stronghold for a game day, so leaving and coming straight back can't farm them. escapedDay is stamped
+            -- on creation and on every escape (knocked-out Nemeses are already away 2-4 days). They stay members.
+            local today = gameDay()
             for i, n in ipairs(members) do
                 if i > STRONGHOLD_MAX then break end
                 local rank = math.max(1, math.min(3, n.rank or 1))
-                if rank < 3 and bounties and bounties:HasAcceptedHunt(n.id) then
+                local since = n.escapedDay and (today - n.escapedDay)
+                if since and since >= 0 and since < STRONGHOLD_REST_DAYS then
+                    table.insert(resting, n)
+                    local back = n.escapedDay + STRONGHOLD_REST_DAYS
+                    if not GR.strongholdRestUntil or back < GR.strongholdRestUntil then GR.strongholdRestUntil = back end
+                elseif rank < 3 and bounties and bounties:HasAcceptedHunt(n.id) then
                     table.insert(hunted[rank], n)
                 else
                     table.insert(byRank[rank], n)
@@ -1282,7 +1293,10 @@ local function pushStronghold()
             local normal = math.random(5, 8)
             sys:SetGuards(gang, guards > 0 and groupRecords(gang, guards, true, normal) or "")
             local rankTag = { "soldado", "teniente", "jefe" }
-            local names, held = {}, {}
+            local names, held, rest = {}, {}, {}
+            for _, n in ipairs(resting) do
+                table.insert(rest, string.format("%s (vuelve el dia %.1f)", fullName(n), n.escapedDay + STRONGHOLD_REST_DAYS))
+            end
             for _, n in ipairs(posted) do
                 local r = math.max(1, math.min(3, n.rank or 1))
                 table.insert(names, fullName(n) .. " (" .. rankTag[r] .. (bounties and r < 3 and bounties:HasAcceptedHunt(n.id) and ", con caza" or "") .. ")")
@@ -1292,8 +1306,9 @@ local function pushStronghold()
                     if not posted[n] then table.insert(held, fullName(n) .. " (" .. rankTag[r] .. ")") end
                 end
             end
-            debugLog(string.format("Guarida (%s): Nemeses en la guarida: %s | fuera por caza aceptada: %s | guardias %d (%d normales, %d debiles)",
+            debugLog(string.format("Guarida (%s): Nemeses en la guarida: %s | fuera por caza aceptada: %s | descansando tras huir: %s | guardias %d (%d normales, %d debiles)",
                 gang, #names > 0 and table.concat(names, ", ") or "ninguno", #held > 0 and table.concat(held, ", ") or "ninguno",
+                #rest > 0 and table.concat(rest, ", ") or "ninguno",
                 guards, math.min(normal, guards), math.max(0, guards - normal)))
         end
     end
@@ -1751,7 +1766,8 @@ local function update(delta)
         -- 2026-12-04 (RedFalcon): accepting / closing a hunt contract changes who is posted, so re-send then too.
         local huntBounties = getSystem("GangRetaliation.GRBounties")
         local huntStamp = huntBounties and huntBounties:HuntStamp() or 0
-        if Store.version ~= GR.strongholdVersion or GR.campaignId ~= GR.strongholdCampaign or huntStamp ~= GR.strongholdHunts then
+        if Store.version ~= GR.strongholdVersion or GR.campaignId ~= GR.strongholdCampaign or huntStamp ~= GR.strongholdHunts
+            or (GR.strongholdRestUntil and gameDay() >= GR.strongholdRestUntil) then
             GR.strongholdVersion = Store.version
             GR.strongholdHunts = huntStamp
             GR.strongholdCampaign = GR.campaignId
