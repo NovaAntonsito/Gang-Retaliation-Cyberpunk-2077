@@ -4026,6 +4026,13 @@ public class GRSpawner extends ScriptableSystem {
         return "ok";
     }
 
+    // The entity id of the most recent spawn (used by the stronghold's groundless-guard height check).
+    public func LastSpawnedID() -> EntityID {
+        let none: EntityID;
+        let n: Int32 = ArraySize(this.m_entityIDs);
+        return n > 0 ? this.m_entityIDs[n - 1] : none;
+    }
+
     public func SpawnPosted(nemesisId: Int32, recordID: String, appearance: String, pos: Vector4, center: Vector4, speaker: String) -> Bool {
         let out: Vector4 = pos - center;
         if Vector4.Length(out) < 0.5 {

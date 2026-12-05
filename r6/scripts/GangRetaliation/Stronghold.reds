@@ -77,6 +77,11 @@ public class GRStronghold extends ScriptableSystem {
     private let m_placed: Int32;
     private let m_failed: Int32;
     private let m_fillStats: array<Int32>;
+    // 2026-12-05 (RedFalcon): guards that spawned with no ground found under them, checked ~5 s later
+    // (Tick runs about once a second) to see whether they kept their height or fell through.
+    private let m_groundlessIDs: array<EntityID>;
+    private let m_groundlessZ: array<Float>;
+    private let m_groundlessTicks: array<Int32>;
 
     private let m_events: array<String>;
 
@@ -141,6 +146,8 @@ public class GRStronghold extends ScriptableSystem {
     public static func GroundWait() -> Int32 { return 10; }
     // 2026-12-05 (RedFalcon): a stronghold spawned while V drives waits twice as long for ground (V keeps closing in).
     public static func GroundWaitDriving() -> Int32 { return 20; }
+    // Largest downward move onto found ground (m); more than this is treated as a possible lower floor.
+    public static func MaxSnapDrop() -> Float { return 2.0; }
     // Raised 5 -> 20, 2026-11-27 (user: "a single enemy at a stronghold is silly") - confirmed in game via
     // gamelog.log: arriving at a Tyger Claws stronghold logged "posts 1/20 (navmesh loaded)" then "first
     // attempt, 1 appear, 19 still without a spot" - every post but the boss's own fixed center point gave
@@ -1383,6 +1390,7 @@ public class GRStronghold extends ScriptableSystem {
                     return;
                 }
             }
+            this.CheckGroundless();
             if this.m_hunt > 0 {
                 if !this.m_populating && !this.m_cleared && spawner.CountStanding() == 0 {
                     this.m_cleared = true;
@@ -1537,8 +1545,40 @@ public class GRStronghold extends ScriptableSystem {
         }
     }
 
+    // 2026-12-05 (RedFalcon): ~5 s after a guard spawned with no ground under it, compare its height with
+    // the spawn height. A drop over 1.5 m means it fell through a floor that hadn't loaded yet.
+    private func CheckGroundless() {
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_groundlessIDs) {
+            this.m_groundlessTicks[i] += 1;
+            if this.m_groundlessTicks[i] < 5 {
+                i += 1;
+            } else {
+                let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(this.GetGameInstance(), this.m_groundlessIDs[i]) as ScriptedPuppet;
+                if IsDefined(npc) {
+                    let z: Float = npc.GetWorldPosition().Z;
+                    let fell: Float = this.m_groundlessZ[i] - z;
+                    let who: String = NameToString(npc.GetCurrentAppearanceName());
+                    if fell > 1.5 {
+                        this.Log(this.ActiveLabel() + ": guardia sin suelo (" + who + ") CAYO " + FloatToStringPrec(fell, 2) + " m (Z "
+                            + FloatToStringPrec(this.m_groundlessZ[i], 2) + " -> " + FloatToStringPrec(z, 2) + ")");
+                    } else {
+                        this.Log(this.ActiveLabel() + ": guardia sin suelo (" + who + ") sigue a su altura a los 5 s (cambio "
+                            + FloatToStringPrec(-fell, 2) + " m)");
+                    }
+                }
+                ArrayErase(this.m_groundlessIDs, i);
+                ArrayErase(this.m_groundlessZ, i);
+                ArrayErase(this.m_groundlessTicks, i);
+            }
+        }
+    }
+
     private func StopPopulating() {
         ArrayClear(this.m_pending);
+        ArrayClear(this.m_groundlessIDs);
+        ArrayClear(this.m_groundlessZ);
+        ArrayClear(this.m_groundlessTicks);
         this.m_populating = false;
         this.m_hunt = 0;
         ArrayClear(this.m_origins);
@@ -1893,7 +1933,14 @@ public class GRStronghold extends ScriptableSystem {
                 } else {
                     let spawnPos: Vector4 = post.pos;
                     let drop: Float = ground ? post.pos.Z - groundZ : 0.0;
-                    let snap: Bool = ground && drop > -0.4 && AbsF(drop) > 0.05;
+                    // 2026-12-05 (RedFalcon): never move a guard down more than MaxSnapDrop - the 3 m ray can
+                    // hit the floor below when the post's own floor hasn't loaded. Real navmesh gaps seen so far
+                    // stay under 1.4 m (Maelstrom ma_wat_nid_19).
+                    let snap: Bool = ground && drop > -0.4 && drop <= GRStronghold.MaxSnapDrop() && AbsF(drop) > 0.05;
+                    if ground && drop > GRStronghold.MaxSnapDrop() {
+                        this.Log(this.ActiveLabel() + ": suelo encontrado " + FloatToStringPrec(drop, 2) + " m por debajo del puesto (Z "
+                            + FloatToStringPrec(post.pos.Z, 2) + " -> " + FloatToStringPrec(groundZ, 2) + "), posible piso inferior: aparece a la altura del navmesh");
+                    }
                     if snap {
                         spawnPos.Z = groundZ;
                     }
@@ -1915,6 +1962,11 @@ public class GRStronghold extends ScriptableSystem {
                                 this.Log(this.ActiveLabel() + ": puesto con el navmesh a " + FloatToStringPrec(drop, 2) + " m del suelo real (Z "
                                     + FloatToStringPrec(post.pos.Z, 2) + " -> " + FloatToStringPrec(groundZ, 2) + "): aparece en el suelo");
                             }
+                        }
+                        if !ground || drop > GRStronghold.MaxSnapDrop() {
+                            ArrayPush(this.m_groundlessIDs, spawner.LastSpawnedID());
+                            ArrayPush(this.m_groundlessZ, spawnPos.Z);
+                            ArrayPush(this.m_groundlessTicks, 0);
                         }
                         if post.waitedGround {
                             this.m_fillStats[0] += 1;
