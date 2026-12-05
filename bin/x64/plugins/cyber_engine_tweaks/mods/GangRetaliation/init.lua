@@ -1236,16 +1236,33 @@ local function ensureCrew(campaign, gang, today)
     local changed = {}
     if not crew then
         crew = {}
-        local weak = {}
-        for i = 1, STRONGHOLD_MAX do weak[i] = true end
-        local normal, placed = math.random(5, 8), 0
-        while placed < normal do
-            local i = math.random(STRONGHOLD_MAX)
-            if weak[i] then weak[i] = false; placed = placed + 1 end
-        end
-        for i = 1, STRONGHOLD_MAX do crew[i] = { w = weak[i] } end
+        for i = 1, STRONGHOLD_MAX do crew[i] = {} end
         campaign.crews[gang] = crew
         Store.dirty = true
+    end
+    -- 2026-12-05 (RedFalcon): Normal / Weak is rolled again every time places are filled: roll 5-8 Normals; new
+    -- recruits are Normal until the living crew has that many, the rest Weak (a roll at or below the Normals already
+    -- there makes every recruit Weak). Living guards keep their tier.
+    local filling, normals = {}, 0
+    for i, slot in ipairs(crew) do
+        if not slot.e or (slot.back and today >= slot.back) then
+            filling[i] = true
+        elseif not slot.back and not slot.w then
+            normals = normals + 1
+        end
+    end
+    local roll
+    if next(filling) then
+        roll = math.random(5, 8)
+        local had = normals
+        for i in pairs(filling) do crew[i].w = nil end
+        for i = 1, STRONGHOLD_MAX do
+            if filling[i] then
+                crew[i].w = normals >= roll
+                if not crew[i].w then normals = normals + 1 end
+            end
+        end
+        table.insert(changed, string.format("tirada %d normales (habia %d)", roll, had))
     end
     -- Looks in use: the crew's living guards plus the gang's living Nemeses.
     local avoid = {}
@@ -1260,13 +1277,13 @@ local function ensureCrew(campaign, gang, today)
         if not slot.e or refill or (not slot.back and app and worn[app]) then
             slot.e = Roster.crewMember(gang, avoid, slot.w and "w" or "n")
             if refill or (app and worn[app]) then
-                table.insert(changed, string.format("%d %s", i, refill and "nuevo recluta" or "cambia de cara (la lleva un Nemesis)"))
+                table.insert(changed, string.format("%d %s", i, refill and (slot.w and "nuevo recluta debil" or "nuevo recluta normal") or "cambia de cara (la lleva un Nemesis)"))
             end
             slot.back = nil
             Store.dirty = true
         end
     end
-    if #changed > 0 then debugLog(string.format("Guarida (%s): tripulacion: %s", gang, table.concat(changed, ", "))) end
+    if #changed > 1 or (#changed == 1 and not roll) then debugLog(string.format("Guarida (%s): tripulacion: %s", gang, table.concat(changed, ", "))) end
     return crew
 end
 
@@ -1360,16 +1377,21 @@ local function pushStronghold()
             local crew = ensureCrew(campaign, gang, today)
             local nNormal, nWeak, nAway, nextBack = 0, 0, 0, nil
             if crew then
+                -- Living Normals go out first, then Weak, so the rolled Normals are the ones fielded.
                 local entries, slots = {}, {}
-                for i, slot in ipairs(crew) do
-                    if slot.back then
-                        nAway = nAway + 1
-                        if not nextBack or slot.back < nextBack then nextBack = slot.back end
-                        if not GR.strongholdRestUntil or slot.back < GR.strongholdRestUntil then GR.strongholdRestUntil = slot.back end
-                    elseif #entries < guards then
-                        table.insert(entries, slot.e)
-                        table.insert(slots, tostring(i))
-                        if slot.w then nWeak = nWeak + 1 else nNormal = nNormal + 1 end
+                for pass = 1, 2 do
+                    for i, slot in ipairs(crew) do
+                        if slot.back then
+                            if pass == 1 then
+                                nAway = nAway + 1
+                                if not nextBack or slot.back < nextBack then nextBack = slot.back end
+                                if not GR.strongholdRestUntil or slot.back < GR.strongholdRestUntil then GR.strongholdRestUntil = slot.back end
+                            end
+                        elseif #entries < guards and (slot.w and pass == 2 or not slot.w and pass == 1) then
+                            table.insert(entries, slot.e)
+                            table.insert(slots, tostring(i))
+                            if slot.w then nWeak = nWeak + 1 else nNormal = nNormal + 1 end
+                        end
                     end
                 end
                 guards = #entries
