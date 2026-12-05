@@ -63,6 +63,8 @@ public class GRStronghold extends ScriptableSystem {
     // faster"): reset distance for the active stronghold. 100 m normally; 180 m when it was spawned from a vehicle at
     // up to 150 m (otherwise the 100 m reset would remove it the instant it spawned). Drops back to 100 m as soon as
     // V has been within 100 m of it, so parking 120 m out and walking in doesn't reset it, and chasers still work.
+    // 2026-12-05 (RedFalcon): with the 120 m spawn, 150 m normally (a 30 m buffer past the spawn line) and 200 m when
+    // spawned from further out, dropping to 150 m once V has been within 120 m.
     private let m_resetDistance: Float;
     private let m_cleared: Bool;
 
@@ -125,10 +127,12 @@ public class GRStronghold extends ScriptableSystem {
         }
     }
 
-    public static func SpawnDistance() -> Float { return 70.0; }
+    // 2026-12-05 (RedFalcon: "in more open areas they come out of nowhere"): 70 -> 120 m on foot; reset, far check
+    // and driving check moved out with it (see m_resetDistance).
+    public static func SpawnDistance() -> Float { return 120.0; }
     // 2026-12-01: while V is driving (see m_resetDistance).
     public static func SpawnDistanceDriving() -> Float { return 150.0; }
-    public static func CheckDistanceDriving() -> Float { return 220.0; }
+    public static func CheckDistanceDriving() -> Float { return 250.0; }
     public static func ForcedDistance() -> Float { return 45.0; }
     public static func SightWait() -> Int32 { return 8; }
     public static func GroundWait() -> Int32 { return 10; }
@@ -146,7 +150,9 @@ public class GRStronghold extends ScriptableSystem {
     public static func SpotWait() -> Int32 { return 20; }
     public static func WideRadius() -> Float { return 18.0; }
     public static func HuntWideRadius() -> Float { return 6.0; }
-    public static func CheckDistance() -> Float { return 150.0; }
+    public static func CheckDistance() -> Float { return 200.0; }
+    public static func ResetDistance() -> Float { return 150.0; }
+    public static func ResetDistanceFar() -> Float { return 200.0; }
     public static func MinPosts() -> Int32 { return 14; }
 
     private func OnDetach() {
@@ -1414,8 +1420,8 @@ public class GRStronghold extends ScriptableSystem {
             // under native combat (kills still tracked), so running away stays risky - and the encounter slot is
             // freed, so an ambush can land on top of the chase.
             let fromCenter: Float = Vector4.Distance2D(player.GetWorldPosition(), this.m_activePos);
-            if fromCenter <= 100.0 || this.m_resetDistance < 100.0 {
-                this.m_resetDistance = 100.0;
+            if fromCenter <= GRStronghold.SpawnDistance() || this.m_resetDistance < GRStronghold.ResetDistance() {
+                this.m_resetDistance = GRStronghold.ResetDistance();
             }
             if fromCenter > this.m_resetDistance {
                 // Promotions first (they need the guards still in the world). Same day, RedFalcon: "remove the promotion
@@ -1487,10 +1493,10 @@ public class GRStronghold extends ScriptableSystem {
             }
             this.m_visitNear = true;
         }
-        this.m_resetDistance = distance > 100.0 ? 180.0 : 100.0;
+        this.m_resetDistance = distance > GRStronghold.SpawnDistance() ? GRStronghold.ResetDistanceFar() : GRStronghold.ResetDistance();
         if driving {
             this.Log("Guarida: V en vehiculo a " + FloatToStringPrec(distance, 0) + " m, aparece desde mas lejos (se reinicia a "
-                + FloatToStringPrec(this.m_resetDistance, 0) + " m hasta que V se acerque a 100 m)");
+                + FloatToStringPrec(this.m_resetDistance, 0) + " m hasta que V se acerque a " + FloatToStringPrec(GRStronghold.SpawnDistance(), 0) + " m)");
         }
         this.BeginPopulate(spawner, player, site);
     }
