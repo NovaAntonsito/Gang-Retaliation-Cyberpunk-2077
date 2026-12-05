@@ -7251,6 +7251,11 @@ public class GRSpawner extends ScriptableSystem {
                             this.AssignWorkspotActivity(i, actorID, actor);
                             this.m_workspotLastAnchorAt = now;
                             newPosesThisTick += 1;
+                            // 2026-12-05 (RedFalcon: "add the wait"): the anchor's PlayInDeviceSimple only runs on the next
+                            // tick, so 1 s later the guard read as not posed and got a second anchor + pose pick (log showed
+                            // every re-pose in pairs; the second anchor then reported "recargada con el actor ya posado").
+                            // Give the pose 3 s to start before this guard is checked again.
+                            this.m_workspotRetryAt[i] = MaxF(this.m_workspotRetryAt[i], now + 3.0);
                         }
                     }
                 }
