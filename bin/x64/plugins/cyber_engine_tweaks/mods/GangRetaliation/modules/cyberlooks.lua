@@ -30,6 +30,10 @@ function CyberLooks.candidates(gang, gender)
 end
 
 function CyberLooks.apply(n)
+    -- 2026-12-04 roster step 3: a Nemesis on one of our roster records keeps it (and its look) until the step 4
+    -- look picker replaces this module; swapping to a vanilla record here dropped its rank stats (seen in game:
+    -- a boss knocked back to a plain vanilla record after fleeing dismembered).
+    if string.match(n.recordID or "", "^Character%.gr_") then return false end
     local list = CyberLooks.candidates(n.gang, n.gender)
     local options = {}
     for _, recordID in ipairs(list) do
