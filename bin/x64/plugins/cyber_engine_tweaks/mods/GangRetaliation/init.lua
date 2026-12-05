@@ -1871,6 +1871,9 @@ local function update(delta)
         if spawner then prof("Spawner:Tick", function() spawner:Tick() end) end
         local warSys = getSystem("GangRetaliation.GRWar")
         if warSys then prof("War:Tick", function() warSys:Tick() end) end
+        -- 2026-12-05: stronghold events (crew losses) before the stronghold sync, so a guard just promoted to Nemesis
+        -- frees its crew place before the sync sees "a Nemesis wears this guard's face".
+        prof("strongholdEvents", pcall, strongholdEvents)
         -- 2026-12-04 (RedFalcon): accepting / closing a hunt contract changes who is posted, so re-send then too.
         local huntBounties = getSystem("GangRetaliation.GRBounties")
         local huntStamp = huntBounties and huntBounties:HuntStamp() or 0
@@ -1890,7 +1893,6 @@ local function update(delta)
         end
         local stronghold = getSystem("GangRetaliation.GRStronghold")
         if stronghold then prof("Stronghold:Tick", function() stronghold:Tick() end) end
-        prof("strongholdEvents", pcall, strongholdEvents)
         prof("updatePendingAmbush", pcall, updatePendingAmbush)
         prof("updateHomes", pcall, updateHomes)
         GR.menuTimer = (GR.menuTimer or 0) + 1
