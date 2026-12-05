@@ -1006,10 +1006,10 @@ local function updateWar(campaign, settings)
     War.update(campaign, warContext(campaign, settings))
 end
 
-local function groupRecords(gang, count)
+local function groupRecords(gang, count, quiet)
     -- 2026-12-04 roster step 2: our own Normal-rarity roster with a picked promotion-1 look ("record#look");
     -- the old vanilla escort list only for a gang the roster doesn't have.
-    local picked = Roster.members(gang, count)
+    local picked = Roster.members(gang, count, quiet)
     if picked then return picked end
     local list = Escorts[gang]
     if not list or #list == 0 then return nil end
@@ -1220,7 +1220,7 @@ local function pushStronghold()
                 if n.rank == Hierarchy.BOSS then boss = true end
             end
             local guards = math.min(8 + 3 * lieutenants + (boss and 2 or 0), STRONGHOLD_MAX - math.min(#members, STRONGHOLD_MAX))
-            sys:SetGuards(gang, guards > 0 and groupRecords(gang, guards) or "")
+            sys:SetGuards(gang, guards > 0 and groupRecords(gang, guards, true) or "")
         end
     end
 end

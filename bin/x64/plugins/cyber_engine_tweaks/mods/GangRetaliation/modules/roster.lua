@@ -46,12 +46,13 @@ function Roster.member(gang, avoid)
     return "Character." .. string.format(fighter.id, "n") .. "#" .. app
 end
 
--- count members as a comma list, or nil if the gang has no roster looks.
-function Roster.members(gang, count)
+-- count members as a comma list, or nil if the gang has no roster looks. quiet: skip the onPick debug hook (the
+-- stronghold sync re-picks every site's guards each time it runs).
+function Roster.members(gang, count, quiet)
     if not Roster.hasGang(gang) then return nil end
     local ids, used = {}, {}
     for i = 1, count do ids[i] = Roster.member(gang, used) end
-    if Roster.onPick then Roster.onPick(gang, ids) end
+    if Roster.onPick and not quiet then Roster.onPick(gang, ids) end
     return table.concat(ids, ",")
 end
 
