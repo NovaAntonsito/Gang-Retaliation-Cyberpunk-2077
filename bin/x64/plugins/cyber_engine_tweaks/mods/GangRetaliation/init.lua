@@ -1748,8 +1748,12 @@ local function update(delta)
         if spawner then prof("Spawner:Tick", function() spawner:Tick() end) end
         local warSys = getSystem("GangRetaliation.GRWar")
         if warSys then prof("War:Tick", function() warSys:Tick() end) end
-        if Store.version ~= GR.strongholdVersion or GR.campaignId ~= GR.strongholdCampaign then
+        -- 2026-12-04 (RedFalcon): accepting / closing a hunt contract changes who is posted, so re-send then too.
+        local huntBounties = getSystem("GangRetaliation.GRBounties")
+        local huntStamp = huntBounties and huntBounties:HuntStamp() or 0
+        if Store.version ~= GR.strongholdVersion or GR.campaignId ~= GR.strongholdCampaign or huntStamp ~= GR.strongholdHunts then
             GR.strongholdVersion = Store.version
+            GR.strongholdHunts = huntStamp
             GR.strongholdCampaign = GR.campaignId
             local okS, errS = prof("pushStronghold", pcall, pushStronghold)
             if not okS then print("[GangRetaliation] Error en guarida: " .. tostring(errS)) end
@@ -2370,6 +2374,37 @@ registerForEvent("onDraw", function()
             if ImGui.Button(text("GR-UiDespawnAll", "Despawn all")) then
                 local sp = getSpawner()
                 if sp then sp:DespawnAll() end
+            end
+            do
+                local camp = Store.campaign(GR.campaignId)
+                local list, cur = {}, nil
+                for _, n in ipairs(camp.nemeses or {}) do
+                    if n.id and n.status ~= "dead" and (n.rank or 1) < 3 then
+                        table.insert(list, n)
+                        if n.id == GR.devHuntId then cur = n end
+                    end
+                end
+                table.sort(list, function(a, b)
+                    if a.gang ~= b.gang then return tostring(a.gang) < tostring(b.gang) end
+                    return fullName(a) < fullName(b)
+                end)
+                local function huntLabel(n)
+                    return string.format("%s - %s (%s)", Names.gangLabel(n.gang), fullName(n), (n.rank or 1) == 2 and "lt" or "soldier")
+                end
+                ImGui.SetNextItemWidth(320)
+                if ImGui.BeginCombo("##grDevHunt", cur and huntLabel(cur) or "-") then
+                    for _, n in ipairs(list) do
+                        local sel = n.id == GR.devHuntId
+                        if ImGui.Selectable(huntLabel(n), sel) ~= sel then GR.devHuntId = n.id end
+                    end
+                    ImGui.EndCombo()
+                end
+                ImGui.SameLine()
+                if ImGui.Button("Debug: accept hunt") and GR.devHuntId then
+                    local b = getSystem("GangRetaliation.GRBounties")
+                    GR.lastAction = b and b:DevHunt(GR.devHuntId) or "no GRBounties"
+                    debugLog("Debug hunt: " .. GR.lastAction)
+                end
             end
             ImGui.TextDisabled(string.format("game day %.2f (+%d debug)", gameDay(), GR.dayOffset))
             if ImGui.Button("Debug: +1 game day") then
