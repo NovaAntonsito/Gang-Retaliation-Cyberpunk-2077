@@ -620,8 +620,10 @@ public class GRSpawner extends ScriptableSystem {
                 let own: Bool = vehicle.GetEntityID() == this.m_vehicleID || (EntityID.IsDefined(playerVehicleID) && vehicle.GetEntityID() == playerVehicleID);
                 let wantedPass: Bool = (pass == 0 && zone != 2) || (pass == 1 && zone == 2);
                 if wantedPass && !own {
-                    let minD: Float = zone == 2 ? 50.0 : 90.0;
-                    let maxD: Float = zone == 2 ? 80.0 : 120.0;
+                    // 2026-12-05 (RedFalcon): front/back 90-120 m -> 50-80 m, same as the sides; a car starting
+                    // 90-120 m out rarely caught a moving V before its 35 s drive ran out.
+                    let minD: Float = 50.0;
+                    let maxD: Float = 80.0;
                     let facing: Vector4 = this.AmbushFacing(forward, toSpot, zone);
                     // The traffic lane must run roughly along that axis (either direction), so the heading fits the road.
                     let laneAngle: Float = Vector4.GetAngleBetween(this.FlatForward(vehicle), facing);
@@ -671,7 +673,7 @@ public class GRSpawner extends ScriptableSystem {
         let frontBack: array<Float> = [0.0, 30.0, -30.0, 180.0, 160.0, -160.0, 60.0, -60.0];
         let sides: array<Float> = [90.0, -90.0, 115.0, -115.0];
         let nearD: array<Float> = [50.0, 65.0, 80.0];
-        let farD: array<Float> = [90.0, 105.0, 120.0];
+        let farD: array<Float> = [50.0, 65.0, 80.0];
         let passes: array<Int32> = [0, 1];
         this.m_ambushDirectTried = 0;
         for pass in passes {
