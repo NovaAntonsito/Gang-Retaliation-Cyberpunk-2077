@@ -51,6 +51,7 @@ function Roster.members(gang, count)
     if not Roster.hasGang(gang) then return nil end
     local ids, used = {}, {}
     for i = 1, count do ids[i] = Roster.member(gang, used) end
+    if Roster.onPick then Roster.onPick(gang, ids) end
     return table.concat(ids, ",")
 end
 

@@ -77,6 +77,14 @@ local function debugLog(msg)
     end
 end
 
+-- Roster step 2 test aid (2026-12-04): one debug line per ordinary member picked (record + look).
+Roster.onPick = function(gang, ids)
+    for i, entry in ipairs(ids) do
+        local rec, app = string.match(entry, "^Character%.(.-)#(.+)$")
+        debugLog(string.format("Miembro %d/%d (%s): %s | look %s", i, #ids, gang, rec or entry, app or "-"))
+    end
+end
+
 local function notify(msg)
     table.insert(GR.messages, msg)
     print("[GangRetaliation] " .. msg)
