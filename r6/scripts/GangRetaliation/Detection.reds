@@ -23,6 +23,8 @@ public class GRCandidate {
     public let stallRun: Float;
     public let stallTime: Float;
     public let stallKicks: Int32;
+    // 2026-12-05: nudges in a row with no progress (reset when the NPC gains 1 m). See UpdateFleeing.
+    public let stallStreak: Int32;
     public let limbsMissing: Bool;
     public let wasAware: Bool;
     // 2026-11-30 (user's call: "let's change the wording of it for a stronghold though, as its not an
@@ -1072,13 +1074,27 @@ public class GRDetection extends ScriptableSystem {
                         if run > candidate.stallRun + 1.0 {
                             candidate.stallRun = run;
                             candidate.stallTime = 0.0;
+                            candidate.stallStreak = 0;
                         } else {
                             candidate.stallTime += 1.0;
                         }
-                        if candidate.stallTime >= 4.0 {
+                        // 2026-12-05 (RedFalcon: a game-spawned Barghest on a walkway "keeps crouching instead of
+                        // running", clear exit in view; still frozen with V 25 m away, holstered, not looking - 66
+                        // nudges, none moved it): game NPCs can be held in place by the game (likely a post's
+                        // movement area), so the flee only makes them cower. After 3 nudges in a row (~12 s) with
+                        // no progress, a game spawn stops fleeing and goes back to normal combat via StopFlee
+                        // (hostile + combat stim). Our own spawns keep the nudges (they vanish out of sight).
+                        // A disarmed NPC missing a limb keeps fleeing, as in UpdateHiding (fighting back is pointless).
+                        let stuckForGood: Bool = !ownSpawn && candidate.stallTime >= 4.0 && candidate.stallStreak >= 3
+                            && !(GRDetection.HasMissingLimb(npc) && !this.HasWeaponEquipped(npc));
+                        if stuckForGood {
+                            this.StopFlee(npc, candidate, "atascado " + IntToString(candidate.stallStreak) + " empujones seguidos sin avanzar, vuelve a pelear");
+                            done = true;
+                        } else if candidate.stallTime >= 4.0 {
                             candidate.stallTime = 0.0;
                             candidate.stallRun = run;
                             candidate.stallKicks += 1;
+                            candidate.stallStreak += 1;
                             let stalled: ref<NPCPuppet> = npc as NPCPuppet;
                             if IsDefined(stalled) {
                                 if candidate.stallKicks % 2 == 1 {
