@@ -2,7 +2,7 @@
 local Traits = require("modules/traits")
 local Names = require("modules/names")
 local Escorts = require("modules/escorts")
-local CyberLooks = require("modules/cyberlooks")
+local Looks = require("modules/looks")
 local Roster = require("modules/roster")
 
 local Hierarchy = {}
@@ -204,6 +204,7 @@ local function feud(campaign, gang, ctx)
         if killed then
             loser.status = "dead"
             loser.diedAt = os.time()
+            loser.deathDay = ctx.day -- step 4: "in use" looks count the dead for 20 game days
             loser.diedBy = "feud"
         else
             loser.rank = math.max(1, targetRank - 1)
@@ -215,6 +216,7 @@ local function feud(campaign, gang, ctx)
         if killed then
             loser.status = "dead"
             loser.diedAt = os.time()
+            loser.deathDay = ctx.day
             loser.diedBy = "feud"
         else
             loser.renown = math.max(0, (loser.renown or 0) - 2)
@@ -292,7 +294,7 @@ function Hierarchy.revive(campaign, n, ctx)
     Hierarchy.addRenown(n, 3)
     Traits.add(n, { "tough", "hardhead", "blastproof", "insulated", "deadly" })
     if not Traits.addKey(n, "weak_hack") then Traits.addKey(n, "weak_shock") end
-    CyberLooks.apply(n)
+    Looks.addChrome(n, "volvio de la muerte") -- roster step 4: the look pass picks the new look
 
     local rank = n.rank or 1
     while rank > 1 and #Hierarchy.members(campaign, n.gang, rank) - 1 >= Hierarchy.cap[rank] do

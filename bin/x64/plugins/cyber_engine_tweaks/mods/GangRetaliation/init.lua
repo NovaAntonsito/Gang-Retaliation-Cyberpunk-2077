@@ -7,7 +7,7 @@ local Hierarchy = require("modules/hierarchy")
 local War = require("modules/war")
 local Escorts = require("modules/escorts")
 local Vehicles = require("modules/vehicles")
-local CyberLooks = require("modules/cyberlooks")
+local Looks = require("modules/looks")
 local Roster = require("modules/roster")
 
 -- Keep in sync with build/build_release.py's VERSION whenever it changes (that script's check_version()
@@ -206,11 +206,8 @@ local function updateNemesis(evt)
     Hierarchy.addRenown(n, repeatHeldOffAtStronghold and 3 or 2)
     Traits.ensure(n)
     Traits.grow(n)
-    if evt.limbsMissing then
-        local oldRecordID = n.recordID
-        local applied = CyberLooks.apply(n)
-        debugLog(string.format("CyberLooks (reaparicion): %s %s -> %s (aplicado=%s)", labelOf(n), tostring(oldRecordID), tostring(n.recordID), tostring(applied)))
-    end
+    -- 2026-12-04 roster step 4: a limb loss is +1 chrome; the look pass (Looks.reconcile) picks the new look.
+    if evt.limbsMissing then Looks.addChrome(n, "miembro perdido") end
 
     -- Mirrors createNemesis's origin branching below - this used to always say "escaped you again"
     -- regardless of evt.origin, which was wrong for a recaptured knockout (the body is still right
@@ -287,7 +284,11 @@ local function createNemesis(evt)
     for _, other in ipairs(Store.campaign(GR.campaignId).nemeses) do
         if other.gang == gang and other.name then taken[other.name] = true end
     end
-    local name, titleEn, titleEs = Names.generate(gang, evt.gender, evt.origin, taken)
+    -- 2026-12-04 roster step 4: gender from the record body (_wa/_wb female); the game's value (often "None") only
+    -- for a record without one. Fixes female Nemeses getting male names.
+    local gender = Looks.genderOf(evt.recordID)
+    if not gender then gender = (evt.gender == "Female" or evt.gender == "Male") and evt.gender or "Male" end
+    local name, titleEn, titleEs = Names.generate(gang, gender, evt.origin, taken)
     local nemesis = Store.addNemesis(GR.campaignId, {
         name = name,
         titleEn = titleEn,
@@ -299,7 +300,7 @@ local function createNemesis(evt)
         encounters = 1,
         recordID = evt.recordID,
         appearance = evt.appearance,
-        gender = evt.gender,
+        gender = gender,
         health = evt.health,
         pos = { x = evt.posX, y = evt.posY, z = evt.posZ },
         created = os.time(),
@@ -307,11 +308,7 @@ local function createNemesis(evt)
         traits = {},
     })
     Traits.ensure(nemesis)
-    if evt.limbsMissing then
-        local oldRecordID = nemesis.recordID
-        local applied = CyberLooks.apply(nemesis)
-        debugLog(string.format("CyberLooks (primer ascenso): %s %s -> %s (aplicado=%s)", labelOf(nemesis), tostring(oldRecordID), tostring(nemesis.recordID), tostring(applied)))
-    end
+    if evt.limbsMissing then Looks.addChrome(nemesis, "miembro perdido") end
     Store.save()
 
     local label = Names.display(nemesis, lang()) .. " (" .. Names.gangLabel(gang) .. ")"
@@ -844,39 +841,12 @@ local function rankLog(msg)
     if sys then sys:PushDebugLine(msg) end
 end
 
-local function lookText(n)
-    local look = Roster.look(n.gang, n.appearance)
-    if not n.appearance or n.appearance == "" then return "look sin conocer" end
-    if not look then return "look " .. n.appearance .. " (fuera de la hoja)" end
-    if not look.chrome then return "look " .. n.appearance .. " (no usable)" end
-    return string.format("look %s (cromo %d, promo %d)", n.appearance, look.chrome, look.promo)
-end
-
+-- 2026-12-04 roster step 4: the look picker (modules/looks.lua) now does the whole pass: gender from the record,
+-- a look for Nemeses with none, chrome gains, promotions / demotions, and the rank record (step 3's realign).
 local function realignRecords()
     local campaign = Store.campaign(GR.campaignId)
     if not campaign then return end
-    for _, n in ipairs(campaign.nemeses) do
-        if n.status ~= "dead" then
-            local old = Roster.realign(n)
-            if old then
-                local _, oldTier = Roster.split(old)
-                local _, newTier = Roster.split(n.recordID)
-                local reason
-                if not oldTier then
-                    reason = "migracion al roster"
-                elseif oldTier == "n" then
-                    reason = "nuevo Nemesis (" .. tostring(n.origin) .. ")"
-                elseif Roster.TIER_ORDER[newTier] > Roster.TIER_ORDER[oldTier] then
-                    reason = "ascenso"
-                else
-                    reason = "degradacion"
-                end
-                rankLog(string.format("Rango: %s - %s, rango %d: %s -> %s | %s", labelOf(n), reason, n.rank or 1,
-                    string.gsub(old, "^Character%.", ""), (string.gsub(n.recordID, "^Character%.", "")), lookText(n)))
-                Store.dirty = true
-            end
-        end
-    end
+    if Looks.reconcile(campaign, gameDay(), rankLog, labelOf) then Store.dirty = true end
 end
 
 local function processAppearances()
