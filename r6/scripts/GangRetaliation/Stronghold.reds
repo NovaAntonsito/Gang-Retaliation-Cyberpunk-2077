@@ -1546,30 +1546,47 @@ public class GRStronghold extends ScriptableSystem {
     }
 
     // 2026-12-05 (RedFalcon): ~5 s after a guard spawned with no ground under it, compare its height with
-    // the spawn height. A drop over 1.5 m means it fell through a floor that hadn't loaded yet.
+    // the spawn height. A drop over 1.5 m means it fell through a floor that hadn't loaded yet. A position
+    // that isn't valid yet (0 or garbage) is re-checked every second up to 30 s.
     private func CheckGroundless() {
         let i: Int32 = 0;
         while i < ArraySize(this.m_groundlessIDs) {
             this.m_groundlessTicks[i] += 1;
-            if this.m_groundlessTicks[i] < 5 {
-                i += 1;
-            } else {
+            let ticks: Int32 = this.m_groundlessTicks[i];
+            let finished: Bool = false;
+            if ticks >= 5 {
                 let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(this.GetGameInstance(), this.m_groundlessIDs[i]) as ScriptedPuppet;
-                if IsDefined(npc) {
+                if !IsDefined(npc) {
+                    finished = true;
+                } else {
                     let z: Float = npc.GetWorldPosition().Z;
-                    let fell: Float = this.m_groundlessZ[i] - z;
                     let who: String = NameToString(npc.GetCurrentAppearanceName());
-                    if fell > 1.5 {
-                        this.Log(this.ActiveLabel() + ": guardia sin suelo (" + who + ") CAYO " + FloatToStringPrec(fell, 2) + " m (Z "
-                            + FloatToStringPrec(this.m_groundlessZ[i], 2) + " -> " + FloatToStringPrec(z, 2) + ")");
-                    } else {
-                        this.Log(this.ActiveLabel() + ": guardia sin suelo (" + who + ") sigue a su altura a los 5 s (cambio "
-                            + FloatToStringPrec(-fell, 2) + " m)");
+                    // 2026-12-05: right after a save load the game hasn't placed the guard yet and its position
+                    // reads exactly 0 (or garbage like -1e27); seen at Maelstrom, where all 17 "fell" yet were
+                    // posing at their posts 5 s later. Such a reading means "not placed yet": check again, up to 30 s.
+                    let valid: Bool = AbsF(z) > 0.01 && AbsF(z) < 100000.0;
+                    if valid {
+                        let fell: Float = this.m_groundlessZ[i] - z;
+                        if fell > 1.5 {
+                            this.Log(this.ActiveLabel() + ": guardia sin suelo (" + who + ") CAYO " + FloatToStringPrec(fell, 2) + " m (Z "
+                                + FloatToStringPrec(this.m_groundlessZ[i], 2) + " -> " + FloatToStringPrec(z, 2) + ", a los " + IntToString(ticks) + " s)");
+                        } else {
+                            this.Log(this.ActiveLabel() + ": guardia sin suelo (" + who + ") sigue a su altura a los " + IntToString(ticks) + " s (cambio "
+                                + FloatToStringPrec(-fell, 2) + " m)");
+                        }
+                        finished = true;
+                    } else if ticks >= 30 {
+                        this.Log(this.ActiveLabel() + ": guardia sin suelo (" + who + ") sin posicion valida en 30 s (Z " + FloatToStringPrec(z, 2) + ")");
+                        finished = true;
                     }
                 }
+            }
+            if finished {
                 ArrayErase(this.m_groundlessIDs, i);
                 ArrayErase(this.m_groundlessZ, i);
                 ArrayErase(this.m_groundlessTicks, i);
+            } else {
+                i += 1;
             }
         }
     }
