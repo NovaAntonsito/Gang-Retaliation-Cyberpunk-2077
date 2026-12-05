@@ -169,7 +169,7 @@ local function announceKnockout(n, limbsMissing, again)
             History.record(key, { n.gang }, { n.name }, { label })
         else
             local key = "GR-MsgKnockedOut"
-            local msg = string.format(text(key, "%s upgraded their chrome, vowing revenge."), label)
+            local msg = string.format(text(key, "%s staggered to their feet, vowing revenge."), label)
             notify(msg)
             History.record(key, { n.gang }, { n.name }, { label })
         end

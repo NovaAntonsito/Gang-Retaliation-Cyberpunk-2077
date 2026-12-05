@@ -110,7 +110,7 @@ public class GREnglish extends ModLocalizationPackage {
         // held their ground and defended it - separate wording from the generic ambush/raid "escaped").
         this.Text("GR-MsgEscapedStronghold", "%s successfully held you off and has been recognized with some new chrome. They'll be back to finish the job.");
         this.Text("GR-MsgEscapedStrongholdDismembered", "%s successfully held you off despite losing a limb and has been recognized with some new chrome. They plan on taking one of yours in return.");
-        this.Text("GR-MsgKnockedOut", "%s upgraded their chrome, vowing revenge.");
+        this.Text("GR-MsgKnockedOut", "%s staggered to their feet, vowing revenge.");
         this.Text("GR-MsgKnockedOutDismembered", "%s awoke with new chrome. They won't forget this.");
         this.Text("GR-MsgGangFull", "%s already has its maximum of Nemeses.");
         this.Text("GR-MsgAgainEscaped", "%s escaped you again. They are getting stronger.");
@@ -689,7 +689,7 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-MsgEscapedDismembered", "%s se escabulló sin un poco de carne. Tus días están contados.");
         this.Text("GR-MsgEscapedStronghold", "%s te hizo retroceder y fue reconocido con cyberware nuevo. Volverá a terminar el trabajo.");
         this.Text("GR-MsgEscapedStrongholdDismembered", "%s te hizo retroceder pese a perder una extremidad y fue reconocido con cyberware nuevo. Planea quitarte una de las tuyas a cambio.");
-        this.Text("GR-MsgKnockedOut", "%s mejoró su cyberware, jurando venganza.");
+        this.Text("GR-MsgKnockedOut", "%s se levantó tambaleándose, jurando venganza.");
         this.Text("GR-MsgKnockedOutDismembered", "%s despertó con cyberware nuevo. No lo olvidará.");
         this.Text("GR-MsgGangFull", "%s ya tiene el máximo de Némesis.");
         this.Text("GR-MsgAgainEscaped", "%s se te ha vuelto a escapar. Cada vez es más fuerte.");
@@ -701,7 +701,7 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-MsgAgainFled", "%s ha vuelto a huir de ti. Volverá a por ti.");
         this.Text("GR-MsgAgainFledDismembered", "%s ha vuelto a huir de ti, herido. Volverá a por ti.");
         this.Text("GR-MsgAgainKnockedOut", "%s ha vuelto en sí otra vez, jurando venganza.");
-        this.Text("GR-MsgAgainKnockedOutDismembered", "%s ha vuelto en sí otra vez con chrome nuevo. No lo olvidará.");
+        this.Text("GR-MsgAgainKnockedOutDismembered", "%s ha vuelto en sí otra vez con cyberware nuevo. No lo olvidará.");
         this.Text("GR-MsgNemesisDead", "%s ha muerto... por ahora.");
         this.Text("GR-MsgNemesisDeadPolice", "Rumor: la NCPD ha abatido a %s.");
         this.Text("GR-MsgNemesisDeadGang", "Rumor: %s cayó a manos de %s.");
