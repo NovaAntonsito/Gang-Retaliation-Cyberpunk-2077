@@ -40,6 +40,8 @@ public class GRStronghold extends ScriptableSystem {
     private let m_visitTries: Int32;
     private let m_siteMembers: array<Int32>;
     private let m_siteGuards: array<String>;
+    // 2026-12-05 guard crew (RedFalcon): crew place of each m_siteGuards entry ("3,7,..."), from init.lua.
+    private let m_siteCrew: array<String>;
     private let m_siteMappins: array<NewMappinID>;
     private let m_siteHasMappin: array<Bool>;
     private let m_siteMarks: array<ref<GRStrongholdMappinData>>;
@@ -195,6 +197,7 @@ public class GRStronghold extends ScriptableSystem {
         ArrayPush(this.m_siteChoiceLog, "");
         ArrayPush(this.m_siteMembers, 0);
         ArrayPush(this.m_siteGuards, "");
+        ArrayPush(this.m_siteCrew, "");
         ArrayPush(this.m_siteMappins, none);
         ArrayPush(this.m_siteHasMappin, false);
         ArrayPush(this.m_siteMarks, null);
@@ -278,6 +281,7 @@ public class GRStronghold extends ScriptableSystem {
         while i < ArraySize(this.m_siteGangs) {
             this.m_siteMembers[i] = 0;
             this.m_siteGuards[i] = "";
+            this.m_siteCrew[i] = "";
             i += 1;
         }
     }
@@ -310,6 +314,26 @@ public class GRStronghold extends ScriptableSystem {
         if site >= 0 {
             this.m_siteGuards[site] = records;
         }
+    }
+
+    // 2026-12-05 guard crew: the crew place of each guard in SetGuards' list, same order.
+    public func SetGuardCrew(gang: String, slots: String) {
+        let site: Int32 = this.FindSite(gang);
+        if site >= 0 {
+            this.m_siteCrew[site] = slots;
+        }
+    }
+
+    // GRSpawner reports a crew guard lost (dead or now a Nemesis): "crewlost:<gang>:<place>:<reason>" for init.lua.
+    public func AddEvent(ev: String) {
+        ArrayPush(this.m_events, ev);
+    }
+
+    private func CrewTag(site: Int32, crew: array<String>, i: Int32) -> String {
+        if i < ArraySize(crew) && StrLen(crew[i]) > 0 {
+            return this.m_siteGangs[site] + ":" + crew[i];
+        }
+        return "";
     }
 
     public func TakeEvent() -> String {
@@ -1634,12 +1658,17 @@ public class GRStronghold extends ScriptableSystem {
         if StrLen(records) > 0 {
             guards = StrSplit(records, ",");
         }
+        let crew: array<String>;
+        if StrLen(this.m_siteCrew[site]) > 0 {
+            crew = StrSplit(this.m_siteCrew[site], ",");
+        }
         let escorts: Int32 = Min(RandRange(2, 4), ArraySize(guards));
         let start: Int32 = ArraySize(guards) > 0 ? RandRange(0, ArraySize(guards)) : 0;
         let k: Int32 = 0;
         while k < escorts {
             let escort: ref<GRPendingPost> = new GRPendingPost();
             escort.record = guards[(start + k) % ArraySize(guards)];
+            escort.crew = this.CrewTag(site, crew, (start + k) % ArraySize(guards));
             escort.angle = 2.0 * Pi() * Cast<Float>(k) / Cast<Float>(Max(escorts, 1)) + RandRangeF(-0.3, 0.3);
             escort.radius = RandRangeF(3.0, 6.0);
             escort.minRadius = 3.0;
@@ -1711,6 +1740,10 @@ public class GRStronghold extends ScriptableSystem {
             guards = StrSplit(records, ",");
         }
         let count: Int32 = ArraySize(guards);
+        let crew: array<String>;
+        if StrLen(this.m_siteCrew[site]) > 0 {
+            crew = StrSplit(this.m_siteCrew[site], ",");
+        }
         // Dropped the fixed inner/outer ring-and-slot formula, 2026-11-27 (user's call: "i'd rather use
         // the random ring now that we are trying to be a bit more realistic and they can move") - every
         // guard now gets a fully independent random angle/radius instead of a deterministic slot angle
@@ -1725,6 +1758,7 @@ public class GRStronghold extends ScriptableSystem {
         while i < count {
             let guard: ref<GRPendingPost> = new GRPendingPost();
             guard.record = guards[i];
+            guard.crew = this.CrewTag(site, crew, i);
             guard.angle = RandRangeF(0.0, 2.0 * Pi());
             guard.minRadius = 6.0;
             guard.maxRadius = GRStronghold.WideRadius();
@@ -1820,6 +1854,9 @@ public class GRStronghold extends ScriptableSystem {
                     if spawner.SpawnPosted(post.nemesisId, post.record, post.appearance, spawnPos, center, post.speaker) {
                         this.m_placed += 1;
                         spawnedNow += 1;
+                        if StrLen(post.crew) > 0 {
+                            spawner.TagCrew(post.crew);
+                        }
                         if post.widened {
                             this.m_fillStats[5] += 1;
                         }
@@ -1983,6 +2020,8 @@ public class GRPendingPost {
     public let record: String;
     public let appearance: String;
     public let speaker: String;
+    // 2026-12-05 guard crew: "<gang>:<place>" for a crew guard, else empty.
+    public let crew: String;
     public let angle: Float;
     public let radius: Float;
     public let minRadius: Float;

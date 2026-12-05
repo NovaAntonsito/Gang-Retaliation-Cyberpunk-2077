@@ -47,6 +47,22 @@ function Roster.member(gang, avoid, tier)
     return "Character." .. string.format(fighter.id, tier or "n") .. "#" .. app
 end
 
+-- 2026-12-05 guard crew (RedFalcon): one crew guard whose look is not in avoid (looks already in the crew or worn by
+-- a living Nemesis of the gang); any look if every one is taken. Adds the pick to avoid.
+function Roster.crewMember(gang, avoid, tier)
+    local list = soldierLooks(gang)
+    if #list == 0 then return nil end
+    local free = {}
+    for _, app in ipairs(list) do
+        if not avoid[app] then table.insert(free, app) end
+    end
+    local app = #free > 0 and free[math.random(#free)] or list[math.random(#list)]
+    avoid[app] = true
+    local look = Data.looks[gang][app]
+    local fighter = Data.fighters[gang][look.fighters[math.random(#look.fighters)]]
+    return "Character." .. string.format(fighter.id, tier or "n") .. "#" .. app
+end
+
 -- count members as a comma list, or nil if the gang has no roster looks. quiet: skip the onPick debug hook (the
 -- stronghold sync re-picks every site's guards each time it runs). normal: optional number of Normal members; the
 -- rest are Weak (_w) - stronghold guards, RedFalcon 2026-12-04 (5-8 Normal, the rest Weak; small groups stay Normal).

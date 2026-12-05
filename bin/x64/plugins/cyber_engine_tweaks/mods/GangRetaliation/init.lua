@@ -1209,6 +1209,67 @@ end
 local STRONGHOLD_MAX = 20
 local STRONGHOLD_NEMESES = 5
 local STRONGHOLD_REST_DAYS = 1
+
+-- 2026-12-05 guard crew (RedFalcon): each gang keeps a saved crew of 20 guards (campaign.crews[gang], one entry per
+-- place: e = "record#look", w = Weak, back = game day a lost place gets a new recruit). 5-8 places are Normal, the
+-- rest Weak, fixed when the crew is made. Every look is unique in the crew and not worn by a living Nemesis of the
+-- gang. A guard who dies or becomes a Nemesis is reported by GRSpawner ("crewlost" event); the place is refilled
+-- 1-2 game days later with a new look. The crew belongs to the gang, so a relocated stronghold keeps its survivors.
+-- Bounty-hunt escorts come from the crew too; ambush escorts and war fighters stay random.
+local function nemesisLooks(campaign, gang)
+    local worn = {}
+    for _, n in ipairs(campaign.nemeses) do
+        if n.gang == gang and n.status ~= "dead" and n.appearance then worn[n.appearance] = true end
+    end
+    return worn
+end
+
+local function crewLook(entry)
+    return entry and string.match(entry, "#(.+)$")
+end
+
+local function ensureCrew(campaign, gang, today)
+    if not Roster.hasGang(gang) then return nil end
+    campaign.crews = campaign.crews or {}
+    local crew = campaign.crews[gang]
+    local worn = nemesisLooks(campaign, gang)
+    local changed = {}
+    if not crew then
+        crew = {}
+        local weak = {}
+        for i = 1, STRONGHOLD_MAX do weak[i] = true end
+        local normal, placed = math.random(5, 8), 0
+        while placed < normal do
+            local i = math.random(STRONGHOLD_MAX)
+            if weak[i] then weak[i] = false; placed = placed + 1 end
+        end
+        for i = 1, STRONGHOLD_MAX do crew[i] = { w = weak[i] } end
+        campaign.crews[gang] = crew
+        Store.dirty = true
+    end
+    -- Looks in use: the crew's living guards plus the gang's living Nemeses.
+    local avoid = {}
+    for app in pairs(worn) do avoid[app] = true end
+    for _, slot in ipairs(crew) do
+        local app = crewLook(slot.e)
+        if app and not slot.back and not worn[app] then avoid[app] = true end
+    end
+    for i, slot in ipairs(crew) do
+        local app = crewLook(slot.e)
+        local refill = slot.back and today >= slot.back
+        if not slot.e or refill or (not slot.back and app and worn[app]) then
+            slot.e = Roster.crewMember(gang, avoid, slot.w and "w" or "n")
+            if refill or (app and worn[app]) then
+                table.insert(changed, string.format("%d %s", i, refill and "nuevo recluta" or "cambia de cara (la lleva un Nemesis)"))
+            end
+            slot.back = nil
+            Store.dirty = true
+        end
+    end
+    if #changed > 0 then debugLog(string.format("Guarida (%s): tripulacion: %s", gang, table.concat(changed, ", "))) end
+    return crew
+end
+
 local function pushStronghold()
     local sys = getSystem("GangRetaliation.GRStronghold")
     if not sys then return end
@@ -1294,9 +1355,32 @@ local function pushStronghold()
             -- (boss + 1 lieutenant + 3 soldiers = 15 guards, 20 bodies).
             local guards = 5 + 4 * count[3] + 3 * count[2] + count[1]
             guards = math.min(guards, STRONGHOLD_MAX - #posted)
-            -- 2026-12-04 (RedFalcon): 5-8 of them Normal, the rest Weak (_w).
-            local normal = math.random(5, 8)
-            sys:SetGuards(gang, guards > 0 and groupRecords(gang, guards, true, normal) or "")
+            -- 2026-12-05: the first living places of the gang's crew (Normal / Weak fixed per place). A gang the roster
+            -- doesn't have keeps the old random list.
+            local crew = ensureCrew(campaign, gang, today)
+            local nNormal, nWeak, nAway, nextBack = 0, 0, 0, nil
+            if crew then
+                local entries, slots = {}, {}
+                for i, slot in ipairs(crew) do
+                    if slot.back then
+                        nAway = nAway + 1
+                        if not nextBack or slot.back < nextBack then nextBack = slot.back end
+                        if not GR.strongholdRestUntil or slot.back < GR.strongholdRestUntil then GR.strongholdRestUntil = slot.back end
+                    elseif #entries < guards then
+                        table.insert(entries, slot.e)
+                        table.insert(slots, tostring(i))
+                        if slot.w then nWeak = nWeak + 1 else nNormal = nNormal + 1 end
+                    end
+                end
+                guards = #entries
+                sys:SetGuards(gang, table.concat(entries, ","))
+                sys:SetGuardCrew(gang, table.concat(slots, ","))
+            else
+                local normal = math.random(5, 8)
+                sys:SetGuards(gang, guards > 0 and groupRecords(gang, guards, true, normal) or "")
+                sys:SetGuardCrew(gang, "")
+                nNormal, nWeak = math.min(normal, guards), math.max(0, guards - normal)
+            end
             local rankTag = { "soldado", "teniente", "jefe" }
             local names, held, rest = {}, {}, {}
             for _, n in ipairs(resting) do
@@ -1311,10 +1395,16 @@ local function pushStronghold()
                     if not posted[n] then table.insert(held, fullName(n) .. " (" .. rankTag[r] .. ")") end
                 end
             end
-            debugLog(string.format("Guarida (%s): Nemeses en la guarida: %s | fuera por caza aceptada: %s | descansando tras huir: %s | guardias %d (%d normales, %d debiles)",
+            -- Logged only when something in the line changed (the sync re-runs on every save change).
+            local line = string.format("Guarida (%s): Nemeses en la guarida: %s | fuera por caza aceptada: %s | descansando tras huir: %s | guardias %d (%d normales, %d debiles)%s",
                 gang, #names > 0 and table.concat(names, ", ") or "ninguno", #held > 0 and table.concat(held, ", ") or "ninguno",
-                #rest > 0 and table.concat(rest, ", ") or "ninguno",
-                guards, math.min(normal, guards), math.max(0, guards - normal)))
+                #rest > 0 and table.concat(rest, ", ") or "ninguno", guards, nNormal, nWeak,
+                nAway > 0 and string.format(" | tripulacion: %d bajas, el proximo recluta llega el dia %.1f", nAway, nextBack) or "")
+            GR.strongholdLines = GR.strongholdLines or {}
+            if GR.strongholdLines[gang] ~= line then
+                GR.strongholdLines[gang] = line
+                debugLog(line)
+            end
         end
     end
 end
@@ -1325,7 +1415,20 @@ local function strongholdEvents()
     local ev = sys:TakeEvent()
     while ev ~= "" do
         local kind, gang = string.match(ev, "^(%a+):(.+)$")
-        if kind == "cleared" then
+        if kind == "crewlost" then
+            -- 2026-12-05 guard crew: "<gang>:<place>:<muerto|nemesis>" -> the place gets a new recruit in 1-2 game days.
+            local g, place, why = string.match(gang, "^(.-):(%d+):(%a+)$")
+            local campaign = Store.campaign(GR.campaignId)
+            local crew = g and campaign.crews and campaign.crews[g]
+            local slot = crew and crew[tonumber(place)]
+            if slot and not slot.back then
+                slot.back = gameDay() + 1 + math.random()
+                Store.dirty = true
+                GR.strongholdVersion = nil
+                debugLog(string.format("Guarida (%s): guardia %s de la tripulacion %s, nuevo recluta el dia %.1f",
+                    g, place, why == "nemesis" and "ahora es Nemesis" or "caido", slot.back))
+            end
+        elseif kind == "cleared" then
             local msgKey = "GR-MsgStrongholdCleared"
             local msg = string.format(text(msgKey, "The %s stronghold has fallen."), Names.gangLabel(gang))
             notify(msg)

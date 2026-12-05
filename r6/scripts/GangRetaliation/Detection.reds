@@ -1580,6 +1580,10 @@ public class GRDetection extends ScriptableSystem {
             return;
         }
         ArrayPush(this.m_promoted, candidate.entityID);
+        let crewSpawner: ref<GRSpawner> = GRSpawner.Get(this.GetGameInstance());
+        if IsDefined(crewSpawner) {
+            crewSpawner.CrewLost(candidate.entityID, "nemesis");
+        }
 
         let evt: ref<GRNemesisEvent> = new GRNemesisEvent();
         evt.origin = origin;

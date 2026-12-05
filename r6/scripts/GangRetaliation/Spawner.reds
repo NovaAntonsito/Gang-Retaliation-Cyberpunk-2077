@@ -290,6 +290,10 @@ public class GRSpawner extends ScriptableSystem {
     private let m_chaseSpotDirectFails: array<Int32>;
 
     private let m_leftIDs: array<EntityID>;
+    // 2026-12-05 guard crew (RedFalcon): spawned stronghold guards and their crew place ("<gang>:<place>"), kept
+    // apart from the spawn arrays so a guard is still matched after it becomes a leftover (chaser).
+    private let m_crewIDs: array<EntityID>;
+    private let m_crewTags: array<String>;
     private let m_leftNemesis: array<Int32>;
     private let m_leftSince: array<Float>;
     private let m_leftSent: array<Bool>;
@@ -1032,7 +1036,40 @@ public class GRSpawner extends ScriptableSystem {
         }
     }
 
+    // Tags the entity SpawnPosted just made as a crew guard.
+    public func TagCrew(tag: String) {
+        let n: Int32 = ArraySize(this.m_entityIDs);
+        if n == 0 {
+            return;
+        }
+        ArrayPush(this.m_crewIDs, this.m_entityIDs[n - 1]);
+        ArrayPush(this.m_crewTags, tag);
+        if ArraySize(this.m_crewIDs) > 200 {
+            ArrayErase(this.m_crewIDs, 0);
+            ArrayErase(this.m_crewTags, 0);
+        }
+    }
+
+    // A crew guard is gone for good (dead / knocked out, or promoted to Nemesis): tell init.lua once so the place is
+    // refilled later. reason: "muerto" or "nemesis".
+    public func CrewLost(id: EntityID, reason: String) {
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_crewIDs) {
+            if this.m_crewIDs[i] == id {
+                let stronghold: ref<GRStronghold> = GRStronghold.Get(this.GetGameInstance());
+                if IsDefined(stronghold) {
+                    stronghold.AddEvent("crewlost:" + this.m_crewTags[i] + ":" + reason);
+                }
+                ArrayErase(this.m_crewIDs, i);
+                ArrayErase(this.m_crewTags, i);
+                return;
+            }
+            i += 1;
+        }
+    }
+
     public func MarkDead(id: EntityID) {
+        this.CrewLost(id, "muerto");
         let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(this.GetGameInstance(), id) as ScriptedPuppet;
         // 2026-11-29 (user: "killed people right in front of the others and they never even went on alert",
         // then confirmed the better fix: use the engine's own vision/hearing instead of hand-rolled checks)
