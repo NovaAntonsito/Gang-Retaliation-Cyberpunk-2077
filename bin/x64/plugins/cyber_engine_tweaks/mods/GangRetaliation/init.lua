@@ -1203,6 +1203,7 @@ local function checkRaid()
 end
 
 local STRONGHOLD_MAX = 20
+local STRONGHOLD_NEMESES = 5
 local function pushStronghold()
     local sys = getSystem("GangRetaliation.GRStronghold")
     if not sys then return end
@@ -1226,15 +1227,46 @@ local function pushStronghold()
                 if (a.rank or 1) ~= (b.rank or 1) then return (a.rank or 1) > (b.rank or 1) end
                 return (a.renown or 0) > (b.renown or 0)
             end)
-            local lieutenants, boss = 0, false
             for i, n in ipairs(members) do
                 if i > STRONGHOLD_MAX then break end
                 pushTraits(n)
                 sys:AddMember(gang, n.id, n.recordID, n.appearance or "", fullName(n), n.rank or Hierarchy.SOLDIER)
-                if n.rank == Hierarchy.LIEUTENANT then lieutenants = lieutenants + 1 end
-                if n.rank == Hierarchy.BOSS then boss = true end
             end
-            local guards = math.min(8 + 3 * lieutenants + (boss and 2 or 0), STRONGHOLD_MAX - math.min(#members, STRONGHOLD_MAX))
+            -- 2026-12-04 (RedFalcon): at most 5 Nemeses stand at the stronghold. With a boss: boss + 1 lieutenant +
+            -- 3 soldiers; without: 2 lieutenants + 3 soldiers; empty places filled with what's left (soldiers first,
+            -- then lieutenants). Best renown first in each rank (members is already sorted that way). The rest stay
+            -- members (bounty hunts) but are not posted.
+            local byRank = { {}, {}, {} }
+            for i, n in ipairs(members) do
+                if i > STRONGHOLD_MAX then break end
+                table.insert(byRank[math.max(1, math.min(3, n.rank or 1))], n)
+            end
+            local posted, count = {}, { 0, 0, 0 }
+            local function take(rank, max)
+                for _, n in ipairs(byRank[rank]) do
+                    if max <= 0 or #posted >= STRONGHOLD_NEMESES then return end
+                    if not posted[n] then
+                        posted[n] = true
+                        table.insert(posted, n)
+                        count[rank] = count[rank] + 1
+                        max = max - 1
+                    end
+                end
+            end
+            local hasBoss = #byRank[3] > 0
+            take(3, 1)
+            take(2, hasBoss and 1 or 2)
+            take(1, 3)
+            take(1, STRONGHOLD_NEMESES)
+            take(2, STRONGHOLD_NEMESES)
+            for i, n in ipairs(members) do
+                if i > STRONGHOLD_MAX then break end
+                if not posted[n] then sys:Unpost(n.id) end
+            end
+            -- Guards grow with rank and with the number of Nemeses: 5 + 4 boss + 3 per lieutenant + 1 per soldier
+            -- (boss + 1 lieutenant + 3 soldiers = 15 guards, 20 bodies).
+            local guards = 5 + 4 * count[3] + 3 * count[2] + count[1]
+            guards = math.min(guards, STRONGHOLD_MAX - #posted)
             sys:SetGuards(gang, guards > 0 and groupRecords(gang, guards, true) or "")
         end
     end

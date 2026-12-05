@@ -50,6 +50,9 @@ public class GRStronghold extends ScriptableSystem {
     private let m_appearances: array<String>;
     private let m_speakers: array<String>;
     private let m_ranks: array<Int32>;
+    // 2026-12-04 (RedFalcon): every living Nemesis stays a member (bounty hunts look targets up here), but only the
+    // ones init.lua picks for the site (max 5) stand at the stronghold; the rest are Unpost()ed.
+    private let m_posted: array<Bool>;
 
     private let m_active: Bool;
     private let m_activeSite: Int32;
@@ -268,6 +271,7 @@ public class GRStronghold extends ScriptableSystem {
         ArrayClear(this.m_appearances);
         ArrayClear(this.m_speakers);
         ArrayClear(this.m_ranks);
+        ArrayClear(this.m_posted);
         let i: Int32 = 0;
         while i < ArraySize(this.m_siteGangs) {
             this.m_siteMembers[i] = 0;
@@ -287,7 +291,16 @@ public class GRStronghold extends ScriptableSystem {
         ArrayPush(this.m_appearances, appearance);
         ArrayPush(this.m_speakers, speaker);
         ArrayPush(this.m_ranks, rank);
+        ArrayPush(this.m_posted, true);
         this.m_siteMembers[site] = this.m_siteMembers[site] + 1;
+    }
+
+    // A member who is not posted at the stronghold (still a member for bounty hunts).
+    public func Unpost(nemesisId: Int32) {
+        let i: Int32 = ArrayFindFirst(this.m_ids, nemesisId);
+        if i >= 0 {
+            this.m_posted[i] = false;
+        }
     }
 
     public func SetGuards(gang: String, records: String) {
@@ -1655,7 +1668,7 @@ public class GRStronghold extends ScriptableSystem {
         let slot: Int32 = 0;
         let i: Int32 = 0;
         while i < ArraySize(this.m_ids) {
-            if this.m_memberSites[i] == site {
+            if this.m_memberSites[i] == site && this.m_posted[i] {
                 let member: ref<GRPendingPost> = new GRPendingPost();
                 member.nemesisId = this.m_ids[i];
                 member.record = this.m_records[i];
