@@ -363,6 +363,21 @@ public class GRStronghold extends ScriptableSystem {
         return false;
     }
 
+    // 2026-12-05 (RedFalcon: "they shouldnt drop shards near only their own stronghold"): same as
+    // IsNearAnySite, but only this gang's site counts.
+    public func IsNearGangSite(pos: Vector4, gang: String, radius: Float) -> Bool {
+        this.EnsureSites();
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_sitePos) {
+            if Equals(this.m_siteGangs[i], gang) && !Vector4.IsZero(this.m_sitePos[i])
+                && Vector4.Distance2D(pos, this.m_sitePos[i]) <= radius {
+                return true;
+            }
+            i += 1;
+        }
+        return false;
+    }
+
     public func HasSite(gang: String) -> Bool {
         return this.FindSite(gang) >= 0;
     }
@@ -2765,9 +2780,10 @@ public class GRIntelSystem extends ScriptableSystem {
     // The shard goes through QueueShard so the Nemesis id and rank are remembered until it is looted.
     private func RollForShard(npc: ref<ScriptedPuppet>, gang: String, rank: Int32, onDeath: Bool) {
         // 2026-12-05 (RedFalcon: "I'd like them not to spawn on bodies near a stronghold", then "cut those too" for
-        // Nemeses): nobody within 100 m of any stronghold site drops a shard.
-        if this.NearStronghold(npc.GetWorldPosition()) {
-            GRLog("Intel: sin shard, cerca de una guarida " + TDBID.ToStringDEBUG(npc.GetRecordID()));
+        // Nemeses), then "they shouldnt drop shards near only their own stronghold": nobody within 100 m of
+        // their OWN gang's stronghold drops a shard. Near another gang's stronghold they drop as usual.
+        if this.NearOwnStronghold(npc.GetWorldPosition(), gang) {
+            GRLog("Intel: sin shard, cerca de su guarida (" + gang + ") " + TDBID.ToStringDEBUG(npc.GetRecordID()));
             if rank > 0 {
                 this.QueueMoney(npc.GetEntityID(), rank);
             }
@@ -2804,18 +2820,21 @@ public class GRIntelSystem extends ScriptableSystem {
         this.RollForShard(npc, gang, rank, true);
     }
 
-    private func NearStronghold(pos: Vector4) -> Bool {
+    private func NearOwnStronghold(pos: Vector4, gang: String) -> Bool {
+        if StrLen(gang) == 0 {
+            return false;
+        }
         let stronghold: ref<GRStronghold> = GRStronghold.Get(this.GetGameInstance());
-        return IsDefined(stronghold) && stronghold.IsNearAnySite(pos, 100.0);
+        return IsDefined(stronghold) && stronghold.IsNearGangSite(pos, gang, 100.0);
     }
 
     public func OnNemesisDown(id: EntityID, nemesisId: Int32, rank: Int32) {
         if rank <= 0 || nemesisId <= 0 {
             return;
         }
-        let body: ref<GameObject> = GameInstance.FindEntityByID(this.GetGameInstance(), id) as GameObject;
-        if IsDefined(body) && this.NearStronghold(body.GetWorldPosition()) {
-            GRLog("Intel: sin shard del Nemesis #" + IntToString(nemesisId) + ", cerca de una guarida");
+        let body: ref<ScriptedPuppet> = GameInstance.FindEntityByID(this.GetGameInstance(), id) as ScriptedPuppet;
+        if IsDefined(body) && this.NearOwnStronghold(body.GetWorldPosition(), GRDetection.GetGang(body)) {
+            GRLog("Intel: sin shard del Nemesis #" + IntToString(nemesisId) + ", cerca de su guarida (" + GRDetection.GetGang(body) + ")");
             this.QueueMoney(id, rank);
             return;
         }
