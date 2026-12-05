@@ -2762,10 +2762,9 @@ public class GRIntelSystem extends ScriptableSystem {
     // (ShardChancePercent) still applies to a plain, never-promoted gang member (rank == 0).
     // The shard goes through QueueShard so the Nemesis id and rank are remembered until it is looted.
     private func RollForShard(npc: ref<ScriptedPuppet>, gang: String, rank: Int32, onDeath: Bool) {
-        // 2026-12-05 (RedFalcon: "I'd like them not to spawn on bodies near a stronghold"): a plain ganger within
-        // 100 m of any stronghold site never rolls; a Nemesis still always drops theirs.
-        let stronghold: ref<GRStronghold> = GRStronghold.Get(this.GetGameInstance());
-        if rank == 0 && IsDefined(stronghold) && stronghold.IsNearAnySite(npc.GetWorldPosition(), 100.0) {
+        // 2026-12-05 (RedFalcon: "I'd like them not to spawn on bodies near a stronghold", then "cut those too" for
+        // Nemeses): nobody within 100 m of any stronghold site drops a shard.
+        if this.NearStronghold(npc.GetWorldPosition()) {
             GRLog("Intel: sin shard, cerca de una guarida " + TDBID.ToStringDEBUG(npc.GetRecordID()));
             return;
         }
@@ -2800,8 +2799,18 @@ public class GRIntelSystem extends ScriptableSystem {
         this.RollForShard(npc, gang, rank, true);
     }
 
+    private func NearStronghold(pos: Vector4) -> Bool {
+        let stronghold: ref<GRStronghold> = GRStronghold.Get(this.GetGameInstance());
+        return IsDefined(stronghold) && stronghold.IsNearAnySite(pos, 100.0);
+    }
+
     public func OnNemesisDown(id: EntityID, nemesisId: Int32, rank: Int32) {
         if rank <= 0 || nemesisId <= 0 {
+            return;
+        }
+        let body: ref<GameObject> = GameInstance.FindEntityByID(this.GetGameInstance(), id) as GameObject;
+        if IsDefined(body) && this.NearStronghold(body.GetWorldPosition()) {
+            GRLog("Intel: sin shard del Nemesis #" + IntToString(nemesisId) + ", cerca de una guarida");
             return;
         }
         this.QueueShard(id, nemesisId, rank, GRIntelCall.GiveShardOnDeath());
