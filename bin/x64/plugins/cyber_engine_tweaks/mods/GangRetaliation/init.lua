@@ -1467,7 +1467,7 @@ local function strongholdEvents()
             local msg = string.format(text(msgKey, fallbacks[pick]), Names.gangLabel(gang))
             local phone = getSystem("GangRetaliation.GRPhone")
             local from = text("GR-SmsCallerUnknown", "Unknown Caller")
-            if phone then phone:SendSms(from, msg) else notify(msg) end
+            if phone then phone:SendMoving(gang, pick, from, msg) else notify(msg) end
         end
         ev = sys:TakeEvent()
     end
@@ -2553,6 +2553,12 @@ registerForEvent("onDraw", function()
                     GR.lastAction = b and b:DevHunt(GR.devHuntId) or "no GRBounties"
                     debugLog("Debug hunt: " .. GR.lastAction)
                 end
+            end
+            if ImGui.Button("Debug: moving text (nearest stronghold)") then
+                local sh = getSystem("GangRetaliation.GRStronghold")
+                local g = sh and sh:GetNearestGang() or ""
+                if g ~= "" then sh:AddEvent("movingsoon:" .. g) end
+                GR.lastAction = "moving text: " .. (g ~= "" and g or "no stronghold")
             end
             ImGui.TextDisabled(string.format("game day %.2f (+%d debug)", gameDay(), GR.dayOffset))
             if ImGui.Button("Debug: +1 game day") then

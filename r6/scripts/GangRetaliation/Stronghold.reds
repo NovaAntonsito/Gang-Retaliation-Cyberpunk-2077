@@ -350,6 +350,19 @@ public class GRStronghold extends ScriptableSystem {
         return ArrayFindFirst(this.m_ids, nemesisId) >= 0;
     }
 
+    // 2026-12-05 (RedFalcon: intel shards too common at a stronghold): true when pos is within radius of any site.
+    public func IsNearAnySite(pos: Vector4, radius: Float) -> Bool {
+        this.EnsureSites();
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_sitePos) {
+            if !Vector4.IsZero(this.m_sitePos[i]) && Vector4.Distance2D(pos, this.m_sitePos[i]) <= radius {
+                return true;
+            }
+            i += 1;
+        }
+        return false;
+    }
+
     public func HasSite(gang: String) -> Bool {
         return this.FindSite(gang) >= 0;
     }
@@ -2749,6 +2762,13 @@ public class GRIntelSystem extends ScriptableSystem {
     // (ShardChancePercent) still applies to a plain, never-promoted gang member (rank == 0).
     // The shard goes through QueueShard so the Nemesis id and rank are remembered until it is looted.
     private func RollForShard(npc: ref<ScriptedPuppet>, gang: String, rank: Int32, onDeath: Bool) {
+        // 2026-12-05 (RedFalcon: "I'd like them not to spawn on bodies near a stronghold"): a plain ganger within
+        // 100 m of any stronghold site never rolls; a Nemesis still always drops theirs.
+        let stronghold: ref<GRStronghold> = GRStronghold.Get(this.GetGameInstance());
+        if rank == 0 && IsDefined(stronghold) && stronghold.IsNearAnySite(npc.GetWorldPosition(), 100.0) {
+            GRLog("Intel: sin shard, cerca de una guarida " + TDBID.ToStringDEBUG(npc.GetRecordID()));
+            return;
+        }
         if rank == 0 && RandRange(0, 100) >= this.ShardChancePercent() {
             GRLog("Intel: tirada de shard fallida (" + IntToString(this.ShardChancePercent()) + "%) " + TDBID.ToStringDEBUG(npc.GetRecordID()));
             return;

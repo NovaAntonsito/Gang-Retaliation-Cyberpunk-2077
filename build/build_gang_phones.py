@@ -49,6 +49,28 @@ GANGS = {
     "Wraiths": "Wraith Brotherhood",
 }
 
+# 2026-12-05 (RedFalcon: "the phone should be done with unknown number like the gangs used to do"): the "moving
+# tomorrow" tip goes into a new thread gr_moving on the existing gr_unknown contact. Slot (gang index * 4 + line),
+# gang order = MOVING_GANGS; GRPhone.SendMoving uses the same order. The whole gr_unknown contact is copied (with its
+# own threads untouched) so ArchiveXL's journal merge ends up the same whether it merges or replaces the entry.
+MOVING_GANGS = ["Animals", "Barghest", "Maelstrom", "Scavengers", "SixthStreet", "TygerClaws", "Valentinos", "VoodooBoys", "Wraiths"]
+MOVING_LABELS = {"Maelstrom": "Maelstrom", "TygerClaws": "Tyger Claws", "Valentinos": "Valentinos", "SixthStreet": "6th Street",
+                 "Animals": "Animals", "VoodooBoys": "Voodoo Boys", "Wraiths": "Wraiths", "Scavengers": "Scavs", "Barghest": "Barghest"}
+MOVING_LINES = {
+    "en-us": [
+        "Hey V. A little bird told me that the %s are moving their base tomorrow. Just thought you should know.",
+        "Word on the street is that tomorrow the %s are finding a new home. Do with that what you will.",
+        "Tomorrow is moving day for the %s. Maybe you make sure all their trucks are loaded.",
+        "You don't know who I am, but I'm going straight. Tomorrow the %s are relocating. Just FYI.",
+    ],
+    "es": [
+        "Oye, V. Un pajarito me contó que los %s mudan su base mañana. Pensé que debías saberlo.",
+        "Se rumorea que mañana los %s buscan un nuevo hogar. Haz con eso lo que quieras.",
+        "Mañana es día de mudanza para los %s. Capaz y aseguras que carguen bien los camiones.",
+        "No sabes quién soy, pero voy a dejarlo limpio. Mañana los %s se mudan. Solo te aviso.",
+    ],
+}
+
 JOURNAL_DEPOT = Path("gangretaliation/journal/gangretaliation_gangphones.journal")
 LOC_DEPOT = "gangretaliation/localization/{lang}/onscreens/gangretaliation_gangphones.json"
 
@@ -150,6 +172,19 @@ def main():
         conv["entries"] = msgs
         c["entries"] = [c["entries"][0]]
         new_contacts.append(h)
+    unknown = copy.deepcopy(template)
+    moving = copy.deepcopy(unknown["Data"]["entries"][0])
+    mconv = moving["Data"]
+    mconv["id"] = "gr_moving"
+    sample_msg = [m for m in mconv["entries"] if m["Data"]["id"] == "sms_01"][0]
+    mconv["entries"] = []
+    for n in range(1, len(MOVING_GANGS) * 4 + 1):
+        m = copy.deepcopy(sample_msg)
+        m["Data"]["id"] = f"sms_{n:02d}"
+        m["Data"]["text"]["value"] = f"GR_Phone_Moving_{n:02d}"
+        mconv["entries"].append(m)
+    unknown["Data"]["entries"].append(moving)
+    new_contacts.append(unknown)
     contacts_folder["Data"]["entries"] = new_contacts
     root_folder = rc["entry"]["Data"]
     root_folder["entries"] = [contacts_folder]
@@ -178,6 +213,10 @@ def main():
                 # Nemesis's signature (a signature added only at draw time was clipped out of the one-line bubble).
                 line = line.rstrip() + SIG_LINE
                 add(f"GR_Phone_Gang_{gang}_Sms_{n:02d}", line)
+        lines = MOVING_LINES["en-us" if lang == "en-us" else "es"]
+        for g, gang in enumerate(MOVING_GANGS):
+            for k, line in enumerate(lines):
+                add(f"GR_Phone_Moving_{g * 4 + k + 1:02d}", line % MOVING_LABELS[gang])
         loc["Data"]["RootChunk"]["root"]["Data"]["entries"] = entries
         depot = Path(LOC_DEPOT.format(lang=lang))
         (ser / "out_loc" / lang).mkdir(parents=True)
