@@ -4548,13 +4548,26 @@ public class GRSpawner extends ScriptableSystem {
                         GRLog("Guarida: " + this.GuardLabel(i, npc) + " nota a V por primera vez y se pone hostil ("
                             + (tookHit ? "golpe directo" : scriptSightFired ? "ScriptSight" : watch.cascadeNotified ? "grupo" : "deteccion")
                             + ", reajustes previos " + IntToString(watch.preEngageResets) + ")");
-                    } else if hostile && IsDefined(npc.GetAttitudeAgent()) && IsDefined(player.GetAttitudeAgent()) {
-                        npc.GetAttitudeAgent().SetAttitudeTowards(player.GetAttitudeAgent(), EAIAttitude.AIA_Neutral);
-                        watch.preEngageResets += 1;
-                        watch.lastPreEngageResetAt = this.Now();
-                        if watch.preEngageResets == 1 || watch.preEngageResets % 50 == 0 {
-                            GRLog("Guarida: " + this.GuardLabel(i, npc) + " hostil por defecto sin haber visto a V, se devuelve a neutral ("
-                                + IntToString(watch.preEngageResets) + ")");
+                    } else if hostile && !watch.preEngageGaveUp && IsDefined(npc.GetAttitudeAgent()) && IsDefined(player.GetAttitudeAgent()) {
+                        // 2026-12-05 (RedFalcon: "every 3 seconds for 30 seconds and then just leave as is. If something
+                        // else is triggering it i dont want to overburden it"): on some visits the game flips every
+                        // guard back to Hostile about once a second (one guard passed 500 resets). Reset at most every
+                        // 3 s, for 30 s from the first reset, then leave the guard as the game has it.
+                        let nowReset: Float = this.Now();
+                        if watch.preEngageResets == 0 {
+                            watch.firstPreEngageResetAt = nowReset;
+                        }
+                        if nowReset - watch.firstPreEngageResetAt > 30.0 {
+                            watch.preEngageGaveUp = true;
+                            GRLog("Guarida: " + this.GuardLabel(i, npc) + " sigue volviendo a hostil sin haber visto a V tras "
+                                + IntToString(watch.preEngageResets) + " reajustes en 30 s: se deja como esta");
+                        } else if watch.preEngageResets == 0 || nowReset - watch.lastPreEngageResetAt >= 3.0 {
+                            npc.GetAttitudeAgent().SetAttitudeTowards(player.GetAttitudeAgent(), EAIAttitude.AIA_Neutral);
+                            watch.preEngageResets += 1;
+                            watch.lastPreEngageResetAt = nowReset;
+                            if watch.preEngageResets == 1 {
+                                GRLog("Guarida: " + this.GuardLabel(i, npc) + " hostil por defecto sin haber visto a V, se devuelve a neutral");
+                            }
                         }
                     }
                 } else {
@@ -5139,6 +5152,38 @@ public class GRSpawner extends ScriptableSystem {
         }
         GRLog("Guarida: " + IntToString(ArraySize(this.m_pendingDelete)) + " guardias retirados (paso 2)");
         ArrayClear(this.m_pendingDelete);
+    }
+
+    // 2026-12-05 (RedFalcon): deletes a stronghold guard the game never placed (GRStronghold.CheckGroundless), so
+    // its post can be filled again. Forgets it first, so the Deleted event and the crew-loss count ignore it.
+    public func RemoveUnplaced(id: EntityID) -> Bool {
+        let index: Int32 = this.IndexOf(id);
+        if index < 0 {
+            return false;
+        }
+        this.RemoveMappin(index);
+        if this.m_nemesisIDs[index] > 0 {
+            GRNotifyBossBar(GetPlayer(this.GetGameInstance()), null, true);
+        }
+        ArrayErase(this.m_entityIDs, index);
+        ArrayErase(this.m_spawnPositions, index);
+        ArrayErase(this.m_nemesisIDs, index);
+        ArrayErase(this.m_lines, index);
+        ArrayErase(this.m_speakers, index);
+        ArrayErase(this.m_mappins, index);
+        ArrayErase(this.m_hasMappin, index);
+        ArrayErase(this.m_sides, index);
+        let c: Int32 = 0;
+        while c < ArraySize(this.m_crewIDs) {
+            if this.m_crewIDs[c] == id {
+                ArrayErase(this.m_crewIDs, c);
+                ArrayErase(this.m_crewTags, c);
+            } else {
+                c += 1;
+            }
+        }
+        GameInstance.GetDynamicEntitySystem().DeleteEntity(id);
+        return true;
     }
 
     public func Vanish(id: EntityID) {
@@ -7415,6 +7460,8 @@ public class GRGuardWatch {
     // this.Now() of the last quiet Hostile->Neutral reset above - logged when a native Distract
     // investigation ends, to see whether that reset is what's cutting investigations short.
     public let lastPreEngageResetAt: Float;
+    public let firstPreEngageResetAt: Float;
+    public let preEngageGaveUp: Bool;
 }
 
 // 2026-11-30 (Distract Enemies) - per-guard state for one native device investigation. See

@@ -82,6 +82,7 @@ public class GRStronghold extends ScriptableSystem {
     private let m_groundlessIDs: array<EntityID>;
     private let m_groundlessZ: array<Float>;
     private let m_groundlessTicks: array<Int32>;
+    private let m_groundlessPosts: array<ref<GRPendingPost>>;
 
     private let m_events: array<String>;
 
@@ -1576,7 +1577,26 @@ public class GRStronghold extends ScriptableSystem {
                         }
                         finished = true;
                     } else if ticks >= 30 {
-                        this.Log(this.ActiveLabel() + ": guardia sin suelo (" + who + ") sin posicion valida en 30 s (Z " + FloatToStringPrec(z, 2) + ")");
+                        // 2026-12-05 (RedFalcon, option A): two Scavengers guards still read Z 0 after 30 s - the game
+                        // likely never placed them. Delete it and put its post back in the queue; FillPosts waits for
+                        // ground and for V to look away again. Once per post, so a post whose ground never loads
+                        // doesn't loop.
+                        let post: ref<GRPendingPost> = this.m_groundlessPosts[i];
+                        let spawner: ref<GRSpawner> = GRSpawner.Get(this.GetGameInstance());
+                        if IsDefined(post) && !post.respawned && IsDefined(spawner) && spawner.RemoveUnplaced(this.m_groundlessIDs[i]) {
+                            post.respawned = true;
+                            post.waited = 0;
+                            post.waitedGround = false;
+                            post.waitedSight = false;
+                            ArrayPush(this.m_pending, post);
+                            this.m_placed -= 1;
+                            this.m_populating = true;
+                            this.Log(this.ActiveLabel() + ": guardia sin suelo (" + who + ") sin posicion valida en 30 s (Z " + FloatToStringPrec(z, 2)
+                                + "): se borra y su puesto se vuelve a llenar");
+                        } else {
+                            this.Log(this.ActiveLabel() + ": guardia sin suelo (" + who + ") sin posicion valida en 30 s (Z " + FloatToStringPrec(z, 2)
+                                + ")" + (IsDefined(post) && post.respawned ? ", ya se habia repuesto una vez: se deja" : ""));
+                        }
                         finished = true;
                     }
                 }
@@ -1585,6 +1605,7 @@ public class GRStronghold extends ScriptableSystem {
                 ArrayErase(this.m_groundlessIDs, i);
                 ArrayErase(this.m_groundlessZ, i);
                 ArrayErase(this.m_groundlessTicks, i);
+                ArrayErase(this.m_groundlessPosts, i);
             } else {
                 i += 1;
             }
@@ -1596,6 +1617,7 @@ public class GRStronghold extends ScriptableSystem {
         ArrayClear(this.m_groundlessIDs);
         ArrayClear(this.m_groundlessZ);
         ArrayClear(this.m_groundlessTicks);
+        ArrayClear(this.m_groundlessPosts);
         this.m_populating = false;
         this.m_hunt = 0;
         ArrayClear(this.m_origins);
@@ -1984,6 +2006,7 @@ public class GRStronghold extends ScriptableSystem {
                             ArrayPush(this.m_groundlessIDs, spawner.LastSpawnedID());
                             ArrayPush(this.m_groundlessZ, spawnPos.Z);
                             ArrayPush(this.m_groundlessTicks, 0);
+                            ArrayPush(this.m_groundlessPosts, post);
                         }
                         if post.waitedGround {
                             this.m_fillStats[0] += 1;
@@ -2147,6 +2170,8 @@ public class GRPendingPost {
     public let waited: Int32;
     public let waitedGround: Bool;
     public let waitedSight: Bool;
+    // 2026-12-05: set once the post's guard was deleted for never getting a position and the post re-queued.
+    public let respawned: Bool;
 }
 
 public class GRStrongholdMappinData extends MappinScriptData {
