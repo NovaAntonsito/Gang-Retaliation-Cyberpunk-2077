@@ -295,9 +295,14 @@ function Looks.reconcile(campaign, day, log, label)
             -- first time tracked: chrome from the look (1 if not in the sheet), promo from the rank
             if n.chrome == nil then
                 local look = usable(n.gang, n.appearance)
+                -- the rank its record still shows (r/e/b): a rank change made before the first pass (e.g. while
+                -- dead) is then handled as a promotion / demotion below
+                local _, tier = Roster.split(n.recordID)
+                local seen = (tier and tier ~= "n") and Roster.TIER_ORDER[tier] or (n.rank or 1)
                 n.chrome = look and look.chrome or 1
-                n.promo = promoOf(n.rank)
-                n.lookRank = n.rank or 1
+                n.promo = promoOf(seen)
+                n.lookRank = seen
+                if tier == "n" then table.insert(events, "nuevo Nemesis (" .. tostring(n.origin) .. ")") end
                 changed = true -- start values are saved, but not logged on their own
             end
 
@@ -344,8 +349,6 @@ function Looks.reconcile(campaign, day, log, label)
                 local _, oldTier = Roster.split(fromRecord)
                 if not oldTier then
                     table.insert(events, "migracion al roster")
-                elseif oldTier == "n" then
-                    table.insert(events, "nuevo Nemesis (" .. tostring(n.origin) .. ")")
                 elseif #events == 0 then
                     table.insert(events, "record al rango")
                 end
