@@ -558,8 +558,8 @@ public class GRSpawner extends ScriptableSystem {
     }
 
     // 2026-12-01 (RedFalcon): vehicle-ambush placement by zone, measured from V's facing. Front = within 70 deg of
-    // straight ahead, back = within 40 deg of straight behind (both 90-120 m: V is most likely moving along the line of
-    // traffic); sides = everything else (50-80 m). Front/back are tried first, then sides.
+    // straight ahead, back = within 40 deg of straight behind (V is most likely moving along the line of
+    // traffic); sides = everything else. All zones 50-80 m since 2026-12-05 (front/back were 90-120 m). Front/back are tried first, then sides.
     private func AmbushZone(forward: Vector4, toSpot: Vector4) -> Int32 {
         let angle: Float = Vector4.GetAngleBetween(forward, toSpot);
         if angle < 70.0 {
