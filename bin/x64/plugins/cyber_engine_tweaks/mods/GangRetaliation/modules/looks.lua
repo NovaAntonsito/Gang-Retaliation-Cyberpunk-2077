@@ -332,11 +332,11 @@ function Looks.reconcile(campaign, day, log, label)
                 -- the rank its record still shows (r/e/b): a rank change made before the first pass (e.g. while
                 -- dead) is then handled as a promotion / demotion below
                 local _, tier = Roster.split(n.recordID)
-                local seen = (tier and tier ~= "n") and Roster.TIER_ORDER[tier] or (n.rank or 1)
+                local seen = (tier and tier ~= "n" and tier ~= "w") and Roster.TIER_ORDER[tier] or (n.rank or 1)
                 n.chrome = look and look.chrome or 1
                 n.promo = promoOf(seen)
                 n.lookRank = seen
-                if tier == "n" then table.insert(events, "nuevo Nemesis (" .. tostring(n.origin) .. ")") end
+                if tier == "n" or tier == "w" then table.insert(events, "nuevo Nemesis (" .. tostring(n.origin) .. ")") end
                 changed = true -- start values are saved, but not logged on their own
             end
 

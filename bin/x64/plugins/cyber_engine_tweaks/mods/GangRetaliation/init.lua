@@ -1021,10 +1021,10 @@ local function updateWar(campaign, settings)
     War.update(campaign, warContext(campaign, settings))
 end
 
-local function groupRecords(gang, count, quiet)
+local function groupRecords(gang, count, quiet, normal)
     -- 2026-12-04 roster step 2: our own Normal-rarity roster with a picked promotion-1 look ("record#look");
-    -- the old vanilla escort list only for a gang the roster doesn't have.
-    local picked = Roster.members(gang, count, quiet)
+    -- the old vanilla escort list only for a gang the roster doesn't have. normal: see Roster.members (Weak after it).
+    local picked = Roster.members(gang, count, quiet, normal)
     if picked then return picked end
     local list = Escorts[gang]
     if not list or #list == 0 then return nil end
@@ -1278,7 +1278,8 @@ local function pushStronghold()
             -- (boss + 1 lieutenant + 3 soldiers = 15 guards, 20 bodies).
             local guards = 5 + 4 * count[3] + 3 * count[2] + count[1]
             guards = math.min(guards, STRONGHOLD_MAX - #posted)
-            sys:SetGuards(gang, guards > 0 and groupRecords(gang, guards, true) or "")
+            -- 2026-12-04 (RedFalcon): 5-8 of them Normal, the rest Weak (_w).
+            sys:SetGuards(gang, guards > 0 and groupRecords(gang, guards, true, math.random(5, 8)) or "")
         end
     end
 end

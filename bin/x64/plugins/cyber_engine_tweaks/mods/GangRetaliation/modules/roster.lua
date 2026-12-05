@@ -29,7 +29,8 @@ end
 
 -- One ordinary member: "Character.gr_..._n_<body>#<appearance>", or nil if the gang has no roster looks.
 -- avoid: optional set of appearances already used in this group (a few re-rolls to keep a group varied).
-function Roster.member(gang, avoid)
+-- tier: "n" (Normal, default) or "w" (Weak).
+function Roster.member(gang, avoid, tier)
     local list = soldierLooks(gang)
     if #list == 0 then return nil end
     local app = list[math.random(#list)]
@@ -43,15 +44,16 @@ function Roster.member(gang, avoid)
     end
     local look = Data.looks[gang][app]
     local fighter = Data.fighters[gang][look.fighters[math.random(#look.fighters)]]
-    return "Character." .. string.format(fighter.id, "n") .. "#" .. app
+    return "Character." .. string.format(fighter.id, tier or "n") .. "#" .. app
 end
 
 -- count members as a comma list, or nil if the gang has no roster looks. quiet: skip the onPick debug hook (the
--- stronghold sync re-picks every site's guards each time it runs).
-function Roster.members(gang, count, quiet)
+-- stronghold sync re-picks every site's guards each time it runs). normal: optional number of Normal members; the
+-- rest are Weak (_w) - stronghold guards, RedFalcon 2026-12-04 (5-8 Normal, the rest Weak; small groups stay Normal).
+function Roster.members(gang, count, quiet, normal)
     if not Roster.hasGang(gang) then return nil end
     local ids, used = {}, {}
-    for i = 1, count do ids[i] = Roster.member(gang, used) end
+    for i = 1, count do ids[i] = Roster.member(gang, used, (normal and i > normal) and "w" or "n") end
     if Roster.onPick and not quiet then Roster.onPick(gang, ids) end
     return table.concat(ids, ",")
 end
@@ -62,11 +64,11 @@ end
 -- moves to the roster fighter whose template carries its current look, keeping the look; one whose look isn't on a
 -- roster template (or not known yet: it is reported after the first spawn) stays as it is.
 local TIER = { "r", "e", "b" }
-Roster.TIER_ORDER = { n = 0, r = 1, e = 2, b = 3 }
+Roster.TIER_ORDER = { w = 0, n = 0, r = 1, e = 2, b = 3 }
 
 -- "Character.gr_<gang>_<archetype>_<NNN>_<tier>_<body>" -> "gr_..._%s_<body>", tier. nil for any other record.
 function Roster.split(recordID)
-    local base, tier, body = string.match(recordID or "", "^Character%.(gr_.+)_([nreb])_(%a%a)$")
+    local base, tier, body = string.match(recordID or "", "^Character%.(gr_.+)_([nrebw])_(%a%a)$")
     if not base then return nil end
     return base .. "_%s_" .. body, tier
 end

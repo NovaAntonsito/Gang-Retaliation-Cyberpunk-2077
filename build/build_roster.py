@@ -51,7 +51,9 @@ GANG_KEY = {"Animals": "animals", "Barghest": "barghest", "Maelstrom": "maelstro
 # (measured in game at level 58: accuracy 1.40 vs 1.25, hacking resistance 3 vs 1, stamina x1.25) plus health x1.5 over
 # Elite (Elite is 2x Rare). No armor extra: NPC Armor is 0 on every gang fighter (verified in game 2026-12-04, even armored
 # Barghest), so the rarity's HitShapeArmor = Armor x 1.20 / 1.25 multiplies nothing.
-TIERS = [("n", "NPCRarity.Normal"), ("r", "NPCRarity.Rare"), ("e", "NPCRarity.Elite"), ("b", "NPCRarity.Elite")]
+# _w = Weak (RedFalcon 2026-12-04): stronghold guards past the first 5-8 Normal ones.
+TIERS = [("n", "NPCRarity.Normal"), ("r", "NPCRarity.Rare"), ("e", "NPCRarity.Elite"), ("b", "NPCRarity.Elite"),
+         ("w", "NPCRarity.Weak")]
 BOSS_EXTRAS = [
     ("GangRetaliation.BossHealth", "ConstantStatModifier", "BaseStats.Health", "Multiplier", "1.5", None),
     ("GangRetaliation.BossAccuracy", "ConstantStatModifier", "BaseStats.Accuracy", "Additive", "0.15", None),
