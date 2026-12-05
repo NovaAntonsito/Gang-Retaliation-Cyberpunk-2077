@@ -142,6 +142,8 @@ public class GRStronghold extends ScriptableSystem {
     // Revalidate()'s own separate retry budget (m_visitTries < SpotWait()) for the same reason - a slower
     // give-up there means more chances to find a well-navmeshed stronghold center before settling.
     public static func SpotWait() -> Int32 { return 20; }
+    public static func WideRadius() -> Float { return 18.0; }
+    public static func HuntWideRadius() -> Float { return 6.0; }
     public static func CheckDistance() -> Float { return 150.0; }
     public static func MinPosts() -> Int32 { return 14; }
 
@@ -1624,6 +1626,8 @@ public class GRStronghold extends ScriptableSystem {
         // 2026-12-01 (RedFalcon: "let's spawn the bounty target 0-2 m from center"): was exactly on the point.
         leader.angle = RandRangeF(0.0, 2.0 * Pi());
         leader.radius = RandRangeF(0.0, 2.0);
+        leader.minRadius = 0.0;
+        leader.maxRadius = 2.0;
         ArrayPush(this.m_pending, leader);
         let guards: array<String>;
         let records: String = this.m_siteGuards[site];
@@ -1638,6 +1642,8 @@ public class GRStronghold extends ScriptableSystem {
             escort.record = guards[(start + k) % ArraySize(guards)];
             escort.angle = 2.0 * Pi() * Cast<Float>(k) / Cast<Float>(Max(escorts, 1)) + RandRangeF(-0.3, 0.3);
             escort.radius = RandRangeF(3.0, 6.0);
+            escort.minRadius = 3.0;
+            escort.maxRadius = 6.0;
             ArrayPush(this.m_pending, escort);
             k += 1;
         }
@@ -1653,7 +1659,7 @@ public class GRStronghold extends ScriptableSystem {
         this.m_fillTicks = 0;
         this.m_placed = 0;
         this.m_failed = 0;
-        this.m_fillStats = [0, 0, 0, 0, 0];
+        this.m_fillStats = [0, 0, 0, 0, 0, 0];
         this.Log(this.ActiveLabel() + ": V a " + IntToString(Cast<Int32>(Vector4.Distance2D(player.GetWorldPosition(), center))) + " m del punto de caza, Nemesis + "
             + IntToString(escorts) + " escoltas (centro ajustado " + FloatToStringPrec(Vector4.Distance2D(center, spot), 1) + " m)");
         this.FillPosts(spawner, player);
@@ -1684,12 +1690,16 @@ public class GRStronghold extends ScriptableSystem {
                 member.angle = Cast<Float>(slot) * 2.1 + RandRangeF(-0.3, 0.3);
                 let rank: Int32 = this.m_ranks[i];
                 if rank >= 3 {
-                    member.radius = RandRangeF(0.0, 6.0);
+                    member.minRadius = 0.0;
+                    member.maxRadius = 6.0;
                 } else if rank == 2 {
-                    member.radius = RandRangeF(6.0, 15.0);
+                    member.minRadius = 6.0;
+                    member.maxRadius = 15.0;
                 } else {
-                    member.radius = RandRangeF(6.0, 18.0);
+                    member.minRadius = 6.0;
+                    member.maxRadius = GRStronghold.WideRadius();
                 }
+                member.radius = RandRangeF(member.minRadius, member.maxRadius);
                 ArrayPush(this.m_pending, member);
                 slot += 1;
             }
@@ -1716,7 +1726,9 @@ public class GRStronghold extends ScriptableSystem {
             let guard: ref<GRPendingPost> = new GRPendingPost();
             guard.record = guards[i];
             guard.angle = RandRangeF(0.0, 2.0 * Pi());
-            guard.radius = RandRangeF(6.0, 18.0);
+            guard.minRadius = 6.0;
+            guard.maxRadius = GRStronghold.WideRadius();
+            guard.radius = RandRangeF(guard.minRadius, guard.maxRadius);
             ArrayPush(this.m_pending, guard);
             i += 1;
         }
@@ -1733,7 +1745,7 @@ public class GRStronghold extends ScriptableSystem {
         this.m_fillTicks = 0;
         this.m_placed = 0;
         this.m_failed = 0;
-        this.m_fillStats = [0, 0, 0, 0, 0];
+        this.m_fillStats = [0, 0, 0, 0, 0, 0];
         this.Log("Guarida (" + gang + "): V a " + IntToString(Cast<Int32>(this.GetSiteDistance(site))) + " m, "
             + IntToString(ArraySize(this.m_pending)) + " puestos por ocupar");
         this.FillPosts(spawner, player);
@@ -1766,8 +1778,23 @@ public class GRStronghold extends ScriptableSystem {
                     post.waited = 1;
                 } else if post.waited >= GRStronghold.SpotWait() {
                     this.m_failed += 1;
+                    if post.nemesisId > 0 {
+                        this.Log(this.ActiveLabel() + ": Nemesis #" + IntToString(post.nemesisId) + " sin sitio, no aparece");
+                    }
                     done = true;
                 } else {
+                    // 2026-12-04 (RedFalcon): a blocked post used to retry the same angle/radius every second, so
+                    // a wall in the way stayed in the way for all 20 tries (cramped Tyger Claws garage: 10 of 20
+                    // placed). Every retry now rolls a new spot: inside the post's own band for the first half
+                    // of its tries, then anywhere 0-18 m from the center whatever the rank (a hunt spot widens to
+                    // 0-6 m instead, so the target and escorts stay a tight group).
+                    if post.waited >= GRStronghold.SpotWait() / 2 {
+                        post.widened = true;
+                        post.minRadius = 0.0;
+                        post.maxRadius = this.m_hunt > 0 ? GRStronghold.HuntWideRadius() : GRStronghold.WideRadius();
+                    }
+                    post.angle = RandRangeF(0.0, 2.0 * Pi());
+                    post.radius = RandRangeF(post.minRadius, post.maxRadius);
                     waitSpot += 1;
                 }
             }
@@ -1793,6 +1820,9 @@ public class GRStronghold extends ScriptableSystem {
                     if spawner.SpawnPosted(post.nemesisId, post.record, post.appearance, spawnPos, center, post.speaker) {
                         this.m_placed += 1;
                         spawnedNow += 1;
+                        if post.widened {
+                            this.m_fillStats[5] += 1;
+                        }
                         if post.nemesisId > 0 && this.m_hunt == 0 && !ArrayContains(this.m_origins, post.nemesisId) {
                             ArrayPush(this.m_origins, post.nemesisId);
                         }
@@ -1856,7 +1886,7 @@ public class GRStronghold extends ScriptableSystem {
         this.Log(this.ActiveLabel() + ": " + IntToString(this.m_placed) + " en sus puestos, " + IntToString(this.m_failed) + " sin sitio, en "
             + IntToString(this.m_fillTicks) + " s | esperaron suelo " + IntToString(this.m_fillStats[0]) + " (" + IntToString(this.m_fillStats[1])
             + " aparecieron sin suelo) | esperaron a que V no mire " + IntToString(this.m_fillStats[2]) + " (" + IntToString(this.m_fillStats[3])
-            + " aparecieron a la vista) | bajados al suelo " + IntToString(this.m_fillStats[4]));
+            + " aparecieron a la vista) | bajados al suelo " + IntToString(this.m_fillStats[4]) + " | colocados con el rango ampliado " + IntToString(this.m_fillStats[5]));
     }
 
     // 2026-12-01 (RedFalcon: "stagger the enemies a meter apart when spawning? and then if not possible pick any
@@ -1955,6 +1985,9 @@ public class GRPendingPost {
     public let speaker: String;
     public let angle: Float;
     public let radius: Float;
+    public let minRadius: Float;
+    public let maxRadius: Float;
+    public let widened: Bool;
     public let pos: Vector4;
     public let hasPos: Bool;
     public let waited: Int32;

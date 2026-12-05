@@ -1279,7 +1279,22 @@ local function pushStronghold()
             local guards = 5 + 4 * count[3] + 3 * count[2] + count[1]
             guards = math.min(guards, STRONGHOLD_MAX - #posted)
             -- 2026-12-04 (RedFalcon): 5-8 of them Normal, the rest Weak (_w).
-            sys:SetGuards(gang, guards > 0 and groupRecords(gang, guards, true, math.random(5, 8)) or "")
+            local normal = math.random(5, 8)
+            sys:SetGuards(gang, guards > 0 and groupRecords(gang, guards, true, normal) or "")
+            local rankTag = { "soldado", "teniente", "jefe" }
+            local names, held = {}, {}
+            for _, n in ipairs(posted) do
+                local r = math.max(1, math.min(3, n.rank or 1))
+                table.insert(names, fullName(n) .. " (" .. rankTag[r] .. (bounties and r < 3 and bounties:HasAcceptedHunt(n.id) and ", con caza" or "") .. ")")
+            end
+            for r = 1, 2 do
+                for _, n in ipairs(hunted[r]) do
+                    if not posted[n] then table.insert(held, fullName(n) .. " (" .. rankTag[r] .. ")") end
+                end
+            end
+            debugLog(string.format("Guarida (%s): Nemeses en la guarida: %s | fuera por caza aceptada: %s | guardias %d (%d normales, %d debiles)",
+                gang, #names > 0 and table.concat(names, ", ") or "ninguno", #held > 0 and table.concat(held, ", ") or "ninguno",
+                guards, math.min(normal, guards), math.max(0, guards - normal)))
         end
     end
 end
