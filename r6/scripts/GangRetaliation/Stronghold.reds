@@ -66,6 +66,8 @@ public class GRStronghold extends ScriptableSystem {
     // 2026-12-05 (RedFalcon): with the 120 m spawn, 150 m normally (a 30 m buffer past the spawn line) and 200 m when
     // spawned from further out, dropping to 150 m once V has been within 120 m.
     private let m_resetDistance: Float;
+    // true while the active stronghold was spawned with V in a vehicle (longer ground wait).
+    private let m_drivingSpawn: Bool;
     private let m_cleared: Bool;
 
     private let m_pending: array<ref<GRPendingPost>>;
@@ -131,11 +133,14 @@ public class GRStronghold extends ScriptableSystem {
     // and driving check moved out with it (see m_resetDistance).
     public static func SpawnDistance() -> Float { return 120.0; }
     // 2026-12-01: while V is driving (see m_resetDistance).
-    public static func SpawnDistanceDriving() -> Float { return 150.0; }
+    // 2026-12-05 (RedFalcon): 150 -> 120 m, same as on foot - at 136 m in a car 15 of 20 posts spawned without ground.
+    public static func SpawnDistanceDriving() -> Float { return 120.0; }
     public static func CheckDistanceDriving() -> Float { return 250.0; }
     public static func ForcedDistance() -> Float { return 45.0; }
     public static func SightWait() -> Int32 { return 8; }
     public static func GroundWait() -> Int32 { return 10; }
+    // 2026-12-05 (RedFalcon): a stronghold spawned while V drives waits twice as long for ground (V keeps closing in).
+    public static func GroundWaitDriving() -> Int32 { return 20; }
     // Raised 5 -> 20, 2026-11-27 (user: "a single enemy at a stronghold is silly") - confirmed in game via
     // gamelog.log: arriving at a Tyger Claws stronghold logged "posts 1/20 (navmesh loaded)" then "first
     // attempt, 1 appear, 19 still without a spot" - every post but the boss's own fixed center point gave
@@ -1495,10 +1500,11 @@ public class GRStronghold extends ScriptableSystem {
         }
         this.m_resetDistance = distance > GRStronghold.SpawnDistance() ? GRStronghold.ResetDistanceFar() : GRStronghold.ResetDistance();
         if driving {
-            this.Log("Guarida: V en vehiculo a " + FloatToStringPrec(distance, 0) + " m, aparece desde mas lejos (se reinicia a "
-                + FloatToStringPrec(this.m_resetDistance, 0) + " m hasta que V se acerque a " + FloatToStringPrec(GRStronghold.SpawnDistance(), 0) + " m)");
+            this.Log("Guarida: V en vehiculo a " + FloatToStringPrec(distance, 0) + " m, espera de suelo " + IntToString(GRStronghold.GroundWaitDriving())
+                + " (se reinicia a " + FloatToStringPrec(this.m_resetDistance, 0) + " m)");
         }
         this.BeginPopulate(spawner, player, site);
+        this.m_drivingSpawn = driving;
     }
 
     // User request 2026-11-28: once a gang's stronghold is fully located (100% intel), if V never goes
@@ -1715,6 +1721,7 @@ public class GRStronghold extends ScriptableSystem {
         this.m_activeSite = site;
         this.m_activePos = center;
         this.m_hunt = nemesisId;
+        this.m_drivingSpawn = false;
         ArrayClear(this.m_origins);
         this.m_cleared = false;
         this.m_populating = true;
@@ -1729,7 +1736,12 @@ public class GRStronghold extends ScriptableSystem {
         return true;
     }
 
+    private func ActiveGroundWait() -> Int32 {
+        return this.m_drivingSpawn ? GRStronghold.GroundWaitDriving() : GRStronghold.GroundWait();
+    }
+
     private func BeginPopulate(spawner: ref<GRSpawner>, player: ref<PlayerPuppet>, site: Int32) {
+        this.m_drivingSpawn = false;
         let gang: String = this.m_siteGangs[site];
         ArrayClear(this.m_pending);
         ArrayClear(this.m_origins);
@@ -1870,7 +1882,7 @@ public class GRStronghold extends ScriptableSystem {
                 let groundZ: Float = 0.0;
                 let ground: Bool = spawner.GroundBelow(post.pos, groundZ);
                 let seen: Bool = spawner.IsPostSeen(player, post.pos);
-                let groundOk: Bool = ground || post.waited > GRStronghold.GroundWait();
+                let groundOk: Bool = ground || post.waited > this.ActiveGroundWait();
                 let sightOk: Bool = !seen || Vector4.Distance(playerPos, post.pos) < GRStronghold.ForcedDistance() || post.waited > GRStronghold.SightWait();
                 if !groundOk {
                     post.waitedGround = true;
@@ -1917,7 +1929,7 @@ public class GRStronghold extends ScriptableSystem {
                             }
                         }
                         done = true;
-                    } else if post.waited > GRStronghold.GroundWait() {
+                    } else if post.waited > this.ActiveGroundWait() {
                         this.m_failed += 1;
                         done = true;
                     }
