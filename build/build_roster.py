@@ -48,13 +48,13 @@ GANG_KEY = {"Animals": "animals", "Barghest": "barghest", "Maelstrom": "maelstro
             "Wraiths": "wraiths"}
 # Boss = Elite rarity + BOSS_EXTRAS, not Boss rarity (RedFalcon 2026-12-04): Boss rarity zeroes the wound / dismember
 # thresholds and adds knockdown / wounded immunity; we keep those and add only Boss's stat difference over Elite
-# (measured in game at level 58: accuracy 1.40 vs 1.25, armor x1.25 vs x1.20, hacking resistance 3 vs 1, stamina x1.25)
-# plus health x1.5 over Elite (Elite is 2x Rare).
+# (measured in game at level 58: accuracy 1.40 vs 1.25, hacking resistance 3 vs 1, stamina x1.25) plus health x1.5 over
+# Elite (Elite is 2x Rare). No armor extra: NPC Armor is 0 on every gang fighter (verified in game 2026-12-04, even armored
+# Barghest), so the rarity's HitShapeArmor = Armor x 1.20 / 1.25 multiplies nothing.
 TIERS = [("n", "NPCRarity.Normal"), ("r", "NPCRarity.Rare"), ("e", "NPCRarity.Elite"), ("b", "NPCRarity.Elite")]
 BOSS_EXTRAS = [
     ("GangRetaliation.BossHealth", "ConstantStatModifier", "BaseStats.Health", "Multiplier", "1.5", None),
     ("GangRetaliation.BossAccuracy", "ConstantStatModifier", "BaseStats.Accuracy", "Additive", "0.15", None),
-    ("GangRetaliation.BossArmor", "CombinedStatModifier", "BaseStats.HitShapeArmor", "Additive", "0.05", "BaseStats.Armor"),
     ("GangRetaliation.BossHackingResistance", "ConstantStatModifier", "BaseStats.HackingResistance", "Additive", "2", None),
     ("GangRetaliation.BossStamina", "ConstantStatModifier", "BaseStats.Stamina", "Multiplier", "1.25", None),
 ]
@@ -145,8 +145,8 @@ def main():
         "# teniente / jefe). El final del nombre (_ma/_wa/_mb/_wb) es el cuerpo y el genero.",
         "",
     ]
-    lines.append("# Extras del jefe (_b): rareza Elite + esto (vida x1.5, precision +0.15, armadura +0.05 x Armor, resistencia a")
-    lines.append("# hackeo +2, aguante x1.25)")
+    lines.append("# Extras del jefe (_b): rareza Elite + esto (vida x1.5, precision +0.15, resistencia a hackeo +2,")
+    lines.append("# aguante x1.25)")
     for name, rtype, stat, mod, value, ref in BOSS_EXTRAS:
         lines.append(f"{name}:")
         lines.append(f"  $type: {rtype}")
