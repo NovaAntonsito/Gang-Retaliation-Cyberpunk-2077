@@ -5998,7 +5998,9 @@ public class GRSpawner extends ScriptableSystem {
         }
         if index == 0 {
             let leaderPoses: array<ResRef> = this.FilterPoseGenderForActor(this.WorkspotLeaderPoseCatalog(), actor);
-            this.SpawnPoseAnchor(index, actor, actorID, leaderPoses[RandRange(0, ArraySize(leaderPoses))]);
+            let leaderPick: Int32 = RandRange(0, ArraySize(leaderPoses));
+            this.LogPoseChoice(index, ArraySize(this.m_workspotGuardRecords) > 0 ? this.m_workspotGuardRecords[0] : "", "lider", leaderPick, ArraySize(leaderPoses));
+            this.SpawnPoseAnchor(index, actor, actorID, leaderPoses[leaderPick]);
             return;
         }
         let roll: Int32 = RandRange(0, 100);
@@ -6009,26 +6011,42 @@ public class GRSpawner extends ScriptableSystem {
             roll = 80; // couldn't start a patrol - fall back into the neutral band below
         } else if roll >= 90 {
             let sitKneelPoses: array<ResRef> = this.FilterPoseGenderForActor(this.WorkspotGuardSitKneelPoses(), actor);
-            this.SpawnPoseAnchor(index, actor, actorID, sitKneelPoses[RandRange(0, ArraySize(sitKneelPoses))]);
+            let skPick: Int32 = RandRange(0, ArraySize(sitKneelPoses));
+            this.LogPoseChoice(index, index < ArraySize(this.m_workspotGuardRecords) ? this.m_workspotGuardRecords[index] : "", "sentado/arrodillado", skPick, ArraySize(sitKneelPoses));
+            this.SpawnPoseAnchor(index, actor, actorID, sitKneelPoses[skPick]);
             return;
         }
         let record: String = index < ArraySize(this.m_workspotGuardRecords) ? this.m_workspotGuardRecords[index] : "";
         let pool: array<ResRef>;
+        let kind: String;
         if this.IsTechRecord(record) {
             // 50/50 tech vs neutral (user's call, 2026-11-27, revised from always-tech) - a separate roll
             // from the weapon/neutral split above since netrunners don't go through that band at all.
-            pool = RandRange(0, 100) < 50 ? this.WorkspotNetrunnerPoseCatalog() : this.WorkspotGuardNeutralPoses();
+            if RandRange(0, 100) < 50 { pool = this.WorkspotNetrunnerPoseCatalog(); kind = "tech"; }
+            else { pool = this.WorkspotGuardNeutralPoses(); kind = "neutral"; }
         } else if roll < 70 {
             pool = this.WorkspotWeaponPoolFor(actor);
+            kind = "arma";
         } else if roll < 72 {
             // 2026-12-01 (RedFalcon: "a low chance for a regular enemy to do a netrunner pose. like 2% taken from the
             // regular pose percentage"): 2 of the 20 neutral points go to the tech/tablet catalog.
             pool = this.WorkspotNetrunnerPoseCatalog();
+            kind = "tech";
         } else {
             pool = this.WorkspotGuardNeutralPoses();
+            kind = "neutral";
         }
         pool = this.FilterPoseGenderForActor(pool, actor);
-        this.SpawnPoseAnchor(index, actor, actorID, pool[RandRange(0, ArraySize(pool))]);
+        let pick: Int32 = RandRange(0, ArraySize(pool));
+        this.LogPoseChoice(index, record, kind, pick, ArraySize(pool));
+        this.SpawnPoseAnchor(index, actor, actorID, pool[pick]);
+    }
+
+    // 2026-12-05 (RedFalcon): log which pose family each guard got, so the techie 50/50 tech/neutral split can be
+    // checked from the log. "tecnico" marks a netrunner/techie record (those roll 50/50 tech vs neutral).
+    private func LogPoseChoice(index: Int32, record: String, kind: String, pick: Int32, poolSize: Int32) {
+        GRDebugLog(this.GetGameInstance(), "Pose: guardia " + IntToString(index) + " " + record + " -> " + kind
+            + " (" + IntToString(pick + 1) + "/" + IntToString(poolSize) + ")" + (this.IsTechRecord(record) ? " [tecnico 50/50]" : ""), "Spawner");
     }
 
     // 2026-12-01 (RedFalcon: "the animals who are male_big were Tposing due to lack of appropriate poses"): the poses
@@ -6142,9 +6160,12 @@ public class GRSpawner extends ScriptableSystem {
         let none: array<ResRef>;
         let ownNeutral: array<ResRef> = massive ? this.WorkspotMassivePoses() : this.WorkspotBigNeutralPoses();
         let pool: array<ResRef>;
+        let kind: String;
+        let bigRecord: String = index < ArraySize(this.m_workspotGuardRecords) ? this.m_workspotGuardRecords[index] : "";
         let roll: Int32 = RandRange(0, 100);
         if index == 0 {
             pool = this.PoolForBody(this.WorkspotLeaderPoseCatalog(), ownNeutral);
+            kind = "lider";
         } else {
             if roll >= 95 {
                 if this.StartGuardPatrol(index, actor) {
@@ -6156,21 +6177,27 @@ public class GRSpawner extends ScriptableSystem {
             let isNetrunner: Bool = this.IsTechRecord(record);
             if roll >= 90 {
                 pool = this.PoolForBody(this.WorkspotGuardSitKneelPoses(), massive ? none : this.WorkspotBigKneelPoses());
+                kind = "sentado/arrodillado";
             } else if (isNetrunner && RandRange(0, 100) < 50) || (!isNetrunner && roll >= 70 && roll < 72) {
                 let tablet: array<ResRef>;
                 if !massive {
                     ArrayPush(tablet, r"base/workspots/common/ground/big__stand_tablet__use__01.workspot");
                 }
                 pool = this.PoolForBody(this.WorkspotNetrunnerPoseCatalog(), tablet);
+                kind = "tech";
             } else if roll < 70 && !isNetrunner {
                 let weaponPool: array<ResRef> = this.WorkspotWeaponPoolFor(actor);
                 pool = this.PoolForBody(weaponPool, massive ? none : this.WorkspotBigWeaponPoses(actor));
+                kind = "arma";
             }
         }
         if ArraySize(pool) == 0 {
             pool = this.PoolForBody(this.WorkspotGuardNeutralPoses(), ownNeutral);
+            kind = "neutral";
         }
-        this.SpawnPoseAnchor(index, actor, actorID, pool[RandRange(0, ArraySize(pool))]);
+        let pick: Int32 = RandRange(0, ArraySize(pool));
+        this.LogPoseChoice(index, bigRecord, kind, pick, ArraySize(pool));
+        this.SpawnPoseAnchor(index, actor, actorID, pool[pick]);
     }
 
     // Simple out-and-back walk, not a shared/claimed route (unlike the pose anchors) - good enough for one
