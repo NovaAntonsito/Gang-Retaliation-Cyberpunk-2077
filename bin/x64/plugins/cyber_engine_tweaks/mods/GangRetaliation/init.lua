@@ -200,6 +200,9 @@ local function updateNemesis(evt)
 
     n.escapes = (n.escapes or 0) + 1
     n.escapedDay = gameDay()
+    -- 2026-12-04 (RedFalcon): only a defeat (fled / knocked out) sends a Nemesis to rest away from the stronghold;
+    -- one who escaped or chased V off ("escaped") can be back at once.
+    if evt.origin == "fled" or evt.origin == "fleddismembered" or evt.origin == "knockedout" then n.restDay = gameDay() end
     -- 2026-11-30 (user's call: "protecting a stronghold is important so more points") - holding off V at
     -- a stronghold again is worth more than a generic repeat fled/knockedout/escaped encounter (2).
     local repeatHeldOffAtStronghold = evt.atStronghold and evt.origin ~= "fled" and evt.origin ~= "fleddismembered" and evt.origin ~= "knockedout"
@@ -305,6 +308,7 @@ local function createNemesis(evt)
         pos = { x = evt.posX, y = evt.posY, z = evt.posZ },
         created = os.time(),
         escapedDay = gameDay(),
+        restDay = (evt.origin == "fled" or evt.origin == "fleddismembered" or evt.origin == "knockedout") and gameDay() or nil,
         traits = {},
     })
     Traits.ensure(nemesis)
@@ -1244,16 +1248,17 @@ local function pushStronghold()
             local bounties = getSystem("GangRetaliation.GRBounties")
             local byRank, hunted, resting = { {}, {}, {} }, { {}, {}, {} }, {}
             -- 2026-12-04 (RedFalcon): a Nemesis who fled V (or was just made from a fleeing / knocked-out ganger) sits out
-            -- the stronghold for a game day, so leaving and coming straight back can't farm them. escapedDay is stamped
-            -- on creation and on every escape (knocked-out Nemeses are already away 2-4 days). They stay members.
+            -- the stronghold for a game day, so leaving and coming straight back can't farm them. restDay is stamped
+            -- only by fled / knocked-out events (createNemesis / updateNemesis), not by "escaped" (chased V off);
+            -- knocked-out Nemeses are away 2-4 days anyway. They stay members.
             local today = gameDay()
             for i, n in ipairs(members) do
                 if i > STRONGHOLD_MAX then break end
                 local rank = math.max(1, math.min(3, n.rank or 1))
-                local since = n.escapedDay and (today - n.escapedDay)
+                local since = n.restDay and (today - n.restDay)
                 if since and since >= 0 and since < STRONGHOLD_REST_DAYS then
                     table.insert(resting, n)
-                    local back = n.escapedDay + STRONGHOLD_REST_DAYS
+                    local back = n.restDay + STRONGHOLD_REST_DAYS
                     if not GR.strongholdRestUntil or back < GR.strongholdRestUntil then GR.strongholdRestUntil = back end
                 elseif rank < 3 and bounties and bounties:HasAcceptedHunt(n.id) then
                     table.insert(hunted[rank], n)
@@ -1295,7 +1300,7 @@ local function pushStronghold()
             local rankTag = { "soldado", "teniente", "jefe" }
             local names, held, rest = {}, {}, {}
             for _, n in ipairs(resting) do
-                table.insert(rest, string.format("%s (vuelve el dia %.1f)", fullName(n), n.escapedDay + STRONGHOLD_REST_DAYS))
+                table.insert(rest, string.format("%s (vuelve el dia %.1f)", fullName(n), n.restDay + STRONGHOLD_REST_DAYS))
             end
             for _, n in ipairs(posted) do
                 local r = math.max(1, math.min(3, n.rank or 1))
