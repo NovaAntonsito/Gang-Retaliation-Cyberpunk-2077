@@ -83,6 +83,7 @@ public class GRDetection extends ScriptableSystem {
 
     private let m_fleeing: array<ref<GRCandidate>>;
     private let m_fleeStart: array<Float>;
+    private let m_lastFleeTickAt: Float;
 
     private let m_fleeMode: Int32;
 
@@ -1025,6 +1026,14 @@ public class GRDetection extends ScriptableSystem {
     }
 
     public func UpdateFleeing() {
+        // 2026-12-05 (RedFalcon, Maelstrom fleer 16:55): this runs from CET's real-time loop, which keeps going while
+        // the game is paused. Paused, the fleer and V don't move, so every tick counted as "no progress" and 3 nudges
+        // later a healthy flee was cut ("Huida cortada ... vuelve a pelear"). Skip the tick when game time hasn't moved.
+        let tickAt: Float = this.Now();
+        if tickAt == this.m_lastFleeTickAt { // equal, not <=, so a load with an earlier clock can't block it
+            return;
+        }
+        this.m_lastFleeTickAt = tickAt;
         this.RunPendingFlee();
         let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance());
         let i: Int32 = ArraySize(this.m_fleeing) - 1;
