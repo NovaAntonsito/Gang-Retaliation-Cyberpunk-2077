@@ -18,6 +18,11 @@ public class GRCandidate {
     public let discovered: Bool;
     public let nativeFlee: Bool;
     public let nativeFleePulse: Float;
+    // 2026-12-04 stalled-flee check (RedFalcon: a one-armed fleer stopped dead in the middle of the street): best
+    // distance run so far, seconds without beating it by 1 m, and how many nudges were sent.
+    public let stallRun: Float;
+    public let stallTime: Float;
+    public let stallKicks: Int32;
     public let limbsMissing: Bool;
     public let wasAware: Bool;
     // 2026-11-30 (user's call: "let's change the wording of it for a stronghold though, as its not an
@@ -1037,6 +1042,39 @@ public class GRDetection extends ScriptableSystem {
                     // reaction every few seconds for as long as this candidate is still tracked as fleeing
                     // keeps them actually running instead of freezing mid-flee. Applies to every fleeing
                     // candidate (own-spawn Nemesis or wild gang NPC alike), not just Nemeses.
+                    // 2026-12-04 (RedFalcon: one-armed Sixth Street fleer ran 7 m then stood still in the middle of the
+                    // street for over a minute, log 23:00:28): the periodic refresh below only fires when the NPC
+                    // drops out of Fear, but we reassert Fear every tick, so a stalled native flee never got a refresh.
+                    // Progress check instead: no new 1 m of distance in 4 s -> nudge. Odd nudges restart the native
+                    // Flee reaction; even ones send a scripted sprint to a navmesh point 40 m away from V.
+                    if candidate.nativeFlee && IsDefined(player) {
+                        if run > candidate.stallRun + 1.0 {
+                            candidate.stallRun = run;
+                            candidate.stallTime = 0.0;
+                        } else {
+                            candidate.stallTime += 1.0;
+                        }
+                        if candidate.stallTime >= 4.0 {
+                            candidate.stallTime = 0.0;
+                            candidate.stallRun = run;
+                            candidate.stallKicks += 1;
+                            let stalled: ref<NPCPuppet> = npc as NPCPuppet;
+                            if IsDefined(stalled) {
+                                if candidate.stallKicks % 2 == 1 {
+                                    let stallReactions: ref<ReactionManagerComponent> = stalled.GetStimReactionComponent();
+                                    if IsDefined(stallReactions) {
+                                        stallReactions.GRForceFlee(player);
+                                    }
+                                    this.Debug("Huida atascada: 4 s sin avanzar, se reinicia la huida nativa (empujon "
+                                        + IntToString(candidate.stallKicks) + ", " + this.TagCandidate(candidate) + ")");
+                                } else {
+                                    GRMoveTo(stalled, GRAwayFrom(npc, player, 40.0), moveMovementType.Sprint, 2.0);
+                                    this.Debug("Huida atascada: 4 s sin avanzar, se le manda correr 40 m lejos de V (empujon "
+                                        + IntToString(candidate.stallKicks) + ", " + this.TagCandidate(candidate) + ")");
+                                }
+                            }
+                        }
+                    }
                     if candidate.nativeFlee {
                         // Reassert Fear every tick regardless of the reaction-restart cooldown below -
                         // this is just a state flag (no fresh AIReactionData, no risk of the bounce-back
