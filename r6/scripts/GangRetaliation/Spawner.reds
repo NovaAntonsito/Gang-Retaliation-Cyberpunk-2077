@@ -849,11 +849,14 @@ public class GRSpawner extends ScriptableSystem {
         return EulerAngles.ToQuat(Vector4.ToRotation(player.GetWorldPosition() - from));
     }
 
-    private func SpawnAt(nemesisId: Int32, recordID: String, appearance: String, position: Vector4, orientation: Quaternion, line: String, speaker: String) -> Bool {
+    private func SpawnAt(nemesisId: Int32, entry: String, lookArg: String, position: Vector4, orientation: Quaternion, line: String, speaker: String) -> Bool {
         let des: ref<DynamicEntitySystem> = GameInstance.GetDynamicEntitySystem();
         if !IsDefined(des) || !des.IsReady() {
             return false;
         }
+        // "record#appearance" from the roster (ordinary members); a Nemesis passes its own appearance.
+        let recordID: String = GRRecordOf(entry);
+        let appearance: String = StrLen(lookArg) > 0 ? lookArg : GRLookOf(entry);
         let spec: ref<DynamicEntitySpec> = new DynamicEntitySpec();
         spec.recordID = TDBID.Create(recordID);
         spec.appearanceName = StrLen(appearance) > 0 ? StringToName(appearance) : n"random";
@@ -5434,13 +5437,15 @@ public class GRSpawner extends ScriptableSystem {
         }
     }
 
-    private func SpawnPreviewAt(des: ref<DynamicEntitySystem>, recordID: String, pos: Vector4, player: ref<PlayerPuppet>) -> Bool {
+    private func SpawnPreviewAt(des: ref<DynamicEntitySystem>, entry: String, pos: Vector4, player: ref<PlayerPuppet>) -> Bool {
         if Vector4.IsZero(pos) {
             return false;
         }
+        let recordID: String = GRRecordOf(entry);
+        let look: String = GRLookOf(entry);
         let spec: ref<DynamicEntitySpec> = new DynamicEntitySpec();
         spec.recordID = TDBID.Create(recordID);
-        spec.appearanceName = n"random";
+        spec.appearanceName = StrLen(look) > 0 ? StringToName(look) : n"random";
         spec.position = pos;
         spec.orientation = this.GetFacingPlayer(player, pos);
         spec.persistState = false;

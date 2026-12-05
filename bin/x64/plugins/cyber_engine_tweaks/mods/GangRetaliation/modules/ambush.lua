@@ -1,4 +1,5 @@
 local Escorts = require("modules/escorts")
+local Roster = require("modules/roster")
 local Hierarchy = require("modules/hierarchy")
 
 local Ambush = {}
@@ -66,6 +67,9 @@ function Ambush.escorts(nemesis, maxEscorts)
     local count = math.min(maxEscorts or 0, byRank[nemesis.rank or 1] or 1)
     if count <= 0 then return "" end
 
+    -- 2026-12-04 roster step 2: Normal-rarity roster members with a picked promotion-1 look ("record#look").
+    local picked = Roster.members(nemesis.gang, count)
+    if picked then return picked end
     local list = Escorts[nemesis.gang]
     local ids = {}
     for i = 1, count do

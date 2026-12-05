@@ -8,6 +8,7 @@ local War = require("modules/war")
 local Escorts = require("modules/escorts")
 local Vehicles = require("modules/vehicles")
 local CyberLooks = require("modules/cyberlooks")
+local Roster = require("modules/roster")
 
 -- Keep in sync with build/build_release.py's VERSION whenever it changes (that script's check_version()
 -- enforces this, along with CHANGELOG.md/README.md/Localization.reds's "Gang Retaliation vX.X.X" strings).
@@ -998,6 +999,10 @@ local function updateWar(campaign, settings)
 end
 
 local function groupRecords(gang, count)
+    -- 2026-12-04 roster step 2: our own Normal-rarity roster with a picked promotion-1 look ("record#look");
+    -- the old vanilla escort list only for a gang the roster doesn't have.
+    local picked = Roster.members(gang, count)
+    if picked then return picked end
     local list = Escorts[gang]
     if not list or #list == 0 then return nil end
     local ids = {}
