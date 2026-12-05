@@ -222,6 +222,9 @@ public class GRSpawner extends ScriptableSystem {
     private let m_deathCauses: array<String>;
 
     private let m_appearanceReports: array<String>;
+    // 2026-12-05: stronghold guards whose spawn report waits until the game has placed them (see CheckPlacement).
+    private let m_placeCheckIDs: array<EntityID>;
+    private let m_placeCheckAt: array<Float>;
 
     private let m_ambushActive: Bool;
     private let m_ambushStart: Float;
@@ -4152,6 +4155,39 @@ public class GRSpawner extends ScriptableSystem {
         return "NEUTRAL";
     }
 
+    // 2026-12-05 (RedFalcon): a guard's spawn report, from 5 s after it spawned, once its position is real
+    // (not exactly 0 or garbage). Retried every tick; after 30 s with no real position it logs that instead
+    // (two Scavengers guards at 15:19 never got one). Guards gone from the encounter are dropped.
+    private func CheckPlacement(player: ref<PlayerPuppet>) {
+        let now: Float = this.Now();
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_placeCheckIDs) {
+            let age: Float = now - this.m_placeCheckAt[i];
+            let finished: Bool = false;
+            let index: Int32 = this.IndexOf(this.m_placeCheckIDs[i]);
+            let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(this.GetGameInstance(), this.m_placeCheckIDs[i]) as ScriptedPuppet;
+            if index < 0 || !IsDefined(npc) {
+                finished = true;
+            } else if age >= 5.0 {
+                let pos: Vector4 = npc.GetWorldPosition();
+                if AbsF(pos.Z) > 0.01 && AbsF(pos.Z) < 100000.0 {
+                    GRLog("Guarida: " + this.GuardLabel(index, npc) + " colocado a los " + FloatToStringPrec(age, 0) + " s, V a "
+                        + FloatToStringPrec(Vector4.Distance(pos, player.GetWorldPosition()), 0) + " m | " + this.GuardStatus(npc, player, false));
+                    finished = true;
+                } else if age >= 30.0 {
+                    GRLog("Guarida: " + this.GuardLabel(index, npc) + " sin posicion valida 30 s despues de aparecer (Z " + FloatToStringPrec(pos.Z, 2) + ")");
+                    finished = true;
+                }
+            }
+            if finished {
+                ArrayErase(this.m_placeCheckIDs, i);
+                ArrayErase(this.m_placeCheckAt, i);
+            } else {
+                i += 1;
+            }
+        }
+    }
+
     private func GuardStatus(npc: ref<ScriptedPuppet>, player: ref<PlayerPuppet>, settled: Bool) -> String {
         let pos: Vector4 = npc.GetWorldPosition();
         let groundZ: Float = 0.0;
@@ -4813,6 +4849,7 @@ public class GRSpawner extends ScriptableSystem {
             return;
         }
         if this.m_strongholdMode {
+            this.CheckPlacement(player);
             this.TickGuards(player);
             return;
         }
@@ -5458,8 +5495,17 @@ public class GRSpawner extends ScriptableSystem {
                 // there) sets it Hostile on genuine detection. KeepSensesAwake stays - unrelated to
                 // attitude, just forces perception to start ticking immediately.
                 this.KeepSensesAwake(npc, player);
-                GRLog("Guarida: " + this.GuardLabel(index, npc) + " aparece con V a "
-                    + FloatToStringPrec(Vector4.Distance(npc.GetWorldPosition(), player.GetWorldPosition()), 0) + " m | " + this.GuardStatus(npc, player, false));
+                // 2026-12-05 (RedFalcon): at this moment the game hasn't placed the guard yet - its position reads
+                // Z=0, about 2,400 m from V, on every guard. Log only the state now; CheckPlacement logs the
+                // distance and height once the position is real.
+                let spawnStatus: String = this.GuardStatus(npc, player, false);
+                let stateAt: Int32 = StrFindFirst(spawnStatus, " | estado=");
+                if stateAt >= 0 {
+                    spawnStatus = StrRight(spawnStatus, StrLen(spawnStatus) - stateAt - 3);
+                }
+                GRLog("Guarida: " + this.GuardLabel(index, npc) + " aparece | " + spawnStatus);
+                ArrayPush(this.m_placeCheckIDs, event.GetEntityID());
+                ArrayPush(this.m_placeCheckAt, this.Now());
                 if this.m_nemesisIDs[index] > 0 && !this.m_hasMappin[index] {
                     ArrayPush(this.m_appearanceReports, IntToString(this.m_nemesisIDs[index]) + ":" + NameToString(npc.GetCurrentAppearanceName()));
                 }
