@@ -6970,7 +6970,10 @@ public class GRSpawner extends ScriptableSystem {
                 // out over visibly more real time instead of bunching it into a couple seconds, which
                 // also reads as more natural in-game (guards settling back into place one at a time,
                 // not all at once).
-                if !posed && !patrolling && !this.m_workspotGaveUp[i] && newPosesThisTick < 1
+                // 2026-12-04 (RedFalcon: "super long at the start" - test half a second): up to 2 new poses per 1 s
+                // tick (was 1 tick + 2 s apart, so an 18-guard site took ~36 s); the first of a tick still waits
+                // 0.5 s after the last anchor. Was the crash guard (see newPosesThisTick above) - watch for crashes.
+                if !posed && !patrolling && !this.m_workspotGaveUp[i] && newPosesThisTick < 2
                     && now >= this.m_workspotDistractedUntil[i] && now >= this.m_workspotRetryAt[i] {
                     // 2026-11-30 (user: "it seems once they are triggered to investigate, either by the
                     // device or bait, they go to investigate, but since their native state seems to be
@@ -7030,7 +7033,7 @@ public class GRSpawner extends ScriptableSystem {
                         // hammering the same failing call forever.
                         let WORKSPOT_MAX_ATTEMPTS: Int32 = 10;
                         this.m_workspotPoseAttempts[i] += 1;
-                        if now - this.m_workspotLastAnchorAt < 2.0 || this.NoNewPosesNow() {
+                        if (newPosesThisTick == 0 && now - this.m_workspotLastAnchorAt < 0.5) || this.NoNewPosesNow() {
                             // Roster-wide spacing (see m_workspotLastAnchorAt): another guard got an anchor
                             // under 2s ago - wait, and don't count this as a spent attempt.
                             // 2026-12-01 (crash driving away: a re-pose anchor was created 3 s before the 100 m reset
