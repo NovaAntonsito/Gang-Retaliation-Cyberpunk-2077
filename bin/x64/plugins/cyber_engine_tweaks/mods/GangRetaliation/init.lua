@@ -2862,6 +2862,22 @@ registerForEvent("onDraw", function()
                                 Store.save()
                                 GR.lastAction = "#" .. n.id .. " volvera con +1 game day"
                             end
+                            -- 2026-12-05 (RedFalcon): force a chrome step / promotion to test look changes. Runs the
+                            -- look pass right away (logs the usual "Nemesis:" line); the rank caps still apply later.
+                            ImGui.SameLine()
+                            if ImGui.SmallButton("+Chrome##chr" .. tostring(n.id)) then
+                                Looks.addChrome(n, "debug")
+                                realignRecords()
+                                Store.save()
+                                GR.lastAction = "#" .. n.id .. " +cromo -> " .. tostring(n.chrome)
+                            end
+                            ImGui.SameLine()
+                            if ImGui.SmallButton("+Promo##pro" .. tostring(n.id)) then
+                                Hierarchy.promote(n, { day = gameDay() })
+                                realignRecords()
+                                Store.save()
+                                GR.lastAction = "#" .. n.id .. " +rango -> " .. tostring(n.rank)
+                            end
                         end
                     end
                 end
