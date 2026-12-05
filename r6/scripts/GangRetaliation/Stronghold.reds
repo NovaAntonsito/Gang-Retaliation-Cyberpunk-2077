@@ -2449,6 +2449,8 @@ public class GRIntelSystem extends ScriptableSystem {
     private let m_shardIds: array<EntityID>;
     private let m_shardRanks: array<Int32>;
     private let m_shardNemesis: array<Int32>;
+    private let m_moneyIds: array<EntityID>;
+    private let m_moneyRanks: array<Int32>;
 
     public static func Get(gi: GameInstance) -> ref<GRIntelSystem> {
         return GameInstance.GetScriptableSystemsContainer(gi).Get(n"GangRetaliation.GRIntelSystem") as GRIntelSystem;
@@ -2766,6 +2768,9 @@ public class GRIntelSystem extends ScriptableSystem {
         // Nemeses): nobody within 100 m of any stronghold site drops a shard.
         if this.NearStronghold(npc.GetWorldPosition()) {
             GRLog("Intel: sin shard, cerca de una guarida " + TDBID.ToStringDEBUG(npc.GetRecordID()));
+            if rank > 0 {
+                this.QueueMoney(npc.GetEntityID(), rank);
+            }
             return;
         }
         if rank == 0 && RandRange(0, 100) >= this.ShardChancePercent() {
@@ -2811,9 +2816,41 @@ public class GRIntelSystem extends ScriptableSystem {
         let body: ref<GameObject> = GameInstance.FindEntityByID(this.GetGameInstance(), id) as GameObject;
         if IsDefined(body) && this.NearStronghold(body.GetWorldPosition()) {
             GRLog("Intel: sin shard del Nemesis #" + IntToString(nemesisId) + ", cerca de una guarida");
+            this.QueueMoney(id, rank);
             return;
         }
         this.QueueShard(id, nemesisId, rank, GRIntelCall.GiveShardOnDeath());
+    }
+
+    // 2026-12-05 (RedFalcon: "can we put money shards on the nemeses instead when within that limit?" -> "plain
+    // eddies"): a Nemesis downed within 100 m of a stronghold carries eddies instead of the intel shard. Soldier
+    // 500-1,000, lieutenant 1,500-2,500, boss 4,000-6,000 (a fraction of a bounty). Given after 0.5 s like the
+    // shard (GiveItem during the death event doesn't stick); once per body.
+    private func QueueMoney(id: EntityID, rank: Int32) {
+        if ArrayContains(this.m_moneyIds, id) {
+            return;
+        }
+        ArrayPush(this.m_moneyIds, id);
+        ArrayPush(this.m_moneyRanks, rank);
+        if ArraySize(this.m_moneyIds) > 50 {
+            ArrayErase(this.m_moneyIds, 0);
+            ArrayErase(this.m_moneyRanks, 0);
+        }
+        GRIntelCall.Send(this.GetGameInstance(), GRIntelCall.GiveMoney(), id, 0.5);
+    }
+
+    public func OnGiveMoneyDelayed(id: EntityID) {
+        let i: Int32 = ArrayFindFirst(this.m_moneyIds, id);
+        let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(this.GetGameInstance(), id) as ScriptedPuppet;
+        if i < 0 || !IsDefined(npc) {
+            return;
+        }
+        let rank: Int32 = this.m_moneyRanks[i];
+        let amount: Int32 = rank >= 3 ? RandRange(40, 61) * 100 : rank == 2 ? RandRange(15, 26) * 100 : RandRange(5, 11) * 100;
+        let given: Bool = GameInstance.GetTransactionSystem(this.GetGameInstance()).GiveItem(npc, MarketSystem.Money(), amount);
+        npc.EvaluateLootQualityEvent();
+        GRLog("Intel: en vez del shard, €$" + IntToString(amount) + (given ? " dados" : " FALLO al dar") + " (" + GRIntelSystem.RankName(rank) + ", cerca de una guarida) "
+            + TDBID.ToStringDEBUG(npc.GetRecordID()));
     }
 
     private func QueueShard(id: EntityID, nemesisId: Int32, rank: Int32, kind: Int32) {
@@ -3087,6 +3124,7 @@ public class GRIntelCall extends DelayCallback {
     public static func Tick() -> Int32 { return 1; }
     public static func GiveShard() -> Int32 { return 3; }
     public static func GiveShardOnDeath() -> Int32 { return 4; }
+    public static func GiveMoney() -> Int32 { return 5; }
 
     public static func Send(gi: GameInstance, kind: Int32, id: EntityID, delay: Float) {
         let call: ref<GRIntelCall> = new GRIntelCall();
@@ -3107,6 +3145,10 @@ public class GRIntelCall extends DelayCallback {
         }
         if this.kind == GRIntelCall.GiveShardOnDeath() {
             intel.OnGiveShardDelayed(this.entityID, true);
+            return;
+        }
+        if this.kind == GRIntelCall.GiveMoney() {
+            intel.OnGiveMoneyDelayed(this.entityID);
             return;
         }
         intel.OnTick();
