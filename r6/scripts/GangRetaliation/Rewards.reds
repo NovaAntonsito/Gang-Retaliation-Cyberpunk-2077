@@ -2163,6 +2163,20 @@ public class GRBounties extends ScriptableSystem {
         return this.OpenIndex(nemesisId) >= 0;
     }
 
+    // 2026-12-04 (RedFalcon): an ACCEPTED hunt contract (state 0, not the boss-in-his-lair kind) sends V to the target's
+    // own spot, so the stronghold posts him only as a last option (init.lua pushStronghold).
+    public func HasAcceptedHunt(nemesisId: Int32) -> Bool {
+        let n: Int32 = Min(ArraySize(this.m_ids), Min(ArraySize(this.m_states), ArraySize(this.m_conds)));
+        let i: Int32 = 0;
+        while i < n {
+            if this.m_ids[i] == nemesisId && this.m_states[i] == 0 && this.m_conds[i] != GRBounties.LairCond() {
+                return true;
+            }
+            i += 1;
+        }
+        return false;
+    }
+
     private func CountState(wanted: Int32) -> Int32 {
         let count: Int32 = 0;
         for state in this.m_states {

@@ -1236,14 +1236,23 @@ local function pushStronghold()
             -- 3 soldiers; without: 2 lieutenants + 3 soldiers; empty places filled with what's left (soldiers first,
             -- then lieutenants). Best renown first in each rank (members is already sorted that way). The rest stay
             -- members (bounty hunts) but are not posted.
-            local byRank = { {}, {}, {} }
+            -- 2026-12-04 (RedFalcon): lieutenants / soldiers with an accepted hunt contract are on their way to the
+            -- hunt spot, so they are left out of that pick entirely (as if they weren't there) and only used if the 5
+            -- places can't be filled otherwise: soldiers first, then lieutenants. The boss is never held back.
+            local bounties = getSystem("GangRetaliation.GRBounties")
+            local byRank, hunted = { {}, {}, {} }, { {}, {}, {} }
             for i, n in ipairs(members) do
                 if i > STRONGHOLD_MAX then break end
-                table.insert(byRank[math.max(1, math.min(3, n.rank or 1))], n)
+                local rank = math.max(1, math.min(3, n.rank or 1))
+                if rank < 3 and bounties and bounties:HasAcceptedHunt(n.id) then
+                    table.insert(hunted[rank], n)
+                else
+                    table.insert(byRank[rank], n)
+                end
             end
             local posted, count = {}, { 0, 0, 0 }
-            local function take(rank, max)
-                for _, n in ipairs(byRank[rank]) do
+            local function take(rank, max, pool)
+                for _, n in ipairs((pool or byRank)[rank]) do
                     if max <= 0 or #posted >= STRONGHOLD_NEMESES then return end
                     if not posted[n] then
                         posted[n] = true
@@ -1259,6 +1268,8 @@ local function pushStronghold()
             take(1, 3)
             take(1, STRONGHOLD_NEMESES)
             take(2, STRONGHOLD_NEMESES)
+            take(1, STRONGHOLD_NEMESES, hunted)
+            take(2, STRONGHOLD_NEMESES, hunted)
             for i, n in ipairs(members) do
                 if i > STRONGHOLD_MAX then break end
                 if not posted[n] then sys:Unpost(n.id) end
