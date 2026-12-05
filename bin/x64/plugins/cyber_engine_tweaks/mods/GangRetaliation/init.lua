@@ -2397,52 +2397,6 @@ registerForEvent("onDraw", function()
             end
 
             ImGui.Separator()
-            if #campaign.nemeses == 0 then
-                ImGui.Text(text("GR-UiNoData", "No Nemeses yet."))
-            end
-            local spawner = getSpawner()
-            for _, n in ipairs(campaign.nemeses) do
-                local dead = n.status == "dead"
-                ImGui.Text(string.format("#%d %s%s", n.id or 0, Names.display(n, l), dead and (" [" .. text("GR-UiDead", "dead") .. "]") or ""))
-                ImGui.Text(string.format("    %s - %s - %s - %.0f%% - x%d - ren %d", Names.gangLabel(n.gang), rankLabel(n.rank, n.gender), n.origin or "?", n.health or 0, n.encounters or 1, n.renown or 0))
-                if n.recordID then
-                    if n.traits and #n.traits > 0 then
-                        local parts = {}
-                        for _, t in ipairs(n.traits) do
-                            table.insert(parts, (Traits.isWeakness(t.key) and "-" or "+") .. traitName(t.key) .. (t.revealed and "" or " (?)"))
-                        end
-                        ImGui.TextWrapped("    " .. table.concat(parts, ", "))
-                    end
-                    ImGui.TextDisabled("    " .. tostring(n.recordID) .. " / " .. tostring(n.appearance))
-                    if spawner and not dead and n.id then
-                        ImGui.SameLine()
-                        if ImGui.SmallButton(text("GR-UiSpawn", "Spawn") .. "##" .. tostring(n.id)) then
-                            pushTraits(n)
-                            local ok = spawner:SpawnNearPlayer(n.id, n.recordID, n.appearance or "", 8.0, fullName(n))
-                            GR.lastAction = ok and ("Spawn #" .. n.id) or "Spawn: no disponible / not available"
-                        end
-                        ImGui.SameLine()
-                        if ImGui.SmallButton(text("GR-UiMarkDead", "Mark dead") .. "##dead" .. tostring(n.id)) then
-                            n.status = "dead"
-                            n.diedAt = os.time()
-                            Store.save()
-                        end
-                        ImGui.SameLine()
-
-                        if ImGui.SmallButton("Debug: dies, returns##ret" .. tostring(n.id)) then
-                            n.status = "dead"
-                            n.diedAt = os.time()
-                            n.confirmed = nil
-                            n.returnDay = gameDay()
-                            Hierarchy.onDeath(Store.ensureCampaign(GR.campaignId), n, gameDay())
-                            Store.save()
-                            GR.lastAction = "#" .. n.id .. " volvera con +1 game day"
-                        end
-                    end
-                end
-            end
-
-            ImGui.Separator()
             if ImGui.Button(text("GR-UiPromoteTarget", "Debug: make target a Nemesis")) then
                 local det2 = getDetection()
                 if det2 then
@@ -2864,6 +2818,54 @@ registerForEvent("onDraw", function()
                 debugLog("Reset History Import: historial de la campana borrado, " .. tostring(migrated) .. " evento(s) importado(s) y recargados")
             end
             if GR.lastAction ~= "" then ImGui.TextDisabled(GR.lastAction) end
+            -- 2026-12-05 (RedFalcon): Nemesis list in a collapsible section at the bottom, closed by default.
+            ImGui.Separator()
+            if ImGui.CollapsingHeader(text("GR-UiNemeses", "Nemeses") .. " (" .. tostring(#campaign.nemeses) .. ")###grNemesisList") then
+                if #campaign.nemeses == 0 then
+                    ImGui.Text(text("GR-UiNoData", "No Nemeses yet."))
+                end
+                local spawner = getSpawner()
+                for _, n in ipairs(campaign.nemeses) do
+                    local dead = n.status == "dead"
+                    ImGui.Text(string.format("#%d %s%s", n.id or 0, Names.display(n, l), dead and (" [" .. text("GR-UiDead", "dead") .. "]") or ""))
+                    ImGui.Text(string.format("    %s - %s - %s - %.0f%% - x%d - ren %d", Names.gangLabel(n.gang), rankLabel(n.rank, n.gender), n.origin or "?", n.health or 0, n.encounters or 1, n.renown or 0))
+                    if n.recordID then
+                        if n.traits and #n.traits > 0 then
+                            local parts = {}
+                            for _, t in ipairs(n.traits) do
+                                table.insert(parts, (Traits.isWeakness(t.key) and "-" or "+") .. traitName(t.key) .. (t.revealed and "" or " (?)"))
+                            end
+                            ImGui.TextWrapped("    " .. table.concat(parts, ", "))
+                        end
+                        ImGui.TextDisabled("    " .. tostring(n.recordID) .. " / " .. tostring(n.appearance))
+                        if spawner and not dead and n.id then
+                            ImGui.SameLine()
+                            if ImGui.SmallButton(text("GR-UiSpawn", "Spawn") .. "##" .. tostring(n.id)) then
+                                pushTraits(n)
+                                local ok = spawner:SpawnNearPlayer(n.id, n.recordID, n.appearance or "", 8.0, fullName(n))
+                                GR.lastAction = ok and ("Spawn #" .. n.id) or "Spawn: no disponible / not available"
+                            end
+                            ImGui.SameLine()
+                            if ImGui.SmallButton(text("GR-UiMarkDead", "Mark dead") .. "##dead" .. tostring(n.id)) then
+                                n.status = "dead"
+                                n.diedAt = os.time()
+                                Store.save()
+                            end
+                            ImGui.SameLine()
+
+                            if ImGui.SmallButton("Debug: dies, returns##ret" .. tostring(n.id)) then
+                                n.status = "dead"
+                                n.diedAt = os.time()
+                                n.confirmed = nil
+                                n.returnDay = gameDay()
+                                Hierarchy.onDeath(Store.ensureCampaign(GR.campaignId), n, gameDay())
+                                Store.save()
+                                GR.lastAction = "#" .. n.id .. " volvera con +1 game day"
+                            end
+                        end
+                    end
+                end
+            end
         end
     end
     ImGui.End()
