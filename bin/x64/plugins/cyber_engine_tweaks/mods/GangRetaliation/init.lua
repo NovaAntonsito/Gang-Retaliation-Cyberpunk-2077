@@ -538,7 +538,11 @@ local function launchAmbush(n, forceVehicle)
     local line = text(Ambush.lineKey(n), "...")
     local escorts = Ambush.escorts(n, settings.ambushMaxEscorts)
     pushTraits(n)
-    local useVehicle = forceVehicle or math.random(100) <= Vehicles.chancePercent
+    -- 2026-12-05 (RedFalcon): V on foot near a road (moving traffic within Vehicles.roadRadius m) always gets a
+    -- car; anywhere else the normal roll (Vehicles.chancePercent, lowered 40 -> 20).
+    local nearRoad = not forceVehicle and spawner:IsPlayerNearRoad(Vehicles.roadRadius)
+    local useVehicle = forceVehicle or nearRoad or math.random(100) <= Vehicles.chancePercent
+    debugLog(string.format("Emboscada: #%d cerca de carretera = %s, vehiculo = %s", n.id, tostring(nearRoad), tostring(useVehicle)))
     local vehicle = useVehicle and Vehicles.pick(n.gang) or nil
     local started = vehicle and spawner:StartVehicleAmbush(n.id, n.recordID, n.appearance or "", escorts, line, speaker, vehicle)
     local vehicleFailReason = (vehicle and not started) and tostring(spawner:GetLastSpawnFailReason()) or nil

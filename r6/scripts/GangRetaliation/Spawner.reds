@@ -740,6 +740,36 @@ public class GRSpawner extends ScriptableSystem {
         return false;
     }
 
+    // 2026-12-05 (RedFalcon): "if V is on a road on foot always spawn car". The native autodrive lane check
+    // (AutoDriveSystem.CheckCurrentLaneValidity, as Dark Future uses it) only works from inside a car - it
+    // said NotOnRoad on foot even in the middle of a freeway - so this uses traffic instead: V counts as near
+    // a road when a moving car (not V's own, not ours) is within `radius` m at about V's height. Parked cars
+    // don't count (parking lots, garages). An empty road reads as off-road.
+    public func IsPlayerNearRoad(radius: Float) -> Bool {
+        let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance());
+        let traffic: ref<GRTraffic> = GRTraffic.Get(this.GetGameInstance());
+        if !IsDefined(player) || !IsDefined(traffic) {
+            return false;
+        }
+        let playerPos: Vector4 = player.GetWorldPosition();
+        let playerVehicleID: EntityID;
+        let playerVehicle: wref<GameObject> = GetMountedVehicle(player);
+        if IsDefined(playerVehicle) {
+            playerVehicleID = playerVehicle.GetEntityID();
+        }
+        for vehicle in traffic.GetVehicles() {
+            if IsDefined(vehicle) && vehicle.GetEntityID() != this.m_vehicleID
+                && !(EntityID.IsDefined(playerVehicleID) && vehicle.GetEntityID() == playerVehicleID)
+                && AbsF(vehicle.GetCurrentSpeed()) > 1.0 {
+                let pos: Vector4 = vehicle.GetWorldPosition();
+                if Vector4.Distance2D(pos, playerPos) <= radius && AbsF(pos.Z - playerPos.Z) <= 6.0 {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     // Badlands is wide open terrain with essentially no buildings to accidentally land a car on top
     // of - the rooftop risk FindSpot's generic fallback carries elsewhere (see StartVehicleAmbush)
     // doesn't apply there, so it's fine to place a vehicle ambush without a real traffic road to
