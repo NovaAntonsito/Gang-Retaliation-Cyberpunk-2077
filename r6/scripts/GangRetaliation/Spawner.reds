@@ -4149,6 +4149,33 @@ public class GRSpawner extends ScriptableSystem {
         return "otro(" + IntToString(EnumInt(state)) + ")";
     }
 
+    // 2026-12-05 (RedFalcon): some visits the game keeps flipping guards back to Hostile, other visits at the same site it
+    // doesn't. Logged on each guard's first reset to compare the two kinds of visit: the guard's attitude group, that
+    // group's base attitude to V's group, the security area V is in, and V's state (weapon out, wanted level, in a car,
+    // in combat).
+    private func HostileResetDiag(npc: ref<ScriptedPuppet>, player: ref<PlayerPuppet>) -> String {
+        let gi: GameInstance = this.GetGameInstance();
+        let npcGroup: CName = npc.GetAttitudeAgent().GetAttitudeGroup();
+        let playerGroup: CName = player.GetAttitudeAgent().GetAttitudeGroup();
+        let relation: EAIAttitude = GameInstance.GetAttitudeSystem(gi).GetAttitudeRelation(npcGroup, playerGroup);
+        let zone: String = "?";
+        let psm: ref<IBlackboard> = player.GetPlayerStateMachineBlackboard();
+        let upper: Int32 = -1;
+        if IsDefined(psm) {
+            let zoneData: SecurityAreaData = FromVariant<SecurityAreaData>(psm.GetVariant(GetAllBlackboardDefs().PlayerStateMachine.SecurityZoneData));
+            zone = ToString(zoneData.securityAreaType);
+            upper = psm.GetInt(GetAllBlackboardDefs().PlayerStateMachine.UpperBody);
+        }
+        let heat: String = "?";
+        if IsDefined(player.GetPreventionSystem()) {
+            heat = ToString(player.GetPreventionSystem().GetHeatStage());
+        }
+        let weapon: Bool = IsDefined(GameObject.GetActiveWeapon(player));
+        return "grupo=" + NameToString(npcGroup) + " grupoV=" + NameToString(playerGroup) + " relacion=" + this.AttitudeName(relation)
+            + " zona=" + zone + " | V: arma=" + ToString(weapon) + " cuerpo=" + IntToString(upper) + " busqueda=" + heat
+            + " vehiculo=" + ToString(VehicleComponent.IsMountedToVehicle(gi, player)) + " combate=" + ToString(player.IsInCombat());
+    }
+
     private func AttitudeName(attitude: EAIAttitude) -> String {
         if Equals(attitude, EAIAttitude.AIA_Hostile) { return "hostil"; }
         if Equals(attitude, EAIAttitude.AIA_Friendly) { return "AMIGO"; }
@@ -4566,7 +4593,8 @@ public class GRSpawner extends ScriptableSystem {
                             watch.preEngageResets += 1;
                             watch.lastPreEngageResetAt = nowReset;
                             if watch.preEngageResets == 1 {
-                                GRLog("Guarida: " + this.GuardLabel(i, npc) + " hostil por defecto sin haber visto a V, se devuelve a neutral");
+                                GRLog("Guarida: " + this.GuardLabel(i, npc) + " hostil por defecto sin haber visto a V, se devuelve a neutral | "
+                                    + this.HostileResetDiag(npc, player));
                             }
                         }
                     }
