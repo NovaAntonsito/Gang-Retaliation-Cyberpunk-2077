@@ -467,9 +467,30 @@ public class GRDetection extends ScriptableSystem {
         }
         let itemType: gamedataItemType = RPGManager.GetItemType(item.GetItemData().GetID());
         let isFistsLike: Bool = GRDetection.IsNotARealWeapon(itemType);
+        // 2026-12-05 (RedFalcon): with an arm (or hand) gone, a two-handed weapon (shotgun, rifle, SMG, katana...)
+        // can't really be used, so it doesn't count as armed - a one-armed shotgunner flees like a disarmed one.
+        // Matches Cazanu Limb Survival, which only lets a one-armed NPC shoot handguns / revolvers.
+        let twoHandedOneArm: Bool = !isFistsLike && GRDetection.HasMissingArm(npc) && !GRDetection.IsOneHanded(itemType);
         this.Debug("Chequeo de arma (" + TDBID.ToStringDEBUG(slot) + "): " + EnumValueToString("gamedataItemType", Cast<Int64>(EnumInt(itemType)))
-            + (isFistsLike ? " (punos/cyberware, no cuenta como arma)" : " (arma real)"));
-        return !isFistsLike;
+            + (isFistsLike ? " (punos/cyberware, no cuenta como arma)" : twoHandedOneArm ? " (arma a dos manos con un brazo menos, no cuenta)" : " (arma real)"));
+        return !isFistsLike && !twoHandedOneArm;
+    }
+
+    public static func HasMissingArm(npc: ref<ScriptedPuppet>) -> Bool {
+        if !IsDefined(npc) {
+            return false;
+        }
+        return StatusEffectSystem.ObjectHasStatusEffect(npc, t"BaseStatusEffect.DismemberedArmLeft")
+            || StatusEffectSystem.ObjectHasStatusEffect(npc, t"BaseStatusEffect.DismemberedArmRight")
+            || StatusEffectSystem.ObjectHasStatusEffect(npc, t"BaseStatusEffect.DismemberedHandLeft")
+            || StatusEffectSystem.ObjectHasStatusEffect(npc, t"BaseStatusEffect.DismemberedHandRight");
+    }
+
+    public static func IsOneHanded(itemType: gamedataItemType) -> Bool {
+        return Equals(itemType, gamedataItemType.Wea_Handgun) || Equals(itemType, gamedataItemType.Wea_Revolver)
+            || Equals(itemType, gamedataItemType.Wea_Knife) || Equals(itemType, gamedataItemType.Wea_ShortBlade)
+            || Equals(itemType, gamedataItemType.Wea_OneHandedClub) || Equals(itemType, gamedataItemType.Wea_Machete)
+            || Equals(itemType, gamedataItemType.Wea_Axe);
     }
 
     // "Real weapon" means more than just occupying the weapon slot - bare fists, innate melee cyberware
