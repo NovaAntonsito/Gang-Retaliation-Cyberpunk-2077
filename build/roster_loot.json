@@ -1,0 +1,89 @@
+{
+ "Character.gang_retaliation__enemies_maelstom_shotgun2_carnage_ma_rare_nid_05": {
+  "quest": "''"
+ },
+ "Character.gang_retaliation_enemies_valentinos_melee1_baseball_ma_rey_02": {
+  "quest": "''"
+ },
+ "Character.ma_std_rcr_08_outpost_miniboss": {
+  "lootDrop": "Loot.SixthStreetShotgunPatrolT3",
+  "quest": "''"
+ },
+ "Character.maelstrom_officer_officer_lexington_ma": {
+  "lootDrop": "Loot.MaelstromFastMeleeFastT2"
+ },
+ "Character.maelstrom_techie_grenadier2_lexington_ma": {
+  "lootDrop": "Loot.MaelstromGenericMeleeGruntT1"
+ },
+ "Character.mq059_6th_street_grenadier": {
+  "lootDrop": "Loot.SixthStreetShotgunPatrolT3"
+ },
+ "Character.mws_gang_retaliation_enemies_voodoo_female": {
+  "lootDrop": "Loot.VoodooBoysGenericRangedGruntT2",
+  "quest": "''"
+ },
+ "Character.mws_gang_retaliation_enemies_voodoo_male": {
+  "lootDrop": "Loot.VoodooBoysGenericRangedGruntT2",
+  "quest": "''"
+ },
+ "Character.mws_gang_retaliation_enemies_voodoo_sidekick_2": {
+  "quest": "''"
+ },
+ "Character.prevention_dogtown_HMG_mb": {
+  "lootDrop": "Loot.KurtzGunnerRangerT3"
+ },
+ "Character.prevention_dogtown_martial_fmelee3_fists_ma_rare": {
+  "lootDrop": "Loot.KurtzFastMeleeFistsT3"
+ },
+ "Character.prevention_dogtown_martial_hmelee3_fists_mb_elite": {
+  "lootDrop": "Loot.KurtzHeavyMeleeFistsT3"
+ },
+ "Character.prevention_dogtown_rifle_ma": {
+  "lootDrop": "Loot.KurtzGenericRangedRangerT1_rifle"
+ },
+ "Character.prevention_dogtown_rifle_wa": {
+  "lootDrop": "Loot.KurtzGenericRangedRangerT1_rifle"
+ },
+ "Character.prevention_dogtown_saratoga_ma": {
+  "lootDrop": "Loot.KurtzGenericRangedRangerT1_rifle"
+ },
+ "Character.prevention_dogtown_saratoga_wa": {
+  "lootDrop": "Loot.KurtzGenericRangedRangerT1_rifle"
+ },
+ "Character.prevention_dogtown_shotgun_ma": {
+  "lootDrop": "Loot.KurtzShotgunSoldierT2"
+ },
+ "Character.prevention_recon_sniper2_achilles_ma_rare": {
+  "lootDrop": "Loot.KurtzSniperReconT2"
+ },
+ "Character.sixthstreet_officer_officer_overture_ma": {
+  "lootDrop": "Loot.SixthStreetShotgunMenaceT2"
+ },
+ "Character.sixthstreet_prepers3_grenadier2_nova_ma_rare": {
+  "lootDrop": "Loot.SixthStreetShotgunMenaceT2"
+ },
+ "Character.sts_ep1_06_enemy_handgun_rare_suit_wa": {
+  "quest": "''"
+ },
+ "Character.tyger_claws_martial_hmelee2_StrongArms_ma": {
+  "lootDrop": "Loot.TygerClawsFastMeleeMartialT2_fists"
+ },
+ "Character.tyger_claws_martial_hmelee2_hammer_mb": {
+  "lootDrop": "Loot.TygerClawsFastMeleeMartialT2_fists"
+ },
+ "Character.tyger_claws_martial_hmelee3_StrongArms_mb": {
+  "lootDrop": "Loot.TygerClawsFastMeleeKunoichiT3_fists"
+ },
+ "Character.tyger_claws_ozeki_hmelee3_hammer_mb": {
+  "lootDrop": "Loot.TygerClawsFastMeleeKunoichiT3_fists"
+ },
+ "Character.valentinos_elite2_ranged3_dual_ma_rare": {
+  "lootDrop": "Loot.ValentinosGenericRangedGruntT1"
+ },
+ "Character.valentinos_elite3_ranged3_dual_ma_elite": {
+  "lootDrop": "Loot.ValentinosSniperSniperT3"
+ },
+ "Character.wraiths_strongarms_hmelee3_fists_mb_elite": {
+  "lootDrop": "Loot.WraithsGenericMeleeWarriorT3"
+ }
+}

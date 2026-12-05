@@ -1,0 +1,3844 @@
+# Gang Retaliation - roster propio de pandilleros (GENERADO por build/build_roster.py desde build/roster.csv;
+# no editar a mano). Cada luchador tiene 4 variantes de rareza: _n (secuaces), _r / _e / _b (Nemesis soldado /
+# teniente / jefe). El final del nombre (_ma/_wa/_mb/_wb) es el cuerpo y el genero.
+
+# Animals Man GenericMelee (vanilla) - Preset_Baseball_Bat_Pimp
+Character.gr_animals_genericmelee_001_n_mb:
+  $base: Character.animals_grunt1_melee1_baseball_mb
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_animals_mb.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Animals, Big, Grunt, Lvl1 ]
+Character.gr_animals_genericmelee_001_r_mb:
+  $base: Character.gr_animals_genericmelee_001_n_mb
+  rarity: NPCRarity.Rare
+Character.gr_animals_genericmelee_001_e_mb:
+  $base: Character.gr_animals_genericmelee_001_n_mb
+  rarity: NPCRarity.Elite
+Character.gr_animals_genericmelee_001_b_mb:
+  $base: Character.gr_animals_genericmelee_001_n_mb
+  rarity: NPCRarity.Boss
+
+# Animals Man GenericMelee (vanilla) - Preset_Baton_Alpha
+Character.gr_animals_genericmelee_002_n_mb:
+  $base: Character.animals_bouncer1_melee1_baton_mb
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_animals_mb.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Animals, Big, Bouncer, Lvl1 ]
+Character.gr_animals_genericmelee_002_r_mb:
+  $base: Character.gr_animals_genericmelee_002_n_mb
+  rarity: NPCRarity.Rare
+Character.gr_animals_genericmelee_002_e_mb:
+  $base: Character.gr_animals_genericmelee_002_n_mb
+  rarity: NPCRarity.Elite
+Character.gr_animals_genericmelee_002_b_mb:
+  $base: Character.gr_animals_genericmelee_002_n_mb
+  rarity: NPCRarity.Boss
+
+# Animals Man GenericMelee (vanilla) - Preset_Machete_Default
+Character.gr_animals_genericmelee_003_n_mb:
+  $base: Character.animals_grunt2_melee2_machete_mb
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_animals_mb.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Animals, Big, Grunt, Lvl2 ]
+Character.gr_animals_genericmelee_003_r_mb:
+  $base: Character.gr_animals_genericmelee_003_n_mb
+  rarity: NPCRarity.Rare
+Character.gr_animals_genericmelee_003_e_mb:
+  $base: Character.gr_animals_genericmelee_003_n_mb
+  rarity: NPCRarity.Elite
+Character.gr_animals_genericmelee_003_b_mb:
+  $base: Character.gr_animals_genericmelee_003_n_mb
+  rarity: NPCRarity.Boss
+
+# Animals Man GenericMelee (vanilla) - w_melee_004__fists_a
+Character.gr_animals_genericmelee_004_n_mb:
+  $base: Character.animals_bouncer2_melee2_fists_mb
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_animals_mb.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Animals, Big, Bouncer, Lvl2 ]
+Character.gr_animals_genericmelee_004_r_mb:
+  $base: Character.gr_animals_genericmelee_004_n_mb
+  rarity: NPCRarity.Rare
+Character.gr_animals_genericmelee_004_e_mb:
+  $base: Character.gr_animals_genericmelee_004_n_mb
+  rarity: NPCRarity.Elite
+Character.gr_animals_genericmelee_004_b_mb:
+  $base: Character.gr_animals_genericmelee_004_n_mb
+  rarity: NPCRarity.Boss
+
+# Animals Man GenericMelee (vanilla) - w_melee_hammer2h
+Character.gr_animals_genericmelee_005_n_mb:
+  $base: Character.animals_grunt2_melee2_hammer_mb
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_animals_mb.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Animals, Big, Grunt, Lvl2 ]
+Character.gr_animals_genericmelee_005_r_mb:
+  $base: Character.gr_animals_genericmelee_005_n_mb
+  rarity: NPCRarity.Rare
+Character.gr_animals_genericmelee_005_e_mb:
+  $base: Character.gr_animals_genericmelee_005_n_mb
+  rarity: NPCRarity.Elite
+Character.gr_animals_genericmelee_005_b_mb:
+  $base: Character.gr_animals_genericmelee_005_n_mb
+  rarity: NPCRarity.Boss
+
+# Animals Man GenericRanged (vanilla) - Preset_Burya_Pimp;Preset_Kappa_Pimp;Preset_Lexington_Pimp;Preset_Liberty_Pimp;Preset_Nova_
+Character.gr_animals_genericranged_006_n_mb:
+  $base: Character.animals_bouncer2_ranged2_burya_mb
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_animals_mb.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Animals, Big, Bouncer, Lvl2 ]
+Character.gr_animals_genericranged_006_r_mb:
+  $base: Character.gr_animals_genericranged_006_n_mb
+  rarity: NPCRarity.Rare
+Character.gr_animals_genericranged_006_e_mb:
+  $base: Character.gr_animals_genericranged_006_n_mb
+  rarity: NPCRarity.Elite
+Character.gr_animals_genericranged_006_b_mb:
+  $base: Character.gr_animals_genericranged_006_n_mb
+  rarity: NPCRarity.Boss
+
+# Animals Man GenericRanged (vanilla) - Preset_Burya_Pimp;Preset_Kappa_Pimp;Preset_Lexington_Pimp;Preset_Liberty_Pimp;Preset_Nova_
+Character.gr_animals_genericranged_007_n_mb:
+  $base: Character.animals_elite2_ranged3_burya_mba_rare
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_animals_mba.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Animals, Big, Lvl2, Elite ]
+Character.gr_animals_genericranged_007_r_mb:
+  $base: Character.gr_animals_genericranged_007_n_mb
+  rarity: NPCRarity.Rare
+Character.gr_animals_genericranged_007_e_mb:
+  $base: Character.gr_animals_genericranged_007_n_mb
+  rarity: NPCRarity.Elite
+Character.gr_animals_genericranged_007_b_mb:
+  $base: Character.gr_animals_genericranged_007_n_mb
+  rarity: NPCRarity.Boss
+
+# Animals Man GenericRanged (vanilla) - Preset_Dian_Pimp;Preset_Guillotine_Pimp;Preset_Saratoga_Pimp
+Character.gr_animals_genericranged_008_n_mb:
+  $base: Character.animals_grunt2_ranged2_pulsar_mb
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_animals_mb.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Animals, Big, Grunt, Lvl2 ]
+Character.gr_animals_genericranged_008_r_mb:
+  $base: Character.gr_animals_genericranged_008_n_mb
+  rarity: NPCRarity.Rare
+Character.gr_animals_genericranged_008_e_mb:
+  $base: Character.gr_animals_genericranged_008_n_mb
+  rarity: NPCRarity.Elite
+Character.gr_animals_genericranged_008_b_mb:
+  $base: Character.gr_animals_genericranged_008_n_mb
+  rarity: NPCRarity.Boss
+
+# Animals Man HeavyMelee (vanilla) - NPC_Strong_Arms
+Character.gr_animals_heavymelee_009_n_mb:
+  $base: Character.animals_elite2_hmelee2_fists_mba_rare
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_animals_mba.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Animals, Big, Elite, Lvl2 ]
+Character.gr_animals_heavymelee_009_r_mb:
+  $base: Character.gr_animals_heavymelee_009_n_mb
+  rarity: NPCRarity.Rare
+Character.gr_animals_heavymelee_009_e_mb:
+  $base: Character.gr_animals_heavymelee_009_n_mb
+  rarity: NPCRarity.Elite
+Character.gr_animals_heavymelee_009_b_mb:
+  $base: Character.gr_animals_heavymelee_009_n_mb
+  rarity: NPCRarity.Boss
+
+# Animals Man HeavyMelee (vanilla) - w_melee_hammer2h
+Character.gr_animals_heavymelee_010_n_mb:
+  $base: Character.animals_elite2_hmelee2_hammer_mba_rare
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_animals_mba.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Animals, Big, Elite, Lvl2 ]
+Character.gr_animals_heavymelee_010_r_mb:
+  $base: Character.gr_animals_heavymelee_010_n_mb
+  rarity: NPCRarity.Rare
+Character.gr_animals_heavymelee_010_e_mb:
+  $base: Character.gr_animals_heavymelee_010_n_mb
+  rarity: NPCRarity.Elite
+Character.gr_animals_heavymelee_010_b_mb:
+  $base: Character.gr_animals_heavymelee_010_n_mb
+  rarity: NPCRarity.Boss
+
+# Animals Man HeavyRanged (vanilla) - Preset_Defender_Pimp
+Character.gr_animals_heavyranged_011_n_mb:
+  $base: Character.animals_grunt3_gunner2_defender_mb_rare
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_animals_mb.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Animals, Big, Lvl3, Grunt ]
+Character.gr_animals_heavyranged_011_r_mb:
+  $base: Character.gr_animals_heavyranged_011_n_mb
+  rarity: NPCRarity.Rare
+Character.gr_animals_heavyranged_011_e_mb:
+  $base: Character.gr_animals_heavyranged_011_n_mb
+  rarity: NPCRarity.Elite
+Character.gr_animals_heavyranged_011_b_mb:
+  $base: Character.gr_animals_heavyranged_011_n_mb
+  rarity: NPCRarity.Boss
+
+# Animals Man HeavyRanged (vanilla) - Preset_HMG_Pimp
+Character.gr_animals_heavyranged_012_n_mb:
+  $base: Character.animals_elite3_gunner3_hmg_mba_elite
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_animals_mba.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Animals, Big, Lvl3, Elite ]
+Character.gr_animals_heavyranged_012_r_mb:
+  $base: Character.gr_animals_heavyranged_012_n_mb
+  rarity: NPCRarity.Rare
+Character.gr_animals_heavyranged_012_e_mb:
+  $base: Character.gr_animals_heavyranged_012_n_mb
+  rarity: NPCRarity.Elite
+Character.gr_animals_heavyranged_012_b_mb:
+  $base: Character.gr_animals_heavyranged_012_n_mb
+  rarity: NPCRarity.Boss
+
+# Animals Man Shotgunner (vanilla) - Preset_Carnage_Pimp;Preset_Palica_Pimp;Preset_Pozhar_Pimp;Preset_Satara_Pimp;Preset_Tester
+Character.gr_animals_shotgunner_013_n_mb:
+  $base: Character.animals_elite3_shotgun3_carnage_mba_elite
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_animals_mba.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Animals, Big, Lvl2, Elite ]
+Character.gr_animals_shotgunner_013_r_mb:
+  $base: Character.gr_animals_shotgunner_013_n_mb
+  rarity: NPCRarity.Rare
+Character.gr_animals_shotgunner_013_e_mb:
+  $base: Character.gr_animals_shotgunner_013_n_mb
+  rarity: NPCRarity.Elite
+Character.gr_animals_shotgunner_013_b_mb:
+  $base: Character.gr_animals_shotgunner_013_n_mb
+  rarity: NPCRarity.Boss
+
+# Animals Woman HeavyMelee (vanilla) - NPC_Strong_Arms
+Character.gr_animals_heavymelee_001_n_wb:
+  $base: Character.animals_grunt2_hmelee2_fists_wba_rare
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_animals_wba.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Animals, Big, Lvl2, Grunt ]
+Character.gr_animals_heavymelee_001_r_wb:
+  $base: Character.gr_animals_heavymelee_001_n_wb
+  rarity: NPCRarity.Rare
+Character.gr_animals_heavymelee_001_e_wb:
+  $base: Character.gr_animals_heavymelee_001_n_wb
+  rarity: NPCRarity.Elite
+Character.gr_animals_heavymelee_001_b_wb:
+  $base: Character.gr_animals_heavymelee_001_n_wb
+  rarity: NPCRarity.Boss
+
+# Animals Woman HeavyMelee (vanilla) - w_melee_hammer2h
+Character.gr_animals_heavymelee_002_n_wb:
+  $base: Character.animals_grunt2_hmelee2_hammer_wba_rare
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_animals_wba.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Animals, Big, Grunt, Lvl2 ]
+Character.gr_animals_heavymelee_002_r_wb:
+  $base: Character.gr_animals_heavymelee_002_n_wb
+  rarity: NPCRarity.Rare
+Character.gr_animals_heavymelee_002_e_wb:
+  $base: Character.gr_animals_heavymelee_002_n_wb
+  rarity: NPCRarity.Elite
+Character.gr_animals_heavymelee_002_b_wb:
+  $base: Character.gr_animals_heavymelee_002_n_wb
+  rarity: NPCRarity.Boss
+
+# Animals Woman Shotgunner (vanilla) - Preset_Carnage_Pimp;Preset_Palica_Pimp;Preset_Pozhar_Pimp;Preset_Satara_Pimp;Preset_Tester
+Character.gr_animals_shotgunner_003_n_wb:
+  $base: Character.animals_grunt2_shotgun2_igla_wba_rare
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_animals_wba.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Animals, Big, Lvl2, Grunt ]
+Character.gr_animals_shotgunner_003_r_wb:
+  $base: Character.gr_animals_shotgunner_003_n_wb
+  rarity: NPCRarity.Rare
+Character.gr_animals_shotgunner_003_e_wb:
+  $base: Character.gr_animals_shotgunner_003_n_wb
+  rarity: NPCRarity.Elite
+Character.gr_animals_shotgunner_003_b_wb:
+  $base: Character.gr_animals_shotgunner_003_n_wb
+  rarity: NPCRarity.Boss
+
+# Barghest Man FastMelee (vanilla) - NPC_Strong_Arms
+Character.gr_barghest_fastmelee_001_n_ma:
+  $base: Character.prevention_dogtown_martial_fmelee3_fists_ma_rare
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__kurtz_army_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Lvl2, Operator ]
+  lootDrop: Loot.KurtzFastMeleeFistsT3
+Character.gr_barghest_fastmelee_001_r_ma:
+  $base: Character.gr_barghest_fastmelee_001_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_barghest_fastmelee_001_e_ma:
+  $base: Character.gr_barghest_fastmelee_001_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_barghest_fastmelee_001_b_ma:
+  $base: Character.gr_barghest_fastmelee_001_n_ma
+  rarity: NPCRarity.Boss
+
+# Barghest Man FastMelee (vanilla) - w_melee_004__fists_a
+Character.gr_barghest_fastmelee_002_n_ma:
+  $base: Character.kurtz_martial_fmelee3_fists_ma_rare
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__kurtz_army_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Lvl3, Martial, Fast ]
+Character.gr_barghest_fastmelee_002_r_ma:
+  $base: Character.gr_barghest_fastmelee_002_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_barghest_fastmelee_002_e_ma:
+  $base: Character.gr_barghest_fastmelee_002_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_barghest_fastmelee_002_b_ma:
+  $base: Character.gr_barghest_fastmelee_002_n_ma
+  rarity: NPCRarity.Boss
+
+# Barghest Man FastRanged (vanilla) - Preset_Grit_Krausser;Preset_Nova_Military;Preset_Omaha_Krausser;Preset_Quasar_Military;Pre
+Character.gr_barghest_fastranged_003_n_ma:
+  $base: Character.kurtz_tech_franged2_handgun_ma_rare
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__kurtz_army_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Lvl3, Ranger, Fast ]
+Character.gr_barghest_fastranged_003_r_ma:
+  $base: Character.gr_barghest_fastranged_003_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_barghest_fastranged_003_e_ma:
+  $base: Character.gr_barghest_fastranged_003_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_barghest_fastranged_003_b_ma:
+  $base: Character.gr_barghest_fastranged_003_n_ma
+  rarity: NPCRarity.Boss
+
+# Barghest Man GenericRanged (vanilla) - Preset_Ajax_Krausser;Preset_Copperhead_Krausser;Preset_Kyubi_Krausser;Preset_Umbra_Militar
+Character.gr_barghest_genericranged_004_n_ma:
+  $base: Character.kurtz_soldier1_ranged2_rifle_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__kurtz_army_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Lvl1, Soldier ]
+Character.gr_barghest_genericranged_004_r_ma:
+  $base: Character.gr_barghest_genericranged_004_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_barghest_genericranged_004_e_ma:
+  $base: Character.gr_barghest_genericranged_004_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_barghest_genericranged_004_b_ma:
+  $base: Character.gr_barghest_genericranged_004_n_ma
+  rarity: NPCRarity.Boss
+
+# Barghest Man GenericRanged (vanilla) - Preset_Ajax_Military;Preset_Kyubi_Military;Preset_Umbra_Military
+Character.gr_barghest_genericranged_005_n_ma:
+  $base: Character.kurtz_v2_grunt1_ranged1_saratoga_ma
+  entityTemplatePath: 'base\characters\entities\gang\gang_kurtz_v2_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Lvl1, Grunt ]
+Character.gr_barghest_genericranged_005_r_ma:
+  $base: Character.gr_barghest_genericranged_005_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_barghest_genericranged_005_e_ma:
+  $base: Character.gr_barghest_genericranged_005_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_barghest_genericranged_005_b_ma:
+  $base: Character.gr_barghest_genericranged_005_n_ma
+  rarity: NPCRarity.Boss
+
+# Barghest Man GenericRanged (vanilla) - Preset_Copperhead_Prevention
+Character.gr_barghest_genericranged_006_n_ma:
+  $base: Character.prevention_dogtown_rifle_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__kurtz_army_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Lvl2, Operator ]
+  lootDrop: Loot.KurtzGenericRangedRangerT1_rifle
+Character.gr_barghest_genericranged_006_r_ma:
+  $base: Character.gr_barghest_genericranged_006_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_barghest_genericranged_006_e_ma:
+  $base: Character.gr_barghest_genericranged_006_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_barghest_genericranged_006_b_ma:
+  $base: Character.gr_barghest_genericranged_006_n_ma
+  rarity: NPCRarity.Boss
+
+# Barghest Man GenericRanged (vanilla) - Preset_Grad_Military
+Character.gr_barghest_genericranged_007_n_ma:
+  $base: Character.hpark_kurtz_sa_ep1_37_Grad
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__kurtz_army_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Lvl1, Soldier ]
+Character.gr_barghest_genericranged_007_r_ma:
+  $base: Character.gr_barghest_genericranged_007_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_barghest_genericranged_007_e_ma:
+  $base: Character.gr_barghest_genericranged_007_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_barghest_genericranged_007_b_ma:
+  $base: Character.gr_barghest_genericranged_007_n_ma
+  rarity: NPCRarity.Boss
+
+# Barghest Man GenericRanged (vanilla) - Preset_Grit_Krausser;Preset_Lexington_Krausser;Preset_Unity_Military
+Character.gr_barghest_genericranged_008_n_ma:
+  $base: Character.kurtz_grunt1_ranged1_handgun_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__kurtz_army_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Lvl1, Grunt ]
+Character.gr_barghest_genericranged_008_r_ma:
+  $base: Character.gr_barghest_genericranged_008_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_barghest_genericranged_008_e_ma:
+  $base: Character.gr_barghest_genericranged_008_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_barghest_genericranged_008_b_ma:
+  $base: Character.gr_barghest_genericranged_008_n_ma
+  rarity: NPCRarity.Boss
+
+# Barghest Man GenericRanged (vanilla) - Preset_Guillotine_Military;Preset_Pulsar_Military;Preset_Saratoga_Krausser;Preset_Warden_K
+Character.gr_barghest_genericranged_009_n_ma:
+  $base: Character.kurtz_grunt1_ranged1_saratoga_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__kurtz_army_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Lvl1, Grunt ]
+Character.gr_barghest_genericranged_009_r_ma:
+  $base: Character.gr_barghest_genericranged_009_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_barghest_genericranged_009_e_ma:
+  $base: Character.gr_barghest_genericranged_009_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_barghest_genericranged_009_b_ma:
+  $base: Character.gr_barghest_genericranged_009_n_ma
+  rarity: NPCRarity.Boss
+
+# Barghest Man GenericRanged (vanilla) - Preset_Masamune_Flashlight
+Character.gr_barghest_genericranged_010_n_ma:
+  $base: Character.kurtz_rifle_flashlight2_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__kurtz_army_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Lvl1, Soldier ]
+Character.gr_barghest_genericranged_010_r_ma:
+  $base: Character.gr_barghest_genericranged_010_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_barghest_genericranged_010_e_ma:
+  $base: Character.gr_barghest_genericranged_010_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_barghest_genericranged_010_b_ma:
+  $base: Character.gr_barghest_genericranged_010_n_ma
+  rarity: NPCRarity.Boss
+
+# Barghest Man GenericRanged (vanilla) - Preset_Metel_Military
+Character.gr_barghest_genericranged_011_n_ma:
+  $base: Character.hpark_kurtz_sa_ep1_37_Metel
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__kurtz_army_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Lvl1, Soldier ]
+Character.gr_barghest_genericranged_011_r_ma:
+  $base: Character.gr_barghest_genericranged_011_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_barghest_genericranged_011_e_ma:
+  $base: Character.gr_barghest_genericranged_011_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_barghest_genericranged_011_b_ma:
+  $base: Character.gr_barghest_genericranged_011_n_ma
+  rarity: NPCRarity.Boss
+
+# Barghest Man GenericRanged (vanilla) - Preset_Pozhar_Military
+Character.gr_barghest_genericranged_012_n_ma:
+  $base: Character.hpark_kurtz_sa_ep1_37_Pozhar
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__kurtz_army_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Lvl1, Soldier ]
+Character.gr_barghest_genericranged_012_r_ma:
+  $base: Character.gr_barghest_genericranged_012_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_barghest_genericranged_012_e_ma:
+  $base: Character.gr_barghest_genericranged_012_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_barghest_genericranged_012_b_ma:
+  $base: Character.gr_barghest_genericranged_012_n_ma
+  rarity: NPCRarity.Boss
+
+# Barghest Man GenericRanged (vanilla) - Preset_Pulsar_Military
+Character.gr_barghest_genericranged_013_n_ma:
+  $base: Character.prevention_dogtown_saratoga_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__kurtz_army_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Lvl1, Operator ]
+  lootDrop: Loot.KurtzGenericRangedRangerT1_rifle
+Character.gr_barghest_genericranged_013_r_ma:
+  $base: Character.gr_barghest_genericranged_013_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_barghest_genericranged_013_e_ma:
+  $base: Character.gr_barghest_genericranged_013_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_barghest_genericranged_013_b_ma:
+  $base: Character.gr_barghest_genericranged_013_n_ma
+  rarity: NPCRarity.Boss
+
+# Barghest Man HeavyMelee (vanilla) - NPC_Strong_Arms
+Character.gr_barghest_heavymelee_001_n_mb:
+  $base: Character.kurtz_strongarms_hmelee3_fists_mb_elite
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__kurtz_army_mb.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Big, Lvl3, Strong ]
+Character.gr_barghest_heavymelee_001_r_mb:
+  $base: Character.gr_barghest_heavymelee_001_n_mb
+  rarity: NPCRarity.Rare
+Character.gr_barghest_heavymelee_001_e_mb:
+  $base: Character.gr_barghest_heavymelee_001_n_mb
+  rarity: NPCRarity.Elite
+Character.gr_barghest_heavymelee_001_b_mb:
+  $base: Character.gr_barghest_heavymelee_001_n_mb
+  rarity: NPCRarity.Boss
+
+# Barghest Man HeavyMelee (vanilla) - NPC_Strong_Arms
+Character.gr_barghest_heavymelee_002_n_mb:
+  $base: Character.prevention_dogtown_martial_hmelee3_fists_mb_elite
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__kurtz_army_mb.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ NCPD, Lvl3, Martial, Big ]
+  lootDrop: Loot.KurtzHeavyMeleeFistsT3
+Character.gr_barghest_heavymelee_002_r_mb:
+  $base: Character.gr_barghest_heavymelee_002_n_mb
+  rarity: NPCRarity.Rare
+Character.gr_barghest_heavymelee_002_e_mb:
+  $base: Character.gr_barghest_heavymelee_002_n_mb
+  rarity: NPCRarity.Elite
+Character.gr_barghest_heavymelee_002_b_mb:
+  $base: Character.gr_barghest_heavymelee_002_n_mb
+  rarity: NPCRarity.Boss
+
+# Barghest Man HeavyMelee (vanilla) - w_melee_004__fists_a
+Character.gr_barghest_heavymelee_003_n_mb:
+  $base: Character.kurtz_martial_hmelee3_fists_mb_elite
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__kurtz_army_mb.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Big, Lvl3, Martial ]
+Character.gr_barghest_heavymelee_003_r_mb:
+  $base: Character.gr_barghest_heavymelee_003_n_mb
+  rarity: NPCRarity.Rare
+Character.gr_barghest_heavymelee_003_e_mb:
+  $base: Character.gr_barghest_heavymelee_003_n_mb
+  rarity: NPCRarity.Elite
+Character.gr_barghest_heavymelee_003_b_mb:
+  $base: Character.gr_barghest_heavymelee_003_n_mb
+  rarity: NPCRarity.Boss
+
+# Barghest Man HeavyRanged (vanilla) - Preset_Defender_Military
+Character.gr_barghest_heavyranged_004_n_mb:
+  $base: Character.kurtz_elite3_gunner3_LMG_mb_elite
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__kurtz_army_mb.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Big, Lvl3, Ranger ]
+Character.gr_barghest_heavyranged_004_r_mb:
+  $base: Character.gr_barghest_heavyranged_004_n_mb
+  rarity: NPCRarity.Rare
+Character.gr_barghest_heavyranged_004_e_mb:
+  $base: Character.gr_barghest_heavyranged_004_n_mb
+  rarity: NPCRarity.Elite
+Character.gr_barghest_heavyranged_004_b_mb:
+  $base: Character.gr_barghest_heavyranged_004_n_mb
+  rarity: NPCRarity.Boss
+
+# Barghest Man HeavyRanged (vanilla) - Preset_HMG_Default
+Character.gr_barghest_heavyranged_005_n_mb:
+  $base: Character.prevention_dogtown_HMG_mb
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__kurtz_army_mb.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ NCPD, Lvl3, Ranger, Big ]
+  lootDrop: Loot.KurtzGunnerRangerT3
+Character.gr_barghest_heavyranged_005_r_mb:
+  $base: Character.gr_barghest_heavyranged_005_n_mb
+  rarity: NPCRarity.Rare
+Character.gr_barghest_heavyranged_005_e_mb:
+  $base: Character.gr_barghest_heavyranged_005_n_mb
+  rarity: NPCRarity.Elite
+Character.gr_barghest_heavyranged_005_b_mb:
+  $base: Character.gr_barghest_heavyranged_005_n_mb
+  rarity: NPCRarity.Boss
+
+# Barghest Man HeavyRanged (vanilla) - Preset_HMG_Military
+Character.gr_barghest_heavyranged_006_n_mb:
+  $base: Character.kurtz_elite3_gunner3_HMG_mb_elite
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__kurtz_army_mb.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Big, Lvl3, Ranger ]
+Character.gr_barghest_heavyranged_006_r_mb:
+  $base: Character.gr_barghest_heavyranged_006_n_mb
+  rarity: NPCRarity.Rare
+Character.gr_barghest_heavyranged_006_e_mb:
+  $base: Character.gr_barghest_heavyranged_006_n_mb
+  rarity: NPCRarity.Elite
+Character.gr_barghest_heavyranged_006_b_mb:
+  $base: Character.gr_barghest_heavyranged_006_n_mb
+  rarity: NPCRarity.Boss
+
+# Barghest Man Netrunner (vanilla) - Preset_Lexington_Krausser;Preset_Omaha_Krausser;Preset_Yukimura_Military
+Character.gr_barghest_netrunner_014_n_ma:
+  $base: Character.kurtz_netrunner2_netrunner2_lexington_ma_rare
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__kurtz_army_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Lvl2, Netrunner ]
+Character.gr_barghest_netrunner_014_r_ma:
+  $base: Character.gr_barghest_netrunner_014_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_barghest_netrunner_014_e_ma:
+  $base: Character.gr_barghest_netrunner_014_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_barghest_netrunner_014_b_ma:
+  $base: Character.gr_barghest_netrunner_014_n_ma
+  rarity: NPCRarity.Boss
+
+# Barghest Man Shotgunner (vanilla) - Preset_Burya_Military
+Character.gr_barghest_shotgunner_015_n_ma:
+  $base: Character.hpark_kurtz_sa_ep1_37_burya_default
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__kurtz_army_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Lvl2, Soldier ]
+Character.gr_barghest_shotgunner_015_r_ma:
+  $base: Character.gr_barghest_shotgunner_015_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_barghest_shotgunner_015_e_ma:
+  $base: Character.gr_barghest_shotgunner_015_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_barghest_shotgunner_015_b_ma:
+  $base: Character.gr_barghest_shotgunner_015_n_ma
+  rarity: NPCRarity.Boss
+
+# Barghest Man Shotgunner (vanilla) - Preset_Carnage_Military;Preset_Crusher_Krausser;Preset_Igla_Military;Preset_Tactician_Krau
+Character.gr_barghest_shotgunner_016_n_ma:
+  $base: Character.kurtz_soldier2_shotgun3_shotgun_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__kurtz_army_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Lvl2, Soldier ]
+Character.gr_barghest_shotgunner_016_r_ma:
+  $base: Character.gr_barghest_shotgunner_016_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_barghest_shotgunner_016_e_ma:
+  $base: Character.gr_barghest_shotgunner_016_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_barghest_shotgunner_016_b_ma:
+  $base: Character.gr_barghest_shotgunner_016_n_ma
+  rarity: NPCRarity.Boss
+
+# Barghest Man Shotgunner (vanilla) - Preset_Tactician_Prevention
+Character.gr_barghest_shotgunner_017_n_ma:
+  $base: Character.prevention_dogtown_shotgun_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__kurtz_army_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Lvl2, Operator ]
+  lootDrop: Loot.KurtzShotgunSoldierT2
+Character.gr_barghest_shotgunner_017_r_ma:
+  $base: Character.gr_barghest_shotgunner_017_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_barghest_shotgunner_017_e_ma:
+  $base: Character.gr_barghest_shotgunner_017_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_barghest_shotgunner_017_b_ma:
+  $base: Character.gr_barghest_shotgunner_017_n_ma
+  rarity: NPCRarity.Boss
+
+# Barghest Man Sniper (vanilla) - Preset_Nekomata_Krausser;Preset_Sor22_Military
+Character.gr_barghest_sniper_018_n_ma:
+  $base: Character.kurtz_recon_sniper2_achilles_ma_rare
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__kurtz_army_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Lvl2, Recon ]
+Character.gr_barghest_sniper_018_r_ma:
+  $base: Character.gr_barghest_sniper_018_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_barghest_sniper_018_e_ma:
+  $base: Character.gr_barghest_sniper_018_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_barghest_sniper_018_b_ma:
+  $base: Character.gr_barghest_sniper_018_n_ma
+  rarity: NPCRarity.Boss
+
+# Barghest Man Sniper (vanilla) - Preset_Nekomata_Prevention
+Character.gr_barghest_sniper_019_n_ma:
+  $base: Character.prevention_recon_sniper2_achilles_ma_rare
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__kurtz_army_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Lvl2, Operator ]
+  lootDrop: Loot.KurtzSniperReconT2
+Character.gr_barghest_sniper_019_r_ma:
+  $base: Character.gr_barghest_sniper_019_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_barghest_sniper_019_e_ma:
+  $base: Character.gr_barghest_sniper_019_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_barghest_sniper_019_b_ma:
+  $base: Character.gr_barghest_sniper_019_n_ma
+  rarity: NPCRarity.Boss
+
+# Barghest Woman FastRanged (vanilla) - Preset_Grit_Krausser;Preset_Nova_Military;Preset_Omaha_Krausser;Preset_Quasar_Military;Pre
+Character.gr_barghest_fastranged_001_n_wa:
+  $base: Character.sts_ep1_06_enemy_handgun_rare_suit_wa
+  entityTemplatePath: 'ep1\openworld\street_stories\sts_ep1_06_zembinsky\characters\sts_ep1_06_kurtz_guard_hh_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Lvl3, Ranger, Fast ]
+  quest: ''
+Character.gr_barghest_fastranged_001_r_wa:
+  $base: Character.gr_barghest_fastranged_001_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_barghest_fastranged_001_e_wa:
+  $base: Character.gr_barghest_fastranged_001_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_barghest_fastranged_001_b_wa:
+  $base: Character.gr_barghest_fastranged_001_n_wa
+  rarity: NPCRarity.Boss
+
+# Barghest Woman GenericRanged (vanilla) - Preset_Ajax_Krausser;Preset_Copperhead_Krausser;Preset_Kyubi_Krausser;Preset_Umbra_Militar
+Character.gr_barghest_genericranged_002_n_wa:
+  $base: Character.kurtz_soldier1_ranged2_rifle_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__kurtz_army_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Lvl1, Soldier ]
+Character.gr_barghest_genericranged_002_r_wa:
+  $base: Character.gr_barghest_genericranged_002_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_barghest_genericranged_002_e_wa:
+  $base: Character.gr_barghest_genericranged_002_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_barghest_genericranged_002_b_wa:
+  $base: Character.gr_barghest_genericranged_002_n_wa
+  rarity: NPCRarity.Boss
+
+# Barghest Woman GenericRanged (vanilla) - Preset_Ajax_Military;Preset_Kyubi_Military;Preset_Umbra_Military
+Character.gr_barghest_genericranged_003_n_wa:
+  $base: Character.kurtz_v2_grunt1_ranged1_saratoga_wa
+  entityTemplatePath: 'base\characters\entities\gang\gang_kurtz_v2_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Lvl1, Grunt ]
+Character.gr_barghest_genericranged_003_r_wa:
+  $base: Character.gr_barghest_genericranged_003_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_barghest_genericranged_003_e_wa:
+  $base: Character.gr_barghest_genericranged_003_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_barghest_genericranged_003_b_wa:
+  $base: Character.gr_barghest_genericranged_003_n_wa
+  rarity: NPCRarity.Boss
+
+# Barghest Woman GenericRanged (vanilla) - Preset_Copperhead_Prevention
+Character.gr_barghest_genericranged_004_n_wa:
+  $base: Character.prevention_dogtown_rifle_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__kurtz_army_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Lvl2, Operator ]
+  lootDrop: Loot.KurtzGenericRangedRangerT1_rifle
+Character.gr_barghest_genericranged_004_r_wa:
+  $base: Character.gr_barghest_genericranged_004_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_barghest_genericranged_004_e_wa:
+  $base: Character.gr_barghest_genericranged_004_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_barghest_genericranged_004_b_wa:
+  $base: Character.gr_barghest_genericranged_004_n_wa
+  rarity: NPCRarity.Boss
+
+# Barghest Woman GenericRanged (vanilla) - Preset_Grit_Krausser;Preset_Lexington_Krausser;Preset_Unity_Military
+Character.gr_barghest_genericranged_005_n_wa:
+  $base: Character.kurtz_grunt1_ranged1_handgun_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__kurtz_army_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Lvl1, Grunt ]
+Character.gr_barghest_genericranged_005_r_wa:
+  $base: Character.gr_barghest_genericranged_005_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_barghest_genericranged_005_e_wa:
+  $base: Character.gr_barghest_genericranged_005_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_barghest_genericranged_005_b_wa:
+  $base: Character.gr_barghest_genericranged_005_n_wa
+  rarity: NPCRarity.Boss
+
+# Barghest Woman GenericRanged (vanilla) - Preset_Guillotine_Military;Preset_Pulsar_Military;Preset_Saratoga_Krausser;Preset_Warden_K
+Character.gr_barghest_genericranged_006_n_wa:
+  $base: Character.kurtz_grunt1_ranged1_saratoga_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__kurtz_army_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Lvl1, Grunt ]
+Character.gr_barghest_genericranged_006_r_wa:
+  $base: Character.gr_barghest_genericranged_006_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_barghest_genericranged_006_e_wa:
+  $base: Character.gr_barghest_genericranged_006_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_barghest_genericranged_006_b_wa:
+  $base: Character.gr_barghest_genericranged_006_n_wa
+  rarity: NPCRarity.Boss
+
+# Barghest Woman GenericRanged (vanilla) - Preset_Pulsar_Military
+Character.gr_barghest_genericranged_007_n_wa:
+  $base: Character.prevention_dogtown_saratoga_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__kurtz_army_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Lvl1, Operator ]
+  lootDrop: Loot.KurtzGenericRangedRangerT1_rifle
+Character.gr_barghest_genericranged_007_r_wa:
+  $base: Character.gr_barghest_genericranged_007_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_barghest_genericranged_007_e_wa:
+  $base: Character.gr_barghest_genericranged_007_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_barghest_genericranged_007_b_wa:
+  $base: Character.gr_barghest_genericranged_007_n_wa
+  rarity: NPCRarity.Boss
+
+# Maelstrom Man FastMelee (vanilla) - Preset_Machete_Maelstrom
+Character.gr_maelstrom_fastmelee_001_n_ma:
+  $base: Character.maelstrom_fast_fmelee2_machete_ma_rare
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_maelstrom_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Maelstrom, Fast ]
+Character.gr_maelstrom_fastmelee_001_r_ma:
+  $base: Character.gr_maelstrom_fastmelee_001_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_maelstrom_fastmelee_001_e_ma:
+  $base: Character.gr_maelstrom_fastmelee_001_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_maelstrom_fastmelee_001_b_ma:
+  $base: Character.gr_maelstrom_fastmelee_001_n_ma
+  rarity: NPCRarity.Boss
+
+# Maelstrom Man FastMelee (vanilla) - Preset_Punk_Knife_Military
+Character.gr_maelstrom_fastmelee_002_n_ma:
+  $base: Character.maelstrom_fast2_fmelee2_knife_ma_rare
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_maelstrom_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Maelstrom, Fast ]
+Character.gr_maelstrom_fastmelee_002_r_ma:
+  $base: Character.gr_maelstrom_fastmelee_002_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_maelstrom_fastmelee_002_e_ma:
+  $base: Character.gr_maelstrom_fastmelee_002_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_maelstrom_fastmelee_002_b_ma:
+  $base: Character.gr_maelstrom_fastmelee_002_n_ma
+  rarity: NPCRarity.Boss
+
+# Maelstrom Man GenericMelee (vanilla) - Preset_Chainsword_Military;Preset_Crowbar_Default;Preset_Iron_Pipe_Default;Preset_Machete_
+Character.gr_maelstrom_genericmelee_003_n_ma:
+  $base: Character.maelstrom_grunt1_melee1_wrench_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_maelstrom_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Maelstrom, Grunt, Lvl1 ]
+Character.gr_maelstrom_genericmelee_003_r_ma:
+  $base: Character.gr_maelstrom_genericmelee_003_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_maelstrom_genericmelee_003_e_ma:
+  $base: Character.gr_maelstrom_genericmelee_003_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_maelstrom_genericmelee_003_b_ma:
+  $base: Character.gr_maelstrom_genericmelee_003_n_ma
+  rarity: NPCRarity.Boss
+
+# Maelstrom Man GenericMelee (vanilla) - Preset_Chainsword_Neon
+Character.gr_maelstrom_genericmelee_004_n_ma:
+  $base: Character.maelstrom_grunt2_melee2_hammer_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_maelstrom_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Maelstrom, Grunt, Lvl2 ]
+Character.gr_maelstrom_genericmelee_004_r_ma:
+  $base: Character.gr_maelstrom_genericmelee_004_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_maelstrom_genericmelee_004_e_ma:
+  $base: Character.gr_maelstrom_genericmelee_004_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_maelstrom_genericmelee_004_b_ma:
+  $base: Character.gr_maelstrom_genericmelee_004_n_ma
+  rarity: NPCRarity.Boss
+
+# Maelstrom Man GenericMelee (vanilla) - Preset_Machete_Maelstrom
+Character.gr_maelstrom_genericmelee_005_n_ma:
+  $base: Character.maelstrom_grunt2_melee2_machete_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_maelstrom_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Maelstrom, Grunt, Lvl2 ]
+Character.gr_maelstrom_genericmelee_005_r_ma:
+  $base: Character.gr_maelstrom_genericmelee_005_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_maelstrom_genericmelee_005_e_ma:
+  $base: Character.gr_maelstrom_genericmelee_005_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_maelstrom_genericmelee_005_b_ma:
+  $base: Character.gr_maelstrom_genericmelee_005_n_ma
+  rarity: NPCRarity.Boss
+
+# Maelstrom Man GenericMelee (vanilla) - Preset_Punk_Knife_Military
+Character.gr_maelstrom_genericmelee_006_n_ma:
+  $base: Character.maelstrom_grunt1_melee1_knife_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_maelstrom_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Maelstrom, Grunt, Lvl1 ]
+Character.gr_maelstrom_genericmelee_006_r_ma:
+  $base: Character.gr_maelstrom_genericmelee_006_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_maelstrom_genericmelee_006_e_ma:
+  $base: Character.gr_maelstrom_genericmelee_006_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_maelstrom_genericmelee_006_b_ma:
+  $base: Character.gr_maelstrom_genericmelee_006_n_ma
+  rarity: NPCRarity.Boss
+
+# Maelstrom Man GenericRanged (vanilla) - Preset_Ajax_Default;Preset_Ajax_Military;Preset_Sidewinder_Military;Preset_Sidewinder_Neon
+Character.gr_maelstrom_genericranged_007_n_ma:
+  $base: Character.maelstrom_grunt1_ranged1_copperhead_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_maelstrom_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Maelstrom, Lvl1, Grunt ]
+Character.gr_maelstrom_genericranged_007_r_ma:
+  $base: Character.gr_maelstrom_genericranged_007_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_maelstrom_genericranged_007_e_ma:
+  $base: Character.gr_maelstrom_genericranged_007_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_maelstrom_genericranged_007_b_ma:
+  $base: Character.gr_maelstrom_genericranged_007_n_ma
+  rarity: NPCRarity.Boss
+
+# Maelstrom Man GenericRanged (vanilla) - Preset_Burya_Military;Preset_Burya_Neon;Preset_Kenshin_Military;Preset_Kenshin_Neon;Preset
+Character.gr_maelstrom_genericranged_008_n_ma:
+  $base: Character.maelstrom_grunt1_ranged1_lexington_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_maelstrom_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Maelstrom, Lvl1, Grunt ]
+Character.gr_maelstrom_genericranged_008_r_ma:
+  $base: Character.gr_maelstrom_genericranged_008_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_maelstrom_genericranged_008_e_ma:
+  $base: Character.gr_maelstrom_genericranged_008_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_maelstrom_genericranged_008_b_ma:
+  $base: Character.gr_maelstrom_genericranged_008_n_ma
+  rarity: NPCRarity.Boss
+
+# Maelstrom Man GenericRanged (vanilla) - Preset_Guillotine_Default;Preset_Guillotine_Military;Preset_Pulsar_Default;Preset_Saratoga
+Character.gr_maelstrom_genericranged_009_n_ma:
+  $base: Character.maelstrom_fast_franged2_pulsar_ma_rare
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_maelstrom_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Maelstrom, Lvl2, Grunt ]
+Character.gr_maelstrom_genericranged_009_r_ma:
+  $base: Character.gr_maelstrom_genericranged_009_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_maelstrom_genericranged_009_e_ma:
+  $base: Character.gr_maelstrom_genericranged_009_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_maelstrom_genericranged_009_b_ma:
+  $base: Character.gr_maelstrom_genericranged_009_n_ma
+  rarity: NPCRarity.Boss
+
+# Maelstrom Man HeavyRanged (vanilla) - Preset_Defender_Military
+Character.gr_maelstrom_heavyranged_001_n_mb:
+  $base: Character.maelstrom_strong_gunner2_defender_mb_rare
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_maelstrom_mb.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Maelstrom, Big, Strong ]
+Character.gr_maelstrom_heavyranged_001_r_mb:
+  $base: Character.gr_maelstrom_heavyranged_001_n_mb
+  rarity: NPCRarity.Rare
+Character.gr_maelstrom_heavyranged_001_e_mb:
+  $base: Character.gr_maelstrom_heavyranged_001_n_mb
+  rarity: NPCRarity.Elite
+Character.gr_maelstrom_heavyranged_001_b_mb:
+  $base: Character.gr_maelstrom_heavyranged_001_n_mb
+  rarity: NPCRarity.Boss
+
+# Maelstrom Man Netrunner (vanilla) - Preset_Lexington_Default
+Character.gr_maelstrom_netrunner_010_n_ma:
+  $base: Character.maelstrom_netrunner_netrunner2_lexington_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_maelstrom_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Maelstrom, Netrunner ]
+Character.gr_maelstrom_netrunner_010_r_ma:
+  $base: Character.gr_maelstrom_netrunner_010_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_maelstrom_netrunner_010_e_ma:
+  $base: Character.gr_maelstrom_netrunner_010_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_maelstrom_netrunner_010_b_ma:
+  $base: Character.gr_maelstrom_netrunner_010_n_ma
+  rarity: NPCRarity.Boss
+
+# Maelstrom Man Shotgunner (vanilla) - Preset_Carnage_Default;Preset_Carnage_Neon;Preset_Machete_Maelstrom;Preset_Satara_Default;
+Character.gr_maelstrom_shotgunner_011_n_ma:
+  $base: Character.gang_retaliation__enemies_maelstom_shotgun2_carnage_ma_rare_nid_05
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_maelstrom_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Maelstrom, Strong ]
+  quest: ''
+Character.gr_maelstrom_shotgunner_011_r_ma:
+  $base: Character.gr_maelstrom_shotgunner_011_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_maelstrom_shotgunner_011_e_ma:
+  $base: Character.gr_maelstrom_shotgunner_011_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_maelstrom_shotgunner_011_b_ma:
+  $base: Character.gr_maelstrom_shotgunner_011_n_ma
+  rarity: NPCRarity.Boss
+
+# Maelstrom Man Shotgunner (vanilla) - Preset_Carnage_Default;Preset_Igla_Default;Preset_Igla_Military;Preset_Machete_Maelstrom;P
+Character.gr_maelstrom_shotgunner_012_n_ma:
+  $base: Character.maelstom_strong_shotgun2_igla_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_maelstrom_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Maelstrom, Strong ]
+Character.gr_maelstrom_shotgunner_012_r_ma:
+  $base: Character.gr_maelstrom_shotgunner_012_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_maelstrom_shotgunner_012_e_ma:
+  $base: Character.gr_maelstrom_shotgunner_012_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_maelstrom_shotgunner_012_b_ma:
+  $base: Character.gr_maelstrom_shotgunner_012_n_ma
+  rarity: NPCRarity.Boss
+
+# Maelstrom Man Sniper (vanilla) - Preset_Nekomata_Neon
+Character.gr_maelstrom_sniper_013_n_ma:
+  $base: Character.maelstrom_fast_sniper2_grad_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_maelstrom_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Maelstrom, Fast ]
+Character.gr_maelstrom_sniper_013_r_ma:
+  $base: Character.gr_maelstrom_sniper_013_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_maelstrom_sniper_013_e_ma:
+  $base: Character.gr_maelstrom_sniper_013_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_maelstrom_sniper_013_b_ma:
+  $base: Character.gr_maelstrom_sniper_013_n_ma
+  rarity: NPCRarity.Boss
+
+# Maelstrom Man Techie (vanilla) - Preset_Burya_Military;Preset_Burya_Neon;Preset_Kenshin_Military;Preset_Kenshin_Neon;Preset
+Character.gr_maelstrom_techie_014_n_ma:
+  $base: Character.maelstrom_techie_grenadier2_lexington_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_maelstrom_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Maelstrom, Techie ]
+  lootDrop: Loot.MaelstromGenericMeleeGruntT1
+Character.gr_maelstrom_techie_014_r_ma:
+  $base: Character.gr_maelstrom_techie_014_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_maelstrom_techie_014_e_ma:
+  $base: Character.gr_maelstrom_techie_014_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_maelstrom_techie_014_b_ma:
+  $base: Character.gr_maelstrom_techie_014_n_ma
+  rarity: NPCRarity.Boss
+
+# Maelstrom Man arch:<TDBID:00000000:00> (vanilla) - Preset_Burya_Military;Preset_Burya_Neon;Preset_Kenshin_Military;Preset_Kenshin_Neon;Preset
+Character.gr_maelstrom_tdbid0000000000_015_n_ma:
+  $base: Character.maelstrom_officer_officer_lexington_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_maelstrom_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Maelstrom, Officer ]
+  lootDrop: Loot.MaelstromFastMeleeFastT2
+Character.gr_maelstrom_tdbid0000000000_015_r_ma:
+  $base: Character.gr_maelstrom_tdbid0000000000_015_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_maelstrom_tdbid0000000000_015_e_ma:
+  $base: Character.gr_maelstrom_tdbid0000000000_015_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_maelstrom_tdbid0000000000_015_b_ma:
+  $base: Character.gr_maelstrom_tdbid0000000000_015_n_ma
+  rarity: NPCRarity.Boss
+
+# Maelstrom Woman FastMelee (vanilla) - NPC_Mantis_Blades
+Character.gr_maelstrom_fastmelee_001_n_wa:
+  $base: Character.maelstrom_fast_fmelee3_mantis_wa_elite
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_maelstrom_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Maelstrom, Fast ]
+Character.gr_maelstrom_fastmelee_001_r_wa:
+  $base: Character.gr_maelstrom_fastmelee_001_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_maelstrom_fastmelee_001_e_wa:
+  $base: Character.gr_maelstrom_fastmelee_001_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_maelstrom_fastmelee_001_b_wa:
+  $base: Character.gr_maelstrom_fastmelee_001_n_wa
+  rarity: NPCRarity.Boss
+
+# Maelstrom Woman GenericMelee (vanilla) - Preset_Chainsword_Military
+Character.gr_maelstrom_genericmelee_002_n_wa:
+  $base: Character.maelstrom_grunt2_melee2_hammer_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_maelstrom_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Maelstrom, Grunt, Lvl2 ]
+Character.gr_maelstrom_genericmelee_002_r_wa:
+  $base: Character.gr_maelstrom_genericmelee_002_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_maelstrom_genericmelee_002_e_wa:
+  $base: Character.gr_maelstrom_genericmelee_002_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_maelstrom_genericmelee_002_b_wa:
+  $base: Character.gr_maelstrom_genericmelee_002_n_wa
+  rarity: NPCRarity.Boss
+
+# Maelstrom Woman GenericMelee (vanilla) - Preset_Chainsword_Military;Preset_Crowbar_Default;Preset_Iron_Pipe_Default;Preset_Machete_
+Character.gr_maelstrom_genericmelee_003_n_wa:
+  $base: Character.maelstrom_grunt1_melee1_wrench_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_maelstrom_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Maelstrom, Grunt, Lvl1 ]
+Character.gr_maelstrom_genericmelee_003_r_wa:
+  $base: Character.gr_maelstrom_genericmelee_003_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_maelstrom_genericmelee_003_e_wa:
+  $base: Character.gr_maelstrom_genericmelee_003_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_maelstrom_genericmelee_003_b_wa:
+  $base: Character.gr_maelstrom_genericmelee_003_n_wa
+  rarity: NPCRarity.Boss
+
+# Maelstrom Woman GenericMelee (vanilla) - Preset_Machete_Borg_Military
+Character.gr_maelstrom_genericmelee_004_n_wa:
+  $base: Character.maelstrom_grunt2_melee2_machete_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_maelstrom_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Maelstrom, Grunt, Lvl2 ]
+Character.gr_maelstrom_genericmelee_004_r_wa:
+  $base: Character.gr_maelstrom_genericmelee_004_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_maelstrom_genericmelee_004_e_wa:
+  $base: Character.gr_maelstrom_genericmelee_004_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_maelstrom_genericmelee_004_b_wa:
+  $base: Character.gr_maelstrom_genericmelee_004_n_wa
+  rarity: NPCRarity.Boss
+
+# Maelstrom Woman GenericRanged (vanilla) - Preset_Ajax_Default;Preset_Ajax_Military;Preset_Sidewinder_Military;Preset_Sidewinder_Neon
+Character.gr_maelstrom_genericranged_005_n_wa:
+  $base: Character.maelstrom_grunt1_ranged1_copperhead_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_maelstrom_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Maelstrom, Lvl1, Grunt ]
+Character.gr_maelstrom_genericranged_005_r_wa:
+  $base: Character.gr_maelstrom_genericranged_005_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_maelstrom_genericranged_005_e_wa:
+  $base: Character.gr_maelstrom_genericranged_005_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_maelstrom_genericranged_005_b_wa:
+  $base: Character.gr_maelstrom_genericranged_005_n_wa
+  rarity: NPCRarity.Boss
+
+# Maelstrom Woman GenericRanged (vanilla) - Preset_Burya_Military;Preset_Burya_Neon;Preset_Kenshin_Military;Preset_Kenshin_Neon;Preset
+Character.gr_maelstrom_genericranged_006_n_wa:
+  $base: Character.maelstrom_grunt1_ranged1_lexington_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_maelstrom_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Maelstrom, Lvl1, Grunt ]
+Character.gr_maelstrom_genericranged_006_r_wa:
+  $base: Character.gr_maelstrom_genericranged_006_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_maelstrom_genericranged_006_e_wa:
+  $base: Character.gr_maelstrom_genericranged_006_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_maelstrom_genericranged_006_b_wa:
+  $base: Character.gr_maelstrom_genericranged_006_n_wa
+  rarity: NPCRarity.Boss
+
+# Scavengers Man FastMelee (vanilla) - Preset_Fanged_Axe_Default;Preset_Machete_Borg_Default
+Character.gr_scavengers_fastmelee_001_n_ma:
+  $base: Character.scavenger_fast2_fmelee2rare_knife_ma_rare
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_scavenger_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Scavengers, Lvl2, Fast ]
+Character.gr_scavengers_fastmelee_001_r_ma:
+  $base: Character.gr_scavengers_fastmelee_001_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_scavengers_fastmelee_001_e_ma:
+  $base: Character.gr_scavengers_fastmelee_001_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_scavengers_fastmelee_001_b_ma:
+  $base: Character.gr_scavengers_fastmelee_001_n_ma
+  rarity: NPCRarity.Boss
+
+# Scavengers Man GenericMelee (vanilla) - Npc_fists_ma
+Character.gr_scavengers_genericmelee_002_n_ma:
+  $base: Character.ep1_scavenger_grunt1_melee1_fists_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__scavenger_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Scavengers, Grunt, Lvl1 ]
+Character.gr_scavengers_genericmelee_002_r_ma:
+  $base: Character.gr_scavengers_genericmelee_002_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_scavengers_genericmelee_002_e_ma:
+  $base: Character.gr_scavengers_genericmelee_002_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_scavengers_genericmelee_002_b_ma:
+  $base: Character.gr_scavengers_genericmelee_002_n_ma
+  rarity: NPCRarity.Boss
+
+# Scavengers Man GenericMelee (vanilla) - Npc_fists_ma
+Character.gr_scavengers_genericmelee_003_n_ma:
+  $base: Character.scavenger_grunt1_melee1_fists_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_scavenger_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Scavengers, Grunt, Lvl1 ]
+Character.gr_scavengers_genericmelee_003_r_ma:
+  $base: Character.gr_scavengers_genericmelee_003_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_scavengers_genericmelee_003_e_ma:
+  $base: Character.gr_scavengers_genericmelee_003_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_scavengers_genericmelee_003_b_ma:
+  $base: Character.gr_scavengers_genericmelee_003_n_ma
+  rarity: NPCRarity.Boss
+
+# Scavengers Man GenericMelee (vanilla) - Preset_Baseball_Bat_Aldecados;Preset_Baseball_Bat_Default;Preset_Baseball_Bat_Mox;Preset_B
+Character.gr_scavengers_genericmelee_004_n_ma:
+  $base: Character.ep1_scavenger_grunt2_melee2_baseball_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__scavenger_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Scavengers, Grunt, Lvl2 ]
+Character.gr_scavengers_genericmelee_004_r_ma:
+  $base: Character.gr_scavengers_genericmelee_004_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_scavengers_genericmelee_004_e_ma:
+  $base: Character.gr_scavengers_genericmelee_004_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_scavengers_genericmelee_004_b_ma:
+  $base: Character.gr_scavengers_genericmelee_004_n_ma
+  rarity: NPCRarity.Boss
+
+# Scavengers Man GenericMelee (vanilla) - Preset_Baseball_Bat_Aldecados;Preset_Baseball_Bat_Default;Preset_Baseball_Bat_Mox;Preset_B
+Character.gr_scavengers_genericmelee_005_n_ma:
+  $base: Character.scavenger_grunt2_melee2_baseball_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_scavenger_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Scavengers, Grunt, Lvl2 ]
+Character.gr_scavengers_genericmelee_005_r_ma:
+  $base: Character.gr_scavengers_genericmelee_005_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_scavengers_genericmelee_005_e_ma:
+  $base: Character.gr_scavengers_genericmelee_005_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_scavengers_genericmelee_005_b_ma:
+  $base: Character.gr_scavengers_genericmelee_005_n_ma
+  rarity: NPCRarity.Boss
+
+# Scavengers Man GenericMelee (vanilla) - Preset_Chainsword_Military;Preset_Crowbar_Default;Preset_Iron_Pipe_Default;Preset_Machete_
+Character.gr_scavengers_genericmelee_006_n_ma:
+  $base: Character.ep1_scavenger_grunt1_melee1_tireiron_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__scavenger_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Scavengers, Grunt, Lvl1 ]
+Character.gr_scavengers_genericmelee_006_r_ma:
+  $base: Character.gr_scavengers_genericmelee_006_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_scavengers_genericmelee_006_e_ma:
+  $base: Character.gr_scavengers_genericmelee_006_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_scavengers_genericmelee_006_b_ma:
+  $base: Character.gr_scavengers_genericmelee_006_n_ma
+  rarity: NPCRarity.Boss
+
+# Scavengers Man GenericMelee (vanilla) - Preset_Chainsword_Military;Preset_Crowbar_Default;Preset_Iron_Pipe_Default;Preset_Machete_
+Character.gr_scavengers_genericmelee_007_n_ma:
+  $base: Character.scavenger_grunt1_melee1_tireiron_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_scavenger_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Scavengers, Grunt, Lvl1 ]
+Character.gr_scavengers_genericmelee_007_r_ma:
+  $base: Character.gr_scavengers_genericmelee_007_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_scavengers_genericmelee_007_e_ma:
+  $base: Character.gr_scavengers_genericmelee_007_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_scavengers_genericmelee_007_b_ma:
+  $base: Character.gr_scavengers_genericmelee_007_n_ma
+  rarity: NPCRarity.Boss
+
+# Scavengers Man GenericMelee (vanilla) - Preset_Fanged_Axe_Default
+Character.gr_scavengers_genericmelee_008_n_ma:
+  $base: Character.ep1_scavenger_grunt2_melee2_knife_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__scavenger_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Scavengers, Grunt, Lvl2 ]
+Character.gr_scavengers_genericmelee_008_r_ma:
+  $base: Character.gr_scavengers_genericmelee_008_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_scavengers_genericmelee_008_e_ma:
+  $base: Character.gr_scavengers_genericmelee_008_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_scavengers_genericmelee_008_b_ma:
+  $base: Character.gr_scavengers_genericmelee_008_n_ma
+  rarity: NPCRarity.Boss
+
+# Scavengers Man GenericMelee (vanilla) - Preset_Fanged_Axe_Default
+Character.gr_scavengers_genericmelee_009_n_ma:
+  $base: Character.scavenger_grunt2_melee2_knife_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_scavenger_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Scavengers, Grunt, Lvl2 ]
+Character.gr_scavengers_genericmelee_009_r_ma:
+  $base: Character.gr_scavengers_genericmelee_009_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_scavengers_genericmelee_009_e_ma:
+  $base: Character.gr_scavengers_genericmelee_009_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_scavengers_genericmelee_009_b_ma:
+  $base: Character.gr_scavengers_genericmelee_009_n_ma
+  rarity: NPCRarity.Boss
+
+# Scavengers Man GenericRanged (vanilla) - Preset_Burya_Default;Preset_Burya_Military;Preset_Burya_Neon;Preset_Burya_Pimp;Preset_Grit
+Character.gr_scavengers_genericranged_010_n_ma:
+  $base: Character.ep1_scavenger_grunt1_ranged1_nova_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__scavenger_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Scavengers, Lvl1, Grunt ]
+Character.gr_scavengers_genericranged_010_r_ma:
+  $base: Character.gr_scavengers_genericranged_010_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_scavengers_genericranged_010_e_ma:
+  $base: Character.gr_scavengers_genericranged_010_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_scavengers_genericranged_010_b_ma:
+  $base: Character.gr_scavengers_genericranged_010_n_ma
+  rarity: NPCRarity.Boss
+
+# Scavengers Man GenericRanged (vanilla) - Preset_Burya_Default;Preset_Burya_Military;Preset_Burya_Neon;Preset_Burya_Pimp;Preset_Nova
+Character.gr_scavengers_genericranged_011_n_ma:
+  $base: Character.scavenger_grunt1_ranged1_nova_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_scavenger_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Scavengers, Lvl1, Grunt ]
+Character.gr_scavengers_genericranged_011_r_ma:
+  $base: Character.gr_scavengers_genericranged_011_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_scavengers_genericranged_011_e_ma:
+  $base: Character.gr_scavengers_genericranged_011_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_scavengers_genericranged_011_b_ma:
+  $base: Character.gr_scavengers_genericranged_011_n_ma
+  rarity: NPCRarity.Boss
+
+# Scavengers Man GenericRanged (vanilla) - Preset_Copperhead_Default;Preset_Copperhead_Krausser;Preset_Copperhead_Military;Preset_Cop
+Character.gr_scavengers_genericranged_012_n_ma:
+  $base: Character.ep1_scavenger_grunt2_ranged2_copperhead_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__scavenger_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Scavengers, Lvl2, Grunt ]
+Character.gr_scavengers_genericranged_012_r_ma:
+  $base: Character.gr_scavengers_genericranged_012_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_scavengers_genericranged_012_e_ma:
+  $base: Character.gr_scavengers_genericranged_012_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_scavengers_genericranged_012_b_ma:
+  $base: Character.gr_scavengers_genericranged_012_n_ma
+  rarity: NPCRarity.Boss
+
+# Scavengers Man GenericRanged (vanilla) - Preset_Copperhead_Default;Preset_Copperhead_Military;Preset_Copperhead_Neon;Preset_Copperh
+Character.gr_scavengers_genericranged_013_n_ma:
+  $base: Character.scavenger_grunt2_ranged2_copperhead_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_scavenger_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Scavengers, Lvl2, Grunt ]
+Character.gr_scavengers_genericranged_013_r_ma:
+  $base: Character.gr_scavengers_genericranged_013_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_scavengers_genericranged_013_e_ma:
+  $base: Character.gr_scavengers_genericranged_013_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_scavengers_genericranged_013_b_ma:
+  $base: Character.gr_scavengers_genericranged_013_n_ma
+  rarity: NPCRarity.Boss
+
+# Scavengers Man GenericRanged (vanilla) - Preset_Dian_Default;Preset_Dian_Military;Preset_Dian_Neon;Preset_Guillotine_Default;Preset
+Character.gr_scavengers_genericranged_014_n_ma:
+  $base: Character.scavenger_grunt1_ranged1_pulsar_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_scavenger_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Scavengers, Lvl1, Grunt ]
+Character.gr_scavengers_genericranged_014_r_ma:
+  $base: Character.gr_scavengers_genericranged_014_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_scavengers_genericranged_014_e_ma:
+  $base: Character.gr_scavengers_genericranged_014_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_scavengers_genericranged_014_b_ma:
+  $base: Character.gr_scavengers_genericranged_014_n_ma
+  rarity: NPCRarity.Boss
+
+# Scavengers Man GenericRanged (vanilla) - Preset_Dian_Default;Preset_Dian_Military;Preset_Dian_Neon;Preset_Guillotine_Default;Preset
+Character.gr_scavengers_genericranged_015_n_ma:
+  $base: Character.ep1_scavenger_grunt1_ranged1_pulsar_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__scavenger_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Scavengers, Lvl1, Grunt ]
+Character.gr_scavengers_genericranged_015_r_ma:
+  $base: Character.gr_scavengers_genericranged_015_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_scavengers_genericranged_015_e_ma:
+  $base: Character.gr_scavengers_genericranged_015_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_scavengers_genericranged_015_b_ma:
+  $base: Character.gr_scavengers_genericranged_015_n_ma
+  rarity: NPCRarity.Boss
+
+# Scavengers Man HeavyMelee (vanilla) - Preset_Machete_Default
+Character.gr_scavengers_heavymelee_001_n_mb:
+  $base: Character.ep1_scavenger_butcher3_hmelee2_machete_mb_rare
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__scavenger_mb.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Scavengers, Big, Lvl3, Martial ]
+Character.gr_scavengers_heavymelee_001_r_mb:
+  $base: Character.gr_scavengers_heavymelee_001_n_mb
+  rarity: NPCRarity.Rare
+Character.gr_scavengers_heavymelee_001_e_mb:
+  $base: Character.gr_scavengers_heavymelee_001_n_mb
+  rarity: NPCRarity.Elite
+Character.gr_scavengers_heavymelee_001_b_mb:
+  $base: Character.gr_scavengers_heavymelee_001_n_mb
+  rarity: NPCRarity.Boss
+
+# Scavengers Man HeavyMelee (vanilla) - Preset_Machete_Default
+Character.gr_scavengers_heavymelee_002_n_mb:
+  $base: Character.scavenger_butcher3_hmelee2_machete_mb_rare
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_scavenger_mb.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Scavengers, Big, Lvl3, Butcher ]
+Character.gr_scavengers_heavymelee_002_r_mb:
+  $base: Character.gr_scavengers_heavymelee_002_n_mb
+  rarity: NPCRarity.Rare
+Character.gr_scavengers_heavymelee_002_e_mb:
+  $base: Character.gr_scavengers_heavymelee_002_n_mb
+  rarity: NPCRarity.Elite
+Character.gr_scavengers_heavymelee_002_b_mb:
+  $base: Character.gr_scavengers_heavymelee_002_n_mb
+  rarity: NPCRarity.Boss
+
+# Scavengers Man HeavyRanged (vanilla) - Preset_Defender_Neon
+Character.gr_scavengers_heavyranged_003_n_mb:
+  $base: Character.ep1_scavenger_strong3_gunner2_defender_mb_rare
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__scavenger_mb.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Scavengers, Big, Lvl3, Ranger ]
+Character.gr_scavengers_heavyranged_003_r_mb:
+  $base: Character.gr_scavengers_heavyranged_003_n_mb
+  rarity: NPCRarity.Rare
+Character.gr_scavengers_heavyranged_003_e_mb:
+  $base: Character.gr_scavengers_heavyranged_003_n_mb
+  rarity: NPCRarity.Elite
+Character.gr_scavengers_heavyranged_003_b_mb:
+  $base: Character.gr_scavengers_heavyranged_003_n_mb
+  rarity: NPCRarity.Boss
+
+# Scavengers Man HeavyRanged (vanilla) - Preset_Defender_Neon
+Character.gr_scavengers_heavyranged_004_n_mb:
+  $base: Character.scavenger_strong3_gunner2_defender_mb_rare
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_scavenger_mb.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Scavengers, Big, Lvl3, Strong ]
+Character.gr_scavengers_heavyranged_004_r_mb:
+  $base: Character.gr_scavengers_heavyranged_004_n_mb
+  rarity: NPCRarity.Rare
+Character.gr_scavengers_heavyranged_004_e_mb:
+  $base: Character.gr_scavengers_heavyranged_004_n_mb
+  rarity: NPCRarity.Elite
+Character.gr_scavengers_heavyranged_004_b_mb:
+  $base: Character.gr_scavengers_heavyranged_004_n_mb
+  rarity: NPCRarity.Boss
+
+# Scavengers Man Netrunner (vanilla) - Preset_Burya_Default;Preset_Burya_Military;Preset_Burya_Neon;Preset_Burya_Pimp;Preset_Nova
+Character.gr_scavengers_netrunner_016_n_ma:
+  $base: Character.scavenger_grunt3_netrunner2_nova_ma_rare
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_scavenger_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Scavengers, Lvl3, Grunt ]
+Character.gr_scavengers_netrunner_016_r_ma:
+  $base: Character.gr_scavengers_netrunner_016_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_scavengers_netrunner_016_e_ma:
+  $base: Character.gr_scavengers_netrunner_016_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_scavengers_netrunner_016_b_ma:
+  $base: Character.gr_scavengers_netrunner_016_n_ma
+  rarity: NPCRarity.Boss
+
+# Scavengers Man Shotgunner (vanilla) - Preset_Igla_Default;Preset_Igla_Military;Preset_Igla_Neon;Preset_Igla_Pimp;Preset_Palica_D
+Character.gr_scavengers_shotgunner_017_n_ma:
+  $base: Character.ep1_scavenger_elite2_shotgun_igla_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__scavenger_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Scavengers, Lvl3, Grunt ]
+Character.gr_scavengers_shotgunner_017_r_ma:
+  $base: Character.gr_scavengers_shotgunner_017_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_scavengers_shotgunner_017_e_ma:
+  $base: Character.gr_scavengers_shotgunner_017_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_scavengers_shotgunner_017_b_ma:
+  $base: Character.gr_scavengers_shotgunner_017_n_ma
+  rarity: NPCRarity.Boss
+
+# Scavengers Man Shotgunner (vanilla) - Preset_Igla_Default;Preset_Igla_Military;Preset_Igla_Neon;Preset_Igla_Pimp;Preset_Palica_D
+Character.gr_scavengers_shotgunner_018_n_ma:
+  $base: Character.scavenger_elite2_shotgun_igla_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_scavenger_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Scavengers, Lvl2, Elite ]
+Character.gr_scavengers_shotgunner_018_r_ma:
+  $base: Character.gr_scavengers_shotgunner_018_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_scavengers_shotgunner_018_e_ma:
+  $base: Character.gr_scavengers_shotgunner_018_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_scavengers_shotgunner_018_b_ma:
+  $base: Character.gr_scavengers_shotgunner_018_n_ma
+  rarity: NPCRarity.Boss
+
+# Scavengers Man Shotgunner (vanilla) - Preset_Igla_Default;Preset_Igla_Military;Preset_Igla_Neon;Preset_Igla_Pimp;Preset_Palica_D
+Character.gr_scavengers_shotgunner_019_n_ma:
+  $base: Character.ep1_scavenger_elite2_shotgun_tactician_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__scavenger_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Scavengers, Lvl2, Elite ]
+Character.gr_scavengers_shotgunner_019_r_ma:
+  $base: Character.gr_scavengers_shotgunner_019_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_scavengers_shotgunner_019_e_ma:
+  $base: Character.gr_scavengers_shotgunner_019_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_scavengers_shotgunner_019_b_ma:
+  $base: Character.gr_scavengers_shotgunner_019_n_ma
+  rarity: NPCRarity.Boss
+
+# Scavengers Man Shotgunner (vanilla) - Preset_Igla_Default;Preset_Igla_Military;Preset_Igla_Neon;Preset_Igla_Pimp;Preset_Palica_D
+Character.gr_scavengers_shotgunner_020_n_ma:
+  $base: Character.scavenger_elite2_shotgun_tactician_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_scavenger_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Scavengers, Lvl2, Elite ]
+Character.gr_scavengers_shotgunner_020_r_ma:
+  $base: Character.gr_scavengers_shotgunner_020_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_scavengers_shotgunner_020_e_ma:
+  $base: Character.gr_scavengers_shotgunner_020_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_scavengers_shotgunner_020_b_ma:
+  $base: Character.gr_scavengers_shotgunner_020_n_ma
+  rarity: NPCRarity.Boss
+
+# Scavengers Man Sniper (vanilla) - Preset_Grad_Default;Preset_Grad_Military;Preset_Grad_Neon;Preset_Grad_Pimp;Preset_Nekomata
+Character.gr_scavengers_sniper_021_n_ma:
+  $base: Character.scavenger_elite3_sniper2_grad_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_scavenger_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Scavengers, Lvl2, Elite ]
+Character.gr_scavengers_sniper_021_r_ma:
+  $base: Character.gr_scavengers_sniper_021_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_scavengers_sniper_021_e_ma:
+  $base: Character.gr_scavengers_sniper_021_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_scavengers_sniper_021_b_ma:
+  $base: Character.gr_scavengers_sniper_021_n_ma
+  rarity: NPCRarity.Boss
+
+# Scavengers Man Sniper (vanilla) - Preset_Grad_Default;Preset_Grad_Neon;Preset_Nekomata_Default;Preset_Nekomata_Krausser;Pres
+Character.gr_scavengers_sniper_022_n_ma:
+  $base: Character.ep1_scavenger_elite3_sniper2_grad_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__scavenger_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Scavengers, Lvl1, Sniper ]
+Character.gr_scavengers_sniper_022_r_ma:
+  $base: Character.gr_scavengers_sniper_022_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_scavengers_sniper_022_e_ma:
+  $base: Character.gr_scavengers_sniper_022_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_scavengers_sniper_022_b_ma:
+  $base: Character.gr_scavengers_sniper_022_n_ma
+  rarity: NPCRarity.Boss
+
+# Scavengers Woman FastMelee (vanilla) - NPC_Mantis_Blades;Preset_Fanged_Axe_Default
+Character.gr_scavengers_fastmelee_001_n_wa:
+  $base: Character.scavenger_fast3_fmelee3_machete_wa_elite
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_scavenger_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Scavengers, Lvl3, Fast ]
+Character.gr_scavengers_fastmelee_001_r_wa:
+  $base: Character.gr_scavengers_fastmelee_001_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_scavengers_fastmelee_001_e_wa:
+  $base: Character.gr_scavengers_fastmelee_001_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_scavengers_fastmelee_001_b_wa:
+  $base: Character.gr_scavengers_fastmelee_001_n_wa
+  rarity: NPCRarity.Boss
+
+# Scavengers Woman GenericMelee (vanilla) - Npc_fists_ma
+Character.gr_scavengers_genericmelee_002_n_wa:
+  $base: Character.ep1_scavenger_grunt1_melee1_fists_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__scavenger_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Scavengers, Grunt, Lvl1 ]
+Character.gr_scavengers_genericmelee_002_r_wa:
+  $base: Character.gr_scavengers_genericmelee_002_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_scavengers_genericmelee_002_e_wa:
+  $base: Character.gr_scavengers_genericmelee_002_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_scavengers_genericmelee_002_b_wa:
+  $base: Character.gr_scavengers_genericmelee_002_n_wa
+  rarity: NPCRarity.Boss
+
+# Scavengers Woman GenericMelee (vanilla) - Npc_fists_ma
+Character.gr_scavengers_genericmelee_003_n_wa:
+  $base: Character.scavenger_grunt1_melee1_fists_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_scavenger_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Scavengers, Grunt, Lvl1 ]
+Character.gr_scavengers_genericmelee_003_r_wa:
+  $base: Character.gr_scavengers_genericmelee_003_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_scavengers_genericmelee_003_e_wa:
+  $base: Character.gr_scavengers_genericmelee_003_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_scavengers_genericmelee_003_b_wa:
+  $base: Character.gr_scavengers_genericmelee_003_n_wa
+  rarity: NPCRarity.Boss
+
+# Scavengers Woman GenericMelee (vanilla) - Preset_Chainsword_Military;Preset_Crowbar_Default;Preset_Iron_Pipe_Default;Preset_Machete_
+Character.gr_scavengers_genericmelee_004_n_wa:
+  $base: Character.ep1_scavenger_grunt1_melee1_tireiron_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__scavenger_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Scavengers, Grunt, Lvl1 ]
+Character.gr_scavengers_genericmelee_004_r_wa:
+  $base: Character.gr_scavengers_genericmelee_004_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_scavengers_genericmelee_004_e_wa:
+  $base: Character.gr_scavengers_genericmelee_004_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_scavengers_genericmelee_004_b_wa:
+  $base: Character.gr_scavengers_genericmelee_004_n_wa
+  rarity: NPCRarity.Boss
+
+# Scavengers Woman GenericMelee (vanilla) - Preset_Chainsword_Military;Preset_Crowbar_Default;Preset_Iron_Pipe_Default;Preset_Machete_
+Character.gr_scavengers_genericmelee_005_n_wa:
+  $base: Character.scavenger_grunt1_melee1_tireiron_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_scavenger_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Scavengers, Grunt, Lvl1 ]
+Character.gr_scavengers_genericmelee_005_r_wa:
+  $base: Character.gr_scavengers_genericmelee_005_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_scavengers_genericmelee_005_e_wa:
+  $base: Character.gr_scavengers_genericmelee_005_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_scavengers_genericmelee_005_b_wa:
+  $base: Character.gr_scavengers_genericmelee_005_n_wa
+  rarity: NPCRarity.Boss
+
+# Scavengers Woman GenericMelee (vanilla) - Preset_Fanged_Axe_Default
+Character.gr_scavengers_genericmelee_006_n_wa:
+  $base: Character.ep1_scavenger_grunt2_melee2_knife_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__scavenger_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Scavengers, Grunt, Lvl2 ]
+Character.gr_scavengers_genericmelee_006_r_wa:
+  $base: Character.gr_scavengers_genericmelee_006_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_scavengers_genericmelee_006_e_wa:
+  $base: Character.gr_scavengers_genericmelee_006_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_scavengers_genericmelee_006_b_wa:
+  $base: Character.gr_scavengers_genericmelee_006_n_wa
+  rarity: NPCRarity.Boss
+
+# Scavengers Woman GenericMelee (vanilla) - Preset_Fanged_Axe_Default
+Character.gr_scavengers_genericmelee_007_n_wa:
+  $base: Character.scavenger_grunt2_melee2_knife_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_scavenger_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Scavengers, Grunt, Lvl2 ]
+Character.gr_scavengers_genericmelee_007_r_wa:
+  $base: Character.gr_scavengers_genericmelee_007_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_scavengers_genericmelee_007_e_wa:
+  $base: Character.gr_scavengers_genericmelee_007_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_scavengers_genericmelee_007_b_wa:
+  $base: Character.gr_scavengers_genericmelee_007_n_wa
+  rarity: NPCRarity.Boss
+
+# Scavengers Woman GenericRanged (vanilla) - Preset_Burya_Default;Preset_Burya_Military;Preset_Burya_Neon;Preset_Burya_Pimp;Preset_Grit
+Character.gr_scavengers_genericranged_008_n_wa:
+  $base: Character.ep1_scavenger_grunt1_ranged1_nova_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__scavenger_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Scavengers, Lvl1, Grunt ]
+Character.gr_scavengers_genericranged_008_r_wa:
+  $base: Character.gr_scavengers_genericranged_008_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_scavengers_genericranged_008_e_wa:
+  $base: Character.gr_scavengers_genericranged_008_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_scavengers_genericranged_008_b_wa:
+  $base: Character.gr_scavengers_genericranged_008_n_wa
+  rarity: NPCRarity.Boss
+
+# Scavengers Woman GenericRanged (vanilla) - Preset_Burya_Default;Preset_Burya_Military;Preset_Burya_Neon;Preset_Burya_Pimp;Preset_Nova
+Character.gr_scavengers_genericranged_009_n_wa:
+  $base: Character.scavenger_grunt1_ranged1_nova_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_scavenger_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Scavengers, Lvl1, Grunt ]
+Character.gr_scavengers_genericranged_009_r_wa:
+  $base: Character.gr_scavengers_genericranged_009_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_scavengers_genericranged_009_e_wa:
+  $base: Character.gr_scavengers_genericranged_009_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_scavengers_genericranged_009_b_wa:
+  $base: Character.gr_scavengers_genericranged_009_n_wa
+  rarity: NPCRarity.Boss
+
+# Scavengers Woman GenericRanged (vanilla) - Preset_Copperhead_Default;Preset_Copperhead_Krausser;Preset_Copperhead_Military;Preset_Cop
+Character.gr_scavengers_genericranged_010_n_wa:
+  $base: Character.ep1_scavenger_grunt2_ranged2_copperhead_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__scavenger_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Scavengers, Lvl2, Grunt ]
+Character.gr_scavengers_genericranged_010_r_wa:
+  $base: Character.gr_scavengers_genericranged_010_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_scavengers_genericranged_010_e_wa:
+  $base: Character.gr_scavengers_genericranged_010_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_scavengers_genericranged_010_b_wa:
+  $base: Character.gr_scavengers_genericranged_010_n_wa
+  rarity: NPCRarity.Boss
+
+# Scavengers Woman GenericRanged (vanilla) - Preset_Copperhead_Default;Preset_Copperhead_Military;Preset_Copperhead_Neon;Preset_Copperh
+Character.gr_scavengers_genericranged_011_n_wa:
+  $base: Character.scavenger_grunt2_ranged2_copperhead_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_scavenger_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Scavengers, Lvl2, Grunt ]
+Character.gr_scavengers_genericranged_011_r_wa:
+  $base: Character.gr_scavengers_genericranged_011_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_scavengers_genericranged_011_e_wa:
+  $base: Character.gr_scavengers_genericranged_011_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_scavengers_genericranged_011_b_wa:
+  $base: Character.gr_scavengers_genericranged_011_n_wa
+  rarity: NPCRarity.Boss
+
+# Scavengers Woman GenericRanged (vanilla) - Preset_Dian_Default;Preset_Dian_Military;Preset_Dian_Neon;Preset_Guillotine_Default;Preset
+Character.gr_scavengers_genericranged_012_n_wa:
+  $base: Character.scavenger_grunt1_ranged1_pulsar_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_scavenger_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Scavengers, Lvl1, Grunt ]
+Character.gr_scavengers_genericranged_012_r_wa:
+  $base: Character.gr_scavengers_genericranged_012_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_scavengers_genericranged_012_e_wa:
+  $base: Character.gr_scavengers_genericranged_012_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_scavengers_genericranged_012_b_wa:
+  $base: Character.gr_scavengers_genericranged_012_n_wa
+  rarity: NPCRarity.Boss
+
+# Scavengers Woman GenericRanged (vanilla) - Preset_Dian_Default;Preset_Dian_Military;Preset_Dian_Neon;Preset_Guillotine_Default;Preset
+Character.gr_scavengers_genericranged_013_n_wa:
+  $base: Character.ep1_scavenger_grunt1_ranged1_pulsar_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__scavenger_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Scavengers, Lvl1, Grunt ]
+Character.gr_scavengers_genericranged_013_r_wa:
+  $base: Character.gr_scavengers_genericranged_013_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_scavengers_genericranged_013_e_wa:
+  $base: Character.gr_scavengers_genericranged_013_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_scavengers_genericranged_013_b_wa:
+  $base: Character.gr_scavengers_genericranged_013_n_wa
+  rarity: NPCRarity.Boss
+
+# Scavengers Woman Netrunner (vanilla) - Preset_Burya_Default;Preset_Burya_Military;Preset_Burya_Neon;Preset_Burya_Pimp;Preset_Grit
+Character.gr_scavengers_netrunner_014_n_wa:
+  $base: Character.ep1_scavenger_netrunner2_netrunner2_nova_wa_rare
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__scavenger_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Scavengers, Lvl2, Netrunner ]
+Character.gr_scavengers_netrunner_014_r_wa:
+  $base: Character.gr_scavengers_netrunner_014_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_scavengers_netrunner_014_e_wa:
+  $base: Character.gr_scavengers_netrunner_014_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_scavengers_netrunner_014_b_wa:
+  $base: Character.gr_scavengers_netrunner_014_n_wa
+  rarity: NPCRarity.Boss
+
+# Scavengers Woman Netrunner (vanilla) - Preset_Burya_Default;Preset_Burya_Military;Preset_Burya_Neon;Preset_Burya_Pimp;Preset_Nova
+Character.gr_scavengers_netrunner_015_n_wa:
+  $base: Character.scavenger_netrunner2_netrunner2_nova_wa_rare
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_scavenger_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Scavengers, Lvl2, Netrunner ]
+Character.gr_scavengers_netrunner_015_r_wa:
+  $base: Character.gr_scavengers_netrunner_015_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_scavengers_netrunner_015_e_wa:
+  $base: Character.gr_scavengers_netrunner_015_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_scavengers_netrunner_015_b_wa:
+  $base: Character.gr_scavengers_netrunner_015_n_wa
+  rarity: NPCRarity.Boss
+
+# SixthStreet Man FastRanged (vanilla) - Preset_Ajax_Military;Preset_Copperhead_Military;Preset_Kyubi_Military;Preset_Sidewinder_Mi
+Character.gr_sixthstreet_fastranged_001_n_ma:
+  $base: Character.sixthstreet_veteran3_ranged2_ajax_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_6thstreet_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ SixthStreet, Veteran, Lvl3 ]
+Character.gr_sixthstreet_fastranged_001_r_ma:
+  $base: Character.gr_sixthstreet_fastranged_001_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_sixthstreet_fastranged_001_e_ma:
+  $base: Character.gr_sixthstreet_fastranged_001_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_sixthstreet_fastranged_001_b_ma:
+  $base: Character.gr_sixthstreet_fastranged_001_n_ma
+  rarity: NPCRarity.Boss
+
+# SixthStreet Man FastShotgunner (vanilla) - Preset_Crusher_Military;Preset_Igla_Military;Preset_Palica_Military;Preset_Pozhar_Military
+Character.gr_sixthstreet_fastshotgunner_002_n_ma:
+  $base: Character.sixthstreet_patrol2_shotgun3_satara_ma_elite
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_6thstreet_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ SixthStreet, Lvl2, Patrol ]
+Character.gr_sixthstreet_fastshotgunner_002_r_ma:
+  $base: Character.gr_sixthstreet_fastshotgunner_002_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_sixthstreet_fastshotgunner_002_e_ma:
+  $base: Character.gr_sixthstreet_fastshotgunner_002_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_sixthstreet_fastshotgunner_002_b_ma:
+  $base: Character.gr_sixthstreet_fastshotgunner_002_n_ma
+  rarity: NPCRarity.Boss
+
+# SixthStreet Man GenericMelee (vanilla) - Preset_Chainsword_Military;Preset_Crowbar_Default;Preset_Iron_Pipe_Default;Preset_Machete_
+Character.gr_sixthstreet_genericmelee_003_n_ma:
+  $base: Character.sixthstreet_hooligan_melee1_ironpipe_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_6thstreet_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ SixthStreet, Hooligan, Lvl1 ]
+Character.gr_sixthstreet_genericmelee_003_r_ma:
+  $base: Character.gr_sixthstreet_genericmelee_003_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_sixthstreet_genericmelee_003_e_ma:
+  $base: Character.gr_sixthstreet_genericmelee_003_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_sixthstreet_genericmelee_003_b_ma:
+  $base: Character.gr_sixthstreet_genericmelee_003_n_ma
+  rarity: NPCRarity.Boss
+
+# SixthStreet Man GenericMelee (vanilla) - Preset_Neurotoxin_Knife_Military
+Character.gr_sixthstreet_genericmelee_004_n_ma:
+  $base: Character.sixthstreet_hooligan_melee1_knife_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_6thstreet_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ SixthStreet, Hooligan, Lvl1 ]
+Character.gr_sixthstreet_genericmelee_004_r_ma:
+  $base: Character.gr_sixthstreet_genericmelee_004_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_sixthstreet_genericmelee_004_e_ma:
+  $base: Character.gr_sixthstreet_genericmelee_004_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_sixthstreet_genericmelee_004_b_ma:
+  $base: Character.gr_sixthstreet_genericmelee_004_n_ma
+  rarity: NPCRarity.Boss
+
+# SixthStreet Man GenericRanged (vanilla) - Preset_Chao_Default;Preset_Chao_Military;Preset_Kappa_Default;Preset_Kappa_Military;Preset
+Character.gr_sixthstreet_genericranged_005_n_ma:
+  $base: Character.sixthstreet_hooligan_ranged1_nova_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_6thstreet_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ SixthStreet, Hooligan, Lvl1 ]
+Character.gr_sixthstreet_genericranged_005_r_ma:
+  $base: Character.gr_sixthstreet_genericranged_005_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_sixthstreet_genericranged_005_e_ma:
+  $base: Character.gr_sixthstreet_genericranged_005_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_sixthstreet_genericranged_005_b_ma:
+  $base: Character.gr_sixthstreet_genericranged_005_n_ma
+  rarity: NPCRarity.Boss
+
+# SixthStreet Man GenericRanged (vanilla) - Preset_Dian_Military;Preset_Pulsar_Military;Preset_Saratoga_Military
+Character.gr_sixthstreet_genericranged_006_n_ma:
+  $base: Character.sixthstreet_hooligan_ranged1_saratoga_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_6thstreet_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ SixthStreet, Hooligan, Lvl1 ]
+Character.gr_sixthstreet_genericranged_006_r_ma:
+  $base: Character.gr_sixthstreet_genericranged_006_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_sixthstreet_genericranged_006_e_ma:
+  $base: Character.gr_sixthstreet_genericranged_006_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_sixthstreet_genericranged_006_b_ma:
+  $base: Character.gr_sixthstreet_genericranged_006_n_ma
+  rarity: NPCRarity.Boss
+
+# SixthStreet Man Shotgunner (vanilla) - Preset_Crusher_Military;Preset_Igla_Military;Preset_Palica_Military;Preset_Pozhar_Military
+Character.gr_sixthstreet_shotgunner_007_n_ma:
+  $base: Character.sixthstreet_menace1_shotgun2_igla_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_6thstreet_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ SixthStreet, Lvl1, Menace ]
+Character.gr_sixthstreet_shotgunner_007_r_ma:
+  $base: Character.gr_sixthstreet_shotgunner_007_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_sixthstreet_shotgunner_007_e_ma:
+  $base: Character.gr_sixthstreet_shotgunner_007_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_sixthstreet_shotgunner_007_b_ma:
+  $base: Character.gr_sixthstreet_shotgunner_007_n_ma
+  rarity: NPCRarity.Boss
+
+# SixthStreet Man Sniper (vanilla) - Preset_Grad_Military;Preset_Nekomata_Military;Preset_Sor22_Military
+Character.gr_sixthstreet_sniper_008_n_ma:
+  $base: Character.sixthstreet_sniper2_sniper2_grad_ma_rare
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_6thstreet_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ SixthStreet, Lvl2, Sniper ]
+Character.gr_sixthstreet_sniper_008_r_ma:
+  $base: Character.gr_sixthstreet_sniper_008_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_sixthstreet_sniper_008_e_ma:
+  $base: Character.gr_sixthstreet_sniper_008_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_sixthstreet_sniper_008_b_ma:
+  $base: Character.gr_sixthstreet_sniper_008_n_ma
+  rarity: NPCRarity.Boss
+
+# SixthStreet Man Techie (vanilla) - Preset_Chao_Default;Preset_Chao_Military;Preset_Kappa_Default;Preset_Kappa_Military;Preset
+Character.gr_sixthstreet_techie_009_n_ma:
+  $base: Character.sixthstreet_prepers3_grenadier2_nova_ma_rare
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_6thstreet_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ SixthStreet, Lvl2, Techie ]
+  lootDrop: Loot.SixthStreetShotgunMenaceT2
+Character.gr_sixthstreet_techie_009_r_ma:
+  $base: Character.gr_sixthstreet_techie_009_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_sixthstreet_techie_009_e_ma:
+  $base: Character.gr_sixthstreet_techie_009_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_sixthstreet_techie_009_b_ma:
+  $base: Character.gr_sixthstreet_techie_009_n_ma
+  rarity: NPCRarity.Boss
+
+# SixthStreet Man arch:<TDBID:00000000:00> (vanilla) - Preset_Overture_Military
+Character.gr_sixthstreet_tdbid0000000000_010_n_ma:
+  $base: Character.sixthstreet_officer_officer_overture_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_6thstreet_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ SixthStreet, Officer ]
+  lootDrop: Loot.SixthStreetShotgunMenaceT2
+Character.gr_sixthstreet_tdbid0000000000_010_r_ma:
+  $base: Character.gr_sixthstreet_tdbid0000000000_010_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_sixthstreet_tdbid0000000000_010_e_ma:
+  $base: Character.gr_sixthstreet_tdbid0000000000_010_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_sixthstreet_tdbid0000000000_010_b_ma:
+  $base: Character.gr_sixthstreet_tdbid0000000000_010_n_ma
+  rarity: NPCRarity.Boss
+
+# SixthStreet Woman FastMelee (vanilla) - Preset_Baton_Beta
+Character.gr_sixthstreet_fastmelee_001_n_wa:
+  $base: Character.sixthstreet_menace1_fmelee2_baton_wa_rare
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_6thstreet_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ SixthStreet, Menace, Lvl1 ]
+Character.gr_sixthstreet_fastmelee_001_r_wa:
+  $base: Character.gr_sixthstreet_fastmelee_001_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_sixthstreet_fastmelee_001_e_wa:
+  $base: Character.gr_sixthstreet_fastmelee_001_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_sixthstreet_fastmelee_001_b_wa:
+  $base: Character.gr_sixthstreet_fastmelee_001_n_wa
+  rarity: NPCRarity.Boss
+
+# SixthStreet Woman FastShotgunner (vanilla) - Preset_Crusher_Military;Preset_Igla_Military;Preset_Palica_Military;Preset_Pozhar_Military
+Character.gr_sixthstreet_fastshotgunner_002_n_wa:
+  $base: Character.sixthstreet_menace1_fshotgun2_tactician_wa_rare
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_6thstreet_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ SixthStreet, Lvl1, Menace ]
+Character.gr_sixthstreet_fastshotgunner_002_r_wa:
+  $base: Character.gr_sixthstreet_fastshotgunner_002_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_sixthstreet_fastshotgunner_002_e_wa:
+  $base: Character.gr_sixthstreet_fastshotgunner_002_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_sixthstreet_fastshotgunner_002_b_wa:
+  $base: Character.gr_sixthstreet_fastshotgunner_002_n_wa
+  rarity: NPCRarity.Boss
+
+# SixthStreet Woman FastShotgunner (vanilla) - Preset_Tactician_Pimp
+Character.gr_sixthstreet_fastshotgunner_003_n_wa:
+  $base: Character.ma_std_rcr_08_outpost_miniboss
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_6thstreet_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ SixthStreet, Hooligan, Lvl1 ]
+  lootDrop: Loot.SixthStreetShotgunPatrolT3
+  quest: ''
+Character.gr_sixthstreet_fastshotgunner_003_r_wa:
+  $base: Character.gr_sixthstreet_fastshotgunner_003_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_sixthstreet_fastshotgunner_003_e_wa:
+  $base: Character.gr_sixthstreet_fastshotgunner_003_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_sixthstreet_fastshotgunner_003_b_wa:
+  $base: Character.gr_sixthstreet_fastshotgunner_003_n_wa
+  rarity: NPCRarity.Boss
+
+# SixthStreet Woman GenericMelee (vanilla) - Preset_Baseball_Bat_SixStreet
+Character.gr_sixthstreet_genericmelee_004_n_wa:
+  $base: Character.sixthstreet_patrol2_melee2_baseball_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_6thstreet_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ SixthStreet, Patrol, Lvl2 ]
+Character.gr_sixthstreet_genericmelee_004_r_wa:
+  $base: Character.gr_sixthstreet_genericmelee_004_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_sixthstreet_genericmelee_004_e_wa:
+  $base: Character.gr_sixthstreet_genericmelee_004_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_sixthstreet_genericmelee_004_b_wa:
+  $base: Character.gr_sixthstreet_genericmelee_004_n_wa
+  rarity: NPCRarity.Boss
+
+# SixthStreet Woman GenericMelee (vanilla) - Preset_Chainsword_Military;Preset_Crowbar_Default;Preset_Iron_Pipe_Default;Preset_Machete_
+Character.gr_sixthstreet_genericmelee_005_n_wa:
+  $base: Character.sixthstreet_hooligan_melee1_ironpipe_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_6thstreet_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ SixthStreet, Hooligan, Lvl1 ]
+Character.gr_sixthstreet_genericmelee_005_r_wa:
+  $base: Character.gr_sixthstreet_genericmelee_005_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_sixthstreet_genericmelee_005_e_wa:
+  $base: Character.gr_sixthstreet_genericmelee_005_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_sixthstreet_genericmelee_005_b_wa:
+  $base: Character.gr_sixthstreet_genericmelee_005_n_wa
+  rarity: NPCRarity.Boss
+
+# SixthStreet Woman GenericMelee (vanilla) - Preset_Neurotoxin_Knife_Military
+Character.gr_sixthstreet_genericmelee_006_n_wa:
+  $base: Character.sixthstreet_hooligan_melee1_knife_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_6thstreet_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ SixthStreet, Hooligan, Lvl1 ]
+Character.gr_sixthstreet_genericmelee_006_r_wa:
+  $base: Character.gr_sixthstreet_genericmelee_006_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_sixthstreet_genericmelee_006_e_wa:
+  $base: Character.gr_sixthstreet_genericmelee_006_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_sixthstreet_genericmelee_006_b_wa:
+  $base: Character.gr_sixthstreet_genericmelee_006_n_wa
+  rarity: NPCRarity.Boss
+
+# SixthStreet Woman GenericRanged (vanilla) - Preset_Ajax_Military;Preset_Copperhead_Military;Preset_Kyubi_Military;Preset_Sidewinder_Mi
+Character.gr_sixthstreet_genericranged_007_n_wa:
+  $base: Character.sixthstreet_patrol2_ranged2_ajax_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_6thstreet_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ SixthStreet, Patrol, Lvl2 ]
+Character.gr_sixthstreet_genericranged_007_r_wa:
+  $base: Character.gr_sixthstreet_genericranged_007_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_sixthstreet_genericranged_007_e_wa:
+  $base: Character.gr_sixthstreet_genericranged_007_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_sixthstreet_genericranged_007_b_wa:
+  $base: Character.gr_sixthstreet_genericranged_007_n_wa
+  rarity: NPCRarity.Boss
+
+# SixthStreet Woman GenericRanged (vanilla) - Preset_Chao_Default;Preset_Chao_Military;Preset_Kappa_Default;Preset_Kappa_Military;Preset
+Character.gr_sixthstreet_genericranged_008_n_wa:
+  $base: Character.sixthstreet_hooligan_ranged1_nova_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_6thstreet_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ SixthStreet, Hooligan, Lvl1 ]
+Character.gr_sixthstreet_genericranged_008_r_wa:
+  $base: Character.gr_sixthstreet_genericranged_008_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_sixthstreet_genericranged_008_e_wa:
+  $base: Character.gr_sixthstreet_genericranged_008_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_sixthstreet_genericranged_008_b_wa:
+  $base: Character.gr_sixthstreet_genericranged_008_n_wa
+  rarity: NPCRarity.Boss
+
+# SixthStreet Woman GenericRanged (vanilla) - Preset_Dian_Military;Preset_Pulsar_Military;Preset_Saratoga_Military
+Character.gr_sixthstreet_genericranged_009_n_wa:
+  $base: Character.sixthstreet_hooligan_ranged1_saratoga_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_6thstreet_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ SixthStreet, Hooligan, Lvl1 ]
+Character.gr_sixthstreet_genericranged_009_r_wa:
+  $base: Character.gr_sixthstreet_genericranged_009_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_sixthstreet_genericranged_009_e_wa:
+  $base: Character.gr_sixthstreet_genericranged_009_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_sixthstreet_genericranged_009_b_wa:
+  $base: Character.gr_sixthstreet_genericranged_009_n_wa
+  rarity: NPCRarity.Boss
+
+# SixthStreet Woman Techie (vanilla) - Preset_Chao_Default;Preset_Chao_Military;Preset_Kappa_Default;Preset_Kappa_Military;Preset
+Character.gr_sixthstreet_techie_010_n_wa:
+  $base: Character.mq059_6th_street_grenadier
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_6thstreet_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ SixthStreet, Lvl3, Techie ]
+  lootDrop: Loot.SixthStreetShotgunPatrolT3
+Character.gr_sixthstreet_techie_010_r_wa:
+  $base: Character.gr_sixthstreet_techie_010_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_sixthstreet_techie_010_e_wa:
+  $base: Character.gr_sixthstreet_techie_010_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_sixthstreet_techie_010_b_wa:
+  $base: Character.gr_sixthstreet_techie_010_n_wa
+  rarity: NPCRarity.Boss
+
+# TygerClaws Man FastMelee (vanilla) - Preset_Katana_Arasaka_2077;Preset_Katana_Neon;Preset_Katana_Neon_03;Preset_Katana_Pimp;Pre
+Character.gr_tygerclaws_fastmelee_001_n_ma:
+  $base: Character.tyger_claws_martial_fmelee2_katana_ma_rare
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_tyger_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ TygerClaws, Martial ]
+Character.gr_tygerclaws_fastmelee_001_r_ma:
+  $base: Character.gr_tygerclaws_fastmelee_001_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_tygerclaws_fastmelee_001_e_ma:
+  $base: Character.gr_tygerclaws_fastmelee_001_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_tygerclaws_fastmelee_001_b_ma:
+  $base: Character.gr_tygerclaws_fastmelee_001_n_ma
+  rarity: NPCRarity.Boss
+
+# TygerClaws Man FastMelee (vanilla) - w_melee_004__fists_a
+Character.gr_tygerclaws_fastmelee_002_n_ma:
+  $base: Character.tyger_claws_martial_fmelee2_fists_ma_rare
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_tyger_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ TygerClaws, Martial ]
+Character.gr_tygerclaws_fastmelee_002_r_ma:
+  $base: Character.gr_tygerclaws_fastmelee_002_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_tygerclaws_fastmelee_002_e_ma:
+  $base: Character.gr_tygerclaws_fastmelee_002_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_tygerclaws_fastmelee_002_b_ma:
+  $base: Character.gr_tygerclaws_fastmelee_002_n_ma
+  rarity: NPCRarity.Boss
+
+# TygerClaws Man FastRanged (vanilla) - Preset_Masamune_Arasaka_2077;Preset_Masamune_Neon;Preset_Sidewinder_Neon;Preset_Umbra_Neon
+Character.gr_tygerclaws_fastranged_003_n_ma:
+  $base: Character.tyger_claws_gangster3_ranged3_sidewinder_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_tyger_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ TygerClaws, Lvl3, Gangster ]
+Character.gr_tygerclaws_fastranged_003_r_ma:
+  $base: Character.gr_tygerclaws_fastranged_003_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_tygerclaws_fastranged_003_e_ma:
+  $base: Character.gr_tygerclaws_fastranged_003_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_tygerclaws_fastranged_003_b_ma:
+  $base: Character.gr_tygerclaws_fastranged_003_n_ma
+  rarity: NPCRarity.Boss
+
+# TygerClaws Man GenericMelee (vanilla) - Preset_Baseball_Bat_TygerClaws
+Character.gr_tygerclaws_genericmelee_004_n_ma:
+  $base: Character.tyger_claws_biker1_melee1_baseball_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_tyger_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ TygerClaws, Biker, Lvl1 ]
+Character.gr_tygerclaws_genericmelee_004_r_ma:
+  $base: Character.gr_tygerclaws_genericmelee_004_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_tygerclaws_genericmelee_004_e_ma:
+  $base: Character.gr_tygerclaws_genericmelee_004_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_tygerclaws_genericmelee_004_b_ma:
+  $base: Character.gr_tygerclaws_genericmelee_004_n_ma
+  rarity: NPCRarity.Boss
+
+# TygerClaws Man GenericMelee (vanilla) - Preset_Baseball_Bat_TygerClaws
+Character.gr_tygerclaws_genericmelee_005_n_ma:
+  $base: Character.tyger_claws_biker2_melee2_baseball_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_tyger_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ TygerClaws, Biker, Lvl2 ]
+Character.gr_tygerclaws_genericmelee_005_r_ma:
+  $base: Character.gr_tygerclaws_genericmelee_005_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_tygerclaws_genericmelee_005_e_ma:
+  $base: Character.gr_tygerclaws_genericmelee_005_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_tygerclaws_genericmelee_005_b_ma:
+  $base: Character.gr_tygerclaws_genericmelee_005_n_ma
+  rarity: NPCRarity.Boss
+
+# TygerClaws Man GenericMelee (vanilla) - Preset_Chainsword_Military;Preset_Crowbar_Default;Preset_Iron_Pipe_Default;Preset_Machete_
+Character.gr_tygerclaws_genericmelee_006_n_ma:
+  $base: Character.tyger_claws_biker1_melee1_tireiron_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_tyger_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ TygerClaws, Biker, Lvl1 ]
+Character.gr_tygerclaws_genericmelee_006_r_ma:
+  $base: Character.gr_tygerclaws_genericmelee_006_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_tygerclaws_genericmelee_006_e_ma:
+  $base: Character.gr_tygerclaws_genericmelee_006_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_tygerclaws_genericmelee_006_b_ma:
+  $base: Character.gr_tygerclaws_genericmelee_006_n_ma
+  rarity: NPCRarity.Boss
+
+# TygerClaws Man GenericMelee (vanilla) - Preset_Tanto_Default
+Character.gr_tygerclaws_genericmelee_007_n_ma:
+  $base: Character.tyger_claws_gangster1_melee1_knife_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_tyger_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ TygerClaws, Gangster, Lvl1 ]
+Character.gr_tygerclaws_genericmelee_007_r_ma:
+  $base: Character.gr_tygerclaws_genericmelee_007_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_tygerclaws_genericmelee_007_e_ma:
+  $base: Character.gr_tygerclaws_genericmelee_007_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_tygerclaws_genericmelee_007_b_ma:
+  $base: Character.gr_tygerclaws_genericmelee_007_n_ma
+  rarity: NPCRarity.Boss
+
+# TygerClaws Man GenericMelee (vanilla) - w_melee_004__fists_a
+Character.gr_tygerclaws_genericmelee_008_n_ma:
+  $base: Character.tyger_claws_biker1_melee1_fists_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_tyger_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ TygerClaws, Biker, Lvl1 ]
+Character.gr_tygerclaws_genericmelee_008_r_ma:
+  $base: Character.gr_tygerclaws_genericmelee_008_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_tygerclaws_genericmelee_008_e_ma:
+  $base: Character.gr_tygerclaws_genericmelee_008_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_tygerclaws_genericmelee_008_b_ma:
+  $base: Character.gr_tygerclaws_genericmelee_008_n_ma
+  rarity: NPCRarity.Boss
+
+# TygerClaws Man GenericMelee (vanilla) - w_melee_004__fists_a
+Character.gr_tygerclaws_genericmelee_009_n_ma:
+  $base: Character.tyger_claws_gangster2_melee2_fists_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_tyger_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ TygerClaws, Biker, Lvl2 ]
+Character.gr_tygerclaws_genericmelee_009_r_ma:
+  $base: Character.gr_tygerclaws_genericmelee_009_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_tygerclaws_genericmelee_009_e_ma:
+  $base: Character.gr_tygerclaws_genericmelee_009_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_tygerclaws_genericmelee_009_b_ma:
+  $base: Character.gr_tygerclaws_genericmelee_009_n_ma
+  rarity: NPCRarity.Boss
+
+# TygerClaws Man GenericRanged (vanilla) - Preset_Chao_Neon;Preset_Kenshin_Neon;Preset_Liberty_Neon;Preset_Nova_Neon;Preset_Nue_Neon;
+Character.gr_tygerclaws_genericranged_010_n_ma:
+  $base: Character.tyger_claws_biker1_ranged1_nue_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_tyger_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ TygerClaws, Lvl1, Biker ]
+Character.gr_tygerclaws_genericranged_010_r_ma:
+  $base: Character.gr_tygerclaws_genericranged_010_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_tygerclaws_genericranged_010_e_ma:
+  $base: Character.gr_tygerclaws_genericranged_010_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_tygerclaws_genericranged_010_b_ma:
+  $base: Character.gr_tygerclaws_genericranged_010_n_ma
+  rarity: NPCRarity.Boss
+
+# TygerClaws Man GenericRanged (vanilla) - Preset_Masamune_Arasaka_2077;Preset_Masamune_Neon;Preset_Sidewinder_Neon;Preset_Umbra_Neon
+Character.gr_tygerclaws_genericranged_011_n_ma:
+  $base: Character.tyger_claws_gangster1_ranged1_copperhead_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_tyger_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ TygerClaws, Lvl1, Gangster ]
+Character.gr_tygerclaws_genericranged_011_r_ma:
+  $base: Character.gr_tygerclaws_genericranged_011_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_tygerclaws_genericranged_011_e_ma:
+  $base: Character.gr_tygerclaws_genericranged_011_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_tygerclaws_genericranged_011_b_ma:
+  $base: Character.gr_tygerclaws_genericranged_011_n_ma
+  rarity: NPCRarity.Boss
+
+# TygerClaws Man GenericRanged (vanilla) - Preset_Masamune_Arasaka_2077;Preset_Masamune_Neon;Preset_Sidewinder_Neon;Preset_Umbra_Neon
+Character.gr_tygerclaws_genericranged_012_n_ma:
+  $base: Character.tyger_claws_biker2_ranged2_copperhead_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_tyger_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ TygerClaws, Lvl2, Biker ]
+Character.gr_tygerclaws_genericranged_012_r_ma:
+  $base: Character.gr_tygerclaws_genericranged_012_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_tygerclaws_genericranged_012_e_ma:
+  $base: Character.gr_tygerclaws_genericranged_012_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_tygerclaws_genericranged_012_b_ma:
+  $base: Character.gr_tygerclaws_genericranged_012_n_ma
+  rarity: NPCRarity.Boss
+
+# TygerClaws Man GenericRanged (vanilla) - Preset_Pulsar_Neon;Preset_Saratoga_Arasaka_2077;Preset_Saratoga_Neon;Preset_Shingen_Neon
+Character.gr_tygerclaws_genericranged_013_n_ma:
+  $base: Character.tyger_claws_biker1_ranged1_saratoga_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_tyger_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ TygerClaws, Lvl1, Biker ]
+Character.gr_tygerclaws_genericranged_013_r_ma:
+  $base: Character.gr_tygerclaws_genericranged_013_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_tygerclaws_genericranged_013_e_ma:
+  $base: Character.gr_tygerclaws_genericranged_013_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_tygerclaws_genericranged_013_b_ma:
+  $base: Character.gr_tygerclaws_genericranged_013_n_ma
+  rarity: NPCRarity.Boss
+
+# TygerClaws Man GenericRanged (vanilla) - Preset_Pulsar_Neon;Preset_Saratoga_Arasaka_2077;Preset_Saratoga_Neon;Preset_Shingen_Neon
+Character.gr_tygerclaws_genericranged_014_n_ma:
+  $base: Character.tyger_claws_biker2_ranged2_shingen_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_tyger_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ TygerClaws, Lvl2, Biker ]
+Character.gr_tygerclaws_genericranged_014_r_ma:
+  $base: Character.gr_tygerclaws_genericranged_014_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_tygerclaws_genericranged_014_e_ma:
+  $base: Character.gr_tygerclaws_genericranged_014_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_tygerclaws_genericranged_014_b_ma:
+  $base: Character.gr_tygerclaws_genericranged_014_n_ma
+  rarity: NPCRarity.Boss
+
+# TygerClaws Man HeavyMelee (vanilla) - NPC_Strong_Arms
+Character.gr_tygerclaws_heavymelee_015_n_ma:
+  $base: Character.tyger_claws_martial_hmelee2_StrongArms_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_tyger_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ TygerClaws, StrongArms ]
+  lootDrop: Loot.TygerClawsFastMeleeMartialT2_fists
+Character.gr_tygerclaws_heavymelee_015_r_ma:
+  $base: Character.gr_tygerclaws_heavymelee_015_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_tygerclaws_heavymelee_015_e_ma:
+  $base: Character.gr_tygerclaws_heavymelee_015_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_tygerclaws_heavymelee_015_b_ma:
+  $base: Character.gr_tygerclaws_heavymelee_015_n_ma
+  rarity: NPCRarity.Boss
+
+# TygerClaws Man HeavyMelee (vanilla) - NPC_Strong_Arms
+Character.gr_tygerclaws_heavymelee_001_n_mb:
+  $base: Character.tyger_claws_martial_hmelee3_StrongArms_mb
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_tyger_mb.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ TygerClaws, Big, StrongArms ]
+  lootDrop: Loot.TygerClawsFastMeleeKunoichiT3_fists
+Character.gr_tygerclaws_heavymelee_001_r_mb:
+  $base: Character.gr_tygerclaws_heavymelee_001_n_mb
+  rarity: NPCRarity.Rare
+Character.gr_tygerclaws_heavymelee_001_e_mb:
+  $base: Character.gr_tygerclaws_heavymelee_001_n_mb
+  rarity: NPCRarity.Elite
+Character.gr_tygerclaws_heavymelee_001_b_mb:
+  $base: Character.gr_tygerclaws_heavymelee_001_n_mb
+  rarity: NPCRarity.Boss
+
+# TygerClaws Man HeavyMelee (vanilla) - Preset_Kanabo_Default
+Character.gr_tygerclaws_heavymelee_002_n_mb:
+  $base: Character.tyger_claws_ozeki_hmelee3_hammer_mb
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_tyger_mb.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ TygerClaws, Big, Ozeki ]
+  lootDrop: Loot.TygerClawsFastMeleeKunoichiT3_fists
+Character.gr_tygerclaws_heavymelee_002_r_mb:
+  $base: Character.gr_tygerclaws_heavymelee_002_n_mb
+  rarity: NPCRarity.Rare
+Character.gr_tygerclaws_heavymelee_002_e_mb:
+  $base: Character.gr_tygerclaws_heavymelee_002_n_mb
+  rarity: NPCRarity.Elite
+Character.gr_tygerclaws_heavymelee_002_b_mb:
+  $base: Character.gr_tygerclaws_heavymelee_002_n_mb
+  rarity: NPCRarity.Boss
+
+# TygerClaws Man HeavyMelee (vanilla) - Preset_Kanabo_Default
+Character.gr_tygerclaws_heavymelee_003_n_mb:
+  $base: Character.tyger_claws_martial_hmelee2_hammer_mb
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_tyger_mb.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ TygerClaws, Big, Martial ]
+  lootDrop: Loot.TygerClawsFastMeleeMartialT2_fists
+Character.gr_tygerclaws_heavymelee_003_r_mb:
+  $base: Character.gr_tygerclaws_heavymelee_003_n_mb
+  rarity: NPCRarity.Rare
+Character.gr_tygerclaws_heavymelee_003_e_mb:
+  $base: Character.gr_tygerclaws_heavymelee_003_n_mb
+  rarity: NPCRarity.Elite
+Character.gr_tygerclaws_heavymelee_003_b_mb:
+  $base: Character.gr_tygerclaws_heavymelee_003_n_mb
+  rarity: NPCRarity.Boss
+
+# TygerClaws Man Shotgunner (vanilla) - Preset_Carnage_Neon;Preset_Palica_Neon;Preset_Satara_Neon;Preset_Tactician_Neon;Preset_Zhu
+Character.gr_tygerclaws_shotgunner_016_n_ma:
+  $base: Character.tyger_claws_biker3_shotgun3_zhuo_ma_elite
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_tyger_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ TygerClaws, Lvl3, Biker ]
+Character.gr_tygerclaws_shotgunner_016_r_ma:
+  $base: Character.gr_tygerclaws_shotgunner_016_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_tygerclaws_shotgunner_016_e_ma:
+  $base: Character.gr_tygerclaws_shotgunner_016_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_tygerclaws_shotgunner_016_b_ma:
+  $base: Character.gr_tygerclaws_shotgunner_016_n_ma
+  rarity: NPCRarity.Boss
+
+# TygerClaws Man arch:<TDBID:00000000:00> (vanilla) - Preset_Chao_Neon;Preset_Kenshin_Neon;Preset_Liberty_Neon;Preset_Nova_Neon;Preset_Nue_Neon;
+Character.gr_tygerclaws_tdbid0000000000_017_n_ma:
+  $base: Character.tyger_claws_officerbiker_officer_nue_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_tyger_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ TygerClaws, Officer, Biker ]
+Character.gr_tygerclaws_tdbid0000000000_017_r_ma:
+  $base: Character.gr_tygerclaws_tdbid0000000000_017_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_tygerclaws_tdbid0000000000_017_e_ma:
+  $base: Character.gr_tygerclaws_tdbid0000000000_017_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_tygerclaws_tdbid0000000000_017_b_ma:
+  $base: Character.gr_tygerclaws_tdbid0000000000_017_n_ma
+  rarity: NPCRarity.Boss
+
+# TygerClaws Woman FastMelee (vanilla) - Preset_Katana_Arasaka_2077;Preset_Katana_Neon;Preset_Katana_Neon_03;Preset_Katana_Pimp;Pre
+Character.gr_tygerclaws_fastmelee_001_n_wa:
+  $base: Character.tyger_claws_kunoichi_fmelee3_katana_wa_elite
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_tyger_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ TygerClaws, Kunoichi ]
+Character.gr_tygerclaws_fastmelee_001_r_wa:
+  $base: Character.gr_tygerclaws_fastmelee_001_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_tygerclaws_fastmelee_001_e_wa:
+  $base: Character.gr_tygerclaws_fastmelee_001_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_tygerclaws_fastmelee_001_b_wa:
+  $base: Character.gr_tygerclaws_fastmelee_001_n_wa
+  rarity: NPCRarity.Boss
+
+# TygerClaws Woman FastMelee (vanilla) - w_melee_004__fists_a
+Character.gr_tygerclaws_fastmelee_002_n_wa:
+  $base: Character.tyger_claws_kunoichi_fmelee3_fists_ma_elite
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_tyger_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ TygerClaws, Kunoichi ]
+Character.gr_tygerclaws_fastmelee_002_r_wa:
+  $base: Character.gr_tygerclaws_fastmelee_002_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_tygerclaws_fastmelee_002_e_wa:
+  $base: Character.gr_tygerclaws_fastmelee_002_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_tygerclaws_fastmelee_002_b_wa:
+  $base: Character.gr_tygerclaws_fastmelee_002_n_wa
+  rarity: NPCRarity.Boss
+
+# TygerClaws Woman GenericMelee (vanilla) - Preset_Baseball_Bat_TygerClaws
+Character.gr_tygerclaws_genericmelee_003_n_wa:
+  $base: Character.tyger_claws_biker1_melee1_baseball_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_tyger_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ TygerClaws, Biker, Lvl1 ]
+Character.gr_tygerclaws_genericmelee_003_r_wa:
+  $base: Character.gr_tygerclaws_genericmelee_003_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_tygerclaws_genericmelee_003_e_wa:
+  $base: Character.gr_tygerclaws_genericmelee_003_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_tygerclaws_genericmelee_003_b_wa:
+  $base: Character.gr_tygerclaws_genericmelee_003_n_wa
+  rarity: NPCRarity.Boss
+
+# TygerClaws Woman GenericMelee (vanilla) - Preset_Baseball_Bat_TygerClaws
+Character.gr_tygerclaws_genericmelee_004_n_wa:
+  $base: Character.tyger_claws_biker2_melee2_baseball_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_tyger_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ TygerClaws, Biker, Lvl2 ]
+Character.gr_tygerclaws_genericmelee_004_r_wa:
+  $base: Character.gr_tygerclaws_genericmelee_004_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_tygerclaws_genericmelee_004_e_wa:
+  $base: Character.gr_tygerclaws_genericmelee_004_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_tygerclaws_genericmelee_004_b_wa:
+  $base: Character.gr_tygerclaws_genericmelee_004_n_wa
+  rarity: NPCRarity.Boss
+
+# TygerClaws Woman GenericMelee (vanilla) - Preset_Chainsword_Military;Preset_Crowbar_Default;Preset_Iron_Pipe_Default;Preset_Machete_
+Character.gr_tygerclaws_genericmelee_005_n_wa:
+  $base: Character.tyger_claws_biker1_melee1_tireiron_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_tyger_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ TygerClaws, Biker, Lvl1 ]
+Character.gr_tygerclaws_genericmelee_005_r_wa:
+  $base: Character.gr_tygerclaws_genericmelee_005_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_tygerclaws_genericmelee_005_e_wa:
+  $base: Character.gr_tygerclaws_genericmelee_005_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_tygerclaws_genericmelee_005_b_wa:
+  $base: Character.gr_tygerclaws_genericmelee_005_n_wa
+  rarity: NPCRarity.Boss
+
+# TygerClaws Woman GenericMelee (vanilla) - Preset_Chainsword_Neon;Preset_Fanged_Axe_Neon;Preset_Tanto_Default
+Character.gr_tygerclaws_genericmelee_006_n_wa:
+  $base: Character.tyger_claws_gangster1_melee1_knife_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_tyger_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ TygerClaws, Gangster, Lvl1 ]
+Character.gr_tygerclaws_genericmelee_006_r_wa:
+  $base: Character.gr_tygerclaws_genericmelee_006_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_tygerclaws_genericmelee_006_e_wa:
+  $base: Character.gr_tygerclaws_genericmelee_006_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_tygerclaws_genericmelee_006_b_wa:
+  $base: Character.gr_tygerclaws_genericmelee_006_n_wa
+  rarity: NPCRarity.Boss
+
+# TygerClaws Woman GenericMelee (vanilla) - w_melee_004__fists_a
+Character.gr_tygerclaws_genericmelee_007_n_wa:
+  $base: Character.tyger_claws_biker1_melee1_fists_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_tyger_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ TygerClaws, Biker, Lvl1 ]
+Character.gr_tygerclaws_genericmelee_007_r_wa:
+  $base: Character.gr_tygerclaws_genericmelee_007_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_tygerclaws_genericmelee_007_e_wa:
+  $base: Character.gr_tygerclaws_genericmelee_007_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_tygerclaws_genericmelee_007_b_wa:
+  $base: Character.gr_tygerclaws_genericmelee_007_n_wa
+  rarity: NPCRarity.Boss
+
+# TygerClaws Woman GenericRanged (vanilla) - Preset_Chao_Neon;Preset_Kenshin_Neon;Preset_Liberty_Neon;Preset_Nova_Neon;Preset_Nue_Neon;
+Character.gr_tygerclaws_genericranged_008_n_wa:
+  $base: Character.tyger_claws_biker1_ranged1_nue_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_tyger_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ TygerClaws, Lvl1, Biker ]
+Character.gr_tygerclaws_genericranged_008_r_wa:
+  $base: Character.gr_tygerclaws_genericranged_008_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_tygerclaws_genericranged_008_e_wa:
+  $base: Character.gr_tygerclaws_genericranged_008_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_tygerclaws_genericranged_008_b_wa:
+  $base: Character.gr_tygerclaws_genericranged_008_n_wa
+  rarity: NPCRarity.Boss
+
+# TygerClaws Woman GenericRanged (vanilla) - Preset_Masamune_Arasaka_2077;Preset_Masamune_Neon;Preset_Sidewinder_Neon;Preset_Umbra_Neon
+Character.gr_tygerclaws_genericranged_009_n_wa:
+  $base: Character.tyger_claws_gangster1_ranged1_copperhead_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_tyger_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ TygerClaws, Lvl1, Gangster ]
+Character.gr_tygerclaws_genericranged_009_r_wa:
+  $base: Character.gr_tygerclaws_genericranged_009_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_tygerclaws_genericranged_009_e_wa:
+  $base: Character.gr_tygerclaws_genericranged_009_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_tygerclaws_genericranged_009_b_wa:
+  $base: Character.gr_tygerclaws_genericranged_009_n_wa
+  rarity: NPCRarity.Boss
+
+# TygerClaws Woman GenericRanged (vanilla) - Preset_Masamune_Arasaka_2077;Preset_Masamune_Neon;Preset_Sidewinder_Neon;Preset_Umbra_Neon
+Character.gr_tygerclaws_genericranged_010_n_wa:
+  $base: Character.tyger_claws_biker2_ranged2_copperhead_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_tyger_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ TygerClaws, Lvl2, Biker ]
+Character.gr_tygerclaws_genericranged_010_r_wa:
+  $base: Character.gr_tygerclaws_genericranged_010_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_tygerclaws_genericranged_010_e_wa:
+  $base: Character.gr_tygerclaws_genericranged_010_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_tygerclaws_genericranged_010_b_wa:
+  $base: Character.gr_tygerclaws_genericranged_010_n_wa
+  rarity: NPCRarity.Boss
+
+# TygerClaws Woman GenericRanged (vanilla) - Preset_Pulsar_Neon;Preset_Saratoga_Arasaka_2077;Preset_Saratoga_Neon;Preset_Shingen_Neon
+Character.gr_tygerclaws_genericranged_011_n_wa:
+  $base: Character.tyger_claws_biker1_ranged1_saratoga_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_tyger_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ TygerClaws, Lvl1, Biker ]
+Character.gr_tygerclaws_genericranged_011_r_wa:
+  $base: Character.gr_tygerclaws_genericranged_011_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_tygerclaws_genericranged_011_e_wa:
+  $base: Character.gr_tygerclaws_genericranged_011_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_tygerclaws_genericranged_011_b_wa:
+  $base: Character.gr_tygerclaws_genericranged_011_n_wa
+  rarity: NPCRarity.Boss
+
+# TygerClaws Woman GenericRanged (vanilla) - Preset_Pulsar_Neon;Preset_Saratoga_Arasaka_2077;Preset_Saratoga_Neon;Preset_Shingen_Neon
+Character.gr_tygerclaws_genericranged_012_n_wa:
+  $base: Character.tyger_claws_biker2_ranged2_shingen_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_tyger_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ TygerClaws, Lvl2, Biker ]
+Character.gr_tygerclaws_genericranged_012_r_wa:
+  $base: Character.gr_tygerclaws_genericranged_012_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_tygerclaws_genericranged_012_e_wa:
+  $base: Character.gr_tygerclaws_genericranged_012_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_tygerclaws_genericranged_012_b_wa:
+  $base: Character.gr_tygerclaws_genericranged_012_n_wa
+  rarity: NPCRarity.Boss
+
+# TygerClaws Woman Netrunner (vanilla) - Preset_Chao_Neon;Preset_Kenshin_Neon;Preset_Liberty_Neon;Preset_Nova_Neon;Preset_Nue_Neon;
+Character.gr_tygerclaws_netrunner_013_n_wa:
+  $base: Character.tygerclaw_gangster3_netrunner_nue_wa_rare
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_tyger_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ TygerClaws, Gangster, Lvl3 ]
+Character.gr_tygerclaws_netrunner_013_r_wa:
+  $base: Character.gr_tygerclaws_netrunner_013_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_tygerclaws_netrunner_013_e_wa:
+  $base: Character.gr_tygerclaws_netrunner_013_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_tygerclaws_netrunner_013_b_wa:
+  $base: Character.gr_tygerclaws_netrunner_013_n_wa
+  rarity: NPCRarity.Boss
+
+# TygerClaws Woman Shotgunner (vanilla) - Preset_Carnage_Neon;Preset_Palica_Neon;Preset_Satara_Neon;Preset_Tactician_Neon;Preset_Zhu
+Character.gr_tygerclaws_shotgunner_014_n_wa:
+  $base: Character.tyger_claws_biker3_shotgun2_tactician_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_tyger_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ TygerClaws, Lvl3, Biker ]
+Character.gr_tygerclaws_shotgunner_014_r_wa:
+  $base: Character.gr_tygerclaws_shotgunner_014_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_tygerclaws_shotgunner_014_e_wa:
+  $base: Character.gr_tygerclaws_shotgunner_014_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_tygerclaws_shotgunner_014_b_wa:
+  $base: Character.gr_tygerclaws_shotgunner_014_n_wa
+  rarity: NPCRarity.Boss
+
+# Valentinos Man FastMelee (vanilla) - Preset_Machete_Valentinos
+Character.gr_valentinos_fastmelee_001_n_ma:
+  $base: Character.valentinos_grunt3_fmelee2_machete_ma_rare
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_valentinos_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Valentinos, Grunt, Lvl3 ]
+Character.gr_valentinos_fastmelee_001_r_ma:
+  $base: Character.gr_valentinos_fastmelee_001_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_valentinos_fastmelee_001_e_ma:
+  $base: Character.gr_valentinos_fastmelee_001_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_valentinos_fastmelee_001_b_ma:
+  $base: Character.gr_valentinos_fastmelee_001_n_ma
+  rarity: NPCRarity.Boss
+
+# Valentinos Man FastMelee (vanilla) - Preset_Punk_Knife_Pimp
+Character.gr_valentinos_fastmelee_002_n_ma:
+  $base: Character.valentinos_grunt3_fmelee2_knife_ma_rare
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_valentinos_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Valentinos, Grunt, Lvl3 ]
+Character.gr_valentinos_fastmelee_002_r_ma:
+  $base: Character.gr_valentinos_fastmelee_002_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_valentinos_fastmelee_002_e_ma:
+  $base: Character.gr_valentinos_fastmelee_002_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_valentinos_fastmelee_002_b_ma:
+  $base: Character.gr_valentinos_fastmelee_002_n_ma
+  rarity: NPCRarity.Boss
+
+# Valentinos Man FastRanged (vanilla) - Preset_Nue_Pimp;Preset_Nue_Pimp_Left_Hand_2;Preset_Unity_Pimp;Preset_Unity_Pimp_Left_Hand_
+Character.gr_valentinos_fastranged_003_n_ma:
+  $base: Character.valentinos_elite3_ranged3_dual_ma_elite
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_valentinos_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Valentinos, Elite, Lvl3 ]
+  lootDrop: Loot.ValentinosSniperSniperT3
+Character.gr_valentinos_fastranged_003_r_ma:
+  $base: Character.gr_valentinos_fastranged_003_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_valentinos_fastranged_003_e_ma:
+  $base: Character.gr_valentinos_fastranged_003_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_valentinos_fastranged_003_b_ma:
+  $base: Character.gr_valentinos_fastranged_003_n_ma
+  rarity: NPCRarity.Boss
+
+# Valentinos Man FastShotgunner (vanilla) - Preset_Igla_Pimp;Preset_Palica_Pimp;Preset_Pozhar_Pimp;Preset_Tactician_Pimp;Preset_Zhuo_P
+Character.gr_valentinos_fastshotgunner_004_n_ma:
+  $base: Character.valentinos_strong2_shotgun2_igla_ma_rare
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_valentinos_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Valentinos, Lvl2, Strong ]
+Character.gr_valentinos_fastshotgunner_004_r_ma:
+  $base: Character.gr_valentinos_fastshotgunner_004_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_valentinos_fastshotgunner_004_e_ma:
+  $base: Character.gr_valentinos_fastshotgunner_004_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_valentinos_fastshotgunner_004_b_ma:
+  $base: Character.gr_valentinos_fastshotgunner_004_n_ma
+  rarity: NPCRarity.Boss
+
+# Valentinos Man GenericMelee (vanilla) - Preset_Baseball_Bat_Valentinos
+Character.gr_valentinos_genericmelee_005_n_ma:
+  $base: Character.gang_retaliation_enemies_valentinos_melee1_baseball_ma_rey_02
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_valentinos_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Valentinos, Grunt, Lvl1 ]
+  quest: ''
+Character.gr_valentinos_genericmelee_005_r_ma:
+  $base: Character.gr_valentinos_genericmelee_005_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_valentinos_genericmelee_005_e_ma:
+  $base: Character.gr_valentinos_genericmelee_005_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_valentinos_genericmelee_005_b_ma:
+  $base: Character.gr_valentinos_genericmelee_005_n_ma
+  rarity: NPCRarity.Boss
+
+# Valentinos Man GenericMelee (vanilla) - Preset_Machete_Valentinos
+Character.gr_valentinos_genericmelee_006_n_ma:
+  $base: Character.valentinos_grunt2_melee2_machete_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_valentinos_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Valentinos, Grunt, Lvl2 ]
+Character.gr_valentinos_genericmelee_006_r_ma:
+  $base: Character.gr_valentinos_genericmelee_006_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_valentinos_genericmelee_006_e_ma:
+  $base: Character.gr_valentinos_genericmelee_006_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_valentinos_genericmelee_006_b_ma:
+  $base: Character.gr_valentinos_genericmelee_006_n_ma
+  rarity: NPCRarity.Boss
+
+# Valentinos Man GenericMelee (vanilla) - Preset_Punk_Knife_Pimp
+Character.gr_valentinos_genericmelee_007_n_ma:
+  $base: Character.valentinos_grunt1_melee1_knife_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_valentinos_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Valentinos, Grunt, Lvl1 ]
+Character.gr_valentinos_genericmelee_007_r_ma:
+  $base: Character.gr_valentinos_genericmelee_007_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_valentinos_genericmelee_007_e_ma:
+  $base: Character.gr_valentinos_genericmelee_007_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_valentinos_genericmelee_007_b_ma:
+  $base: Character.gr_valentinos_genericmelee_007_n_ma
+  rarity: NPCRarity.Boss
+
+# Valentinos Man GenericRanged (vanilla) - Preset_Ajax_Pimp;Preset_Copperhead_Pimp;Preset_Kyubi_Pimp;Preset_Sidewinder_Pimp
+Character.gr_valentinos_genericranged_008_n_ma:
+  $base: Character.valentinos_grunt2_ranged2_ajax_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_valentinos_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Valentinos, Grunt, Lvl2 ]
+Character.gr_valentinos_genericranged_008_r_ma:
+  $base: Character.gr_valentinos_genericranged_008_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_valentinos_genericranged_008_e_ma:
+  $base: Character.gr_valentinos_genericranged_008_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_valentinos_genericranged_008_b_ma:
+  $base: Character.gr_valentinos_genericranged_008_n_ma
+  rarity: NPCRarity.Boss
+
+# Valentinos Man GenericRanged (vanilla) - Preset_Liberty_Pimp;Preset_Nova_Pimp;Preset_Nue_Pimp;Preset_Overture_Default;Preset_Overtu
+Character.gr_valentinos_genericranged_009_n_ma:
+  $base: Character.valentinos_grunt1_ranged1_nue_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_valentinos_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Valentinos, Grunt, Lvl1 ]
+Character.gr_valentinos_genericranged_009_r_ma:
+  $base: Character.gr_valentinos_genericranged_009_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_valentinos_genericranged_009_e_ma:
+  $base: Character.gr_valentinos_genericranged_009_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_valentinos_genericranged_009_b_ma:
+  $base: Character.gr_valentinos_genericranged_009_n_ma
+  rarity: NPCRarity.Boss
+
+# Valentinos Man GenericRanged (vanilla) - Preset_Nue_Pimp;Preset_Nue_Pimp_Left_Hand_2;Preset_Unity_Pimp;Preset_Unity_Pimp_Left_Hand_
+Character.gr_valentinos_genericranged_010_n_ma:
+  $base: Character.valentinos_elite2_ranged3_dual_ma_rare
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_valentinos_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Valentinos, Elite, Lvl2 ]
+  lootDrop: Loot.ValentinosGenericRangedGruntT1
+Character.gr_valentinos_genericranged_010_r_ma:
+  $base: Character.gr_valentinos_genericranged_010_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_valentinos_genericranged_010_e_ma:
+  $base: Character.gr_valentinos_genericranged_010_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_valentinos_genericranged_010_b_ma:
+  $base: Character.gr_valentinos_genericranged_010_n_ma
+  rarity: NPCRarity.Boss
+
+# Valentinos Man HeavyMelee (vanilla) - NPC_Strong_Arms
+Character.gr_valentinos_heavymelee_001_n_mb:
+  $base: Character.valentinos_grunt4_hmelee2_fists_mb_rare
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_valentinos_mb.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Valentinos, Big, StrongArms ]
+Character.gr_valentinos_heavymelee_001_r_mb:
+  $base: Character.gr_valentinos_heavymelee_001_n_mb
+  rarity: NPCRarity.Rare
+Character.gr_valentinos_heavymelee_001_e_mb:
+  $base: Character.gr_valentinos_heavymelee_001_n_mb
+  rarity: NPCRarity.Elite
+Character.gr_valentinos_heavymelee_001_b_mb:
+  $base: Character.gr_valentinos_heavymelee_001_n_mb
+  rarity: NPCRarity.Boss
+
+# Valentinos Man HeavyMelee (vanilla) - Preset_Machete_Valentinos
+Character.gr_valentinos_heavymelee_002_n_mb:
+  $base: Character.valentinos_grunt4_hmelee2_knife_mb_rare
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_valentinos_mb.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Valentinos, Big, Grunt ]
+Character.gr_valentinos_heavymelee_002_r_mb:
+  $base: Character.gr_valentinos_heavymelee_002_n_mb
+  rarity: NPCRarity.Rare
+Character.gr_valentinos_heavymelee_002_e_mb:
+  $base: Character.gr_valentinos_heavymelee_002_n_mb
+  rarity: NPCRarity.Elite
+Character.gr_valentinos_heavymelee_002_b_mb:
+  $base: Character.gr_valentinos_heavymelee_002_n_mb
+  rarity: NPCRarity.Boss
+
+# Valentinos Woman FastSniper (vanilla) - Preset_Grad_Pimp;Preset_Nekomata_Pimp;Preset_Sor22_Pimp
+Character.gr_valentinos_fastsniper_001_n_wa:
+  $base: Character.valentinos_sniper_sniper3_grad_wa_elite
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_valentinos_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Valentinos, Sniper ]
+Character.gr_valentinos_fastsniper_001_r_wa:
+  $base: Character.gr_valentinos_fastsniper_001_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_valentinos_fastsniper_001_e_wa:
+  $base: Character.gr_valentinos_fastsniper_001_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_valentinos_fastsniper_001_b_wa:
+  $base: Character.gr_valentinos_fastsniper_001_n_wa
+  rarity: NPCRarity.Boss
+
+# Valentinos Woman GenericMelee (vanilla) - Preset_Baseball_Bat_Valentinos
+Character.gr_valentinos_genericmelee_002_n_wa:
+  $base: Character.valentinos_grunt1_melee1_baseball_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_valentinos_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Valentinos, Grunt, Lvl1 ]
+Character.gr_valentinos_genericmelee_002_r_wa:
+  $base: Character.gr_valentinos_genericmelee_002_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_valentinos_genericmelee_002_e_wa:
+  $base: Character.gr_valentinos_genericmelee_002_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_valentinos_genericmelee_002_b_wa:
+  $base: Character.gr_valentinos_genericmelee_002_n_wa
+  rarity: NPCRarity.Boss
+
+# Valentinos Woman GenericMelee (vanilla) - Preset_Machete_Valentinos
+Character.gr_valentinos_genericmelee_003_n_wa:
+  $base: Character.valentinos_grunt2_melee2_machete_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_valentinos_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Valentinos, Grunt, Lvl2 ]
+Character.gr_valentinos_genericmelee_003_r_wa:
+  $base: Character.gr_valentinos_genericmelee_003_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_valentinos_genericmelee_003_e_wa:
+  $base: Character.gr_valentinos_genericmelee_003_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_valentinos_genericmelee_003_b_wa:
+  $base: Character.gr_valentinos_genericmelee_003_n_wa
+  rarity: NPCRarity.Boss
+
+# Valentinos Woman GenericMelee (vanilla) - Preset_Punk_Knife_Pimp
+Character.gr_valentinos_genericmelee_004_n_wa:
+  $base: Character.valentinos_grunt1_melee1_knife_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_valentinos_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Valentinos, Grunt, Lvl1 ]
+Character.gr_valentinos_genericmelee_004_r_wa:
+  $base: Character.gr_valentinos_genericmelee_004_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_valentinos_genericmelee_004_e_wa:
+  $base: Character.gr_valentinos_genericmelee_004_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_valentinos_genericmelee_004_b_wa:
+  $base: Character.gr_valentinos_genericmelee_004_n_wa
+  rarity: NPCRarity.Boss
+
+# Valentinos Woman GenericRanged (vanilla) - Preset_Ajax_Pimp;Preset_Copperhead_Pimp;Preset_Kyubi_Pimp;Preset_Sidewinder_Pimp
+Character.gr_valentinos_genericranged_005_n_wa:
+  $base: Character.valentinos_grunt2_ranged2_ajax_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_valentinos_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Valentinos, Grunt, Lvl2 ]
+Character.gr_valentinos_genericranged_005_r_wa:
+  $base: Character.gr_valentinos_genericranged_005_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_valentinos_genericranged_005_e_wa:
+  $base: Character.gr_valentinos_genericranged_005_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_valentinos_genericranged_005_b_wa:
+  $base: Character.gr_valentinos_genericranged_005_n_wa
+  rarity: NPCRarity.Boss
+
+# Valentinos Woman GenericRanged (vanilla) - Preset_Liberty_Pimp;Preset_Nova_Pimp;Preset_Nue_Pimp;Preset_Overture_Default;Preset_Overtu
+Character.gr_valentinos_genericranged_006_n_wa:
+  $base: Character.valentinos_grunt1_ranged1_nue_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_valentinos_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Valentinos, Grunt, Lvl1 ]
+Character.gr_valentinos_genericranged_006_r_wa:
+  $base: Character.gr_valentinos_genericranged_006_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_valentinos_genericranged_006_e_wa:
+  $base: Character.gr_valentinos_genericranged_006_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_valentinos_genericranged_006_b_wa:
+  $base: Character.gr_valentinos_genericranged_006_n_wa
+  rarity: NPCRarity.Boss
+
+# VoodooBoys Man FastMelee (vanilla) - Preset_Baseball_Bat_Default
+Character.gr_voodooboys_fastmelee_001_n_ma:
+  $base: Character.mws_gang_retaliation_enemies_voodoo_sidekick_2
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_voodoo_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ VoodooBoys, Fast, Lvl1 ]
+  quest: ''
+Character.gr_voodooboys_fastmelee_001_r_ma:
+  $base: Character.gr_voodooboys_fastmelee_001_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_voodooboys_fastmelee_001_e_ma:
+  $base: Character.gr_voodooboys_fastmelee_001_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_voodooboys_fastmelee_001_b_ma:
+  $base: Character.gr_voodooboys_fastmelee_001_n_ma
+  rarity: NPCRarity.Boss
+
+# VoodooBoys Man FastShotgunner (vanilla) - Preset_Palica_Default;Preset_Satara_Default;Preset_Tactician_Default;Preset_Zhuo_Default
+Character.gr_voodooboys_fastshotgunner_002_n_ma:
+  $base: Character.voodooboys_grunt3coat_shotgun3_zhuo_ma_elite
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_voodoo_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ VoodooBoys, Lvl3, Shotgun ]
+Character.gr_voodooboys_fastshotgunner_002_r_ma:
+  $base: Character.gr_voodooboys_fastshotgunner_002_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_voodooboys_fastshotgunner_002_e_ma:
+  $base: Character.gr_voodooboys_fastshotgunner_002_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_voodooboys_fastshotgunner_002_b_ma:
+  $base: Character.gr_voodooboys_fastshotgunner_002_n_ma
+  rarity: NPCRarity.Boss
+
+# VoodooBoys Man FastShotgunner (vanilla) - Preset_Palica_Default;Preset_Satara_Default;Preset_Tactician_Default;Preset_Zhuo_Default
+Character.gr_voodooboys_fastshotgunner_003_n_ma:
+  $base: Character.ep1_voodooboys_grunt3coat_shotgun3_zhuo_ma_elite
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__voodoo_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ VoodooBoys, Lvl3, Grunt ]
+Character.gr_voodooboys_fastshotgunner_003_r_ma:
+  $base: Character.gr_voodooboys_fastshotgunner_003_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_voodooboys_fastshotgunner_003_e_ma:
+  $base: Character.gr_voodooboys_fastshotgunner_003_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_voodooboys_fastshotgunner_003_b_ma:
+  $base: Character.gr_voodooboys_fastshotgunner_003_n_ma
+  rarity: NPCRarity.Boss
+
+# VoodooBoys Man GenericRanged (vanilla) - Preset_Ajax_Default;Preset_Masamune_Arasaka_2077;Preset_Masamune_Default;Preset_Sidewinder
+Character.gr_voodooboys_genericranged_004_n_ma:
+  $base: Character.mws_gang_retaliation_enemies_voodoo_male
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_voodoo_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ VoodooBoys, Grunt, Lvl1 ]
+  lootDrop: Loot.VoodooBoysGenericRangedGruntT2
+  quest: ''
+Character.gr_voodooboys_genericranged_004_r_ma:
+  $base: Character.gr_voodooboys_genericranged_004_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_voodooboys_genericranged_004_e_ma:
+  $base: Character.gr_voodooboys_genericranged_004_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_voodooboys_genericranged_004_b_ma:
+  $base: Character.gr_voodooboys_genericranged_004_n_ma
+  rarity: NPCRarity.Boss
+
+# VoodooBoys Man GenericRanged (vanilla) - Preset_Ajax_Default;Preset_Masamune_Arasaka_2077;Preset_Masamune_Default;Preset_Sidewinder
+Character.gr_voodooboys_genericranged_005_n_ma:
+  $base: Character.voodooboys_grunt1_ranged2_sidewinder_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_voodoo_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ VoodooBoys, Grunt, Lvl1 ]
+Character.gr_voodooboys_genericranged_005_r_ma:
+  $base: Character.gr_voodooboys_genericranged_005_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_voodooboys_genericranged_005_e_ma:
+  $base: Character.gr_voodooboys_genericranged_005_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_voodooboys_genericranged_005_b_ma:
+  $base: Character.gr_voodooboys_genericranged_005_n_ma
+  rarity: NPCRarity.Boss
+
+# VoodooBoys Man GenericRanged (vanilla) - Preset_Ajax_Default;Preset_Masamune_Arasaka_2077;Preset_Masamune_Default;Preset_Sidewinder
+Character.gr_voodooboys_genericranged_006_n_ma:
+  $base: Character.ep1_voodooboys_grunt1_ranged2_sidewinder_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__voodoo_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ VoodooBoys, Grunt, Lvl1 ]
+Character.gr_voodooboys_genericranged_006_r_ma:
+  $base: Character.gr_voodooboys_genericranged_006_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_voodooboys_genericranged_006_e_ma:
+  $base: Character.gr_voodooboys_genericranged_006_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_voodooboys_genericranged_006_b_ma:
+  $base: Character.gr_voodooboys_genericranged_006_n_ma
+  rarity: NPCRarity.Boss
+
+# VoodooBoys Man GenericRanged (vanilla) - Preset_Dian_Default;Preset_Pulsar_Default;Preset_Saratoga_Arasaka_2077;Preset_Saratoga_Def
+Character.gr_voodooboys_genericranged_007_n_ma:
+  $base: Character.voodooboys_grunt1_ranged2_saratoga_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_voodoo_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ VoodooBoys, Grunt, Lvl1 ]
+Character.gr_voodooboys_genericranged_007_r_ma:
+  $base: Character.gr_voodooboys_genericranged_007_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_voodooboys_genericranged_007_e_ma:
+  $base: Character.gr_voodooboys_genericranged_007_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_voodooboys_genericranged_007_b_ma:
+  $base: Character.gr_voodooboys_genericranged_007_n_ma
+  rarity: NPCRarity.Boss
+
+# VoodooBoys Man GenericRanged (vanilla) - Preset_Dian_Default;Preset_Pulsar_Default;Preset_Saratoga_Arasaka_2077;Preset_Saratoga_Def
+Character.gr_voodooboys_genericranged_008_n_ma:
+  $base: Character.ep1_voodooboys_grunt1_ranged2_saratoga_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__voodoo_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ VoodooBoys, Grunt, Lvl1 ]
+Character.gr_voodooboys_genericranged_008_r_ma:
+  $base: Character.gr_voodooboys_genericranged_008_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_voodooboys_genericranged_008_e_ma:
+  $base: Character.gr_voodooboys_genericranged_008_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_voodooboys_genericranged_008_b_ma:
+  $base: Character.gr_voodooboys_genericranged_008_n_ma
+  rarity: NPCRarity.Boss
+
+# VoodooBoys Man Netrunner (vanilla) - Preset_Chao_Default;Preset_Grit_Default;Preset_Kenshin_Default;Preset_Nue_Arasaka_2077;Pre
+Character.gr_voodooboys_netrunner_009_n_ma:
+  $base: Character.ep1_voodooboys_netrunner3_netrunner3_quasar_ma_elite
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__voodoo_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ VoodooBoys, Netrunner, Lvl3 ]
+Character.gr_voodooboys_netrunner_009_r_ma:
+  $base: Character.gr_voodooboys_netrunner_009_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_voodooboys_netrunner_009_e_ma:
+  $base: Character.gr_voodooboys_netrunner_009_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_voodooboys_netrunner_009_b_ma:
+  $base: Character.gr_voodooboys_netrunner_009_n_ma
+  rarity: NPCRarity.Boss
+
+# VoodooBoys Man Netrunner (vanilla) - Preset_Chao_Default;Preset_Kenshin_Default;Preset_Nue_Arasaka_2077;Preset_Omaha_Default;Pr
+Character.gr_voodooboys_netrunner_010_n_ma:
+  $base: Character.voodooboys_netrunner2_netrunner2_lexington_ma_rare
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_voodoo_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ VoodooBoys, Netrunner, Lvl2 ]
+Character.gr_voodooboys_netrunner_010_r_ma:
+  $base: Character.gr_voodooboys_netrunner_010_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_voodooboys_netrunner_010_e_ma:
+  $base: Character.gr_voodooboys_netrunner_010_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_voodooboys_netrunner_010_b_ma:
+  $base: Character.gr_voodooboys_netrunner_010_n_ma
+  rarity: NPCRarity.Boss
+
+# VoodooBoys Man Shotgunner (vanilla) - Preset_Palica_Default;Preset_Satara_Default;Preset_Tactician_Default;Preset_Zhuo_Default
+Character.gr_voodooboys_shotgunner_011_n_ma:
+  $base: Character.voodooboys_grunt1coat_shotgun2_palica_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_voodoo_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ VoodooBoys, Lvl2, Shotgun ]
+Character.gr_voodooboys_shotgunner_011_r_ma:
+  $base: Character.gr_voodooboys_shotgunner_011_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_voodooboys_shotgunner_011_e_ma:
+  $base: Character.gr_voodooboys_shotgunner_011_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_voodooboys_shotgunner_011_b_ma:
+  $base: Character.gr_voodooboys_shotgunner_011_n_ma
+  rarity: NPCRarity.Boss
+
+# VoodooBoys Man Shotgunner (vanilla) - Preset_Palica_Default;Preset_Satara_Default;Preset_Tactician_Default;Preset_Zhuo_Default
+Character.gr_voodooboys_shotgunner_012_n_ma:
+  $base: Character.ep1_voodooboys_grunt1coat_shotgun2_palica_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__voodoo_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ VoodooBoys, Lvl2, Grunt ]
+Character.gr_voodooboys_shotgunner_012_r_ma:
+  $base: Character.gr_voodooboys_shotgunner_012_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_voodooboys_shotgunner_012_e_ma:
+  $base: Character.gr_voodooboys_shotgunner_012_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_voodooboys_shotgunner_012_b_ma:
+  $base: Character.gr_voodooboys_shotgunner_012_n_ma
+  rarity: NPCRarity.Boss
+
+# VoodooBoys Woman FastShotgunner (vanilla) - Preset_Palica_Default;Preset_Satara_Default;Preset_Tactician_Default;Preset_Zhuo_Default
+Character.gr_voodooboys_fastshotgunner_001_n_wa:
+  $base: Character.ep1_voodooboys_grunt3coat_shotgun3_zhuo_wa_elite
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__voodoo_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ VoodooBoys, Lvl3, Grunt ]
+Character.gr_voodooboys_fastshotgunner_001_r_wa:
+  $base: Character.gr_voodooboys_fastshotgunner_001_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_voodooboys_fastshotgunner_001_e_wa:
+  $base: Character.gr_voodooboys_fastshotgunner_001_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_voodooboys_fastshotgunner_001_b_wa:
+  $base: Character.gr_voodooboys_fastshotgunner_001_n_wa
+  rarity: NPCRarity.Boss
+
+# VoodooBoys Woman GenericRanged (vanilla) - Preset_Ajax_Default;Preset_Masamune_Arasaka_2077;Preset_Masamune_Default;Preset_Sidewinder
+Character.gr_voodooboys_genericranged_002_n_wa:
+  $base: Character.voodooboys_grunt1_ranged2_sidewinder_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_voodoo_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ VoodooBoys, Grunt, Lvl1 ]
+Character.gr_voodooboys_genericranged_002_r_wa:
+  $base: Character.gr_voodooboys_genericranged_002_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_voodooboys_genericranged_002_e_wa:
+  $base: Character.gr_voodooboys_genericranged_002_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_voodooboys_genericranged_002_b_wa:
+  $base: Character.gr_voodooboys_genericranged_002_n_wa
+  rarity: NPCRarity.Boss
+
+# VoodooBoys Woman GenericRanged (vanilla) - Preset_Ajax_Default;Preset_Masamune_Arasaka_2077;Preset_Masamune_Default;Preset_Sidewinder
+Character.gr_voodooboys_genericranged_003_n_wa:
+  $base: Character.ep1_voodooboys_grunt1_ranged2_sidewinder_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__voodoo_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ VoodooBoys, Grunt, Lvl1 ]
+Character.gr_voodooboys_genericranged_003_r_wa:
+  $base: Character.gr_voodooboys_genericranged_003_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_voodooboys_genericranged_003_e_wa:
+  $base: Character.gr_voodooboys_genericranged_003_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_voodooboys_genericranged_003_b_wa:
+  $base: Character.gr_voodooboys_genericranged_003_n_wa
+  rarity: NPCRarity.Boss
+
+# VoodooBoys Woman GenericRanged (vanilla) - Preset_Dian_Default;Preset_Pulsar_Default;Preset_Saratoga_Arasaka_2077;Preset_Saratoga_Def
+Character.gr_voodooboys_genericranged_004_n_wa:
+  $base: Character.voodooboys_grunt1_ranged2_saratoga_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_voodoo_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ VoodooBoys, Grunt, Lvl1 ]
+Character.gr_voodooboys_genericranged_004_r_wa:
+  $base: Character.gr_voodooboys_genericranged_004_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_voodooboys_genericranged_004_e_wa:
+  $base: Character.gr_voodooboys_genericranged_004_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_voodooboys_genericranged_004_b_wa:
+  $base: Character.gr_voodooboys_genericranged_004_n_wa
+  rarity: NPCRarity.Boss
+
+# VoodooBoys Woman GenericRanged (vanilla) - Preset_Dian_Default;Preset_Pulsar_Default;Preset_Saratoga_Arasaka_2077;Preset_Saratoga_Def
+Character.gr_voodooboys_genericranged_005_n_wa:
+  $base: Character.ep1_voodooboys_grunt1_ranged2_saratoga_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__voodoo_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ VoodooBoys, Grunt, Lvl1 ]
+Character.gr_voodooboys_genericranged_005_r_wa:
+  $base: Character.gr_voodooboys_genericranged_005_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_voodooboys_genericranged_005_e_wa:
+  $base: Character.gr_voodooboys_genericranged_005_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_voodooboys_genericranged_005_b_wa:
+  $base: Character.gr_voodooboys_genericranged_005_n_wa
+  rarity: NPCRarity.Boss
+
+# VoodooBoys Woman GenericRanged (vanilla) - Preset_Pulsar_Military;Preset_Saratoga_Military
+Character.gr_voodooboys_genericranged_006_n_wa:
+  $base: Character.mws_gang_retaliation_enemies_voodoo_female
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__voodoo_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ VoodooBoys, Grunt, Lvl1 ]
+  lootDrop: Loot.VoodooBoysGenericRangedGruntT2
+  quest: ''
+Character.gr_voodooboys_genericranged_006_r_wa:
+  $base: Character.gr_voodooboys_genericranged_006_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_voodooboys_genericranged_006_e_wa:
+  $base: Character.gr_voodooboys_genericranged_006_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_voodooboys_genericranged_006_b_wa:
+  $base: Character.gr_voodooboys_genericranged_006_n_wa
+  rarity: NPCRarity.Boss
+
+# VoodooBoys Woman Netrunner (vanilla) - Preset_Chao_Default;Preset_Grit_Default;Preset_Kenshin_Default;Preset_Nue_Arasaka_2077;Pre
+Character.gr_voodooboys_netrunner_007_n_wa:
+  $base: Character.ep1_voodooboys_netrunner3_netrunner3_quasar_wa_elite
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__voodoo_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ VoodooBoys, Netrunner, Lvl3 ]
+Character.gr_voodooboys_netrunner_007_r_wa:
+  $base: Character.gr_voodooboys_netrunner_007_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_voodooboys_netrunner_007_e_wa:
+  $base: Character.gr_voodooboys_netrunner_007_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_voodooboys_netrunner_007_b_wa:
+  $base: Character.gr_voodooboys_netrunner_007_n_wa
+  rarity: NPCRarity.Boss
+
+# VoodooBoys Woman Netrunner (vanilla) - Preset_Chao_Default;Preset_Kenshin_Default;Preset_Nue_Arasaka_2077;Preset_Omaha_Default;Pr
+Character.gr_voodooboys_netrunner_008_n_wa:
+  $base: Character.voodooboys_netrunner3_netrunner3_quasar_wa_elite
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_voodoo_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ VoodooBoys, Netrunner, Lvl3 ]
+Character.gr_voodooboys_netrunner_008_r_wa:
+  $base: Character.gr_voodooboys_netrunner_008_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_voodooboys_netrunner_008_e_wa:
+  $base: Character.gr_voodooboys_netrunner_008_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_voodooboys_netrunner_008_b_wa:
+  $base: Character.gr_voodooboys_netrunner_008_n_wa
+  rarity: NPCRarity.Boss
+
+# VoodooBoys Woman Shotgunner (vanilla) - Preset_Palica_Default;Preset_Satara_Default;Preset_Tactician_Default;Preset_Zhuo_Default
+Character.gr_voodooboys_shotgunner_009_n_wa:
+  $base: Character.voodooboys_grunt2coat_shotgun2_palica_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_voodoo_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ VoodooBoys, Lvl2, Coat ]
+Character.gr_voodooboys_shotgunner_009_r_wa:
+  $base: Character.gr_voodooboys_shotgunner_009_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_voodooboys_shotgunner_009_e_wa:
+  $base: Character.gr_voodooboys_shotgunner_009_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_voodooboys_shotgunner_009_b_wa:
+  $base: Character.gr_voodooboys_shotgunner_009_n_wa
+  rarity: NPCRarity.Boss
+
+# VoodooBoys Woman Shotgunner (vanilla) - Preset_Palica_Default;Preset_Satara_Default;Preset_Tactician_Default;Preset_Zhuo_Default
+Character.gr_voodooboys_shotgunner_010_n_wa:
+  $base: Character.ep1_voodooboys_grunt2coat_shotgun2_palica_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__voodoo_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ VoodooBoys, Lvl2, Grunt ]
+Character.gr_voodooboys_shotgunner_010_r_wa:
+  $base: Character.gr_voodooboys_shotgunner_010_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_voodooboys_shotgunner_010_e_wa:
+  $base: Character.gr_voodooboys_shotgunner_010_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_voodooboys_shotgunner_010_b_wa:
+  $base: Character.gr_voodooboys_shotgunner_010_n_wa
+  rarity: NPCRarity.Boss
+
+# Wraiths Man FastMelee (vanilla) - w_melee_004__fists_a
+Character.gr_wraiths_fastmelee_001_n_ma:
+  $base: Character.wraiths_prisoner_fmelee3_fists_ma_elite
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_wraith_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Wraiths, Prisoner ]
+Character.gr_wraiths_fastmelee_001_r_ma:
+  $base: Character.gr_wraiths_fastmelee_001_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_wraiths_fastmelee_001_e_ma:
+  $base: Character.gr_wraiths_fastmelee_001_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_wraiths_fastmelee_001_b_ma:
+  $base: Character.gr_wraiths_fastmelee_001_n_ma
+  rarity: NPCRarity.Boss
+
+# Wraiths Man FastShotgunner (vanilla) - Preset_Crusher_Military;Preset_Crusher_Neon;Preset_Palica_Military;Preset_Palica_Neon;Pres
+Character.gr_wraiths_fastshotgunner_002_n_ma:
+  $base: Character.wraiths_warrior3_shotgun3_palica_ma_elite
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_wraith_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Wraiths, Lvl3, Warrior ]
+Character.gr_wraiths_fastshotgunner_002_r_ma:
+  $base: Character.gr_wraiths_fastshotgunner_002_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_wraiths_fastshotgunner_002_e_ma:
+  $base: Character.gr_wraiths_fastshotgunner_002_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_wraiths_fastshotgunner_002_b_ma:
+  $base: Character.gr_wraiths_fastshotgunner_002_n_ma
+  rarity: NPCRarity.Boss
+
+# Wraiths Man FastShotgunner (vanilla) - Preset_Crusher_Military;Preset_Crusher_Neon;Preset_Palica_Military;Preset_Palica_Neon;Pres
+Character.gr_wraiths_fastshotgunner_003_n_ma:
+  $base: Character.wraiths_operator3_shotgun2_crusher_ma_rare
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_wraith_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Wraiths, Lvl3, Operator ]
+Character.gr_wraiths_fastshotgunner_003_r_ma:
+  $base: Character.gr_wraiths_fastshotgunner_003_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_wraiths_fastshotgunner_003_e_ma:
+  $base: Character.gr_wraiths_fastshotgunner_003_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_wraiths_fastshotgunner_003_b_ma:
+  $base: Character.gr_wraiths_fastshotgunner_003_n_ma
+  rarity: NPCRarity.Boss
+
+# Wraiths Man GenericMelee (vanilla) - Preset_Chainsword_Military;Preset_Crowbar_Default;Preset_Iron_Pipe_Default;Preset_Machete_
+Character.gr_wraiths_genericmelee_004_n_ma:
+  $base: Character.wraiths_grunt2_melee2_crowbar_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_wraith_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Wraiths, Grunt, Lvl2 ]
+Character.gr_wraiths_genericmelee_004_r_ma:
+  $base: Character.gr_wraiths_genericmelee_004_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_wraiths_genericmelee_004_e_ma:
+  $base: Character.gr_wraiths_genericmelee_004_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_wraiths_genericmelee_004_b_ma:
+  $base: Character.gr_wraiths_genericmelee_004_n_ma
+  rarity: NPCRarity.Boss
+
+# Wraiths Man GenericRanged (vanilla) - Preset_Ajax_Default;Preset_Ajax_Military;Preset_Sidewinder_Military;Preset_Sidewinder_Neon
+Character.gr_wraiths_genericranged_005_n_ma:
+  $base: Character.wraiths_grunt2_ranged2_copperhead_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_wraith_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Wraiths, Grunt, Lvl2 ]
+Character.gr_wraiths_genericranged_005_r_ma:
+  $base: Character.gr_wraiths_genericranged_005_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_wraiths_genericranged_005_e_ma:
+  $base: Character.gr_wraiths_genericranged_005_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_wraiths_genericranged_005_b_ma:
+  $base: Character.gr_wraiths_genericranged_005_n_ma
+  rarity: NPCRarity.Boss
+
+# Wraiths Man GenericRanged (vanilla) - Preset_Burya_Military;Preset_Burya_Neon;Preset_Kenshin_Military;Preset_Kenshin_Neon;Preset
+Character.gr_wraiths_genericranged_006_n_ma:
+  $base: Character.wraiths_grunt1_ranged1_nova_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_wraith_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Wraiths, Grunt, Lvl1 ]
+Character.gr_wraiths_genericranged_006_r_ma:
+  $base: Character.gr_wraiths_genericranged_006_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_wraiths_genericranged_006_e_ma:
+  $base: Character.gr_wraiths_genericranged_006_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_wraiths_genericranged_006_b_ma:
+  $base: Character.gr_wraiths_genericranged_006_n_ma
+  rarity: NPCRarity.Boss
+
+# Wraiths Man GenericRanged (vanilla) - Preset_Guillotine_Default;Preset_Guillotine_Military;Preset_Pulsar_Default;Preset_Saratoga
+Character.gr_wraiths_genericranged_007_n_ma:
+  $base: Character.wraiths_grunt2_ranged2_pulsar_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_wraith_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Wraiths, Grunt, Lvl2 ]
+Character.gr_wraiths_genericranged_007_r_ma:
+  $base: Character.gr_wraiths_genericranged_007_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_wraiths_genericranged_007_e_ma:
+  $base: Character.gr_wraiths_genericranged_007_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_wraiths_genericranged_007_b_ma:
+  $base: Character.gr_wraiths_genericranged_007_n_ma
+  rarity: NPCRarity.Boss
+
+# Wraiths Man HeavyMelee (vanilla) - NPC_Strong_Arms
+Character.gr_wraiths_heavymelee_001_n_mb:
+  $base: Character.wraiths_strongarms_hmelee3_fists_mb_elite
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_wraith_mb.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Wraiths, Big, Martial, Lvl3 ]
+  lootDrop: Loot.WraithsGenericMeleeWarriorT3
+Character.gr_wraiths_heavymelee_001_r_mb:
+  $base: Character.gr_wraiths_heavymelee_001_n_mb
+  rarity: NPCRarity.Rare
+Character.gr_wraiths_heavymelee_001_e_mb:
+  $base: Character.gr_wraiths_heavymelee_001_n_mb
+  rarity: NPCRarity.Elite
+Character.gr_wraiths_heavymelee_001_b_mb:
+  $base: Character.gr_wraiths_heavymelee_001_n_mb
+  rarity: NPCRarity.Boss
+
+# Wraiths Man HeavyRanged (vanilla) - Preset_HMG_Military
+Character.gr_wraiths_heavyranged_002_n_mb:
+  $base: Character.wraiths_strong_gunner3_hmg_mb_elite
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_wraith_mb.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Wraiths, Big, Strong ]
+Character.gr_wraiths_heavyranged_002_r_mb:
+  $base: Character.gr_wraiths_heavyranged_002_n_mb
+  rarity: NPCRarity.Rare
+Character.gr_wraiths_heavyranged_002_e_mb:
+  $base: Character.gr_wraiths_heavyranged_002_n_mb
+  rarity: NPCRarity.Elite
+Character.gr_wraiths_heavyranged_002_b_mb:
+  $base: Character.gr_wraiths_heavyranged_002_n_mb
+  rarity: NPCRarity.Boss
+
+# Wraiths Man Sniper (vanilla) - Preset_Achilles_Military;Preset_Nekomata_Military;Preset_Sor22_Military
+Character.gr_wraiths_sniper_008_n_ma:
+  $base: Character.wraiths_ghost2_sniper2_achilles_ma_rare
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_wraith_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Wraiths, Lvl2, Ghost ]
+Character.gr_wraiths_sniper_008_r_ma:
+  $base: Character.gr_wraiths_sniper_008_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_wraiths_sniper_008_e_ma:
+  $base: Character.gr_wraiths_sniper_008_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_wraiths_sniper_008_b_ma:
+  $base: Character.gr_wraiths_sniper_008_n_ma
+  rarity: NPCRarity.Boss
+
+# Wraiths Woman FastRanged (vanilla) - Preset_Burya_Military;Preset_Burya_Neon;Preset_Kenshin_Military;Preset_Kenshin_Neon;Preset
+Character.gr_wraiths_fastranged_001_n_wa:
+  $base: Character.wraiths_warrior3_ranged3_quasar_wa_rare
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_wraith_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Wraiths, Warrior, Lvl3 ]
+Character.gr_wraiths_fastranged_001_r_wa:
+  $base: Character.gr_wraiths_fastranged_001_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_wraiths_fastranged_001_e_wa:
+  $base: Character.gr_wraiths_fastranged_001_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_wraiths_fastranged_001_b_wa:
+  $base: Character.gr_wraiths_fastranged_001_n_wa
+  rarity: NPCRarity.Boss
+
+# Wraiths Woman GenericMelee (vanilla) - Preset_Chainsword_Military;Preset_Crowbar_Default;Preset_Iron_Pipe_Default;Preset_Machete_
+Character.gr_wraiths_genericmelee_002_n_wa:
+  $base: Character.wraiths_grunt2_melee2_crowbar_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_wraith_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Wraiths, Grunt, Lvl2 ]
+Character.gr_wraiths_genericmelee_002_r_wa:
+  $base: Character.gr_wraiths_genericmelee_002_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_wraiths_genericmelee_002_e_wa:
+  $base: Character.gr_wraiths_genericmelee_002_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_wraiths_genericmelee_002_b_wa:
+  $base: Character.gr_wraiths_genericmelee_002_n_wa
+  rarity: NPCRarity.Boss
+
+# Wraiths Woman GenericRanged (vanilla) - Preset_Ajax_Default;Preset_Ajax_Military;Preset_Sidewinder_Military;Preset_Sidewinder_Neon
+Character.gr_wraiths_genericranged_003_n_wa:
+  $base: Character.wraiths_grunt2_ranged2_copperhead_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_wraith_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Wraiths, Grunt, Lvl2 ]
+Character.gr_wraiths_genericranged_003_r_wa:
+  $base: Character.gr_wraiths_genericranged_003_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_wraiths_genericranged_003_e_wa:
+  $base: Character.gr_wraiths_genericranged_003_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_wraiths_genericranged_003_b_wa:
+  $base: Character.gr_wraiths_genericranged_003_n_wa
+  rarity: NPCRarity.Boss
+
+# Wraiths Woman GenericRanged (vanilla) - Preset_Burya_Military;Preset_Burya_Neon;Preset_Kenshin_Military;Preset_Kenshin_Neon;Preset
+Character.gr_wraiths_genericranged_004_n_wa:
+  $base: Character.wraiths_grunt1_ranged1_nova_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_wraith_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Wraiths, Grunt, Lvl1 ]
+Character.gr_wraiths_genericranged_004_r_wa:
+  $base: Character.gr_wraiths_genericranged_004_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_wraiths_genericranged_004_e_wa:
+  $base: Character.gr_wraiths_genericranged_004_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_wraiths_genericranged_004_b_wa:
+  $base: Character.gr_wraiths_genericranged_004_n_wa
+  rarity: NPCRarity.Boss
+
+# Wraiths Woman GenericRanged (vanilla) - Preset_Guillotine_Default;Preset_Guillotine_Military;Preset_Pulsar_Default;Preset_Saratoga
+Character.gr_wraiths_genericranged_005_n_wa:
+  $base: Character.wraiths_grunt2_ranged2_pulsar_wa
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_wraith_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Wraiths, Grunt, Lvl2 ]
+Character.gr_wraiths_genericranged_005_r_wa:
+  $base: Character.gr_wraiths_genericranged_005_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_wraiths_genericranged_005_e_wa:
+  $base: Character.gr_wraiths_genericranged_005_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_wraiths_genericranged_005_b_wa:
+  $base: Character.gr_wraiths_genericranged_005_n_wa
+  rarity: NPCRarity.Boss
+
+# Wraiths Woman HeavyMelee (vanilla) - Preset_Baseball_Bat_Wraiths
+Character.gr_wraiths_heavymelee_006_n_wa:
+  $base: Character.wraiths_warrior3_melee3_hammer_wa_rare
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_wraith_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Wraiths, Warrior, Lvl3 ]
+Character.gr_wraiths_heavymelee_006_r_wa:
+  $base: Character.gr_wraiths_heavymelee_006_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_wraiths_heavymelee_006_e_wa:
+  $base: Character.gr_wraiths_heavymelee_006_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_wraiths_heavymelee_006_b_wa:
+  $base: Character.gr_wraiths_heavymelee_006_n_wa
+  rarity: NPCRarity.Boss
+
+# Animals Woman GenericMelee (clone) - Preset_Machete_Default
+Character.gr_animals_genericmelee_004_n_wb:
+  $base: Character.animals_grunt2_melee2_machete_mb
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_animals_wba.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Animals, Big, Lvl2, Grunt ]
+Character.gr_animals_genericmelee_004_r_wb:
+  $base: Character.gr_animals_genericmelee_004_n_wb
+  rarity: NPCRarity.Rare
+Character.gr_animals_genericmelee_004_e_wb:
+  $base: Character.gr_animals_genericmelee_004_n_wb
+  rarity: NPCRarity.Elite
+Character.gr_animals_genericmelee_004_b_wb:
+  $base: Character.gr_animals_genericmelee_004_n_wb
+  rarity: NPCRarity.Boss
+
+# Animals Woman GenericRanged (clone) - Preset_Dian_Pimp;Preset_Guillotine_Pimp;Preset_Saratoga_Pimp
+Character.gr_animals_genericranged_005_n_wb:
+  $base: Character.animals_grunt2_ranged2_pulsar_mb
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_animals_wba.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Animals, Big, Lvl2, Grunt ]
+Character.gr_animals_genericranged_005_r_wb:
+  $base: Character.gr_animals_genericranged_005_n_wb
+  rarity: NPCRarity.Rare
+Character.gr_animals_genericranged_005_e_wb:
+  $base: Character.gr_animals_genericranged_005_n_wb
+  rarity: NPCRarity.Elite
+Character.gr_animals_genericranged_005_b_wb:
+  $base: Character.gr_animals_genericranged_005_n_wb
+  rarity: NPCRarity.Boss
+
+# Animals Woman GenericRanged (clone) - Preset_Burya_Pimp;Preset_Kappa_Pimp;Preset_Lexington_Pimp;Preset_Liberty_Pimp;Preset_Nova_
+Character.gr_animals_genericranged_006_n_wb:
+  $base: Character.animals_bouncer2_ranged2_burya_mb
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_animals_wba.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Animals, Big, Lvl2, Grunt ]
+Character.gr_animals_genericranged_006_r_wb:
+  $base: Character.gr_animals_genericranged_006_n_wb
+  rarity: NPCRarity.Rare
+Character.gr_animals_genericranged_006_e_wb:
+  $base: Character.gr_animals_genericranged_006_n_wb
+  rarity: NPCRarity.Elite
+Character.gr_animals_genericranged_006_b_wb:
+  $base: Character.gr_animals_genericranged_006_n_wb
+  rarity: NPCRarity.Boss
+
+# Animals Woman HeavyRanged (clone) - Preset_HMG_Pimp
+Character.gr_animals_heavyranged_007_n_wb:
+  $base: Character.animals_elite3_gunner3_hmg_mba_elite
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_animals_wba.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Animals, Big, Lvl2, Grunt ]
+Character.gr_animals_heavyranged_007_r_wb:
+  $base: Character.gr_animals_heavyranged_007_n_wb
+  rarity: NPCRarity.Rare
+Character.gr_animals_heavyranged_007_e_wb:
+  $base: Character.gr_animals_heavyranged_007_n_wb
+  rarity: NPCRarity.Elite
+Character.gr_animals_heavyranged_007_b_wb:
+  $base: Character.gr_animals_heavyranged_007_n_wb
+  rarity: NPCRarity.Boss
+
+# Valentinos Woman FastMelee (clone) - Preset_Machete_Valentinos
+Character.gr_valentinos_fastmelee_007_n_wa:
+  $base: Character.valentinos_grunt3_fmelee2_machete_ma_rare
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_valentinos_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Valentinos, Grunt, Lvl1 ]
+Character.gr_valentinos_fastmelee_007_r_wa:
+  $base: Character.gr_valentinos_fastmelee_007_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_valentinos_fastmelee_007_e_wa:
+  $base: Character.gr_valentinos_fastmelee_007_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_valentinos_fastmelee_007_b_wa:
+  $base: Character.gr_valentinos_fastmelee_007_n_wa
+  rarity: NPCRarity.Boss
+
+# Valentinos Woman FastRanged (clone) - Preset_Nue_Pimp;Preset_Nue_Pimp_Left_Hand_2;Preset_Unity_Pimp;Preset_Unity_Pimp_Left_Hand_
+Character.gr_valentinos_fastranged_008_n_wa:
+  $base: Character.valentinos_elite3_ranged3_dual_ma_elite
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_valentinos_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Valentinos, Grunt, Lvl1 ]
+  lootDrop: Loot.ValentinosSniperSniperT3
+Character.gr_valentinos_fastranged_008_r_wa:
+  $base: Character.gr_valentinos_fastranged_008_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_valentinos_fastranged_008_e_wa:
+  $base: Character.gr_valentinos_fastranged_008_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_valentinos_fastranged_008_b_wa:
+  $base: Character.gr_valentinos_fastranged_008_n_wa
+  rarity: NPCRarity.Boss
+
+# Valentinos Woman FastShotgunner (clone) - Preset_Igla_Pimp;Preset_Palica_Pimp;Preset_Pozhar_Pimp;Preset_Tactician_Pimp;Preset_Zhuo_P
+Character.gr_valentinos_fastshotgunner_009_n_wa:
+  $base: Character.valentinos_strong2_shotgun2_igla_ma_rare
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_valentinos_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Valentinos, Grunt, Lvl1 ]
+Character.gr_valentinos_fastshotgunner_009_r_wa:
+  $base: Character.gr_valentinos_fastshotgunner_009_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_valentinos_fastshotgunner_009_e_wa:
+  $base: Character.gr_valentinos_fastshotgunner_009_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_valentinos_fastshotgunner_009_b_wa:
+  $base: Character.gr_valentinos_fastshotgunner_009_n_wa
+  rarity: NPCRarity.Boss
+
+# Maelstrom Woman Shotgunner (clone) - Preset_Carnage_Default;Preset_Igla_Default;Preset_Igla_Military;Preset_Machete_Maelstrom;P
+Character.gr_maelstrom_shotgunner_007_n_wa:
+  $base: Character.maelstom_strong_shotgun2_igla_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_maelstrom_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Maelstrom, Lvl2, Grunt ]
+Character.gr_maelstrom_shotgunner_007_r_wa:
+  $base: Character.gr_maelstrom_shotgunner_007_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_maelstrom_shotgunner_007_e_wa:
+  $base: Character.gr_maelstrom_shotgunner_007_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_maelstrom_shotgunner_007_b_wa:
+  $base: Character.gr_maelstrom_shotgunner_007_n_wa
+  rarity: NPCRarity.Boss
+
+# Maelstrom Woman Netrunner (clone) - Preset_Lexington_Default
+Character.gr_maelstrom_netrunner_008_n_wa:
+  $base: Character.maelstrom_netrunner_netrunner2_lexington_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_maelstrom_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Maelstrom, Lvl2, Grunt ]
+Character.gr_maelstrom_netrunner_008_r_wa:
+  $base: Character.gr_maelstrom_netrunner_008_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_maelstrom_netrunner_008_e_wa:
+  $base: Character.gr_maelstrom_netrunner_008_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_maelstrom_netrunner_008_b_wa:
+  $base: Character.gr_maelstrom_netrunner_008_n_wa
+  rarity: NPCRarity.Boss
+
+# Maelstrom Woman Sniper (clone) - Preset_Nekomata_Neon
+Character.gr_maelstrom_sniper_009_n_wa:
+  $base: Character.maelstrom_fast_sniper2_grad_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_maelstrom_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Maelstrom, Lvl2, Grunt ]
+Character.gr_maelstrom_sniper_009_r_wa:
+  $base: Character.gr_maelstrom_sniper_009_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_maelstrom_sniper_009_e_wa:
+  $base: Character.gr_maelstrom_sniper_009_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_maelstrom_sniper_009_b_wa:
+  $base: Character.gr_maelstrom_sniper_009_n_wa
+  rarity: NPCRarity.Boss
+
+# Maelstrom Woman Techie (clone) - Preset_Burya_Military;Preset_Burya_Neon;Preset_Kenshin_Military;Preset_Kenshin_Neon;Preset
+Character.gr_maelstrom_techie_010_n_wa:
+  $base: Character.maelstrom_techie_grenadier2_lexington_ma
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_maelstrom_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Maelstrom, Lvl2, Grunt ]
+  lootDrop: Loot.MaelstromGenericMeleeGruntT1
+Character.gr_maelstrom_techie_010_r_wa:
+  $base: Character.gr_maelstrom_techie_010_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_maelstrom_techie_010_e_wa:
+  $base: Character.gr_maelstrom_techie_010_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_maelstrom_techie_010_b_wa:
+  $base: Character.gr_maelstrom_techie_010_n_wa
+  rarity: NPCRarity.Boss
+
+# Maelstrom Woman GenericRanged (clone) - Preset_Guillotine_Default;Preset_Guillotine_Military;Preset_Pulsar_Default;Preset_Saratoga
+Character.gr_maelstrom_genericranged_011_n_wa:
+  $base: Character.maelstrom_fast_franged2_pulsar_ma_rare
+  entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_maelstrom_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Maelstrom, Lvl2, Grunt ]
+Character.gr_maelstrom_genericranged_011_r_wa:
+  $base: Character.gr_maelstrom_genericranged_011_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_maelstrom_genericranged_011_e_wa:
+  $base: Character.gr_maelstrom_genericranged_011_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_maelstrom_genericranged_011_b_wa:
+  $base: Character.gr_maelstrom_genericranged_011_n_wa
+  rarity: NPCRarity.Boss
+
+# Barghest Man GenericRanged (questlook) - Preset_Ajax_Krausser;Preset_Copperhead_Krausser;Preset_Kyubi_Krausser;Preset_Umbra_Militar
+Character.gr_barghest_genericranged_020_n_ma:
+  $base: Character.kurtz_soldier1_ranged2_rifle_ma
+  entityTemplatePath: 'ep1\quest\main_quests\q304\characters\q304_kurt_soldier_male.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [  ]
+Character.gr_barghest_genericranged_020_r_ma:
+  $base: Character.gr_barghest_genericranged_020_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_barghest_genericranged_020_e_ma:
+  $base: Character.gr_barghest_genericranged_020_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_barghest_genericranged_020_b_ma:
+  $base: Character.gr_barghest_genericranged_020_n_ma
+  rarity: NPCRarity.Boss
+
+# Valentinos Man GenericRanged (questlook) - Preset_Ajax_Pimp;Preset_Copperhead_Pimp;Preset_Kyubi_Pimp;Preset_Sidewinder_Pimp
+Character.gr_valentinos_genericranged_011_n_ma:
+  $base: Character.valentinos_grunt2_ranged2_ajax_ma
+  entityTemplatePath: 'base\quest\main_quests\prologue\q000\characters\q000_kid_bar_valentinos.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [  ]
+Character.gr_valentinos_genericranged_011_r_ma:
+  $base: Character.gr_valentinos_genericranged_011_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_valentinos_genericranged_011_e_ma:
+  $base: Character.gr_valentinos_genericranged_011_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_valentinos_genericranged_011_b_ma:
+  $base: Character.gr_valentinos_genericranged_011_n_ma
+  rarity: NPCRarity.Boss
+
+# Scavengers Man GenericRanged (questlook) - Preset_Copperhead_Default;Preset_Copperhead_Military;Preset_Copperhead_Neon;Preset_Copperh
+Character.gr_scavengers_genericranged_023_n_ma:
+  $base: Character.scavenger_grunt2_ranged2_copperhead_ma
+  entityTemplatePath: 'ep1\quest\minor_quests\mq303\characters\mq303_ent_gangers.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [  ]
+Character.gr_scavengers_genericranged_023_r_ma:
+  $base: Character.gr_scavengers_genericranged_023_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_scavengers_genericranged_023_e_ma:
+  $base: Character.gr_scavengers_genericranged_023_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_scavengers_genericranged_023_b_ma:
+  $base: Character.gr_scavengers_genericranged_023_n_ma
+  rarity: NPCRarity.Boss
+
+# Scavengers Woman GenericRanged (questlook) - Preset_Copperhead_Default;Preset_Copperhead_Military;Preset_Copperhead_Neon;Preset_Copperh
+Character.gr_scavengers_genericranged_016_n_wa:
+  $base: Character.scavenger_grunt2_ranged2_copperhead_wa
+  entityTemplatePath: 'ep1\quest\minor_quests\mq303\characters\mq303_ent_gangers_wa.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [  ]
+Character.gr_scavengers_genericranged_016_r_wa:
+  $base: Character.gr_scavengers_genericranged_016_n_wa
+  rarity: NPCRarity.Rare
+Character.gr_scavengers_genericranged_016_e_wa:
+  $base: Character.gr_scavengers_genericranged_016_n_wa
+  rarity: NPCRarity.Elite
+Character.gr_scavengers_genericranged_016_b_wa:
+  $base: Character.gr_scavengers_genericranged_016_n_wa
+  rarity: NPCRarity.Boss
+
+# Scavengers Man HeavyRanged (questlook) - Preset_Defender_Neon
+Character.gr_scavengers_heavyranged_005_n_mb:
+  $base: Character.scavenger_strong3_gunner2_defender_mb_rare
+  entityTemplatePath: 'ep1\quest\minor_quests\mq303\characters\mq303_ent_gangers_mb.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Big ]
+Character.gr_scavengers_heavyranged_005_r_mb:
+  $base: Character.gr_scavengers_heavyranged_005_n_mb
+  rarity: NPCRarity.Rare
+Character.gr_scavengers_heavyranged_005_e_mb:
+  $base: Character.gr_scavengers_heavyranged_005_n_mb
+  rarity: NPCRarity.Elite
+Character.gr_scavengers_heavyranged_005_b_mb:
+  $base: Character.gr_scavengers_heavyranged_005_n_mb
+  rarity: NPCRarity.Boss

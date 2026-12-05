@@ -5630,6 +5630,12 @@ public class GRSpawner extends ScriptableSystem {
     // Netrunners lean into tech instead of a weapon stance (user's call) - checked by record name, not
     // weapon type, since a netrunner's "weapon" is usually a quickhack/monowire, not something with its
     // own stand-around pose.
+    // 2026-12-04 (RedFalcon: "anyone techie should also be treated like a netrunner"): techies get the netrunner
+    // pose treatment. Roster records carry the role in their name (gr_<gang>_techie_...).
+    private func IsTechRecord(record: String) -> Bool {
+        return StrContains(record, "netrunner") || StrContains(record, "techie");
+    }
+
     private func WorkspotNetrunnerPoseCatalog() -> array<ResRef> {
         let paths: array<ResRef>;
         ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground_tablet__use__01.workspot");
@@ -5835,7 +5841,7 @@ public class GRSpawner extends ScriptableSystem {
         }
         let record: String = index < ArraySize(this.m_workspotGuardRecords) ? this.m_workspotGuardRecords[index] : "";
         let pool: array<ResRef>;
-        if StrContains(record, "netrunner") {
+        if this.IsTechRecord(record) {
             // 50/50 tech vs neutral (user's call, 2026-11-27, revised from always-tech) - a separate roll
             // from the weapon/neutral split above since netrunners don't go through that band at all.
             pool = RandRange(0, 100) < 50 ? this.WorkspotNetrunnerPoseCatalog() : this.WorkspotGuardNeutralPoses();
@@ -5974,7 +5980,7 @@ public class GRSpawner extends ScriptableSystem {
                 roll = 80;
             }
             let record: String = index < ArraySize(this.m_workspotGuardRecords) ? this.m_workspotGuardRecords[index] : "";
-            let isNetrunner: Bool = StrContains(record, "netrunner");
+            let isNetrunner: Bool = this.IsTechRecord(record);
             if roll >= 90 {
                 pool = this.PoolForBody(this.WorkspotGuardSitKneelPoses(), massive ? none : this.WorkspotBigKneelPoses());
             } else if (isNetrunner && RandRange(0, 100) < 50) || (!isNetrunner && roll >= 70 && roll < 72) {
