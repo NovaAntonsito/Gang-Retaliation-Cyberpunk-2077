@@ -1491,9 +1491,10 @@ public class GRBounties extends ScriptableSystem {
     // Sim time after which the load check may run (set on the first tick after a load, +15 s), so the roster Lua
     // pushes (GRMenuData) is surely the loaded campaign's and not left over from the previous save.
     private let m_loadCheckAfter: Float;
-    // 2026-12-04 (RedFalcon): bumped whenever a contract is accepted, paid or failed. An accepted hunt changes who
-    // stands at the stronghold (pushStronghold posts hunted Nemeses last), so Lua re-sends the stronghold lists
-    // when this changes, next to Store.version.
+    // 2026-12-04 (RedFalcon): bumped when a contract is accepted or failed. An accepted hunt changes who stands at
+    // the stronghold (pushStronghold posts hunted Nemeses last), so Lua re-sends the stronghold lists when this
+    // changes, next to Store.version. Not on payment: a paid contract means V took the Nemesis down, and that
+    // death / knockout already re-sends the lists (bumping here too briefly re-posted the downed Nemesis).
     private let m_huntStamp: Int32;
     private persistent let m_ids: array<Int32>;
     private persistent let m_fixers: array<Int32>;
@@ -2556,7 +2557,6 @@ public class GRBounties extends ScriptableSystem {
             RPGManager.AwardExperienceInstantly(player, cred, gamedataProficiencyType.StreetCred);
         }
         this.m_states[i] = 1;
-        this.m_huntStamp += 1;
         this.m_paids[i] = amount;
         this.m_closeDays[i] = today;
         GRLog("Bounty: cobrado #" + IntToString(this.m_ids[i]) + " " + GRBounties.FixerName(this.m_fixers[i]) + " €$" + IntToString(amount)
