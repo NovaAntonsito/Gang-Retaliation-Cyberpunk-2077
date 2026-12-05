@@ -140,47 +140,78 @@ local function faceSearch(n, cur, chrome, promo, used)
     return nil
 end
 
-local function helmetFits(l, cur)
-    if l.face == "helmet" then return true end
-    local skin = string.lower(cur.skin or "")
-    if l.face == "helmet-dark" then return skin == "06_bl_dark" or skin == "npc_02_black_dirt" end
-    if l.face == "helmet-white" then return skin:find("limestone", 1, true) ~= nil or skin:find("pale", 1, true) ~= nil end
-    return false
-end
+local function isHelmet(face) return string.sub(face or "", 1, 6) == "helmet" end
 
--- Helmets: same body + promotion level, chrome not matched (the face is hidden). Unused first.
-local function helmetSearch(n, cur, promo, used)
-    local free, taken = {}, {}
-    for app, l in pairs(Data.looks[n.gang]) do
-        if app ~= n.appearance and l.body == cur.body and l.promo == promo and helmetFits(l, cur) then
-            table.insert(used[app] and taken or free, app)
+-- "Less accurate chrome" (RedFalcon 2026-12-04): same face + promotion, the highest chrome below the target that is
+-- still an upgrade over the current look. Unused first.
+local function faceSearchBelow(n, cur, chrome, promo, used)
+    for c = chrome - 1, 1, -1 do
+        local free, taken = {}, {}
+        for app, l in pairs(Data.looks[n.gang]) do
+            if app ~= n.appearance and l.face == cur.face and l.body == cur.body and l.chrome == c and l.promo == promo
+                and isUpgrade(l, cur) then
+                table.insert(used[app] and taken or free, app)
+            end
         end
+        if #free > 0 then return pickRandom(free), "misma cara, cromo " .. c .. " (no hay " .. chrome .. ")" end
+        if #taken > 0 then return pickRandom(taken), "misma cara, cromo " .. c .. " (no hay " .. chrome .. "), ya en uso" end
     end
-    if #free > 0 then local a = pickRandom(free); return a, Data.looks[n.gang][a].face end
-    if #taken > 0 then local a = pickRandom(taken); return a, Data.looks[n.gang][a].face .. " (en uso)" end
     return nil
 end
 
--- New look for (chrome, promo), or nil + why it is kept.
+-- A helmet reaching promotion 2 takes its face off (RedFalcon 2026-12-04): unique promotion-2 look first, then a
+-- numbered face; each at its chrome, else lower chrome (3 -> 2 -> 1); same body; unused before in use; same fighter
+-- type preferred.
+local function unmaskSearch(n, cur, chrome, used)
+    local want = typeOf(n)
+    for _, allowUsed in ipairs({ false, true }) do
+        for _, uniq in ipairs({ true, false }) do
+            for c = chrome, 1, -1 do
+                local typed, any = {}, {}
+                for app, l in pairs(Data.looks[n.gang]) do
+                    if l.body == cur.body and l.promo == 2 and l.chrome == c and not isHelmet(l.face)
+                        and (l.face == "unique") == uniq and (allowUsed or not used[app]) then
+                        table.insert(any, app)
+                        if canWearType(l, n.gang, want) then table.insert(typed, app) end
+                    end
+                end
+                local pick = pickRandom(#typed > 0 and typed or any)
+                if pick then
+                    return pick, string.format("casco -> %s promo 2, cromo %d%s", uniq and "cara unica" or "cara", c,
+                        allowUsed and used[pick] and ", ya en uso" or "")
+                end
+            end
+        end
+    end
+    return nil
+end
+
+-- New look for (chrome, promo), or nil + why it is kept. Helmets only ever come from ordinary members (promotion 1);
+-- a face never moves into a helmet.
 local function search(n, chrome, promo, chromeGain, used)
     if not hasLook(n) then return nil, "sin look" end
     local cur = usable(n.gang, n.appearance)
     if not cur then return nil, "se queda: look fuera de la hoja" end
-    if cur.chrome == chrome and cur.promo == promo then return nil, "se queda: ya tiene ese nivel" end
-    local helmet = string.sub(cur.face, 1, 6) == "helmet"
-    if cur.face == "unique" then return nil, "se queda: cara unica" end
-    if not helmet then
-        local app, how = faceSearch(n, cur, chrome, promo, used)
+    if isHelmet(cur.face) then
+        if promo < 2 then return nil, "se queda: casco (el cromo no cuenta)" end
+        local app, how = unmaskSearch(n, cur, chrome, used)
         if app then return app, how end
-        if chromeGain and promo == 2 then
-            app, how = faceSearch(n, cur, chrome, 1, used)
-            if app then return app, how .. ", cromo nuevo con promo 1" end
-        end
-    elseif chromeGain and cur.promo == promo then
-        return nil, "se queda: casco (el cromo no cuenta)"
+        return nil, "se queda: casco, sin look de promo 2"
     end
-    local app, how = helmetSearch(n, cur, promo, used)
+    if cur.chrome == chrome and cur.promo == promo then return nil, "se queda: ya tiene ese nivel" end
+    if cur.face == "unique" then return nil, "se queda: cara unica" end
+    local app, how = faceSearch(n, cur, chrome, promo, used)
     if app then return app, how end
+    if chromeGain and promo == 2 then
+        app, how = faceSearch(n, cur, chrome, 1, used)
+        if app then return app, how .. ", cromo nuevo con promo 1" end
+    end
+    app, how = faceSearchBelow(n, cur, chrome, promo, used)
+    if app then return app, how end
+    if chromeGain and promo == 2 then
+        app, how = faceSearchBelow(n, cur, chrome, 1, used)
+        if app then return app, how .. ", promo 1" end
+    end
     return nil, "se queda: sin coincidencia"
 end
 
@@ -215,8 +246,11 @@ local function backfill(n, used)
     local promo = promoOf(n.rank)
     local tiers = { {}, {}, {}, {} }
     for app, l in pairs((Data.looks or {})[n.gang] or {}) do
-        local wearable = false
-        for _, k in ipairs(l.fighters) do if can[k] then wearable = true break end end
+        local wearable = not (promo == 2 and isHelmet(l.face)) -- helmets are for soldiers only
+        if wearable then
+            wearable = false
+            for _, k in ipairs(l.fighters) do if can[k] then wearable = true break end end
+        end
         if wearable then
             local free = not used[app]
             if promo == 2 then
@@ -327,6 +361,12 @@ function Looks.reconcile(campaign, day, log, label)
             n.chrome, n.promo, n.lookRank = newChrome, newPromo, rankNow
             n.chromeGain, n.chromeWhy = nil, nil
 
+            -- helmets are for soldiers only: a lieutenant / boss still in one unmasks on this pass
+            local curLook = usable(n.gang, n.appearance)
+            if n.promo == 2 and curLook and isHelmet(curLook.face) then
+                search_, changedLevels = true, true
+                if #events == 0 then table.insert(events, "casco con promo 2") end
+            end
             if search_ and changedLevels then
                 local app, why = search(n, n.chrome, n.promo, gain > 0, used)
                 if app then
