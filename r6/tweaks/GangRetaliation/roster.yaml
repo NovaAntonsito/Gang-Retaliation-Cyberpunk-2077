@@ -2,6 +2,37 @@
 # no editar a mano). Cada luchador tiene 4 variantes de rareza: _n (secuaces), _r / _e / _b (Nemesis soldado /
 # teniente / jefe). El final del nombre (_ma/_wa/_mb/_wb) es el cuerpo y el genero.
 
+# Extras del jefe (_b): rareza Elite + esto (vida x1.5, precision +0.15, armadura +0.05 x Armor, resistencia a
+# hackeo +2, aguante x1.25)
+GangRetaliation.BossHealth:
+  $type: ConstantStatModifier
+  statType: BaseStats.Health
+  modifierType: Multiplier
+  value: 1.5
+GangRetaliation.BossAccuracy:
+  $type: ConstantStatModifier
+  statType: BaseStats.Accuracy
+  modifierType: Additive
+  value: 0.15
+GangRetaliation.BossArmor:
+  $type: CombinedStatModifier
+  statType: BaseStats.HitShapeArmor
+  modifierType: Additive
+  value: 0.05
+  refStat: BaseStats.Armor
+  refObject: Self
+  opSymbol: '*'
+GangRetaliation.BossHackingResistance:
+  $type: ConstantStatModifier
+  statType: BaseStats.HackingResistance
+  modifierType: Additive
+  value: 2
+GangRetaliation.BossStamina:
+  $type: ConstantStatModifier
+  statType: BaseStats.Stamina
+  modifierType: Multiplier
+  value: 1.25
+
 # Animals Man GenericMelee (vanilla) - Preset_Baseball_Bat_Pimp
 Character.gr_animals_genericmelee_001_n_mb:
   $base: Character.animals_grunt1_melee1_baseball_mb
@@ -16,7 +47,13 @@ Character.gr_animals_genericmelee_001_e_mb:
   rarity: NPCRarity.Elite
 Character.gr_animals_genericmelee_001_b_mb:
   $base: Character.gr_animals_genericmelee_001_n_mb
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Animals Man GenericMelee (vanilla) - Preset_Baton_Alpha
 Character.gr_animals_genericmelee_002_n_mb:
@@ -32,7 +69,13 @@ Character.gr_animals_genericmelee_002_e_mb:
   rarity: NPCRarity.Elite
 Character.gr_animals_genericmelee_002_b_mb:
   $base: Character.gr_animals_genericmelee_002_n_mb
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Animals Man GenericMelee (vanilla) - Preset_Machete_Default
 Character.gr_animals_genericmelee_003_n_mb:
@@ -48,7 +91,13 @@ Character.gr_animals_genericmelee_003_e_mb:
   rarity: NPCRarity.Elite
 Character.gr_animals_genericmelee_003_b_mb:
   $base: Character.gr_animals_genericmelee_003_n_mb
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Animals Man GenericMelee (vanilla) - w_melee_004__fists_a
 Character.gr_animals_genericmelee_004_n_mb:
@@ -64,7 +113,13 @@ Character.gr_animals_genericmelee_004_e_mb:
   rarity: NPCRarity.Elite
 Character.gr_animals_genericmelee_004_b_mb:
   $base: Character.gr_animals_genericmelee_004_n_mb
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Animals Man GenericMelee (vanilla) - w_melee_hammer2h
 Character.gr_animals_genericmelee_005_n_mb:
@@ -80,7 +135,13 @@ Character.gr_animals_genericmelee_005_e_mb:
   rarity: NPCRarity.Elite
 Character.gr_animals_genericmelee_005_b_mb:
   $base: Character.gr_animals_genericmelee_005_n_mb
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Animals Man GenericRanged (vanilla) - Preset_Burya_Pimp;Preset_Kappa_Pimp;Preset_Lexington_Pimp;Preset_Liberty_Pimp;Preset_Nova_
 Character.gr_animals_genericranged_006_n_mb:
@@ -96,7 +157,13 @@ Character.gr_animals_genericranged_006_e_mb:
   rarity: NPCRarity.Elite
 Character.gr_animals_genericranged_006_b_mb:
   $base: Character.gr_animals_genericranged_006_n_mb
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Animals Man GenericRanged (vanilla) - Preset_Burya_Pimp;Preset_Kappa_Pimp;Preset_Lexington_Pimp;Preset_Liberty_Pimp;Preset_Nova_
 Character.gr_animals_genericranged_007_n_mb:
@@ -112,7 +179,13 @@ Character.gr_animals_genericranged_007_e_mb:
   rarity: NPCRarity.Elite
 Character.gr_animals_genericranged_007_b_mb:
   $base: Character.gr_animals_genericranged_007_n_mb
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Animals Man GenericRanged (vanilla) - Preset_Dian_Pimp;Preset_Guillotine_Pimp;Preset_Saratoga_Pimp
 Character.gr_animals_genericranged_008_n_mb:
@@ -128,7 +201,13 @@ Character.gr_animals_genericranged_008_e_mb:
   rarity: NPCRarity.Elite
 Character.gr_animals_genericranged_008_b_mb:
   $base: Character.gr_animals_genericranged_008_n_mb
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Animals Man HeavyMelee (vanilla) - NPC_Strong_Arms
 Character.gr_animals_heavymelee_009_n_mb:
@@ -144,7 +223,13 @@ Character.gr_animals_heavymelee_009_e_mb:
   rarity: NPCRarity.Elite
 Character.gr_animals_heavymelee_009_b_mb:
   $base: Character.gr_animals_heavymelee_009_n_mb
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Animals Man HeavyMelee (vanilla) - w_melee_hammer2h
 Character.gr_animals_heavymelee_010_n_mb:
@@ -160,7 +245,13 @@ Character.gr_animals_heavymelee_010_e_mb:
   rarity: NPCRarity.Elite
 Character.gr_animals_heavymelee_010_b_mb:
   $base: Character.gr_animals_heavymelee_010_n_mb
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Animals Man HeavyRanged (vanilla) - Preset_Defender_Pimp
 Character.gr_animals_heavyranged_011_n_mb:
@@ -176,7 +267,13 @@ Character.gr_animals_heavyranged_011_e_mb:
   rarity: NPCRarity.Elite
 Character.gr_animals_heavyranged_011_b_mb:
   $base: Character.gr_animals_heavyranged_011_n_mb
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Animals Man HeavyRanged (vanilla) - Preset_HMG_Pimp
 Character.gr_animals_heavyranged_012_n_mb:
@@ -192,7 +289,13 @@ Character.gr_animals_heavyranged_012_e_mb:
   rarity: NPCRarity.Elite
 Character.gr_animals_heavyranged_012_b_mb:
   $base: Character.gr_animals_heavyranged_012_n_mb
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Animals Man Shotgunner (vanilla) - Preset_Carnage_Pimp;Preset_Palica_Pimp;Preset_Pozhar_Pimp;Preset_Satara_Pimp;Preset_Tester
 Character.gr_animals_shotgunner_013_n_mb:
@@ -208,7 +311,13 @@ Character.gr_animals_shotgunner_013_e_mb:
   rarity: NPCRarity.Elite
 Character.gr_animals_shotgunner_013_b_mb:
   $base: Character.gr_animals_shotgunner_013_n_mb
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Animals Woman HeavyMelee (vanilla) - NPC_Strong_Arms
 Character.gr_animals_heavymelee_001_n_wb:
@@ -224,7 +333,13 @@ Character.gr_animals_heavymelee_001_e_wb:
   rarity: NPCRarity.Elite
 Character.gr_animals_heavymelee_001_b_wb:
   $base: Character.gr_animals_heavymelee_001_n_wb
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Animals Woman HeavyMelee (vanilla) - w_melee_hammer2h
 Character.gr_animals_heavymelee_002_n_wb:
@@ -240,7 +355,13 @@ Character.gr_animals_heavymelee_002_e_wb:
   rarity: NPCRarity.Elite
 Character.gr_animals_heavymelee_002_b_wb:
   $base: Character.gr_animals_heavymelee_002_n_wb
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Animals Woman Shotgunner (vanilla) - Preset_Carnage_Pimp;Preset_Palica_Pimp;Preset_Pozhar_Pimp;Preset_Satara_Pimp;Preset_Tester
 Character.gr_animals_shotgunner_003_n_wb:
@@ -256,7 +377,13 @@ Character.gr_animals_shotgunner_003_e_wb:
   rarity: NPCRarity.Elite
 Character.gr_animals_shotgunner_003_b_wb:
   $base: Character.gr_animals_shotgunner_003_n_wb
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Barghest Man FastMelee (vanilla) - NPC_Strong_Arms
 Character.gr_barghest_fastmelee_001_n_ma:
@@ -273,7 +400,13 @@ Character.gr_barghest_fastmelee_001_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_barghest_fastmelee_001_b_ma:
   $base: Character.gr_barghest_fastmelee_001_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Barghest Man FastMelee (vanilla) - w_melee_004__fists_a
 Character.gr_barghest_fastmelee_002_n_ma:
@@ -289,7 +422,13 @@ Character.gr_barghest_fastmelee_002_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_barghest_fastmelee_002_b_ma:
   $base: Character.gr_barghest_fastmelee_002_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Barghest Man FastRanged (vanilla) - Preset_Grit_Krausser;Preset_Nova_Military;Preset_Omaha_Krausser;Preset_Quasar_Military;Pre
 Character.gr_barghest_fastranged_003_n_ma:
@@ -305,7 +444,13 @@ Character.gr_barghest_fastranged_003_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_barghest_fastranged_003_b_ma:
   $base: Character.gr_barghest_fastranged_003_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Barghest Man GenericRanged (vanilla) - Preset_Ajax_Krausser;Preset_Copperhead_Krausser;Preset_Kyubi_Krausser;Preset_Umbra_Militar
 Character.gr_barghest_genericranged_004_n_ma:
@@ -321,7 +466,13 @@ Character.gr_barghest_genericranged_004_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_barghest_genericranged_004_b_ma:
   $base: Character.gr_barghest_genericranged_004_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Barghest Man GenericRanged (vanilla) - Preset_Ajax_Military;Preset_Kyubi_Military;Preset_Umbra_Military
 Character.gr_barghest_genericranged_005_n_ma:
@@ -337,7 +488,13 @@ Character.gr_barghest_genericranged_005_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_barghest_genericranged_005_b_ma:
   $base: Character.gr_barghest_genericranged_005_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Barghest Man GenericRanged (vanilla) - Preset_Copperhead_Prevention
 Character.gr_barghest_genericranged_006_n_ma:
@@ -354,7 +511,13 @@ Character.gr_barghest_genericranged_006_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_barghest_genericranged_006_b_ma:
   $base: Character.gr_barghest_genericranged_006_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Barghest Man GenericRanged (vanilla) - Preset_Grad_Military
 Character.gr_barghest_genericranged_007_n_ma:
@@ -370,7 +533,13 @@ Character.gr_barghest_genericranged_007_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_barghest_genericranged_007_b_ma:
   $base: Character.gr_barghest_genericranged_007_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Barghest Man GenericRanged (vanilla) - Preset_Grit_Krausser;Preset_Lexington_Krausser;Preset_Unity_Military
 Character.gr_barghest_genericranged_008_n_ma:
@@ -386,7 +555,13 @@ Character.gr_barghest_genericranged_008_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_barghest_genericranged_008_b_ma:
   $base: Character.gr_barghest_genericranged_008_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Barghest Man GenericRanged (vanilla) - Preset_Guillotine_Military;Preset_Pulsar_Military;Preset_Saratoga_Krausser;Preset_Warden_K
 Character.gr_barghest_genericranged_009_n_ma:
@@ -402,7 +577,13 @@ Character.gr_barghest_genericranged_009_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_barghest_genericranged_009_b_ma:
   $base: Character.gr_barghest_genericranged_009_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Barghest Man GenericRanged (vanilla) - Preset_Masamune_Flashlight
 Character.gr_barghest_genericranged_010_n_ma:
@@ -418,7 +599,13 @@ Character.gr_barghest_genericranged_010_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_barghest_genericranged_010_b_ma:
   $base: Character.gr_barghest_genericranged_010_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Barghest Man GenericRanged (vanilla) - Preset_Metel_Military
 Character.gr_barghest_genericranged_011_n_ma:
@@ -434,7 +621,13 @@ Character.gr_barghest_genericranged_011_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_barghest_genericranged_011_b_ma:
   $base: Character.gr_barghest_genericranged_011_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Barghest Man GenericRanged (vanilla) - Preset_Pozhar_Military
 Character.gr_barghest_genericranged_012_n_ma:
@@ -450,7 +643,13 @@ Character.gr_barghest_genericranged_012_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_barghest_genericranged_012_b_ma:
   $base: Character.gr_barghest_genericranged_012_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Barghest Man GenericRanged (vanilla) - Preset_Pulsar_Military
 Character.gr_barghest_genericranged_013_n_ma:
@@ -467,7 +666,13 @@ Character.gr_barghest_genericranged_013_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_barghest_genericranged_013_b_ma:
   $base: Character.gr_barghest_genericranged_013_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Barghest Man HeavyMelee (vanilla) - NPC_Strong_Arms
 Character.gr_barghest_heavymelee_001_n_mb:
@@ -483,7 +688,13 @@ Character.gr_barghest_heavymelee_001_e_mb:
   rarity: NPCRarity.Elite
 Character.gr_barghest_heavymelee_001_b_mb:
   $base: Character.gr_barghest_heavymelee_001_n_mb
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Barghest Man HeavyMelee (vanilla) - NPC_Strong_Arms
 Character.gr_barghest_heavymelee_002_n_mb:
@@ -500,7 +711,13 @@ Character.gr_barghest_heavymelee_002_e_mb:
   rarity: NPCRarity.Elite
 Character.gr_barghest_heavymelee_002_b_mb:
   $base: Character.gr_barghest_heavymelee_002_n_mb
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Barghest Man HeavyMelee (vanilla) - w_melee_004__fists_a
 Character.gr_barghest_heavymelee_003_n_mb:
@@ -516,7 +733,13 @@ Character.gr_barghest_heavymelee_003_e_mb:
   rarity: NPCRarity.Elite
 Character.gr_barghest_heavymelee_003_b_mb:
   $base: Character.gr_barghest_heavymelee_003_n_mb
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Barghest Man HeavyRanged (vanilla) - Preset_Defender_Military
 Character.gr_barghest_heavyranged_004_n_mb:
@@ -532,7 +755,13 @@ Character.gr_barghest_heavyranged_004_e_mb:
   rarity: NPCRarity.Elite
 Character.gr_barghest_heavyranged_004_b_mb:
   $base: Character.gr_barghest_heavyranged_004_n_mb
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Barghest Man HeavyRanged (vanilla) - Preset_HMG_Default
 Character.gr_barghest_heavyranged_005_n_mb:
@@ -549,7 +778,13 @@ Character.gr_barghest_heavyranged_005_e_mb:
   rarity: NPCRarity.Elite
 Character.gr_barghest_heavyranged_005_b_mb:
   $base: Character.gr_barghest_heavyranged_005_n_mb
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Barghest Man HeavyRanged (vanilla) - Preset_HMG_Military
 Character.gr_barghest_heavyranged_006_n_mb:
@@ -565,7 +800,13 @@ Character.gr_barghest_heavyranged_006_e_mb:
   rarity: NPCRarity.Elite
 Character.gr_barghest_heavyranged_006_b_mb:
   $base: Character.gr_barghest_heavyranged_006_n_mb
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Barghest Man Netrunner (vanilla) - Preset_Lexington_Krausser;Preset_Omaha_Krausser;Preset_Yukimura_Military
 Character.gr_barghest_netrunner_014_n_ma:
@@ -581,7 +822,13 @@ Character.gr_barghest_netrunner_014_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_barghest_netrunner_014_b_ma:
   $base: Character.gr_barghest_netrunner_014_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Barghest Man Shotgunner (vanilla) - Preset_Burya_Military
 Character.gr_barghest_shotgunner_015_n_ma:
@@ -597,7 +844,13 @@ Character.gr_barghest_shotgunner_015_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_barghest_shotgunner_015_b_ma:
   $base: Character.gr_barghest_shotgunner_015_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Barghest Man Shotgunner (vanilla) - Preset_Carnage_Military;Preset_Crusher_Krausser;Preset_Igla_Military;Preset_Tactician_Krau
 Character.gr_barghest_shotgunner_016_n_ma:
@@ -613,7 +866,13 @@ Character.gr_barghest_shotgunner_016_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_barghest_shotgunner_016_b_ma:
   $base: Character.gr_barghest_shotgunner_016_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Barghest Man Shotgunner (vanilla) - Preset_Tactician_Prevention
 Character.gr_barghest_shotgunner_017_n_ma:
@@ -630,7 +889,13 @@ Character.gr_barghest_shotgunner_017_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_barghest_shotgunner_017_b_ma:
   $base: Character.gr_barghest_shotgunner_017_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Barghest Man Sniper (vanilla) - Preset_Nekomata_Krausser;Preset_Sor22_Military
 Character.gr_barghest_sniper_018_n_ma:
@@ -646,7 +911,13 @@ Character.gr_barghest_sniper_018_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_barghest_sniper_018_b_ma:
   $base: Character.gr_barghest_sniper_018_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Barghest Man Sniper (vanilla) - Preset_Nekomata_Prevention
 Character.gr_barghest_sniper_019_n_ma:
@@ -663,7 +934,13 @@ Character.gr_barghest_sniper_019_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_barghest_sniper_019_b_ma:
   $base: Character.gr_barghest_sniper_019_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Barghest Woman FastRanged (vanilla) - Preset_Grit_Krausser;Preset_Nova_Military;Preset_Omaha_Krausser;Preset_Quasar_Military;Pre
 Character.gr_barghest_fastranged_001_n_wa:
@@ -680,7 +957,13 @@ Character.gr_barghest_fastranged_001_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_barghest_fastranged_001_b_wa:
   $base: Character.gr_barghest_fastranged_001_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Barghest Woman GenericRanged (vanilla) - Preset_Ajax_Krausser;Preset_Copperhead_Krausser;Preset_Kyubi_Krausser;Preset_Umbra_Militar
 Character.gr_barghest_genericranged_002_n_wa:
@@ -696,7 +979,13 @@ Character.gr_barghest_genericranged_002_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_barghest_genericranged_002_b_wa:
   $base: Character.gr_barghest_genericranged_002_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Barghest Woman GenericRanged (vanilla) - Preset_Ajax_Military;Preset_Kyubi_Military;Preset_Umbra_Military
 Character.gr_barghest_genericranged_003_n_wa:
@@ -712,7 +1001,13 @@ Character.gr_barghest_genericranged_003_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_barghest_genericranged_003_b_wa:
   $base: Character.gr_barghest_genericranged_003_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Barghest Woman GenericRanged (vanilla) - Preset_Copperhead_Prevention
 Character.gr_barghest_genericranged_004_n_wa:
@@ -729,7 +1024,13 @@ Character.gr_barghest_genericranged_004_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_barghest_genericranged_004_b_wa:
   $base: Character.gr_barghest_genericranged_004_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Barghest Woman GenericRanged (vanilla) - Preset_Grit_Krausser;Preset_Lexington_Krausser;Preset_Unity_Military
 Character.gr_barghest_genericranged_005_n_wa:
@@ -745,7 +1046,13 @@ Character.gr_barghest_genericranged_005_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_barghest_genericranged_005_b_wa:
   $base: Character.gr_barghest_genericranged_005_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Barghest Woman GenericRanged (vanilla) - Preset_Guillotine_Military;Preset_Pulsar_Military;Preset_Saratoga_Krausser;Preset_Warden_K
 Character.gr_barghest_genericranged_006_n_wa:
@@ -761,7 +1068,13 @@ Character.gr_barghest_genericranged_006_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_barghest_genericranged_006_b_wa:
   $base: Character.gr_barghest_genericranged_006_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Barghest Woman GenericRanged (vanilla) - Preset_Pulsar_Military
 Character.gr_barghest_genericranged_007_n_wa:
@@ -778,7 +1091,13 @@ Character.gr_barghest_genericranged_007_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_barghest_genericranged_007_b_wa:
   $base: Character.gr_barghest_genericranged_007_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Maelstrom Man FastMelee (vanilla) - Preset_Machete_Maelstrom
 Character.gr_maelstrom_fastmelee_001_n_ma:
@@ -794,7 +1113,13 @@ Character.gr_maelstrom_fastmelee_001_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_maelstrom_fastmelee_001_b_ma:
   $base: Character.gr_maelstrom_fastmelee_001_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Maelstrom Man FastMelee (vanilla) - Preset_Punk_Knife_Military
 Character.gr_maelstrom_fastmelee_002_n_ma:
@@ -810,7 +1135,13 @@ Character.gr_maelstrom_fastmelee_002_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_maelstrom_fastmelee_002_b_ma:
   $base: Character.gr_maelstrom_fastmelee_002_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Maelstrom Man GenericMelee (vanilla) - Preset_Chainsword_Military;Preset_Crowbar_Default;Preset_Iron_Pipe_Default;Preset_Machete_
 Character.gr_maelstrom_genericmelee_003_n_ma:
@@ -826,7 +1157,13 @@ Character.gr_maelstrom_genericmelee_003_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_maelstrom_genericmelee_003_b_ma:
   $base: Character.gr_maelstrom_genericmelee_003_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Maelstrom Man GenericMelee (vanilla) - Preset_Chainsword_Neon
 Character.gr_maelstrom_genericmelee_004_n_ma:
@@ -842,7 +1179,13 @@ Character.gr_maelstrom_genericmelee_004_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_maelstrom_genericmelee_004_b_ma:
   $base: Character.gr_maelstrom_genericmelee_004_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Maelstrom Man GenericMelee (vanilla) - Preset_Machete_Maelstrom
 Character.gr_maelstrom_genericmelee_005_n_ma:
@@ -858,7 +1201,13 @@ Character.gr_maelstrom_genericmelee_005_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_maelstrom_genericmelee_005_b_ma:
   $base: Character.gr_maelstrom_genericmelee_005_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Maelstrom Man GenericMelee (vanilla) - Preset_Punk_Knife_Military
 Character.gr_maelstrom_genericmelee_006_n_ma:
@@ -874,7 +1223,13 @@ Character.gr_maelstrom_genericmelee_006_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_maelstrom_genericmelee_006_b_ma:
   $base: Character.gr_maelstrom_genericmelee_006_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Maelstrom Man GenericRanged (vanilla) - Preset_Ajax_Default;Preset_Ajax_Military;Preset_Sidewinder_Military;Preset_Sidewinder_Neon
 Character.gr_maelstrom_genericranged_007_n_ma:
@@ -890,7 +1245,13 @@ Character.gr_maelstrom_genericranged_007_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_maelstrom_genericranged_007_b_ma:
   $base: Character.gr_maelstrom_genericranged_007_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Maelstrom Man GenericRanged (vanilla) - Preset_Burya_Military;Preset_Burya_Neon;Preset_Kenshin_Military;Preset_Kenshin_Neon;Preset
 Character.gr_maelstrom_genericranged_008_n_ma:
@@ -906,7 +1267,13 @@ Character.gr_maelstrom_genericranged_008_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_maelstrom_genericranged_008_b_ma:
   $base: Character.gr_maelstrom_genericranged_008_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Maelstrom Man GenericRanged (vanilla) - Preset_Guillotine_Default;Preset_Guillotine_Military;Preset_Pulsar_Default;Preset_Saratoga
 Character.gr_maelstrom_genericranged_009_n_ma:
@@ -922,7 +1289,13 @@ Character.gr_maelstrom_genericranged_009_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_maelstrom_genericranged_009_b_ma:
   $base: Character.gr_maelstrom_genericranged_009_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Maelstrom Man HeavyRanged (vanilla) - Preset_Defender_Military
 Character.gr_maelstrom_heavyranged_001_n_mb:
@@ -938,7 +1311,13 @@ Character.gr_maelstrom_heavyranged_001_e_mb:
   rarity: NPCRarity.Elite
 Character.gr_maelstrom_heavyranged_001_b_mb:
   $base: Character.gr_maelstrom_heavyranged_001_n_mb
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Maelstrom Man Netrunner (vanilla) - Preset_Lexington_Default
 Character.gr_maelstrom_netrunner_010_n_ma:
@@ -954,7 +1333,13 @@ Character.gr_maelstrom_netrunner_010_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_maelstrom_netrunner_010_b_ma:
   $base: Character.gr_maelstrom_netrunner_010_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Maelstrom Man Shotgunner (vanilla) - Preset_Carnage_Default;Preset_Carnage_Neon;Preset_Machete_Maelstrom;Preset_Satara_Default;
 Character.gr_maelstrom_shotgunner_011_n_ma:
@@ -971,7 +1356,13 @@ Character.gr_maelstrom_shotgunner_011_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_maelstrom_shotgunner_011_b_ma:
   $base: Character.gr_maelstrom_shotgunner_011_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Maelstrom Man Shotgunner (vanilla) - Preset_Carnage_Default;Preset_Igla_Default;Preset_Igla_Military;Preset_Machete_Maelstrom;P
 Character.gr_maelstrom_shotgunner_012_n_ma:
@@ -987,7 +1378,13 @@ Character.gr_maelstrom_shotgunner_012_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_maelstrom_shotgunner_012_b_ma:
   $base: Character.gr_maelstrom_shotgunner_012_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Maelstrom Man Sniper (vanilla) - Preset_Nekomata_Neon
 Character.gr_maelstrom_sniper_013_n_ma:
@@ -1003,7 +1400,13 @@ Character.gr_maelstrom_sniper_013_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_maelstrom_sniper_013_b_ma:
   $base: Character.gr_maelstrom_sniper_013_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Maelstrom Man Techie (vanilla) - Preset_Burya_Military;Preset_Burya_Neon;Preset_Kenshin_Military;Preset_Kenshin_Neon;Preset
 Character.gr_maelstrom_techie_014_n_ma:
@@ -1020,7 +1423,13 @@ Character.gr_maelstrom_techie_014_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_maelstrom_techie_014_b_ma:
   $base: Character.gr_maelstrom_techie_014_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Maelstrom Man arch:<TDBID:00000000:00> (vanilla) - Preset_Burya_Military;Preset_Burya_Neon;Preset_Kenshin_Military;Preset_Kenshin_Neon;Preset
 Character.gr_maelstrom_tdbid0000000000_015_n_ma:
@@ -1037,7 +1446,13 @@ Character.gr_maelstrom_tdbid0000000000_015_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_maelstrom_tdbid0000000000_015_b_ma:
   $base: Character.gr_maelstrom_tdbid0000000000_015_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Maelstrom Woman FastMelee (vanilla) - NPC_Mantis_Blades
 Character.gr_maelstrom_fastmelee_001_n_wa:
@@ -1053,7 +1468,13 @@ Character.gr_maelstrom_fastmelee_001_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_maelstrom_fastmelee_001_b_wa:
   $base: Character.gr_maelstrom_fastmelee_001_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Maelstrom Woman GenericMelee (vanilla) - Preset_Chainsword_Military
 Character.gr_maelstrom_genericmelee_002_n_wa:
@@ -1069,7 +1490,13 @@ Character.gr_maelstrom_genericmelee_002_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_maelstrom_genericmelee_002_b_wa:
   $base: Character.gr_maelstrom_genericmelee_002_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Maelstrom Woman GenericMelee (vanilla) - Preset_Chainsword_Military;Preset_Crowbar_Default;Preset_Iron_Pipe_Default;Preset_Machete_
 Character.gr_maelstrom_genericmelee_003_n_wa:
@@ -1085,7 +1512,13 @@ Character.gr_maelstrom_genericmelee_003_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_maelstrom_genericmelee_003_b_wa:
   $base: Character.gr_maelstrom_genericmelee_003_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Maelstrom Woman GenericMelee (vanilla) - Preset_Machete_Borg_Military
 Character.gr_maelstrom_genericmelee_004_n_wa:
@@ -1101,7 +1534,13 @@ Character.gr_maelstrom_genericmelee_004_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_maelstrom_genericmelee_004_b_wa:
   $base: Character.gr_maelstrom_genericmelee_004_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Maelstrom Woman GenericRanged (vanilla) - Preset_Ajax_Default;Preset_Ajax_Military;Preset_Sidewinder_Military;Preset_Sidewinder_Neon
 Character.gr_maelstrom_genericranged_005_n_wa:
@@ -1117,7 +1556,13 @@ Character.gr_maelstrom_genericranged_005_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_maelstrom_genericranged_005_b_wa:
   $base: Character.gr_maelstrom_genericranged_005_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Maelstrom Woman GenericRanged (vanilla) - Preset_Burya_Military;Preset_Burya_Neon;Preset_Kenshin_Military;Preset_Kenshin_Neon;Preset
 Character.gr_maelstrom_genericranged_006_n_wa:
@@ -1133,7 +1578,13 @@ Character.gr_maelstrom_genericranged_006_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_maelstrom_genericranged_006_b_wa:
   $base: Character.gr_maelstrom_genericranged_006_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Scavengers Man FastMelee (vanilla) - Preset_Fanged_Axe_Default;Preset_Machete_Borg_Default
 Character.gr_scavengers_fastmelee_001_n_ma:
@@ -1149,7 +1600,13 @@ Character.gr_scavengers_fastmelee_001_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_scavengers_fastmelee_001_b_ma:
   $base: Character.gr_scavengers_fastmelee_001_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Scavengers Man GenericMelee (vanilla) - Npc_fists_ma
 Character.gr_scavengers_genericmelee_002_n_ma:
@@ -1165,7 +1622,13 @@ Character.gr_scavengers_genericmelee_002_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_scavengers_genericmelee_002_b_ma:
   $base: Character.gr_scavengers_genericmelee_002_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Scavengers Man GenericMelee (vanilla) - Npc_fists_ma
 Character.gr_scavengers_genericmelee_003_n_ma:
@@ -1181,7 +1644,13 @@ Character.gr_scavengers_genericmelee_003_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_scavengers_genericmelee_003_b_ma:
   $base: Character.gr_scavengers_genericmelee_003_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Scavengers Man GenericMelee (vanilla) - Preset_Baseball_Bat_Aldecados;Preset_Baseball_Bat_Default;Preset_Baseball_Bat_Mox;Preset_B
 Character.gr_scavengers_genericmelee_004_n_ma:
@@ -1197,7 +1666,13 @@ Character.gr_scavengers_genericmelee_004_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_scavengers_genericmelee_004_b_ma:
   $base: Character.gr_scavengers_genericmelee_004_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Scavengers Man GenericMelee (vanilla) - Preset_Baseball_Bat_Aldecados;Preset_Baseball_Bat_Default;Preset_Baseball_Bat_Mox;Preset_B
 Character.gr_scavengers_genericmelee_005_n_ma:
@@ -1213,7 +1688,13 @@ Character.gr_scavengers_genericmelee_005_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_scavengers_genericmelee_005_b_ma:
   $base: Character.gr_scavengers_genericmelee_005_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Scavengers Man GenericMelee (vanilla) - Preset_Chainsword_Military;Preset_Crowbar_Default;Preset_Iron_Pipe_Default;Preset_Machete_
 Character.gr_scavengers_genericmelee_006_n_ma:
@@ -1229,7 +1710,13 @@ Character.gr_scavengers_genericmelee_006_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_scavengers_genericmelee_006_b_ma:
   $base: Character.gr_scavengers_genericmelee_006_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Scavengers Man GenericMelee (vanilla) - Preset_Chainsword_Military;Preset_Crowbar_Default;Preset_Iron_Pipe_Default;Preset_Machete_
 Character.gr_scavengers_genericmelee_007_n_ma:
@@ -1245,7 +1732,13 @@ Character.gr_scavengers_genericmelee_007_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_scavengers_genericmelee_007_b_ma:
   $base: Character.gr_scavengers_genericmelee_007_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Scavengers Man GenericMelee (vanilla) - Preset_Fanged_Axe_Default
 Character.gr_scavengers_genericmelee_008_n_ma:
@@ -1261,7 +1754,13 @@ Character.gr_scavengers_genericmelee_008_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_scavengers_genericmelee_008_b_ma:
   $base: Character.gr_scavengers_genericmelee_008_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Scavengers Man GenericMelee (vanilla) - Preset_Fanged_Axe_Default
 Character.gr_scavengers_genericmelee_009_n_ma:
@@ -1277,7 +1776,13 @@ Character.gr_scavengers_genericmelee_009_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_scavengers_genericmelee_009_b_ma:
   $base: Character.gr_scavengers_genericmelee_009_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Scavengers Man GenericRanged (vanilla) - Preset_Burya_Default;Preset_Burya_Military;Preset_Burya_Neon;Preset_Burya_Pimp;Preset_Grit
 Character.gr_scavengers_genericranged_010_n_ma:
@@ -1293,7 +1798,13 @@ Character.gr_scavengers_genericranged_010_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_scavengers_genericranged_010_b_ma:
   $base: Character.gr_scavengers_genericranged_010_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Scavengers Man GenericRanged (vanilla) - Preset_Burya_Default;Preset_Burya_Military;Preset_Burya_Neon;Preset_Burya_Pimp;Preset_Nova
 Character.gr_scavengers_genericranged_011_n_ma:
@@ -1309,7 +1820,13 @@ Character.gr_scavengers_genericranged_011_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_scavengers_genericranged_011_b_ma:
   $base: Character.gr_scavengers_genericranged_011_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Scavengers Man GenericRanged (vanilla) - Preset_Copperhead_Default;Preset_Copperhead_Krausser;Preset_Copperhead_Military;Preset_Cop
 Character.gr_scavengers_genericranged_012_n_ma:
@@ -1325,7 +1842,13 @@ Character.gr_scavengers_genericranged_012_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_scavengers_genericranged_012_b_ma:
   $base: Character.gr_scavengers_genericranged_012_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Scavengers Man GenericRanged (vanilla) - Preset_Copperhead_Default;Preset_Copperhead_Military;Preset_Copperhead_Neon;Preset_Copperh
 Character.gr_scavengers_genericranged_013_n_ma:
@@ -1341,7 +1864,13 @@ Character.gr_scavengers_genericranged_013_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_scavengers_genericranged_013_b_ma:
   $base: Character.gr_scavengers_genericranged_013_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Scavengers Man GenericRanged (vanilla) - Preset_Dian_Default;Preset_Dian_Military;Preset_Dian_Neon;Preset_Guillotine_Default;Preset
 Character.gr_scavengers_genericranged_014_n_ma:
@@ -1357,7 +1886,13 @@ Character.gr_scavengers_genericranged_014_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_scavengers_genericranged_014_b_ma:
   $base: Character.gr_scavengers_genericranged_014_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Scavengers Man GenericRanged (vanilla) - Preset_Dian_Default;Preset_Dian_Military;Preset_Dian_Neon;Preset_Guillotine_Default;Preset
 Character.gr_scavengers_genericranged_015_n_ma:
@@ -1373,7 +1908,13 @@ Character.gr_scavengers_genericranged_015_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_scavengers_genericranged_015_b_ma:
   $base: Character.gr_scavengers_genericranged_015_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Scavengers Man HeavyMelee (vanilla) - Preset_Machete_Default
 Character.gr_scavengers_heavymelee_001_n_mb:
@@ -1389,7 +1930,13 @@ Character.gr_scavengers_heavymelee_001_e_mb:
   rarity: NPCRarity.Elite
 Character.gr_scavengers_heavymelee_001_b_mb:
   $base: Character.gr_scavengers_heavymelee_001_n_mb
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Scavengers Man HeavyMelee (vanilla) - Preset_Machete_Default
 Character.gr_scavengers_heavymelee_002_n_mb:
@@ -1405,7 +1952,13 @@ Character.gr_scavengers_heavymelee_002_e_mb:
   rarity: NPCRarity.Elite
 Character.gr_scavengers_heavymelee_002_b_mb:
   $base: Character.gr_scavengers_heavymelee_002_n_mb
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Scavengers Man HeavyRanged (vanilla) - Preset_Defender_Neon
 Character.gr_scavengers_heavyranged_003_n_mb:
@@ -1421,7 +1974,13 @@ Character.gr_scavengers_heavyranged_003_e_mb:
   rarity: NPCRarity.Elite
 Character.gr_scavengers_heavyranged_003_b_mb:
   $base: Character.gr_scavengers_heavyranged_003_n_mb
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Scavengers Man HeavyRanged (vanilla) - Preset_Defender_Neon
 Character.gr_scavengers_heavyranged_004_n_mb:
@@ -1437,7 +1996,13 @@ Character.gr_scavengers_heavyranged_004_e_mb:
   rarity: NPCRarity.Elite
 Character.gr_scavengers_heavyranged_004_b_mb:
   $base: Character.gr_scavengers_heavyranged_004_n_mb
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Scavengers Man Netrunner (vanilla) - Preset_Burya_Default;Preset_Burya_Military;Preset_Burya_Neon;Preset_Burya_Pimp;Preset_Nova
 Character.gr_scavengers_netrunner_016_n_ma:
@@ -1453,7 +2018,13 @@ Character.gr_scavengers_netrunner_016_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_scavengers_netrunner_016_b_ma:
   $base: Character.gr_scavengers_netrunner_016_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Scavengers Man Shotgunner (vanilla) - Preset_Igla_Default;Preset_Igla_Military;Preset_Igla_Neon;Preset_Igla_Pimp;Preset_Palica_D
 Character.gr_scavengers_shotgunner_017_n_ma:
@@ -1469,7 +2040,13 @@ Character.gr_scavengers_shotgunner_017_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_scavengers_shotgunner_017_b_ma:
   $base: Character.gr_scavengers_shotgunner_017_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Scavengers Man Shotgunner (vanilla) - Preset_Igla_Default;Preset_Igla_Military;Preset_Igla_Neon;Preset_Igla_Pimp;Preset_Palica_D
 Character.gr_scavengers_shotgunner_018_n_ma:
@@ -1485,7 +2062,13 @@ Character.gr_scavengers_shotgunner_018_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_scavengers_shotgunner_018_b_ma:
   $base: Character.gr_scavengers_shotgunner_018_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Scavengers Man Shotgunner (vanilla) - Preset_Igla_Default;Preset_Igla_Military;Preset_Igla_Neon;Preset_Igla_Pimp;Preset_Palica_D
 Character.gr_scavengers_shotgunner_019_n_ma:
@@ -1501,7 +2084,13 @@ Character.gr_scavengers_shotgunner_019_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_scavengers_shotgunner_019_b_ma:
   $base: Character.gr_scavengers_shotgunner_019_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Scavengers Man Shotgunner (vanilla) - Preset_Igla_Default;Preset_Igla_Military;Preset_Igla_Neon;Preset_Igla_Pimp;Preset_Palica_D
 Character.gr_scavengers_shotgunner_020_n_ma:
@@ -1517,7 +2106,13 @@ Character.gr_scavengers_shotgunner_020_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_scavengers_shotgunner_020_b_ma:
   $base: Character.gr_scavengers_shotgunner_020_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Scavengers Man Sniper (vanilla) - Preset_Grad_Default;Preset_Grad_Military;Preset_Grad_Neon;Preset_Grad_Pimp;Preset_Nekomata
 Character.gr_scavengers_sniper_021_n_ma:
@@ -1533,7 +2128,13 @@ Character.gr_scavengers_sniper_021_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_scavengers_sniper_021_b_ma:
   $base: Character.gr_scavengers_sniper_021_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Scavengers Man Sniper (vanilla) - Preset_Grad_Default;Preset_Grad_Neon;Preset_Nekomata_Default;Preset_Nekomata_Krausser;Pres
 Character.gr_scavengers_sniper_022_n_ma:
@@ -1549,7 +2150,13 @@ Character.gr_scavengers_sniper_022_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_scavengers_sniper_022_b_ma:
   $base: Character.gr_scavengers_sniper_022_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Scavengers Woman FastMelee (vanilla) - NPC_Mantis_Blades;Preset_Fanged_Axe_Default
 Character.gr_scavengers_fastmelee_001_n_wa:
@@ -1565,7 +2172,13 @@ Character.gr_scavengers_fastmelee_001_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_scavengers_fastmelee_001_b_wa:
   $base: Character.gr_scavengers_fastmelee_001_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Scavengers Woman GenericMelee (vanilla) - Npc_fists_ma
 Character.gr_scavengers_genericmelee_002_n_wa:
@@ -1581,7 +2194,13 @@ Character.gr_scavengers_genericmelee_002_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_scavengers_genericmelee_002_b_wa:
   $base: Character.gr_scavengers_genericmelee_002_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Scavengers Woman GenericMelee (vanilla) - Npc_fists_ma
 Character.gr_scavengers_genericmelee_003_n_wa:
@@ -1597,7 +2216,13 @@ Character.gr_scavengers_genericmelee_003_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_scavengers_genericmelee_003_b_wa:
   $base: Character.gr_scavengers_genericmelee_003_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Scavengers Woman GenericMelee (vanilla) - Preset_Chainsword_Military;Preset_Crowbar_Default;Preset_Iron_Pipe_Default;Preset_Machete_
 Character.gr_scavengers_genericmelee_004_n_wa:
@@ -1613,7 +2238,13 @@ Character.gr_scavengers_genericmelee_004_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_scavengers_genericmelee_004_b_wa:
   $base: Character.gr_scavengers_genericmelee_004_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Scavengers Woman GenericMelee (vanilla) - Preset_Chainsword_Military;Preset_Crowbar_Default;Preset_Iron_Pipe_Default;Preset_Machete_
 Character.gr_scavengers_genericmelee_005_n_wa:
@@ -1629,7 +2260,13 @@ Character.gr_scavengers_genericmelee_005_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_scavengers_genericmelee_005_b_wa:
   $base: Character.gr_scavengers_genericmelee_005_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Scavengers Woman GenericMelee (vanilla) - Preset_Fanged_Axe_Default
 Character.gr_scavengers_genericmelee_006_n_wa:
@@ -1645,7 +2282,13 @@ Character.gr_scavengers_genericmelee_006_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_scavengers_genericmelee_006_b_wa:
   $base: Character.gr_scavengers_genericmelee_006_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Scavengers Woman GenericMelee (vanilla) - Preset_Fanged_Axe_Default
 Character.gr_scavengers_genericmelee_007_n_wa:
@@ -1661,7 +2304,13 @@ Character.gr_scavengers_genericmelee_007_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_scavengers_genericmelee_007_b_wa:
   $base: Character.gr_scavengers_genericmelee_007_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Scavengers Woman GenericRanged (vanilla) - Preset_Burya_Default;Preset_Burya_Military;Preset_Burya_Neon;Preset_Burya_Pimp;Preset_Grit
 Character.gr_scavengers_genericranged_008_n_wa:
@@ -1677,7 +2326,13 @@ Character.gr_scavengers_genericranged_008_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_scavengers_genericranged_008_b_wa:
   $base: Character.gr_scavengers_genericranged_008_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Scavengers Woman GenericRanged (vanilla) - Preset_Burya_Default;Preset_Burya_Military;Preset_Burya_Neon;Preset_Burya_Pimp;Preset_Nova
 Character.gr_scavengers_genericranged_009_n_wa:
@@ -1693,7 +2348,13 @@ Character.gr_scavengers_genericranged_009_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_scavengers_genericranged_009_b_wa:
   $base: Character.gr_scavengers_genericranged_009_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Scavengers Woman GenericRanged (vanilla) - Preset_Copperhead_Default;Preset_Copperhead_Krausser;Preset_Copperhead_Military;Preset_Cop
 Character.gr_scavengers_genericranged_010_n_wa:
@@ -1709,7 +2370,13 @@ Character.gr_scavengers_genericranged_010_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_scavengers_genericranged_010_b_wa:
   $base: Character.gr_scavengers_genericranged_010_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Scavengers Woman GenericRanged (vanilla) - Preset_Copperhead_Default;Preset_Copperhead_Military;Preset_Copperhead_Neon;Preset_Copperh
 Character.gr_scavengers_genericranged_011_n_wa:
@@ -1725,7 +2392,13 @@ Character.gr_scavengers_genericranged_011_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_scavengers_genericranged_011_b_wa:
   $base: Character.gr_scavengers_genericranged_011_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Scavengers Woman GenericRanged (vanilla) - Preset_Dian_Default;Preset_Dian_Military;Preset_Dian_Neon;Preset_Guillotine_Default;Preset
 Character.gr_scavengers_genericranged_012_n_wa:
@@ -1741,7 +2414,13 @@ Character.gr_scavengers_genericranged_012_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_scavengers_genericranged_012_b_wa:
   $base: Character.gr_scavengers_genericranged_012_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Scavengers Woman GenericRanged (vanilla) - Preset_Dian_Default;Preset_Dian_Military;Preset_Dian_Neon;Preset_Guillotine_Default;Preset
 Character.gr_scavengers_genericranged_013_n_wa:
@@ -1757,7 +2436,13 @@ Character.gr_scavengers_genericranged_013_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_scavengers_genericranged_013_b_wa:
   $base: Character.gr_scavengers_genericranged_013_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Scavengers Woman Netrunner (vanilla) - Preset_Burya_Default;Preset_Burya_Military;Preset_Burya_Neon;Preset_Burya_Pimp;Preset_Grit
 Character.gr_scavengers_netrunner_014_n_wa:
@@ -1773,7 +2458,13 @@ Character.gr_scavengers_netrunner_014_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_scavengers_netrunner_014_b_wa:
   $base: Character.gr_scavengers_netrunner_014_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Scavengers Woman Netrunner (vanilla) - Preset_Burya_Default;Preset_Burya_Military;Preset_Burya_Neon;Preset_Burya_Pimp;Preset_Nova
 Character.gr_scavengers_netrunner_015_n_wa:
@@ -1789,7 +2480,13 @@ Character.gr_scavengers_netrunner_015_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_scavengers_netrunner_015_b_wa:
   $base: Character.gr_scavengers_netrunner_015_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # SixthStreet Man FastRanged (vanilla) - Preset_Ajax_Military;Preset_Copperhead_Military;Preset_Kyubi_Military;Preset_Sidewinder_Mi
 Character.gr_sixthstreet_fastranged_001_n_ma:
@@ -1805,7 +2502,13 @@ Character.gr_sixthstreet_fastranged_001_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_sixthstreet_fastranged_001_b_ma:
   $base: Character.gr_sixthstreet_fastranged_001_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # SixthStreet Man FastShotgunner (vanilla) - Preset_Crusher_Military;Preset_Igla_Military;Preset_Palica_Military;Preset_Pozhar_Military
 Character.gr_sixthstreet_fastshotgunner_002_n_ma:
@@ -1821,7 +2524,13 @@ Character.gr_sixthstreet_fastshotgunner_002_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_sixthstreet_fastshotgunner_002_b_ma:
   $base: Character.gr_sixthstreet_fastshotgunner_002_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # SixthStreet Man GenericMelee (vanilla) - Preset_Chainsword_Military;Preset_Crowbar_Default;Preset_Iron_Pipe_Default;Preset_Machete_
 Character.gr_sixthstreet_genericmelee_003_n_ma:
@@ -1837,7 +2546,13 @@ Character.gr_sixthstreet_genericmelee_003_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_sixthstreet_genericmelee_003_b_ma:
   $base: Character.gr_sixthstreet_genericmelee_003_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # SixthStreet Man GenericMelee (vanilla) - Preset_Neurotoxin_Knife_Military
 Character.gr_sixthstreet_genericmelee_004_n_ma:
@@ -1853,7 +2568,13 @@ Character.gr_sixthstreet_genericmelee_004_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_sixthstreet_genericmelee_004_b_ma:
   $base: Character.gr_sixthstreet_genericmelee_004_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # SixthStreet Man GenericRanged (vanilla) - Preset_Chao_Default;Preset_Chao_Military;Preset_Kappa_Default;Preset_Kappa_Military;Preset
 Character.gr_sixthstreet_genericranged_005_n_ma:
@@ -1869,7 +2590,13 @@ Character.gr_sixthstreet_genericranged_005_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_sixthstreet_genericranged_005_b_ma:
   $base: Character.gr_sixthstreet_genericranged_005_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # SixthStreet Man GenericRanged (vanilla) - Preset_Dian_Military;Preset_Pulsar_Military;Preset_Saratoga_Military
 Character.gr_sixthstreet_genericranged_006_n_ma:
@@ -1885,7 +2612,13 @@ Character.gr_sixthstreet_genericranged_006_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_sixthstreet_genericranged_006_b_ma:
   $base: Character.gr_sixthstreet_genericranged_006_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # SixthStreet Man Shotgunner (vanilla) - Preset_Crusher_Military;Preset_Igla_Military;Preset_Palica_Military;Preset_Pozhar_Military
 Character.gr_sixthstreet_shotgunner_007_n_ma:
@@ -1901,7 +2634,13 @@ Character.gr_sixthstreet_shotgunner_007_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_sixthstreet_shotgunner_007_b_ma:
   $base: Character.gr_sixthstreet_shotgunner_007_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # SixthStreet Man Sniper (vanilla) - Preset_Grad_Military;Preset_Nekomata_Military;Preset_Sor22_Military
 Character.gr_sixthstreet_sniper_008_n_ma:
@@ -1917,7 +2656,13 @@ Character.gr_sixthstreet_sniper_008_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_sixthstreet_sniper_008_b_ma:
   $base: Character.gr_sixthstreet_sniper_008_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # SixthStreet Man Techie (vanilla) - Preset_Chao_Default;Preset_Chao_Military;Preset_Kappa_Default;Preset_Kappa_Military;Preset
 Character.gr_sixthstreet_techie_009_n_ma:
@@ -1934,7 +2679,13 @@ Character.gr_sixthstreet_techie_009_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_sixthstreet_techie_009_b_ma:
   $base: Character.gr_sixthstreet_techie_009_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # SixthStreet Man arch:<TDBID:00000000:00> (vanilla) - Preset_Overture_Military
 Character.gr_sixthstreet_tdbid0000000000_010_n_ma:
@@ -1951,7 +2702,13 @@ Character.gr_sixthstreet_tdbid0000000000_010_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_sixthstreet_tdbid0000000000_010_b_ma:
   $base: Character.gr_sixthstreet_tdbid0000000000_010_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # SixthStreet Woman FastMelee (vanilla) - Preset_Baton_Beta
 Character.gr_sixthstreet_fastmelee_001_n_wa:
@@ -1967,7 +2724,13 @@ Character.gr_sixthstreet_fastmelee_001_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_sixthstreet_fastmelee_001_b_wa:
   $base: Character.gr_sixthstreet_fastmelee_001_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # SixthStreet Woman FastShotgunner (vanilla) - Preset_Crusher_Military;Preset_Igla_Military;Preset_Palica_Military;Preset_Pozhar_Military
 Character.gr_sixthstreet_fastshotgunner_002_n_wa:
@@ -1983,7 +2746,13 @@ Character.gr_sixthstreet_fastshotgunner_002_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_sixthstreet_fastshotgunner_002_b_wa:
   $base: Character.gr_sixthstreet_fastshotgunner_002_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # SixthStreet Woman FastShotgunner (vanilla) - Preset_Tactician_Pimp
 Character.gr_sixthstreet_fastshotgunner_003_n_wa:
@@ -2001,7 +2770,13 @@ Character.gr_sixthstreet_fastshotgunner_003_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_sixthstreet_fastshotgunner_003_b_wa:
   $base: Character.gr_sixthstreet_fastshotgunner_003_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # SixthStreet Woman GenericMelee (vanilla) - Preset_Baseball_Bat_SixStreet
 Character.gr_sixthstreet_genericmelee_004_n_wa:
@@ -2017,7 +2792,13 @@ Character.gr_sixthstreet_genericmelee_004_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_sixthstreet_genericmelee_004_b_wa:
   $base: Character.gr_sixthstreet_genericmelee_004_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # SixthStreet Woman GenericMelee (vanilla) - Preset_Chainsword_Military;Preset_Crowbar_Default;Preset_Iron_Pipe_Default;Preset_Machete_
 Character.gr_sixthstreet_genericmelee_005_n_wa:
@@ -2033,7 +2814,13 @@ Character.gr_sixthstreet_genericmelee_005_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_sixthstreet_genericmelee_005_b_wa:
   $base: Character.gr_sixthstreet_genericmelee_005_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # SixthStreet Woman GenericMelee (vanilla) - Preset_Neurotoxin_Knife_Military
 Character.gr_sixthstreet_genericmelee_006_n_wa:
@@ -2049,7 +2836,13 @@ Character.gr_sixthstreet_genericmelee_006_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_sixthstreet_genericmelee_006_b_wa:
   $base: Character.gr_sixthstreet_genericmelee_006_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # SixthStreet Woman GenericRanged (vanilla) - Preset_Ajax_Military;Preset_Copperhead_Military;Preset_Kyubi_Military;Preset_Sidewinder_Mi
 Character.gr_sixthstreet_genericranged_007_n_wa:
@@ -2065,7 +2858,13 @@ Character.gr_sixthstreet_genericranged_007_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_sixthstreet_genericranged_007_b_wa:
   $base: Character.gr_sixthstreet_genericranged_007_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # SixthStreet Woman GenericRanged (vanilla) - Preset_Chao_Default;Preset_Chao_Military;Preset_Kappa_Default;Preset_Kappa_Military;Preset
 Character.gr_sixthstreet_genericranged_008_n_wa:
@@ -2081,7 +2880,13 @@ Character.gr_sixthstreet_genericranged_008_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_sixthstreet_genericranged_008_b_wa:
   $base: Character.gr_sixthstreet_genericranged_008_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # SixthStreet Woman GenericRanged (vanilla) - Preset_Dian_Military;Preset_Pulsar_Military;Preset_Saratoga_Military
 Character.gr_sixthstreet_genericranged_009_n_wa:
@@ -2097,7 +2902,13 @@ Character.gr_sixthstreet_genericranged_009_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_sixthstreet_genericranged_009_b_wa:
   $base: Character.gr_sixthstreet_genericranged_009_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # SixthStreet Woman Techie (vanilla) - Preset_Chao_Default;Preset_Chao_Military;Preset_Kappa_Default;Preset_Kappa_Military;Preset
 Character.gr_sixthstreet_techie_010_n_wa:
@@ -2114,7 +2925,13 @@ Character.gr_sixthstreet_techie_010_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_sixthstreet_techie_010_b_wa:
   $base: Character.gr_sixthstreet_techie_010_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # TygerClaws Man FastMelee (vanilla) - Preset_Katana_Arasaka_2077;Preset_Katana_Neon;Preset_Katana_Neon_03;Preset_Katana_Pimp;Pre
 Character.gr_tygerclaws_fastmelee_001_n_ma:
@@ -2130,7 +2947,13 @@ Character.gr_tygerclaws_fastmelee_001_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_tygerclaws_fastmelee_001_b_ma:
   $base: Character.gr_tygerclaws_fastmelee_001_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # TygerClaws Man FastMelee (vanilla) - w_melee_004__fists_a
 Character.gr_tygerclaws_fastmelee_002_n_ma:
@@ -2146,7 +2969,13 @@ Character.gr_tygerclaws_fastmelee_002_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_tygerclaws_fastmelee_002_b_ma:
   $base: Character.gr_tygerclaws_fastmelee_002_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # TygerClaws Man FastRanged (vanilla) - Preset_Masamune_Arasaka_2077;Preset_Masamune_Neon;Preset_Sidewinder_Neon;Preset_Umbra_Neon
 Character.gr_tygerclaws_fastranged_003_n_ma:
@@ -2162,7 +2991,13 @@ Character.gr_tygerclaws_fastranged_003_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_tygerclaws_fastranged_003_b_ma:
   $base: Character.gr_tygerclaws_fastranged_003_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # TygerClaws Man GenericMelee (vanilla) - Preset_Baseball_Bat_TygerClaws
 Character.gr_tygerclaws_genericmelee_004_n_ma:
@@ -2178,7 +3013,13 @@ Character.gr_tygerclaws_genericmelee_004_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_tygerclaws_genericmelee_004_b_ma:
   $base: Character.gr_tygerclaws_genericmelee_004_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # TygerClaws Man GenericMelee (vanilla) - Preset_Baseball_Bat_TygerClaws
 Character.gr_tygerclaws_genericmelee_005_n_ma:
@@ -2194,7 +3035,13 @@ Character.gr_tygerclaws_genericmelee_005_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_tygerclaws_genericmelee_005_b_ma:
   $base: Character.gr_tygerclaws_genericmelee_005_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # TygerClaws Man GenericMelee (vanilla) - Preset_Chainsword_Military;Preset_Crowbar_Default;Preset_Iron_Pipe_Default;Preset_Machete_
 Character.gr_tygerclaws_genericmelee_006_n_ma:
@@ -2210,7 +3057,13 @@ Character.gr_tygerclaws_genericmelee_006_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_tygerclaws_genericmelee_006_b_ma:
   $base: Character.gr_tygerclaws_genericmelee_006_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # TygerClaws Man GenericMelee (vanilla) - Preset_Tanto_Default
 Character.gr_tygerclaws_genericmelee_007_n_ma:
@@ -2226,7 +3079,13 @@ Character.gr_tygerclaws_genericmelee_007_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_tygerclaws_genericmelee_007_b_ma:
   $base: Character.gr_tygerclaws_genericmelee_007_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # TygerClaws Man GenericMelee (vanilla) - w_melee_004__fists_a
 Character.gr_tygerclaws_genericmelee_008_n_ma:
@@ -2242,7 +3101,13 @@ Character.gr_tygerclaws_genericmelee_008_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_tygerclaws_genericmelee_008_b_ma:
   $base: Character.gr_tygerclaws_genericmelee_008_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # TygerClaws Man GenericMelee (vanilla) - w_melee_004__fists_a
 Character.gr_tygerclaws_genericmelee_009_n_ma:
@@ -2258,7 +3123,13 @@ Character.gr_tygerclaws_genericmelee_009_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_tygerclaws_genericmelee_009_b_ma:
   $base: Character.gr_tygerclaws_genericmelee_009_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # TygerClaws Man GenericRanged (vanilla) - Preset_Chao_Neon;Preset_Kenshin_Neon;Preset_Liberty_Neon;Preset_Nova_Neon;Preset_Nue_Neon;
 Character.gr_tygerclaws_genericranged_010_n_ma:
@@ -2274,7 +3145,13 @@ Character.gr_tygerclaws_genericranged_010_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_tygerclaws_genericranged_010_b_ma:
   $base: Character.gr_tygerclaws_genericranged_010_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # TygerClaws Man GenericRanged (vanilla) - Preset_Masamune_Arasaka_2077;Preset_Masamune_Neon;Preset_Sidewinder_Neon;Preset_Umbra_Neon
 Character.gr_tygerclaws_genericranged_011_n_ma:
@@ -2290,7 +3167,13 @@ Character.gr_tygerclaws_genericranged_011_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_tygerclaws_genericranged_011_b_ma:
   $base: Character.gr_tygerclaws_genericranged_011_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # TygerClaws Man GenericRanged (vanilla) - Preset_Masamune_Arasaka_2077;Preset_Masamune_Neon;Preset_Sidewinder_Neon;Preset_Umbra_Neon
 Character.gr_tygerclaws_genericranged_012_n_ma:
@@ -2306,7 +3189,13 @@ Character.gr_tygerclaws_genericranged_012_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_tygerclaws_genericranged_012_b_ma:
   $base: Character.gr_tygerclaws_genericranged_012_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # TygerClaws Man GenericRanged (vanilla) - Preset_Pulsar_Neon;Preset_Saratoga_Arasaka_2077;Preset_Saratoga_Neon;Preset_Shingen_Neon
 Character.gr_tygerclaws_genericranged_013_n_ma:
@@ -2322,7 +3211,13 @@ Character.gr_tygerclaws_genericranged_013_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_tygerclaws_genericranged_013_b_ma:
   $base: Character.gr_tygerclaws_genericranged_013_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # TygerClaws Man GenericRanged (vanilla) - Preset_Pulsar_Neon;Preset_Saratoga_Arasaka_2077;Preset_Saratoga_Neon;Preset_Shingen_Neon
 Character.gr_tygerclaws_genericranged_014_n_ma:
@@ -2338,7 +3233,13 @@ Character.gr_tygerclaws_genericranged_014_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_tygerclaws_genericranged_014_b_ma:
   $base: Character.gr_tygerclaws_genericranged_014_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # TygerClaws Man HeavyMelee (vanilla) - NPC_Strong_Arms
 Character.gr_tygerclaws_heavymelee_015_n_ma:
@@ -2355,7 +3256,13 @@ Character.gr_tygerclaws_heavymelee_015_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_tygerclaws_heavymelee_015_b_ma:
   $base: Character.gr_tygerclaws_heavymelee_015_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # TygerClaws Man HeavyMelee (vanilla) - NPC_Strong_Arms
 Character.gr_tygerclaws_heavymelee_001_n_mb:
@@ -2372,7 +3279,13 @@ Character.gr_tygerclaws_heavymelee_001_e_mb:
   rarity: NPCRarity.Elite
 Character.gr_tygerclaws_heavymelee_001_b_mb:
   $base: Character.gr_tygerclaws_heavymelee_001_n_mb
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # TygerClaws Man HeavyMelee (vanilla) - Preset_Kanabo_Default
 Character.gr_tygerclaws_heavymelee_002_n_mb:
@@ -2389,7 +3302,13 @@ Character.gr_tygerclaws_heavymelee_002_e_mb:
   rarity: NPCRarity.Elite
 Character.gr_tygerclaws_heavymelee_002_b_mb:
   $base: Character.gr_tygerclaws_heavymelee_002_n_mb
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # TygerClaws Man HeavyMelee (vanilla) - Preset_Kanabo_Default
 Character.gr_tygerclaws_heavymelee_003_n_mb:
@@ -2406,7 +3325,13 @@ Character.gr_tygerclaws_heavymelee_003_e_mb:
   rarity: NPCRarity.Elite
 Character.gr_tygerclaws_heavymelee_003_b_mb:
   $base: Character.gr_tygerclaws_heavymelee_003_n_mb
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # TygerClaws Man Shotgunner (vanilla) - Preset_Carnage_Neon;Preset_Palica_Neon;Preset_Satara_Neon;Preset_Tactician_Neon;Preset_Zhu
 Character.gr_tygerclaws_shotgunner_016_n_ma:
@@ -2422,7 +3347,13 @@ Character.gr_tygerclaws_shotgunner_016_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_tygerclaws_shotgunner_016_b_ma:
   $base: Character.gr_tygerclaws_shotgunner_016_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # TygerClaws Man arch:<TDBID:00000000:00> (vanilla) - Preset_Chao_Neon;Preset_Kenshin_Neon;Preset_Liberty_Neon;Preset_Nova_Neon;Preset_Nue_Neon;
 Character.gr_tygerclaws_tdbid0000000000_017_n_ma:
@@ -2438,7 +3369,13 @@ Character.gr_tygerclaws_tdbid0000000000_017_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_tygerclaws_tdbid0000000000_017_b_ma:
   $base: Character.gr_tygerclaws_tdbid0000000000_017_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # TygerClaws Woman FastMelee (vanilla) - Preset_Katana_Arasaka_2077;Preset_Katana_Neon;Preset_Katana_Neon_03;Preset_Katana_Pimp;Pre
 Character.gr_tygerclaws_fastmelee_001_n_wa:
@@ -2454,7 +3391,13 @@ Character.gr_tygerclaws_fastmelee_001_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_tygerclaws_fastmelee_001_b_wa:
   $base: Character.gr_tygerclaws_fastmelee_001_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # TygerClaws Woman FastMelee (vanilla) - w_melee_004__fists_a
 Character.gr_tygerclaws_fastmelee_002_n_wa:
@@ -2470,7 +3413,13 @@ Character.gr_tygerclaws_fastmelee_002_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_tygerclaws_fastmelee_002_b_wa:
   $base: Character.gr_tygerclaws_fastmelee_002_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # TygerClaws Woman GenericMelee (vanilla) - Preset_Baseball_Bat_TygerClaws
 Character.gr_tygerclaws_genericmelee_003_n_wa:
@@ -2486,7 +3435,13 @@ Character.gr_tygerclaws_genericmelee_003_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_tygerclaws_genericmelee_003_b_wa:
   $base: Character.gr_tygerclaws_genericmelee_003_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # TygerClaws Woman GenericMelee (vanilla) - Preset_Baseball_Bat_TygerClaws
 Character.gr_tygerclaws_genericmelee_004_n_wa:
@@ -2502,7 +3457,13 @@ Character.gr_tygerclaws_genericmelee_004_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_tygerclaws_genericmelee_004_b_wa:
   $base: Character.gr_tygerclaws_genericmelee_004_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # TygerClaws Woman GenericMelee (vanilla) - Preset_Chainsword_Military;Preset_Crowbar_Default;Preset_Iron_Pipe_Default;Preset_Machete_
 Character.gr_tygerclaws_genericmelee_005_n_wa:
@@ -2518,7 +3479,13 @@ Character.gr_tygerclaws_genericmelee_005_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_tygerclaws_genericmelee_005_b_wa:
   $base: Character.gr_tygerclaws_genericmelee_005_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # TygerClaws Woman GenericMelee (vanilla) - Preset_Chainsword_Neon;Preset_Fanged_Axe_Neon;Preset_Tanto_Default
 Character.gr_tygerclaws_genericmelee_006_n_wa:
@@ -2534,7 +3501,13 @@ Character.gr_tygerclaws_genericmelee_006_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_tygerclaws_genericmelee_006_b_wa:
   $base: Character.gr_tygerclaws_genericmelee_006_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # TygerClaws Woman GenericMelee (vanilla) - w_melee_004__fists_a
 Character.gr_tygerclaws_genericmelee_007_n_wa:
@@ -2550,7 +3523,13 @@ Character.gr_tygerclaws_genericmelee_007_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_tygerclaws_genericmelee_007_b_wa:
   $base: Character.gr_tygerclaws_genericmelee_007_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # TygerClaws Woman GenericRanged (vanilla) - Preset_Chao_Neon;Preset_Kenshin_Neon;Preset_Liberty_Neon;Preset_Nova_Neon;Preset_Nue_Neon;
 Character.gr_tygerclaws_genericranged_008_n_wa:
@@ -2566,7 +3545,13 @@ Character.gr_tygerclaws_genericranged_008_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_tygerclaws_genericranged_008_b_wa:
   $base: Character.gr_tygerclaws_genericranged_008_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # TygerClaws Woman GenericRanged (vanilla) - Preset_Masamune_Arasaka_2077;Preset_Masamune_Neon;Preset_Sidewinder_Neon;Preset_Umbra_Neon
 Character.gr_tygerclaws_genericranged_009_n_wa:
@@ -2582,7 +3567,13 @@ Character.gr_tygerclaws_genericranged_009_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_tygerclaws_genericranged_009_b_wa:
   $base: Character.gr_tygerclaws_genericranged_009_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # TygerClaws Woman GenericRanged (vanilla) - Preset_Masamune_Arasaka_2077;Preset_Masamune_Neon;Preset_Sidewinder_Neon;Preset_Umbra_Neon
 Character.gr_tygerclaws_genericranged_010_n_wa:
@@ -2598,7 +3589,13 @@ Character.gr_tygerclaws_genericranged_010_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_tygerclaws_genericranged_010_b_wa:
   $base: Character.gr_tygerclaws_genericranged_010_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # TygerClaws Woman GenericRanged (vanilla) - Preset_Pulsar_Neon;Preset_Saratoga_Arasaka_2077;Preset_Saratoga_Neon;Preset_Shingen_Neon
 Character.gr_tygerclaws_genericranged_011_n_wa:
@@ -2614,7 +3611,13 @@ Character.gr_tygerclaws_genericranged_011_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_tygerclaws_genericranged_011_b_wa:
   $base: Character.gr_tygerclaws_genericranged_011_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # TygerClaws Woman GenericRanged (vanilla) - Preset_Pulsar_Neon;Preset_Saratoga_Arasaka_2077;Preset_Saratoga_Neon;Preset_Shingen_Neon
 Character.gr_tygerclaws_genericranged_012_n_wa:
@@ -2630,7 +3633,13 @@ Character.gr_tygerclaws_genericranged_012_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_tygerclaws_genericranged_012_b_wa:
   $base: Character.gr_tygerclaws_genericranged_012_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # TygerClaws Woman Netrunner (vanilla) - Preset_Chao_Neon;Preset_Kenshin_Neon;Preset_Liberty_Neon;Preset_Nova_Neon;Preset_Nue_Neon;
 Character.gr_tygerclaws_netrunner_013_n_wa:
@@ -2646,7 +3655,13 @@ Character.gr_tygerclaws_netrunner_013_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_tygerclaws_netrunner_013_b_wa:
   $base: Character.gr_tygerclaws_netrunner_013_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # TygerClaws Woman Shotgunner (vanilla) - Preset_Carnage_Neon;Preset_Palica_Neon;Preset_Satara_Neon;Preset_Tactician_Neon;Preset_Zhu
 Character.gr_tygerclaws_shotgunner_014_n_wa:
@@ -2662,7 +3677,13 @@ Character.gr_tygerclaws_shotgunner_014_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_tygerclaws_shotgunner_014_b_wa:
   $base: Character.gr_tygerclaws_shotgunner_014_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Valentinos Man FastMelee (vanilla) - Preset_Machete_Valentinos
 Character.gr_valentinos_fastmelee_001_n_ma:
@@ -2678,7 +3699,13 @@ Character.gr_valentinos_fastmelee_001_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_valentinos_fastmelee_001_b_ma:
   $base: Character.gr_valentinos_fastmelee_001_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Valentinos Man FastMelee (vanilla) - Preset_Punk_Knife_Pimp
 Character.gr_valentinos_fastmelee_002_n_ma:
@@ -2694,7 +3721,13 @@ Character.gr_valentinos_fastmelee_002_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_valentinos_fastmelee_002_b_ma:
   $base: Character.gr_valentinos_fastmelee_002_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Valentinos Man FastRanged (vanilla) - Preset_Nue_Pimp;Preset_Nue_Pimp_Left_Hand_2;Preset_Unity_Pimp;Preset_Unity_Pimp_Left_Hand_
 Character.gr_valentinos_fastranged_003_n_ma:
@@ -2711,7 +3744,13 @@ Character.gr_valentinos_fastranged_003_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_valentinos_fastranged_003_b_ma:
   $base: Character.gr_valentinos_fastranged_003_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Valentinos Man FastShotgunner (vanilla) - Preset_Igla_Pimp;Preset_Palica_Pimp;Preset_Pozhar_Pimp;Preset_Tactician_Pimp;Preset_Zhuo_P
 Character.gr_valentinos_fastshotgunner_004_n_ma:
@@ -2727,7 +3766,13 @@ Character.gr_valentinos_fastshotgunner_004_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_valentinos_fastshotgunner_004_b_ma:
   $base: Character.gr_valentinos_fastshotgunner_004_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Valentinos Man GenericMelee (vanilla) - Preset_Baseball_Bat_Valentinos
 Character.gr_valentinos_genericmelee_005_n_ma:
@@ -2744,7 +3789,13 @@ Character.gr_valentinos_genericmelee_005_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_valentinos_genericmelee_005_b_ma:
   $base: Character.gr_valentinos_genericmelee_005_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Valentinos Man GenericMelee (vanilla) - Preset_Machete_Valentinos
 Character.gr_valentinos_genericmelee_006_n_ma:
@@ -2760,7 +3811,13 @@ Character.gr_valentinos_genericmelee_006_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_valentinos_genericmelee_006_b_ma:
   $base: Character.gr_valentinos_genericmelee_006_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Valentinos Man GenericMelee (vanilla) - Preset_Punk_Knife_Pimp
 Character.gr_valentinos_genericmelee_007_n_ma:
@@ -2776,7 +3833,13 @@ Character.gr_valentinos_genericmelee_007_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_valentinos_genericmelee_007_b_ma:
   $base: Character.gr_valentinos_genericmelee_007_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Valentinos Man GenericRanged (vanilla) - Preset_Ajax_Pimp;Preset_Copperhead_Pimp;Preset_Kyubi_Pimp;Preset_Sidewinder_Pimp
 Character.gr_valentinos_genericranged_008_n_ma:
@@ -2792,7 +3855,13 @@ Character.gr_valentinos_genericranged_008_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_valentinos_genericranged_008_b_ma:
   $base: Character.gr_valentinos_genericranged_008_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Valentinos Man GenericRanged (vanilla) - Preset_Liberty_Pimp;Preset_Nova_Pimp;Preset_Nue_Pimp;Preset_Overture_Default;Preset_Overtu
 Character.gr_valentinos_genericranged_009_n_ma:
@@ -2808,7 +3877,13 @@ Character.gr_valentinos_genericranged_009_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_valentinos_genericranged_009_b_ma:
   $base: Character.gr_valentinos_genericranged_009_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Valentinos Man GenericRanged (vanilla) - Preset_Nue_Pimp;Preset_Nue_Pimp_Left_Hand_2;Preset_Unity_Pimp;Preset_Unity_Pimp_Left_Hand_
 Character.gr_valentinos_genericranged_010_n_ma:
@@ -2825,7 +3900,13 @@ Character.gr_valentinos_genericranged_010_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_valentinos_genericranged_010_b_ma:
   $base: Character.gr_valentinos_genericranged_010_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Valentinos Man HeavyMelee (vanilla) - NPC_Strong_Arms
 Character.gr_valentinos_heavymelee_001_n_mb:
@@ -2841,7 +3922,13 @@ Character.gr_valentinos_heavymelee_001_e_mb:
   rarity: NPCRarity.Elite
 Character.gr_valentinos_heavymelee_001_b_mb:
   $base: Character.gr_valentinos_heavymelee_001_n_mb
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Valentinos Man HeavyMelee (vanilla) - Preset_Machete_Valentinos
 Character.gr_valentinos_heavymelee_002_n_mb:
@@ -2857,7 +3944,13 @@ Character.gr_valentinos_heavymelee_002_e_mb:
   rarity: NPCRarity.Elite
 Character.gr_valentinos_heavymelee_002_b_mb:
   $base: Character.gr_valentinos_heavymelee_002_n_mb
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Valentinos Woman FastSniper (vanilla) - Preset_Grad_Pimp;Preset_Nekomata_Pimp;Preset_Sor22_Pimp
 Character.gr_valentinos_fastsniper_001_n_wa:
@@ -2873,7 +3966,13 @@ Character.gr_valentinos_fastsniper_001_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_valentinos_fastsniper_001_b_wa:
   $base: Character.gr_valentinos_fastsniper_001_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Valentinos Woman GenericMelee (vanilla) - Preset_Baseball_Bat_Valentinos
 Character.gr_valentinos_genericmelee_002_n_wa:
@@ -2889,7 +3988,13 @@ Character.gr_valentinos_genericmelee_002_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_valentinos_genericmelee_002_b_wa:
   $base: Character.gr_valentinos_genericmelee_002_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Valentinos Woman GenericMelee (vanilla) - Preset_Machete_Valentinos
 Character.gr_valentinos_genericmelee_003_n_wa:
@@ -2905,7 +4010,13 @@ Character.gr_valentinos_genericmelee_003_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_valentinos_genericmelee_003_b_wa:
   $base: Character.gr_valentinos_genericmelee_003_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Valentinos Woman GenericMelee (vanilla) - Preset_Punk_Knife_Pimp
 Character.gr_valentinos_genericmelee_004_n_wa:
@@ -2921,7 +4032,13 @@ Character.gr_valentinos_genericmelee_004_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_valentinos_genericmelee_004_b_wa:
   $base: Character.gr_valentinos_genericmelee_004_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Valentinos Woman GenericRanged (vanilla) - Preset_Ajax_Pimp;Preset_Copperhead_Pimp;Preset_Kyubi_Pimp;Preset_Sidewinder_Pimp
 Character.gr_valentinos_genericranged_005_n_wa:
@@ -2937,7 +4054,13 @@ Character.gr_valentinos_genericranged_005_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_valentinos_genericranged_005_b_wa:
   $base: Character.gr_valentinos_genericranged_005_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Valentinos Woman GenericRanged (vanilla) - Preset_Liberty_Pimp;Preset_Nova_Pimp;Preset_Nue_Pimp;Preset_Overture_Default;Preset_Overtu
 Character.gr_valentinos_genericranged_006_n_wa:
@@ -2953,7 +4076,13 @@ Character.gr_valentinos_genericranged_006_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_valentinos_genericranged_006_b_wa:
   $base: Character.gr_valentinos_genericranged_006_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # VoodooBoys Man FastMelee (vanilla) - Preset_Baseball_Bat_Default
 Character.gr_voodooboys_fastmelee_001_n_ma:
@@ -2970,7 +4099,13 @@ Character.gr_voodooboys_fastmelee_001_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_voodooboys_fastmelee_001_b_ma:
   $base: Character.gr_voodooboys_fastmelee_001_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # VoodooBoys Man FastShotgunner (vanilla) - Preset_Palica_Default;Preset_Satara_Default;Preset_Tactician_Default;Preset_Zhuo_Default
 Character.gr_voodooboys_fastshotgunner_002_n_ma:
@@ -2986,7 +4121,13 @@ Character.gr_voodooboys_fastshotgunner_002_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_voodooboys_fastshotgunner_002_b_ma:
   $base: Character.gr_voodooboys_fastshotgunner_002_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # VoodooBoys Man FastShotgunner (vanilla) - Preset_Palica_Default;Preset_Satara_Default;Preset_Tactician_Default;Preset_Zhuo_Default
 Character.gr_voodooboys_fastshotgunner_003_n_ma:
@@ -3002,7 +4143,13 @@ Character.gr_voodooboys_fastshotgunner_003_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_voodooboys_fastshotgunner_003_b_ma:
   $base: Character.gr_voodooboys_fastshotgunner_003_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # VoodooBoys Man GenericRanged (vanilla) - Preset_Ajax_Default;Preset_Masamune_Arasaka_2077;Preset_Masamune_Default;Preset_Sidewinder
 Character.gr_voodooboys_genericranged_004_n_ma:
@@ -3020,7 +4167,13 @@ Character.gr_voodooboys_genericranged_004_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_voodooboys_genericranged_004_b_ma:
   $base: Character.gr_voodooboys_genericranged_004_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # VoodooBoys Man GenericRanged (vanilla) - Preset_Ajax_Default;Preset_Masamune_Arasaka_2077;Preset_Masamune_Default;Preset_Sidewinder
 Character.gr_voodooboys_genericranged_005_n_ma:
@@ -3036,7 +4189,13 @@ Character.gr_voodooboys_genericranged_005_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_voodooboys_genericranged_005_b_ma:
   $base: Character.gr_voodooboys_genericranged_005_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # VoodooBoys Man GenericRanged (vanilla) - Preset_Ajax_Default;Preset_Masamune_Arasaka_2077;Preset_Masamune_Default;Preset_Sidewinder
 Character.gr_voodooboys_genericranged_006_n_ma:
@@ -3052,7 +4211,13 @@ Character.gr_voodooboys_genericranged_006_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_voodooboys_genericranged_006_b_ma:
   $base: Character.gr_voodooboys_genericranged_006_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # VoodooBoys Man GenericRanged (vanilla) - Preset_Dian_Default;Preset_Pulsar_Default;Preset_Saratoga_Arasaka_2077;Preset_Saratoga_Def
 Character.gr_voodooboys_genericranged_007_n_ma:
@@ -3068,7 +4233,13 @@ Character.gr_voodooboys_genericranged_007_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_voodooboys_genericranged_007_b_ma:
   $base: Character.gr_voodooboys_genericranged_007_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # VoodooBoys Man GenericRanged (vanilla) - Preset_Dian_Default;Preset_Pulsar_Default;Preset_Saratoga_Arasaka_2077;Preset_Saratoga_Def
 Character.gr_voodooboys_genericranged_008_n_ma:
@@ -3084,7 +4255,13 @@ Character.gr_voodooboys_genericranged_008_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_voodooboys_genericranged_008_b_ma:
   $base: Character.gr_voodooboys_genericranged_008_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # VoodooBoys Man Netrunner (vanilla) - Preset_Chao_Default;Preset_Grit_Default;Preset_Kenshin_Default;Preset_Nue_Arasaka_2077;Pre
 Character.gr_voodooboys_netrunner_009_n_ma:
@@ -3100,7 +4277,13 @@ Character.gr_voodooboys_netrunner_009_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_voodooboys_netrunner_009_b_ma:
   $base: Character.gr_voodooboys_netrunner_009_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # VoodooBoys Man Netrunner (vanilla) - Preset_Chao_Default;Preset_Kenshin_Default;Preset_Nue_Arasaka_2077;Preset_Omaha_Default;Pr
 Character.gr_voodooboys_netrunner_010_n_ma:
@@ -3116,7 +4299,13 @@ Character.gr_voodooboys_netrunner_010_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_voodooboys_netrunner_010_b_ma:
   $base: Character.gr_voodooboys_netrunner_010_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # VoodooBoys Man Shotgunner (vanilla) - Preset_Palica_Default;Preset_Satara_Default;Preset_Tactician_Default;Preset_Zhuo_Default
 Character.gr_voodooboys_shotgunner_011_n_ma:
@@ -3132,7 +4321,13 @@ Character.gr_voodooboys_shotgunner_011_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_voodooboys_shotgunner_011_b_ma:
   $base: Character.gr_voodooboys_shotgunner_011_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # VoodooBoys Man Shotgunner (vanilla) - Preset_Palica_Default;Preset_Satara_Default;Preset_Tactician_Default;Preset_Zhuo_Default
 Character.gr_voodooboys_shotgunner_012_n_ma:
@@ -3148,7 +4343,13 @@ Character.gr_voodooboys_shotgunner_012_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_voodooboys_shotgunner_012_b_ma:
   $base: Character.gr_voodooboys_shotgunner_012_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # VoodooBoys Woman FastShotgunner (vanilla) - Preset_Palica_Default;Preset_Satara_Default;Preset_Tactician_Default;Preset_Zhuo_Default
 Character.gr_voodooboys_fastshotgunner_001_n_wa:
@@ -3164,7 +4365,13 @@ Character.gr_voodooboys_fastshotgunner_001_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_voodooboys_fastshotgunner_001_b_wa:
   $base: Character.gr_voodooboys_fastshotgunner_001_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # VoodooBoys Woman GenericRanged (vanilla) - Preset_Ajax_Default;Preset_Masamune_Arasaka_2077;Preset_Masamune_Default;Preset_Sidewinder
 Character.gr_voodooboys_genericranged_002_n_wa:
@@ -3180,7 +4387,13 @@ Character.gr_voodooboys_genericranged_002_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_voodooboys_genericranged_002_b_wa:
   $base: Character.gr_voodooboys_genericranged_002_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # VoodooBoys Woman GenericRanged (vanilla) - Preset_Ajax_Default;Preset_Masamune_Arasaka_2077;Preset_Masamune_Default;Preset_Sidewinder
 Character.gr_voodooboys_genericranged_003_n_wa:
@@ -3196,7 +4409,13 @@ Character.gr_voodooboys_genericranged_003_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_voodooboys_genericranged_003_b_wa:
   $base: Character.gr_voodooboys_genericranged_003_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # VoodooBoys Woman GenericRanged (vanilla) - Preset_Dian_Default;Preset_Pulsar_Default;Preset_Saratoga_Arasaka_2077;Preset_Saratoga_Def
 Character.gr_voodooboys_genericranged_004_n_wa:
@@ -3212,7 +4431,13 @@ Character.gr_voodooboys_genericranged_004_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_voodooboys_genericranged_004_b_wa:
   $base: Character.gr_voodooboys_genericranged_004_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # VoodooBoys Woman GenericRanged (vanilla) - Preset_Dian_Default;Preset_Pulsar_Default;Preset_Saratoga_Arasaka_2077;Preset_Saratoga_Def
 Character.gr_voodooboys_genericranged_005_n_wa:
@@ -3228,7 +4453,13 @@ Character.gr_voodooboys_genericranged_005_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_voodooboys_genericranged_005_b_wa:
   $base: Character.gr_voodooboys_genericranged_005_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # VoodooBoys Woman GenericRanged (vanilla) - Preset_Pulsar_Military;Preset_Saratoga_Military
 Character.gr_voodooboys_genericranged_006_n_wa:
@@ -3246,7 +4477,13 @@ Character.gr_voodooboys_genericranged_006_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_voodooboys_genericranged_006_b_wa:
   $base: Character.gr_voodooboys_genericranged_006_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # VoodooBoys Woman Netrunner (vanilla) - Preset_Chao_Default;Preset_Grit_Default;Preset_Kenshin_Default;Preset_Nue_Arasaka_2077;Pre
 Character.gr_voodooboys_netrunner_007_n_wa:
@@ -3262,7 +4499,13 @@ Character.gr_voodooboys_netrunner_007_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_voodooboys_netrunner_007_b_wa:
   $base: Character.gr_voodooboys_netrunner_007_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # VoodooBoys Woman Netrunner (vanilla) - Preset_Chao_Default;Preset_Kenshin_Default;Preset_Nue_Arasaka_2077;Preset_Omaha_Default;Pr
 Character.gr_voodooboys_netrunner_008_n_wa:
@@ -3278,7 +4521,13 @@ Character.gr_voodooboys_netrunner_008_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_voodooboys_netrunner_008_b_wa:
   $base: Character.gr_voodooboys_netrunner_008_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # VoodooBoys Woman Shotgunner (vanilla) - Preset_Palica_Default;Preset_Satara_Default;Preset_Tactician_Default;Preset_Zhuo_Default
 Character.gr_voodooboys_shotgunner_009_n_wa:
@@ -3294,7 +4543,13 @@ Character.gr_voodooboys_shotgunner_009_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_voodooboys_shotgunner_009_b_wa:
   $base: Character.gr_voodooboys_shotgunner_009_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # VoodooBoys Woman Shotgunner (vanilla) - Preset_Palica_Default;Preset_Satara_Default;Preset_Tactician_Default;Preset_Zhuo_Default
 Character.gr_voodooboys_shotgunner_010_n_wa:
@@ -3310,7 +4565,13 @@ Character.gr_voodooboys_shotgunner_010_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_voodooboys_shotgunner_010_b_wa:
   $base: Character.gr_voodooboys_shotgunner_010_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Wraiths Man FastMelee (vanilla) - w_melee_004__fists_a
 Character.gr_wraiths_fastmelee_001_n_ma:
@@ -3326,7 +4587,13 @@ Character.gr_wraiths_fastmelee_001_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_wraiths_fastmelee_001_b_ma:
   $base: Character.gr_wraiths_fastmelee_001_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Wraiths Man FastShotgunner (vanilla) - Preset_Crusher_Military;Preset_Crusher_Neon;Preset_Palica_Military;Preset_Palica_Neon;Pres
 Character.gr_wraiths_fastshotgunner_002_n_ma:
@@ -3342,7 +4609,13 @@ Character.gr_wraiths_fastshotgunner_002_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_wraiths_fastshotgunner_002_b_ma:
   $base: Character.gr_wraiths_fastshotgunner_002_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Wraiths Man FastShotgunner (vanilla) - Preset_Crusher_Military;Preset_Crusher_Neon;Preset_Palica_Military;Preset_Palica_Neon;Pres
 Character.gr_wraiths_fastshotgunner_003_n_ma:
@@ -3358,7 +4631,13 @@ Character.gr_wraiths_fastshotgunner_003_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_wraiths_fastshotgunner_003_b_ma:
   $base: Character.gr_wraiths_fastshotgunner_003_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Wraiths Man GenericMelee (vanilla) - Preset_Chainsword_Military;Preset_Crowbar_Default;Preset_Iron_Pipe_Default;Preset_Machete_
 Character.gr_wraiths_genericmelee_004_n_ma:
@@ -3374,7 +4653,13 @@ Character.gr_wraiths_genericmelee_004_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_wraiths_genericmelee_004_b_ma:
   $base: Character.gr_wraiths_genericmelee_004_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Wraiths Man GenericRanged (vanilla) - Preset_Ajax_Default;Preset_Ajax_Military;Preset_Sidewinder_Military;Preset_Sidewinder_Neon
 Character.gr_wraiths_genericranged_005_n_ma:
@@ -3390,7 +4675,13 @@ Character.gr_wraiths_genericranged_005_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_wraiths_genericranged_005_b_ma:
   $base: Character.gr_wraiths_genericranged_005_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Wraiths Man GenericRanged (vanilla) - Preset_Burya_Military;Preset_Burya_Neon;Preset_Kenshin_Military;Preset_Kenshin_Neon;Preset
 Character.gr_wraiths_genericranged_006_n_ma:
@@ -3406,7 +4697,13 @@ Character.gr_wraiths_genericranged_006_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_wraiths_genericranged_006_b_ma:
   $base: Character.gr_wraiths_genericranged_006_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Wraiths Man GenericRanged (vanilla) - Preset_Guillotine_Default;Preset_Guillotine_Military;Preset_Pulsar_Default;Preset_Saratoga
 Character.gr_wraiths_genericranged_007_n_ma:
@@ -3422,7 +4719,13 @@ Character.gr_wraiths_genericranged_007_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_wraiths_genericranged_007_b_ma:
   $base: Character.gr_wraiths_genericranged_007_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Wraiths Man HeavyMelee (vanilla) - NPC_Strong_Arms
 Character.gr_wraiths_heavymelee_001_n_mb:
@@ -3439,7 +4742,13 @@ Character.gr_wraiths_heavymelee_001_e_mb:
   rarity: NPCRarity.Elite
 Character.gr_wraiths_heavymelee_001_b_mb:
   $base: Character.gr_wraiths_heavymelee_001_n_mb
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Wraiths Man HeavyRanged (vanilla) - Preset_HMG_Military
 Character.gr_wraiths_heavyranged_002_n_mb:
@@ -3455,7 +4764,13 @@ Character.gr_wraiths_heavyranged_002_e_mb:
   rarity: NPCRarity.Elite
 Character.gr_wraiths_heavyranged_002_b_mb:
   $base: Character.gr_wraiths_heavyranged_002_n_mb
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Wraiths Man Sniper (vanilla) - Preset_Achilles_Military;Preset_Nekomata_Military;Preset_Sor22_Military
 Character.gr_wraiths_sniper_008_n_ma:
@@ -3471,7 +4786,13 @@ Character.gr_wraiths_sniper_008_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_wraiths_sniper_008_b_ma:
   $base: Character.gr_wraiths_sniper_008_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Wraiths Woman FastRanged (vanilla) - Preset_Burya_Military;Preset_Burya_Neon;Preset_Kenshin_Military;Preset_Kenshin_Neon;Preset
 Character.gr_wraiths_fastranged_001_n_wa:
@@ -3487,7 +4808,13 @@ Character.gr_wraiths_fastranged_001_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_wraiths_fastranged_001_b_wa:
   $base: Character.gr_wraiths_fastranged_001_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Wraiths Woman GenericMelee (vanilla) - Preset_Chainsword_Military;Preset_Crowbar_Default;Preset_Iron_Pipe_Default;Preset_Machete_
 Character.gr_wraiths_genericmelee_002_n_wa:
@@ -3503,7 +4830,13 @@ Character.gr_wraiths_genericmelee_002_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_wraiths_genericmelee_002_b_wa:
   $base: Character.gr_wraiths_genericmelee_002_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Wraiths Woman GenericRanged (vanilla) - Preset_Ajax_Default;Preset_Ajax_Military;Preset_Sidewinder_Military;Preset_Sidewinder_Neon
 Character.gr_wraiths_genericranged_003_n_wa:
@@ -3519,7 +4852,13 @@ Character.gr_wraiths_genericranged_003_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_wraiths_genericranged_003_b_wa:
   $base: Character.gr_wraiths_genericranged_003_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Wraiths Woman GenericRanged (vanilla) - Preset_Burya_Military;Preset_Burya_Neon;Preset_Kenshin_Military;Preset_Kenshin_Neon;Preset
 Character.gr_wraiths_genericranged_004_n_wa:
@@ -3535,7 +4874,13 @@ Character.gr_wraiths_genericranged_004_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_wraiths_genericranged_004_b_wa:
   $base: Character.gr_wraiths_genericranged_004_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Wraiths Woman GenericRanged (vanilla) - Preset_Guillotine_Default;Preset_Guillotine_Military;Preset_Pulsar_Default;Preset_Saratoga
 Character.gr_wraiths_genericranged_005_n_wa:
@@ -3551,7 +4896,13 @@ Character.gr_wraiths_genericranged_005_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_wraiths_genericranged_005_b_wa:
   $base: Character.gr_wraiths_genericranged_005_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Wraiths Woman HeavyMelee (vanilla) - Preset_Baseball_Bat_Wraiths
 Character.gr_wraiths_heavymelee_006_n_wa:
@@ -3567,7 +4918,13 @@ Character.gr_wraiths_heavymelee_006_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_wraiths_heavymelee_006_b_wa:
   $base: Character.gr_wraiths_heavymelee_006_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Animals Woman GenericMelee (clone) - Preset_Machete_Default
 Character.gr_animals_genericmelee_004_n_wb:
@@ -3583,7 +4940,13 @@ Character.gr_animals_genericmelee_004_e_wb:
   rarity: NPCRarity.Elite
 Character.gr_animals_genericmelee_004_b_wb:
   $base: Character.gr_animals_genericmelee_004_n_wb
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Animals Woman GenericRanged (clone) - Preset_Dian_Pimp;Preset_Guillotine_Pimp;Preset_Saratoga_Pimp
 Character.gr_animals_genericranged_005_n_wb:
@@ -3599,7 +4962,13 @@ Character.gr_animals_genericranged_005_e_wb:
   rarity: NPCRarity.Elite
 Character.gr_animals_genericranged_005_b_wb:
   $base: Character.gr_animals_genericranged_005_n_wb
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Animals Woman GenericRanged (clone) - Preset_Burya_Pimp;Preset_Kappa_Pimp;Preset_Lexington_Pimp;Preset_Liberty_Pimp;Preset_Nova_
 Character.gr_animals_genericranged_006_n_wb:
@@ -3615,7 +4984,13 @@ Character.gr_animals_genericranged_006_e_wb:
   rarity: NPCRarity.Elite
 Character.gr_animals_genericranged_006_b_wb:
   $base: Character.gr_animals_genericranged_006_n_wb
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Animals Woman HeavyRanged (clone) - Preset_HMG_Pimp
 Character.gr_animals_heavyranged_007_n_wb:
@@ -3631,7 +5006,13 @@ Character.gr_animals_heavyranged_007_e_wb:
   rarity: NPCRarity.Elite
 Character.gr_animals_heavyranged_007_b_wb:
   $base: Character.gr_animals_heavyranged_007_n_wb
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Valentinos Woman FastMelee (clone) - Preset_Machete_Valentinos
 Character.gr_valentinos_fastmelee_007_n_wa:
@@ -3647,7 +5028,13 @@ Character.gr_valentinos_fastmelee_007_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_valentinos_fastmelee_007_b_wa:
   $base: Character.gr_valentinos_fastmelee_007_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Valentinos Woman FastRanged (clone) - Preset_Nue_Pimp;Preset_Nue_Pimp_Left_Hand_2;Preset_Unity_Pimp;Preset_Unity_Pimp_Left_Hand_
 Character.gr_valentinos_fastranged_008_n_wa:
@@ -3664,7 +5051,13 @@ Character.gr_valentinos_fastranged_008_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_valentinos_fastranged_008_b_wa:
   $base: Character.gr_valentinos_fastranged_008_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Valentinos Woman FastShotgunner (clone) - Preset_Igla_Pimp;Preset_Palica_Pimp;Preset_Pozhar_Pimp;Preset_Tactician_Pimp;Preset_Zhuo_P
 Character.gr_valentinos_fastshotgunner_009_n_wa:
@@ -3680,7 +5073,13 @@ Character.gr_valentinos_fastshotgunner_009_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_valentinos_fastshotgunner_009_b_wa:
   $base: Character.gr_valentinos_fastshotgunner_009_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Maelstrom Woman Shotgunner (clone) - Preset_Carnage_Default;Preset_Igla_Default;Preset_Igla_Military;Preset_Machete_Maelstrom;P
 Character.gr_maelstrom_shotgunner_007_n_wa:
@@ -3696,7 +5095,13 @@ Character.gr_maelstrom_shotgunner_007_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_maelstrom_shotgunner_007_b_wa:
   $base: Character.gr_maelstrom_shotgunner_007_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Maelstrom Woman Netrunner (clone) - Preset_Lexington_Default
 Character.gr_maelstrom_netrunner_008_n_wa:
@@ -3712,7 +5117,13 @@ Character.gr_maelstrom_netrunner_008_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_maelstrom_netrunner_008_b_wa:
   $base: Character.gr_maelstrom_netrunner_008_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Maelstrom Woman Sniper (clone) - Preset_Nekomata_Neon
 Character.gr_maelstrom_sniper_009_n_wa:
@@ -3728,7 +5139,13 @@ Character.gr_maelstrom_sniper_009_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_maelstrom_sniper_009_b_wa:
   $base: Character.gr_maelstrom_sniper_009_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Maelstrom Woman Techie (clone) - Preset_Burya_Military;Preset_Burya_Neon;Preset_Kenshin_Military;Preset_Kenshin_Neon;Preset
 Character.gr_maelstrom_techie_010_n_wa:
@@ -3745,7 +5162,13 @@ Character.gr_maelstrom_techie_010_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_maelstrom_techie_010_b_wa:
   $base: Character.gr_maelstrom_techie_010_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Maelstrom Woman GenericRanged (clone) - Preset_Guillotine_Default;Preset_Guillotine_Military;Preset_Pulsar_Default;Preset_Saratoga
 Character.gr_maelstrom_genericranged_011_n_wa:
@@ -3761,7 +5184,13 @@ Character.gr_maelstrom_genericranged_011_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_maelstrom_genericranged_011_b_wa:
   $base: Character.gr_maelstrom_genericranged_011_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Barghest Man GenericRanged (questlook) - Preset_Ajax_Krausser;Preset_Copperhead_Krausser;Preset_Kyubi_Krausser;Preset_Umbra_Militar
 Character.gr_barghest_genericranged_020_n_ma:
@@ -3777,7 +5206,13 @@ Character.gr_barghest_genericranged_020_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_barghest_genericranged_020_b_ma:
   $base: Character.gr_barghest_genericranged_020_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Valentinos Man GenericRanged (questlook) - Preset_Ajax_Pimp;Preset_Copperhead_Pimp;Preset_Kyubi_Pimp;Preset_Sidewinder_Pimp
 Character.gr_valentinos_genericranged_011_n_ma:
@@ -3793,7 +5228,13 @@ Character.gr_valentinos_genericranged_011_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_valentinos_genericranged_011_b_ma:
   $base: Character.gr_valentinos_genericranged_011_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Scavengers Man GenericRanged (questlook) - Preset_Copperhead_Default;Preset_Copperhead_Military;Preset_Copperhead_Neon;Preset_Copperh
 Character.gr_scavengers_genericranged_023_n_ma:
@@ -3809,7 +5250,13 @@ Character.gr_scavengers_genericranged_023_e_ma:
   rarity: NPCRarity.Elite
 Character.gr_scavengers_genericranged_023_b_ma:
   $base: Character.gr_scavengers_genericranged_023_n_ma
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Scavengers Woman GenericRanged (questlook) - Preset_Copperhead_Default;Preset_Copperhead_Military;Preset_Copperhead_Neon;Preset_Copperh
 Character.gr_scavengers_genericranged_016_n_wa:
@@ -3825,7 +5272,13 @@ Character.gr_scavengers_genericranged_016_e_wa:
   rarity: NPCRarity.Elite
 Character.gr_scavengers_genericranged_016_b_wa:
   $base: Character.gr_scavengers_genericranged_016_n_wa
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
 
 # Scavengers Man HeavyRanged (questlook) - Preset_Defender_Neon
 Character.gr_scavengers_heavyranged_005_n_mb:
@@ -3841,4 +5294,10 @@ Character.gr_scavengers_heavyranged_005_e_mb:
   rarity: NPCRarity.Elite
 Character.gr_scavengers_heavyranged_005_b_mb:
   $base: Character.gr_scavengers_heavyranged_005_n_mb
-  rarity: NPCRarity.Boss
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossArmor
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina

@@ -8,7 +8,7 @@ so we have pretty much full control over our nemesis roster"). Every roster row 
   Character.gr_<gang>_<archetype>_<NNN>_n_<body>   $base: the vanilla source record (build: archetype, weapon pools,
                                                     abilities, stats); entityTemplatePath = the row's template (body,
                                                     looks, voice); visualTags = the row's tags; rarity Normal (mooks)
-  ..._r_<body> / _e_<body> / _b_<body>              $base: the _n record, rarity Rare / Elite / Boss
+  ..._r_<body> / _e_<body> / _b_<body>              $base: the _n record, rarity Rare / Elite / Elite + BOSS_EXTRAS
                                                     (Nemesis soldier / lieutenant / boss)
 
 A promotion swaps _r -> _e -> _b of the same fighter, so a Nemesis keeps their build and look and only gets tougher
@@ -46,7 +46,18 @@ OUT_INDEX = HERE / "roster_index.json"
 GANG_KEY = {"Animals": "animals", "Barghest": "barghest", "Maelstrom": "maelstrom", "Scavengers": "scavengers",
             "SixthStreet": "sixthstreet", "TygerClaws": "tygerclaws", "Valentinos": "valentinos", "VoodooBoys": "voodooboys",
             "Wraiths": "wraiths"}
-TIERS = [("n", "NPCRarity.Normal"), ("r", "NPCRarity.Rare"), ("e", "NPCRarity.Elite"), ("b", "NPCRarity.Boss")]
+# Boss = Elite rarity + BOSS_EXTRAS, not Boss rarity (RedFalcon 2026-12-04): Boss rarity zeroes the wound / dismember
+# thresholds and adds knockdown / wounded immunity; we keep those and add only Boss's stat difference over Elite
+# (measured in game at level 58: accuracy 1.40 vs 1.25, armor x1.25 vs x1.20, hacking resistance 3 vs 1, stamina x1.25)
+# plus health x1.5 over Elite (Elite is 2x Rare).
+TIERS = [("n", "NPCRarity.Normal"), ("r", "NPCRarity.Rare"), ("e", "NPCRarity.Elite"), ("b", "NPCRarity.Elite")]
+BOSS_EXTRAS = [
+    ("GangRetaliation.BossHealth", "ConstantStatModifier", "BaseStats.Health", "Multiplier", "1.5", None),
+    ("GangRetaliation.BossAccuracy", "ConstantStatModifier", "BaseStats.Accuracy", "Additive", "0.15", None),
+    ("GangRetaliation.BossArmor", "CombinedStatModifier", "BaseStats.HitShapeArmor", "Additive", "0.05", "BaseStats.Armor"),
+    ("GangRetaliation.BossHackingResistance", "ConstantStatModifier", "BaseStats.HackingResistance", "Additive", "2", None),
+    ("GangRetaliation.BossStamina", "ConstantStatModifier", "BaseStats.Stamina", "Multiplier", "1.25", None),
+]
 BANNED = re.compile(r"(^|[._])(test|base|tutorial)([._]|$)|droid|android|wyvern|griffin|minotaur|centaur|mech|_cs$", re.I)
 
 
@@ -134,6 +145,19 @@ def main():
         "# teniente / jefe). El final del nombre (_ma/_wa/_mb/_wb) es el cuerpo y el genero.",
         "",
     ]
+    lines.append("# Extras del jefe (_b): rareza Elite + esto (vida x1.5, precision +0.15, armadura +0.05 x Armor, resistencia a")
+    lines.append("# hackeo +2, aguante x1.25)")
+    for name, rtype, stat, mod, value, ref in BOSS_EXTRAS:
+        lines.append(f"{name}:")
+        lines.append(f"  $type: {rtype}")
+        lines.append(f"  statType: {stat}")
+        lines.append(f"  modifierType: {mod}")
+        lines.append(f"  value: {value}")
+        if ref:
+            lines.append(f"  refStat: {ref}")
+            lines.append("  refObject: Self")
+            lines.append("  opSymbol: '*'")
+    lines.append("")
     if not loot:
         print("note: build/roster_loot.json not found - roster records keep their source record's own loot")
     for o in out:
@@ -150,6 +174,10 @@ def main():
             lines.append(f"Character.{o['stem']}_{letter}_{o['body']}:")
             lines.append(f"  $base: {base_name}")
             lines.append(f"  rarity: {rarity}")
+            if letter == "b":
+                lines.append("  statModifiers:")
+                for name, *_ in BOSS_EXTRAS:
+                    lines.append(f"    - !append {name}")
         lines.append("")
     OUT_YAML.parent.mkdir(parents=True, exist_ok=True)
     OUT_YAML.write_text("\n".join(lines), encoding="utf-8", newline="\n")
