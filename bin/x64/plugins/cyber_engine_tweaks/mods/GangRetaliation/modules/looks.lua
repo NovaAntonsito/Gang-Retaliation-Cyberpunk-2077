@@ -246,7 +246,7 @@ local function backfill(n, used)
     local promo = promoOf(n.rank)
     local tiers = { {}, {}, {}, {} }
     for app, l in pairs((Data.looks or {})[n.gang] or {}) do
-        local wearable = not (promo == 2 and isHelmet(l.face)) -- helmets are for soldiers only
+        local wearable = not isHelmet(l.face) -- helmets only come from ordinary members (RedFalcon 2026-12-04)
         if wearable then
             wearable = false
             for _, k in ipairs(l.fighters) do if can[k] then wearable = true break end end
