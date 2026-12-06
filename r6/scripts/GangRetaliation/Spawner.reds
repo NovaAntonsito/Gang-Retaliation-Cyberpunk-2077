@@ -4509,7 +4509,9 @@ public class GRSpawner extends ScriptableSystem {
         if from < 0 {
             return "";
         }
-        let to: Int32 = Min(from + 1, ArraySize(ids) - 1);
+        // 2026-12-06 (RedFalcon: "with cautious they arent even attacking. likely wait to be attacked first"): Defensive is
+        // the floor of the step; a Defensive leader stays Defensive and one whose own record is Cautious keeps it.
+        let to: Int32 = from < 3 ? from + 1 : from;
         if to != from {
             k = 0;
             while k < ArraySize(ids) {
