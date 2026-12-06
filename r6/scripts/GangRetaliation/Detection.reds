@@ -689,7 +689,8 @@ public class GRDetection extends ScriptableSystem {
         // similar function as car placement"): an open line alone counted a fleer behind V's back as seen, so in the
         // open he was never "out of sight". Now he must also be within 60 deg of where V faces (IsPostSeen, the
         // stronghold post check: same cone + static raycast).
-        return spawner.IsPostSeen(player, npc.GetWorldPosition());
+        // 2026-12-06: camera direction + head/chest/knees (GRSpawner.IsBodySeen), see there.
+        return spawner.IsBodySeen(player, npc.GetWorldPosition());
     }
 
     // ignoreRaid: 2026-11-22, user's call - a disarmed/dismembered NPC should still try to flee even

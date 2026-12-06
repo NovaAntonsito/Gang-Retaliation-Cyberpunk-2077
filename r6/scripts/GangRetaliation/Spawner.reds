@@ -4271,6 +4271,31 @@ public class GRSpawner extends ScriptableSystem {
         return this.HasLineOfSight(player, pos);
     }
 
+    // 2026-12-06 (RedFalcon: Lieutenant Ken Takahashi #280 "got away" while still visibly running, logged unseen from
+    // 32 m): one ray to head height counted him hidden behind any rail or post, and V's body facing can differ from the
+    // camera. Used for fleers: within 60 deg of where the camera looks, and a clear static line to his head, chest or knees.
+    public func IsBodySeen(player: ref<PlayerPuppet>, pos: Vector4) -> Bool {
+        let toPos: Vector4 = pos - player.GetWorldPosition();
+        toPos.Z = 0.0;
+        let facing: Vector4 = GameInstance.GetCameraSystem(this.GetGameInstance()).GetActiveCameraForward();
+        facing.Z = 0.0;
+        if Vector4.IsZero(facing) {
+            facing = player.GetWorldForward();
+        }
+        if Vector4.GetAngleBetween(facing, toPos) > 60.0 {
+            return false;
+        }
+        let result: TraceResult;
+        let eyes: Vector4 = player.GetWorldPosition() + new Vector4(0.0, 0.0, 1.7, 0.0);
+        let heights: array<Float> = [1.6, 1.1, 0.5];
+        for h in heights {
+            if !GameInstance.GetSpatialQueriesSystem(this.GetGameInstance()).SyncRaycastByCollisionGroup(eyes, pos + new Vector4(0.0, 0.0, h, 0.0), n"Static", result, true, false) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private func WatchOf(id: EntityID) -> ref<GRGuardWatch> {
         for watch in this.m_watch {
             if watch.id == id {
@@ -7399,12 +7424,17 @@ public class GRSpawner extends ScriptableSystem {
         // not-yet-posed guard in a single tick. Capped the same way FillPosts already staggers guard
         // SPAWNING itself - only a few new anchors created per tick, the rest wait for the next tick(s).
         let newPosesThisTick: Int32 = 0;
+        let poseDet: ref<GRDetection> = GRDetection.Get(this.GetGameInstance());
         let i: Int32 = ArraySize(this.m_workspotGuardIDs) - 1;
         while i >= 0 {
             let actorID: EntityID = this.m_workspotGuardIDs[i];
             let actor: ref<GameObject> = GameInstance.FindEntityByID(this.GetGameInstance(), actorID) as GameObject;
             let puppet: ref<ScriptedPuppet> = actor as ScriptedPuppet;
-            if !IsDefined(actor) || !IsDefined(puppet) || GRDetection.IsNeutralized(puppet) {
+            // 2026-12-06 (RedFalcon, Lieutenant Haruto Yamada #289 fleeing maimed): the pose loop took the fleer for a
+            // distracted guard and sent him walking back to his post 7 times, fighting the flee. A fleer leaves the
+            // pose loop for good (he escapes and is removed, or goes down).
+            if !IsDefined(actor) || !IsDefined(puppet) || GRDetection.IsNeutralized(puppet)
+                || (IsDefined(poseDet) && poseDet.IsRunningAway(actorID)) {
                 this.UnenrollWorkspotGuard(i);
             } else if !this.ParkWorkspotGuard(i, actor, player, now) {
             // 2026-11-30 (real in-game bug + crash, user: "i did distract enemies, and instead of going
