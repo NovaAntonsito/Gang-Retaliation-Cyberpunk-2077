@@ -4163,6 +4163,94 @@ public class GRSpawner extends ScriptableSystem {
         return Vector4.EmptyVector();
     }
 
+    // Highest Static / Terrain surface in the 60 m column around pos (30 m up, 30 m down); false if none.
+    private func TopSurface(pos: Vector4, out topZ: Float) -> Bool {
+        let spatial: ref<SpatialQueriesSystem> = GameInstance.GetSpatialQueriesSystem(this.GetGameInstance());
+        let from: Vector4 = pos + new Vector4(0.0, 0.0, 30.0, 0.0);
+        let to: Vector4 = pos + new Vector4(0.0, 0.0, -30.0, 0.0);
+        let found: Bool = false;
+        let hitStatic: TraceResult;
+        if spatial.SyncRaycastByCollisionGroup(from, to, n"Static", hitStatic, true, false) {
+            topZ = hitStatic.position.Z;
+            found = true;
+        }
+        let hitTerrain: TraceResult;
+        if spatial.SyncRaycastByCollisionGroup(from, to, n"Terrain", hitTerrain, true, false) && (!found || hitTerrain.position.Z > topZ) {
+            topZ = hitTerrain.position.Z;
+            found = true;
+        }
+        return found;
+    }
+
+    // 2026-12-06 (RedFalcon: a lieutenant was "floating in the void underground"; "the only ones teleporting are lieutenants
+    // and boses. so really we just need to monitor them"; "add rescue"). Every tick for a boss / lieutenant: no ground
+    // within 1 m above / 3 m below his feet counts as off the ground (under the map, or floating). Logged once when it
+    // starts ("fuera del suelo", with his height, the highest surface above/below him and the nearest navmesh) and when it
+    // ends. After 2 s off the ground, and only while V can't see him (3 m / 80 deg cone), he is moved with the AI teleport
+    // to the navmesh on the surface above him (or below, if floating), else to his post; retried every 3 s.
+    private func CheckLeaderFooting(npc: ref<ScriptedPuppet>, watch: ref<GRGuardWatch>, label: String, player: ref<PlayerPuppet>, distance: Float) {
+        let pos: Vector4 = npc.GetWorldPosition();
+        let groundZ: Float = 0.0;
+        if this.GroundBelow(pos, groundZ) {
+            if watch.offGroundSince > 0.0 {
+                watch.offGroundSince = 0.0;
+                GRLog("Guarida: " + label + " vuelve al suelo (Z=" + FloatToStringPrec(pos.Z, 1) + " suelo=" + FloatToStringPrec(groundZ, 1) + ")");
+            }
+            return;
+        }
+        let topZ: Float = 0.0;
+        let hasTop: Bool = this.TopSurface(pos, topZ);
+        let nav: ref<NavigationSystem> = GameInstance.GetNavigationSystem(this.GetGameInstance());
+        let raw: Vector4 = pos;
+        if hasTop && topZ > pos.Z + 1.0 {
+            raw.Z = topZ + 1.0;
+        } else {
+            raw.Z = pos.Z + 1.0;
+        }
+        let spot: Vector4 = nav.GetNearestNavmeshPointBelowOnlyHumanNavmesh(raw, 3.0, 10);
+        if watch.offGroundSince <= 0.0 {
+            watch.offGroundSince = this.Now();
+            GRLog("Guarida: " + label + " fuera del suelo: Z=" + FloatToStringPrec(pos.Z, 1)
+                + " superficie=" + (hasTop ? FloatToStringPrec(topZ, 1) + (topZ > pos.Z + 1.0 ? " (encima, bajo el mapa)" : " (debajo, flotando)") : "ninguna")
+                + " navmesh=" + (Vector4.IsZero(spot) ? "ninguno" : FloatToStringPrec(spot.Z, 1)) + " V a " + FloatToStringPrec(distance, 0) + " m");
+            return;
+        }
+        if this.Now() - watch.offGroundSince < 2.0 || this.Now() - watch.rescueAt < 3.0 {
+            return;
+        }
+        if distance < 3.0 || this.IsSeenInCone(player, pos, 80.0) {
+            return;
+        }
+        watch.rescueAt = this.Now();
+        let dest: Vector4 = spot;
+        let toPost: Bool = false;
+        if Vector4.IsZero(dest) || !this.IsClearSpot(dest) || this.IsSeenInCone(player, dest, 80.0) {
+            dest = Vector4.EmptyVector();
+            toPost = true;
+            let k: Int32 = 0;
+            while k < ArraySize(this.m_workspotGuardIDs) {
+                if this.m_workspotGuardIDs[k] == npc.GetEntityID() && !this.IsSeenInCone(player, this.m_workspotHomePos[k], 80.0) {
+                    dest = this.m_workspotHomePos[k];
+                }
+                k += 1;
+            }
+        }
+        if Vector4.IsZero(dest) {
+            GRLog("Guarida: " + label + " sigue fuera del suelo, sin sitio para rescatarlo que V no vea");
+            return;
+        }
+        let tp: ref<AITeleportCommand> = new AITeleportCommand();
+        tp.position = dest;
+        tp.rotation = npc.GetWorldYaw();
+        tp.doNavTest = false;
+        let tpNpc: ref<NPCPuppet> = npc as NPCPuppet;
+        if IsDefined(tpNpc) && IsDefined(tpNpc.GetAIControllerComponent()) {
+            tpNpc.GetAIControllerComponent().SendCommand(tp);
+        }
+        GRLog("Guarida: " + label + " rescate: fuera del suelo " + FloatToStringPrec(this.Now() - watch.offGroundSince, 0) + " s, se lo lleva a Z="
+            + FloatToStringPrec(dest.Z, 1) + (toPost ? " (su puesto)" : " (navmesh)"));
+    }
+
     public func IsPostSeen(player: ref<PlayerPuppet>, pos: Vector4) -> Bool {
         return this.IsSeenInCone(player, pos, 60.0);
     }
@@ -4593,6 +4681,9 @@ public class GRSpawner extends ScriptableSystem {
                     }
                 }
                 this.UpdateGuardSenses(npc, watch, this.GuardLabel(i, npc), distance, centerDistance);
+                if this.GetNemesisRank(id) >= 2 {
+                    this.CheckLeaderFooting(npc, watch, this.GuardLabel(i, npc), player, distance);
+                }
                 if watch.sensesOff {
                     watch.blindTicks = 0;
                 } else if distance < 90.0 && !inCombat {
@@ -7712,6 +7803,10 @@ public class GRGuardWatch {
     // 2026-12-06: when he was last sent back inside (0 = not pending) and how far out he was, for a check log 1 s later.
     public let lineSnapAt: Float;
     public let lineSnapFrom: Float;
+    // 2026-12-06: boss / lieutenant footing check - since when he has had no ground under him (0 = on the ground) and the
+    // last rescue teleport. See CheckLeaderFooting.
+    public let offGroundSince: Float;
+    public let rescueAt: Float;
     public let lineLogged: Bool;
     // 2026-12-01 (user: "A notified guard should also fight, but only the direct attacked enemy should
     // lose its deescalate") - true while this guard's current Hostile attitude (if any) traces back to
