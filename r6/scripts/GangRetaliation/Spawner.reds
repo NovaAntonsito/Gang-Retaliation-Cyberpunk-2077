@@ -4412,8 +4412,11 @@ public class GRSpawner extends ScriptableSystem {
                 // guard's current hostility (if any) traces back to being notified, not to a direct hit or
                 // its own ScriptSight, so the de-escalation block below knows not to treat it as a real
                 // re-engagement.
+                // 2026-12-05 (RedFalcon, "they were still on me"): a guard not already in the fight isn't pulled in while V
+                // is past the 50 m defense line (same as DEESCALATE_DIST below).
                 if nearestAlert >= 0.0 && nearestAlert <= ALERT_RADIUS && !inCombat && !watch.squadAlerted
-                    && (!watch.holdingNeutral || distance <= CLOSE_CONTACT_DIST || centerDistance <= NEAR_HOME_DIST) {
+                    && (!watch.holdingNeutral || distance <= CLOSE_CONTACT_DIST || centerDistance <= NEAR_HOME_DIST)
+                    && (centerDistance <= 50.0 || (watch.engaged && !watch.holdingNeutral)) {
                     watch.squadAlerted = true;
                     watch.cascadeNotified = true;
                     if IsDefined(npc.GetAttitudeAgent()) && IsDefined(player.GetAttitudeAgent()) {
@@ -4517,9 +4520,9 @@ public class GRSpawner extends ScriptableSystem {
                         watch.returnedHome = false;
                         GRLog("Guarida: " + this.GuardLabel(i, npc) + " se aleja demasiado durante el combate de grupo, empieza a calmarse (centro="
                             + FloatToStringPrec(centerDistance, 0) + "m V=" + FloatToStringPrec(distance, 0) + "m)");
-                    } else if inCombat && !watch.cascadeNotified && this.Now() - watch.lastWipeAt >= 3.0 {
+                    } else if inCombat && !watch.cascadeNotified && this.Now() - watch.lastWipeAt >= 1.0 {
                         // The game re-acquired V outside the gate (e.g. V still in view far from the post): wipe again,
-                        // at most every 3 s.
+                        // at most once a second.
                         this.WipeGuardCombat(watch, npc);
                     }
                 } else if !watch.engaged {
@@ -4529,11 +4532,27 @@ public class GRSpawner extends ScriptableSystem {
                     // 2026-12-05 (RedFalcon: "i want them to aggressive when they see or are affected by v"): the
                     // reset back to Neutral that used to live here is gone. It was fighting our own KeepSensesAwake
                     // (Hostile every second vs Neutral every 3 s), not the game.
-                    if aware || scriptSightFired || tookHit || watch.cascadeNotified {
+                    // 2026-12-05 (RedFalcon, "they were still on me"): fresh guards re-spotted V at 75-108 m from the
+                    // center right after a calm-down, engaged, and chasers far from home kept fighting. A sighting
+                    // while V is past the 50 m defense line doesn't start a fight: if the game put him in combat anyway,
+                    // wipe it (at most once a second). A direct hit always counts.
+                    let pastLine: Bool = centerDistance > DEESCALATE_DIST && !tookHit;
+                    if pastLine && (aware || scriptSightFired || watch.cascadeNotified) {
+                        watch.cascadeNotified = false;
+                        if inCombat && this.Now() - watch.lastWipeAt >= 1.0 {
+                            this.WipeGuardCombat(watch, npc);
+                            if !watch.farSightLogged {
+                                watch.farSightLogged = true;
+                                GRLog("Guarida: " + this.GuardLabel(i, npc) + " ve a V fuera de la linea de defensa (V a "
+                                    + FloatToStringPrec(centerDistance, 0) + " m del centro): no entra en combate");
+                            }
+                        }
+                    } else if aware || scriptSightFired || tookHit || watch.cascadeNotified {
                         if !hostile && IsDefined(npc.GetAttitudeAgent()) && IsDefined(player.GetAttitudeAgent()) {
                             npc.GetAttitudeAgent().SetAttitudeTowards(player.GetAttitudeAgent(), EAIAttitude.AIA_Hostile);
                         }
                         watch.engaged = true;
+                        watch.farSightLogged = false;
                         watch.lastAwareAt = this.Now();
                         watch.squadAlerted = true;
                         watch.personalPursuit = tookHit;
@@ -4658,15 +4677,23 @@ public class GRSpawner extends ScriptableSystem {
                     // travel timeout that re-sends the walk), then poses it. This used to send its own GRMoveTo to
                     // m_spawnPositions and re-send it every 5 s, a second copy of the same job.
                     this.HandHomeToPoseLoop(i, npc);
-                    // 2026-12-05 (RedFalcon): from here he is a fresh guard again - hostile-but-unaware, first
-                    // escalation on real detection / ScriptSight / hit / squad alert (the !watch.engaged branch).
+                    GRLog("Guarida: " + this.GuardLabel(i, npc) + " termina de investigar y vuelve a su puesto (sistema de poses)");
+                }
+                // 2026-12-05 (RedFalcon, "they were still on me"): he stays in the calming state (re-engage gate, wipes)
+                // until he is actually back - within 4 m of his post, posed, or 45 s after heading home. Becoming a
+                // fresh guard at the hand-off let chasers 100+ m out re-spot V and keep fighting.
+                if watch.holdingNeutral && watch.returnedHome
+                    && (Vector4.Distance(npc.GetWorldPosition(), this.m_spawnPositions[i]) <= 4.0
+                        || GameInstance.GetWorkspotSystem(gi).IsActorInWorkspot(npc)
+                        || this.Now() - watch.lastHomeMoveAt > 45.0) {
                     watch.holdingNeutral = false;
                     watch.engaged = false;
                     watch.squadAlerted = false;
                     watch.cascadeNotified = false;
                     watch.personalPursuit = false;
+                    watch.farSightLogged = false;
                     watch.lastAwareAt = 0.0;
-                    GRLog("Guarida: " + this.GuardLabel(i, npc) + " termina de investigar y vuelve a su puesto (sistema de poses)");
+                    GRLog("Guarida: " + this.GuardLabel(i, npc) + " de vuelta en su puesto, vuelve a vigilar");
                 }
                 if !watch.nearLogged {
                     if distance < 40.0 {
@@ -7414,6 +7441,8 @@ public class GRGuardWatch {
     // historical. Cleared when it re-engages or when the 10 s search ends and it heads home as a fresh guard.
     public let holdingNeutral: Bool;
     public let lastWipeAt: Float;
+    // "ve a V fuera de la linea de defensa" logged once until the guard engages or is back at his post.
+    public let farSightLogged: Bool;
     // 2026-12-01 (user: "A notified guard should also fight, but only the direct attacked enemy should
     // lose its deescalate") - true while this guard's current Hostile attitude (if any) traces back to
     // being pulled in by the squad cascade rather than its own direct detection/hit. Lets it actually
