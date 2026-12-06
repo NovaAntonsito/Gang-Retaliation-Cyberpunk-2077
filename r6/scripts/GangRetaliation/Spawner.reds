@@ -4593,7 +4593,6 @@ public class GRSpawner extends ScriptableSystem {
                 // real happens - the only action taken is at the moment of a state change (calming down, or
                 // snapping out of being held), not every tick in between.
                 let DEESCALATE_DIST: Float = 50.0;
-                let farAway: Bool = centerDistance > DEESCALATE_DIST;
                 if watch.holdingNeutral {
                     // 2026-12-05 (RedFalcon: memory wipe instead of Neutral): a calming guard stays Hostile, so the
                     // game's own detection keeps running. Native detection now counts for re-engaging, with the same
@@ -4684,39 +4683,57 @@ public class GRSpawner extends ScriptableSystem {
                     // 2026-12-05 (walls/floors): the "vuelve a ponerse hostil" re-hostile step is gone. It fired on the
                     // game's combat / shared tracking with no line of sight, in batches of 7-8 guards while V hid upstairs.
                     // Guards are kept Hostile by KeepSensesAwake anyway.
+                    // 2026-12-05 (RedFalcon: "remove the leash until they no longer see V. so if v wants to play with them
+                    // and lead them on a run, it is what it is. but once V hides, those guys walk back if within the limits
+                    // otherwise treat it like when V shoots them and it becomes a vendetta"; "cant we do both?"; "lets drop
+                    // that to 10 as well"). Replaces the distance leash (50 m from the center for home defenders, 50 m from V
+                    // for a shot guard, the 150 m hard cap): while a guard keeps contact with V (his own sight, ScriptSight, a
+                    // hit, or a squadmate seeing V) nothing calms him; past 100 m from the center the stronghold still resets
+                    // and he becomes a chaser (ReleaseStronghold). Once contact has been lost for 10 s:
+                    // - within the limits (guard within 50 m of the center, not shot): he calms down and walks home;
+                    // - shot (personalPursuit) or out past the limits: vendetta - he keeps hunting with his senses on, and
+                    //   gives up when V is more than 50 m from him or after 10 more seconds without contact, whichever first.
+                    //   Contact again ends the vendetta (back in the fight, no leash).
                     let usedPersonal: Bool = watch.personalPursuit;
-                    // 2026-12-01 (bug: "200m away and being chased") - personalPursuit's own "50m from V"
-                    // check can never fire if the guard is actually keeping pace while chasing (it'll stay
-                    // within 50m of V indefinitely), so a successful personal pursuit had no upper bound at
-                    // all - it could drag a guard arbitrarily far from its stronghold forever. HARD_CAP_DIST
-                    // overrides personalPursuit as a safety net: no matter how personal the grudge, once V
-                    // is this far from the site's own center, the guard calms down regardless of how close
-                    // it's currently staying to V.
-                    let HARD_CAP_DIST: Float = 150.0;
-                    let hardCapped: Bool = centerDistance > HARD_CAP_DIST;
-                    // 2026-12-01 (RedFalcon: "the chaser beyond 50m despawned when they shouldnt have" - all 20 guards
-                    // calmed at once the moment V was 53 m from the center, including one fighting right next to V).
-                    // The site-distance rule now only calms HOME DEFENDERS (guard itself within 50 m of the center).
-                    // A guard that has followed V out past 50 m keeps chasing: it still calms on losing V for 10 s
-                    // (below), and if V passes 100 m it's released as a chaser (GRSpawner.ReleaseStronghold).
                     let guardCenterDistance: Float = IsDefined(strongholdSys) ? Vector4.Distance2D(npc.GetWorldPosition(), strongholdSys.GetActivePos()) : 0.0;
                     let homeDefender: Bool = guardCenterDistance <= DEESCALATE_DIST;
-                    let thisGuardFarAway: Bool = hardCapped || (usedPersonal ? distance > DEESCALATE_DIST : (farAway && homeDefender));
-                    // Diagnostic (2026-12-01, user: "perhaps some diagnostics?") - unconditional, throttled
-                    // to once every 5s per guard, so a persistent/runaway chase like this leaves a clear
-                    // trail in gamelog.log (and the on-screen panel, Spawner category) without needing any
-                    // debug setting flipped first: shows exactly which distance rule is active and why it
-                    // isn't calming the guard down.
+                    let contact: Bool = sees || squadSees || scriptSightFired || tookHit || watch.lastAwareAt == 0.0;
+                    if contact {
+                        watch.lastAwareAt = this.Now();
+                        if watch.vendettaAt > 0.0 {
+                            watch.vendettaAt = 0.0;
+                            GRLog("Guarida: " + this.GuardLabel(i, npc) + " vuelve a encontrar a V durante la venganza: sigue el combate");
+                        }
+                    }
                     if this.Now() - watch.lastDiagAt > 5.0 {
                         watch.lastDiagAt = this.Now();
                         GRLog("Guarida DIAG: " + this.GuardLabel(i, npc) + " personal=" + (usedPersonal ? "si" : "no")
-                            + " centro=" + FloatToStringPrec(centerDistance, 0) + "m V=" + FloatToStringPrec(distance, 0) + "m"
-                            + " limiteDuro=" + (hardCapped ? "SI" : "no") + " enCombate(jugador)=" + (player.IsInCombat() ? "si" : "no")
+                            + " venganza=" + (watch.vendettaAt > 0.0 ? "si" : "no")
+                            + " centro=" + FloatToStringPrec(centerDistance, 0) + "m guardiaCentro=" + FloatToStringPrec(guardCenterDistance, 0)
+                            + "m V=" + FloatToStringPrec(distance, 0) + "m enCombate(jugador)=" + (player.IsInCombat() ? "si" : "no")
                             + " ultimoConsciente=" + FloatToStringPrec(watch.lastAwareAt > 0.0 ? this.Now() - watch.lastAwareAt : -1.0, 1) + "s");
                         GRPushDebugLine(gi, "DIAG " + this.GuardLabel(i, npc) + ": personal=" + (usedPersonal ? "si" : "no")
+                            + " venganza=" + (watch.vendettaAt > 0.0 ? "si" : "no")
                             + " centro=" + FloatToStringPrec(centerDistance, 0) + "m V=" + FloatToStringPrec(distance, 0) + "m", "Spawner");
                     }
-                    if thisGuardFarAway || (watch.lastAwareAt > 0.0 && this.Now() - watch.lastAwareAt > 10.0) {
+                    let lostContact: Bool = watch.lastAwareAt > 0.0 && this.Now() - watch.lastAwareAt > 10.0;
+                    let calmWhy: String = "";
+                    if watch.vendettaAt > 0.0 {
+                        if distance > DEESCALATE_DIST {
+                            calmWhy = "fin de la venganza: V a " + FloatToStringPrec(distance, 0) + " m de el";
+                        } else if this.Now() - watch.vendettaAt > 10.0 {
+                            calmWhy = "fin de la venganza: 10 s mas sin encontrar a V";
+                        }
+                    } else if lostContact {
+                        if usedPersonal || !homeDefender {
+                            watch.vendettaAt = this.Now();
+                            GRLog("Guarida: " + this.GuardLabel(i, npc) + " pierde a V " + (usedPersonal ? "tras un golpe" : "lejos de la guarida (a "
+                                + FloatToStringPrec(guardCenterDistance, 0) + " m del centro)") + ": venganza, lo busca 10 s mas");
+                        } else {
+                            calmWhy = "perdio a V hace 10 s";
+                        }
+                    }
+                    if StrLen(calmWhy) > 0 {
                         // 2026-12-05 (RedFalcon): drop the fight with the game's memory wipe and stay Hostile, instead of
                         // going Neutral (which switched the game's own detection off).
                         this.WipeGuardCombat(watch, npc);
@@ -4740,12 +4757,8 @@ public class GRSpawner extends ScriptableSystem {
                         // above: mark the moment, don't force the walk-home/relaxed-state transition yet.
                         watch.calmAt = this.Now();
                         watch.returnedHome = false;
-                        GRLog("Guarida: " + this.GuardLabel(i, npc) + " empieza a calmarse ("
-                            + (hardCapped ? "V a " + FloatToStringPrec(centerDistance, 0) + " m del centro (limite duro)"
-                              : thisGuardFarAway ? "V a " + FloatToStringPrec(usedPersonal ? distance : centerDistance, 0) + " m"
-                              : "perdio a V hace 10 s") + ")");
-                    } else if sees || squadSees || scriptSightFired || tookHit || watch.lastAwareAt == 0.0 {
-                        watch.lastAwareAt = this.Now();
+                        watch.vendettaAt = 0.0;
+                        GRLog("Guarida: " + this.GuardLabel(i, npc) + " empieza a calmarse (" + calmWhy + ")");
                     }
                 }
                 // 2026-11-30 (user: "let's add it on a 10s timer to make hiding feel more important...
@@ -7535,6 +7548,8 @@ public class GRGuardWatch {
     // 2026-12-05 (RedFalcon: "it keeps flickering in and out of combat when they are calming"): senses switched off on
     // purpose while V is outside this guard's zone (see UpdateGuardSenses); KeepSensesAwake leaves him alone meanwhile.
     public let sensesOff: Bool;
+    // 2026-12-05 (RedFalcon): when this guard's vendetta hunt started (0 = none). See TickGuards' engaged branch.
+    public let vendettaAt: Float;
     // 2026-12-01 (user: "A notified guard should also fight, but only the direct attacked enemy should
     // lose its deescalate") - true while this guard's current Hostile attitude (if any) traces back to
     // being pulled in by the squad cascade rather than its own direct detection/hit. Lets it actually
