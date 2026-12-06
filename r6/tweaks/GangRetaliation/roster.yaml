@@ -4444,11 +4444,10 @@ Character.gr_valentinos_genericranged_006_w_wa:
 
 # VoodooBoys Man FastMelee (vanilla) - Preset_Baseball_Bat_Default
 Character.gr_voodooboys_fastmelee_001_n_ma:
-  $base: Character.mws_gang_retaliation_enemies_voodoo_sidekick_2
+  $base: Character.voodooboys_grunt1_fmelee2rare_baseball_ma_rare
   entityTemplatePath: 'ep1\characters\entities\gang\gang__ep1_voodoo_ma.ent'
   rarity: NPCRarity.Normal
   visualTags: [ VoodooBoys, Fast, Lvl1 ]
-  quest: ''
 Character.gr_voodooboys_fastmelee_001_r_ma:
   $base: Character.gr_voodooboys_fastmelee_001_n_ma
   rarity: NPCRarity.Rare

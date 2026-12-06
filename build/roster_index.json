@@ -1647,7 +1647,7 @@
     "id": "gr_voodooboys_fastmelee_001_{tier}_ma",
     "body": "ma",
     "archetype": "FastMelee",
-    "source": "Character.mws_gang_retaliation_enemies_voodoo_sidekick_2",
+    "source": "Character.voodooboys_grunt1_fmelee2rare_baseball_ma_rare",
     "template": "ep1\\characters\\entities\\gang\\gang__ep1_voodoo_ma.ent",
     "kind": "vanilla"
    },

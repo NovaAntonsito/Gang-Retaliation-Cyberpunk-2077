@@ -220,7 +220,7 @@ return {
             { id = "gr_valentinos_fastshotgunner_009_%s_wa", body = "wa", type = "ranged", template = "gang__ep1_valentinos_wa.ent", source = "Character.valentinos_strong2_shotgun2_igla_ma_rare" },
         },
         VoodooBoys = {
-            { id = "gr_voodooboys_fastmelee_001_%s_ma", body = "ma", type = "melee", template = "gang__ep1_voodoo_ma.ent", source = "Character.mws_gang_retaliation_enemies_voodoo_sidekick_2" },
+            { id = "gr_voodooboys_fastmelee_001_%s_ma", body = "ma", type = "melee", template = "gang__ep1_voodoo_ma.ent", source = "Character.voodooboys_grunt1_fmelee2rare_baseball_ma_rare" },
             { id = "gr_voodooboys_fastshotgunner_002_%s_ma", body = "ma", type = "ranged", template = "gang__ep1_voodoo_ma.ent", source = "Character.voodooboys_grunt3coat_shotgun3_zhuo_ma_elite" },
             { id = "gr_voodooboys_fastshotgunner_003_%s_ma", body = "ma", type = "ranged", template = "gang__voodoo_ma.ent", source = "Character.ep1_voodooboys_grunt3coat_shotgun3_zhuo_ma_elite" },
             { id = "gr_voodooboys_genericranged_004_%s_ma", body = "ma", type = "ranged", template = "gang__ep1_voodoo_ma.ent", source = "Character.mws_gang_retaliation_enemies_voodoo_male" },
