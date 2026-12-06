@@ -190,10 +190,6 @@ public class GRSpawner extends ScriptableSystem {
     private let m_spawnSide: Int32;
     private let m_raidMode: Bool;
     private let m_strongholdMode: Bool;
-    // 2026-12-05 hostile-flip diagnostic (HostileDiag.reds): which vanilla path is running right now, and how many
-    // times each guard was already reported (up to 3 per guard).
-    private let m_hostileCtx: String;
-    private let m_hostileLogged: array<EntityID>;
     private let m_raidHitGang: Bool;
     private let m_raidHitPolice: Bool;
     private let m_raidOutcome: String;
@@ -1315,7 +1311,6 @@ public class GRSpawner extends ScriptableSystem {
         } else {
             let watch: ref<GRGuardWatch> = this.WatchOf(id);
             let player: ref<PlayerPuppet> = GetPlayer(gi);
-            let resetAgo: String = watch.lastPreEngageResetAt > 0.0 ? FloatToStringPrec(now - watch.lastPreEngageResetAt, 1) + "s" : "nunca";
             if k < 0 {
                 GRLog("Distraccion: el juego termina la investigacion de " + label + " (fuera del bucle de poses)");
                 return;
@@ -1326,7 +1321,7 @@ public class GRSpawner extends ScriptableSystem {
                 + FloatToStringPrec(now - inv.startedAt, 1) + "s, a " + FloatToStringPrec(Vector4.Distance2D(npc.GetWorldPosition(), inv.point), 1)
                 + "m del punto | llego=" + ToString(inv.arrived) + " estado=" + this.AIStateName(npc.GetHighLevelStateFromBlackboard())
                 + " actitud=" + (IsDefined(player) ? this.AttitudeName(GameObject.GetAttitudeBetween(npc, player)) : "?")
-                + " combate=" + ToString(NPCPuppet.IsInCombat(npc)) + " | ultimo reajuste a neutral hace " + resetAgo;
+                + " combate=" + ToString(NPCPuppet.IsInCombat(npc));
             GRLog(msg);
             GRPushDebugLine(gi, msg, "Stronghold");
         }
@@ -4123,46 +4118,6 @@ public class GRSpawner extends ScriptableSystem {
         return this.HasLineOfSight(player, pos);
     }
 
-    public func SetHostileContext(ctx: String) {
-        this.m_hostileCtx = ctx;
-    }
-
-    // 2026-12-05 (RedFalcon, Valentinos ma_hey_spr_03: every guard went Hostile 1-2 s after spawning without seeing V,
-    // gang-to-player relation NEUTRAL; our per-guard resets were undone every ~3 s). Called from the
-    // TryChangingAttitudeToHostile wrapper when a stronghold guard is turned hostile toward V by a script path; logs
-    // the first 3 per guard with the caller (if one of the wrapped ones) and the guard's state. Logging only.
-    public func ReportHostileFlip(owner: ref<ScriptedPuppet>) {
-        if !this.m_strongholdMode || !IsDefined(owner) {
-            return;
-        }
-        let id: EntityID = owner.GetEntityID();
-        let index: Int32 = this.IndexOf(id);
-        if index < 0 {
-            return;
-        }
-        let count: Int32 = 0;
-        for logged in this.m_hostileLogged {
-            if logged == id {
-                count += 1;
-            }
-        }
-        if count >= 3 {
-            return;
-        }
-        ArrayPush(this.m_hostileLogged, id);
-        let gi: GameInstance = this.GetGameInstance();
-        let player: ref<PlayerPuppet> = GetPlayer(gi);
-        let aware: Bool = IsDefined(player) && GRDetection.IsAwareOfPlayer(owner, player);
-        let distance: Float = IsDefined(player) ? Vector4.Distance(owner.GetWorldPosition(), player.GetWorldPosition()) : -1.0;
-        let watch: ref<GRGuardWatch> = this.WatchOf(id);
-        let msg: String = "Guarida HOSTIL (" + IntToString(count + 1) + "/3): " + this.GuardLabel(index, owner) + " se pone hostil via "
-            + (StrLen(this.m_hostileCtx) > 0 ? this.m_hostileCtx : "otro") + " | detectaV=" + (aware ? "si" : "NO")
-            + " combate=" + (NPCPuppet.IsInCombat(owner) ? "si" : "no") + " estado=" + this.AIStateName(owner.GetHighLevelStateFromBlackboard())
-            + " enganchado=" + (IsDefined(watch) && watch.engaged ? "si" : "no") + " V a " + FloatToStringPrec(distance, 0) + " m";
-        GRLog(msg);
-        GRPushDebugLine(gi, msg, "Spawner");
-    }
-
     private func WatchOf(id: EntityID) -> ref<GRGuardWatch> {
         for watch in this.m_watch {
             if watch.id == id {
@@ -4191,33 +4146,6 @@ public class GRSpawner extends ScriptableSystem {
         if Equals(state, gamedataNPCHighLevelState.Unconscious) { return "inconsciente"; }
         if Equals(state, gamedataNPCHighLevelState.Dead) { return "muerto"; }
         return "otro(" + IntToString(EnumInt(state)) + ")";
-    }
-
-    // 2026-12-05 (RedFalcon): some visits the game keeps flipping guards back to Hostile, other visits at the same site it
-    // doesn't. Logged on each guard's first reset to compare the two kinds of visit: the guard's attitude group, that
-    // group's base attitude to V's group, the security area V is in, and V's state (weapon out, wanted level, in a car,
-    // in combat).
-    private func HostileResetDiag(npc: ref<ScriptedPuppet>, player: ref<PlayerPuppet>) -> String {
-        let gi: GameInstance = this.GetGameInstance();
-        let npcGroup: CName = npc.GetAttitudeAgent().GetAttitudeGroup();
-        let playerGroup: CName = player.GetAttitudeAgent().GetAttitudeGroup();
-        let relation: EAIAttitude = GameInstance.GetAttitudeSystem(gi).GetAttitudeRelation(npcGroup, playerGroup);
-        let zone: String = "?";
-        let psm: ref<IBlackboard> = player.GetPlayerStateMachineBlackboard();
-        let upper: Int32 = -1;
-        if IsDefined(psm) {
-            let zoneData: SecurityAreaData = FromVariant<SecurityAreaData>(psm.GetVariant(GetAllBlackboardDefs().PlayerStateMachine.SecurityZoneData));
-            zone = ToString(zoneData.securityAreaType);
-            upper = psm.GetInt(GetAllBlackboardDefs().PlayerStateMachine.UpperBody);
-        }
-        let heat: String = "?";
-        if IsDefined(player.GetPreventionSystem()) {
-            heat = ToString(player.GetPreventionSystem().GetHeatStage());
-        }
-        let weapon: Bool = IsDefined(GameObject.GetActiveWeapon(player));
-        return "grupo=" + NameToString(npcGroup) + " grupoV=" + NameToString(playerGroup) + " relacion=" + this.AttitudeName(relation)
-            + " zona=" + zone + " | V: arma=" + ToString(weapon) + " cuerpo=" + IntToString(upper) + " busqueda=" + heat
-            + " vehiculo=" + ToString(VehicleComponent.IsMountedToVehicle(gi, player)) + " combate=" + ToString(player.IsInCombat());
     }
 
     private func AttitudeName(attitude: EAIAttitude) -> String {
@@ -4313,6 +4241,9 @@ public class GRSpawner extends ScriptableSystem {
             tracker.Toggle(true);
             this.m_wakeCounts[1] += 1;
         }
+        // 2026-12-05 (RedFalcon, option 2): on purpose. Guards are hostile-but-unaware, like vanilla gang hideouts, so
+        // the game's own stealth detection (and its detection meter) runs against V; they only fight once they see V,
+        // are hit, or a squadmate alerts them (TickGuards). This is what flipped them hostile 1-2 s after spawning.
         if IsDefined(npc.GetAttitudeAgent()) && IsDefined(player.GetAttitudeAgent())
             && NotEquals(GameObject.GetAttitudeBetween(npc, player), EAIAttitude.AIA_Hostile) {
             npc.GetAttitudeAgent().SetAttitudeTowards(player.GetAttitudeAgent(), EAIAttitude.AIA_Hostile);
@@ -4602,12 +4533,12 @@ public class GRSpawner extends ScriptableSystem {
                             + FloatToStringPrec(centerDistance, 0) + "m V=" + FloatToStringPrec(distance, 0) + "m)");
                     }
                 } else if !watch.engaged {
-                    // 2026-11-30 (follow-up, confirmed from gamelog.log - see GRGuardWatch.engaged): the
-                    // Neutral spawn alone wasn't enough, the faction's native hostility flipped every guard
-                    // Hostile within a second without any detection, which then sent the whole roster
-                    // through the calm-down path below (and a mass walk-home order 10s later). A guard that
-                    // has never genuinely engaged is handled here instead: real detection/hit/cascade
-                    // escalates it for the first time; a bare native Hostile flip is just undone.
+                    // A guard that has never genuinely engaged is handled here: real detection/hit/cascade escalates
+                    // it for the first time. Until then it is hostile-but-unaware (KeepSensesAwake sets Hostile so
+                    // the game's own stealth detection runs) and stays out of the calm-down path below.
+                    // 2026-12-05 (RedFalcon: "i want them to aggressive when they see or are affected by v"): the
+                    // reset back to Neutral that used to live here is gone. It was fighting our own KeepSensesAwake
+                    // (Hostile every second vs Neutral every 3 s), not the game.
                     if aware || scriptSightFired || tookHit || watch.cascadeNotified {
                         if !hostile && IsDefined(npc.GetAttitudeAgent()) && IsDefined(player.GetAttitudeAgent()) {
                             npc.GetAttitudeAgent().SetAttitudeTowards(player.GetAttitudeAgent(), EAIAttitude.AIA_Hostile);
@@ -4617,30 +4548,7 @@ public class GRSpawner extends ScriptableSystem {
                         watch.squadAlerted = true;
                         watch.personalPursuit = tookHit;
                         GRLog("Guarida: " + this.GuardLabel(i, npc) + " nota a V por primera vez y se pone hostil ("
-                            + (tookHit ? "golpe directo" : scriptSightFired ? "ScriptSight" : watch.cascadeNotified ? "grupo" : "deteccion")
-                            + ", reajustes previos " + IntToString(watch.preEngageResets) + ")");
-                    } else if hostile && !watch.preEngageGaveUp && IsDefined(npc.GetAttitudeAgent()) && IsDefined(player.GetAttitudeAgent()) {
-                        // 2026-12-05 (RedFalcon: "every 3 seconds for 30 seconds and then just leave as is. If something
-                        // else is triggering it i dont want to overburden it"): on some visits the game flips every
-                        // guard back to Hostile about once a second (one guard passed 500 resets). Reset at most every
-                        // 3 s, for 30 s from the first reset, then leave the guard as the game has it.
-                        let nowReset: Float = this.Now();
-                        if watch.preEngageResets == 0 {
-                            watch.firstPreEngageResetAt = nowReset;
-                        }
-                        if nowReset - watch.firstPreEngageResetAt > 30.0 {
-                            watch.preEngageGaveUp = true;
-                            GRLog("Guarida: " + this.GuardLabel(i, npc) + " sigue volviendo a hostil sin haber visto a V tras "
-                                + IntToString(watch.preEngageResets) + " reajustes en 30 s: se deja como esta");
-                        } else if watch.preEngageResets == 0 || nowReset - watch.lastPreEngageResetAt >= 3.0 {
-                            npc.GetAttitudeAgent().SetAttitudeTowards(player.GetAttitudeAgent(), EAIAttitude.AIA_Neutral);
-                            watch.preEngageResets += 1;
-                            watch.lastPreEngageResetAt = nowReset;
-                            if watch.preEngageResets == 1 {
-                                GRLog("Guarida: " + this.GuardLabel(i, npc) + " hostil por defecto sin haber visto a V, se devuelve a neutral | "
-                                    + this.HostileResetDiag(npc, player));
-                            }
-                        }
+                            + (tookHit ? "golpe directo" : scriptSightFired ? "ScriptSight" : watch.cascadeNotified ? "grupo" : "deteccion") + ")");
                     }
                 } else {
                     // 2026-11-30 (user: "at this juncture that honestly seems more logical. it sort of
@@ -7553,19 +7461,10 @@ public class GRGuardWatch {
     // shouldn't have its combat movement overridden) that reissues GRMoveTo if the guard still isn't near
     // its spawn position.
     public let lastHomeMoveAt: Float;
-    // 2026-11-30 (confirmed from gamelog.log: all 20 guards spawned actitud=NEUTRAL, then every one logged
-    // "empieza a calmarse" within a second with ultimoConsciente=-1s - i.e. Hostile without ever having
-    // detected V; the faction's own default hostility re-asserted itself natively). False until this guard
-    // has genuinely engaged for the first time (own detection, ScriptSight, a real hit, or the squad
-    // cascade). While false, any native flip to Hostile is quietly put back to Neutral - no calm-down, no
-    // look-around, no walk-home order - so a never-engaged guard stays a plain idle Neutral guard.
+    // False until this guard has genuinely engaged for the first time (own detection, ScriptSight, a real hit, or the
+    // squad cascade). While false the guard is hostile-but-unaware (see KeepSensesAwake): no calm-down, no
+    // look-around, no walk-home order.
     public let engaged: Bool;
-    public let preEngageResets: Int32;
-    // this.Now() of the last quiet Hostile->Neutral reset above - logged when a native Distract
-    // investigation ends, to see whether that reset is what's cutting investigations short.
-    public let lastPreEngageResetAt: Float;
-    public let firstPreEngageResetAt: Float;
-    public let preEngageGaveUp: Bool;
 }
 
 // 2026-11-30 (Distract Enemies) - per-guard state for one native device investigation. See
