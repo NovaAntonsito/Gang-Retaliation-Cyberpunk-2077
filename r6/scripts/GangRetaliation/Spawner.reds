@@ -4221,6 +4221,14 @@ public class GRSpawner extends ScriptableSystem {
         return text;
     }
 
+    // 2026-12-05 (RedFalcon: "memory wipe instead of neutral"): calming down drops the fight with the game's own
+    // MemoryWipeExitCombat (clears the threat list and exits combat; attitude untouched, already used for fleers and
+    // encounter cleanup), so the guard stays Hostile and the game's stealth detection keeps working.
+    private func WipeGuardCombat(watch: ref<GRGuardWatch>, npc: ref<ScriptedPuppet>) {
+        StatusEffectHelper.ApplyStatusEffect(npc, t"BaseStatusEffect.MemoryWipeExitCombat");
+        watch.lastWipeAt = this.Now();
+    }
+
     private func KeepSensesAwake(npc: ref<ScriptedPuppet>, player: ref<PlayerPuppet>) -> Bool {
         if ArraySize(this.m_wakeCounts) < 4 {
             this.m_wakeCounts = [0, 0, 0, 0];
@@ -4342,9 +4350,11 @@ public class GRSpawner extends ScriptableSystem {
                 // the whole roster with no distance limit at all. A guard that's merely watching isn't
                 // "alert" in the sense this cascade is supposed to model - only one that's still genuinely
                 // Hostile (hasn't itself calmed down) should count as a source.
-                let watchHostile: Bool = IsDefined(watchNpc.GetAttitudeAgent()) && IsDefined(player.GetAttitudeAgent())
-                    && Equals(GameObject.GetAttitudeBetween(watchNpc, player), EAIAttitude.AIA_Hostile);
-                let selfAware: Bool = watchHostile && (NPCPuppet.IsInCombat(watchNpc) || GRDetection.IsAwareOfPlayer(watchNpc, player));
+                // 2026-12-05 (calm-down by memory wipe): every guard is Hostile now (hostile-but-unaware), so attitude
+                // no longer marks "still in the fight". A source is a guard in combat, or one that sees V and isn't
+                // calming down.
+                let selfAware: Bool = NPCPuppet.IsInCombat(watchNpc)
+                    || (!watchGuard.holdingNeutral && GRDetection.IsAwareOfPlayer(watchNpc, player));
                 if selfAware {
                     if watchGuard.awareStart <= 0.0 {
                         watchGuard.awareStart = this.Now();
@@ -4483,8 +4493,13 @@ public class GRSpawner extends ScriptableSystem {
                 let DEESCALATE_DIST: Float = 50.0;
                 let farAway: Bool = centerDistance > DEESCALATE_DIST;
                 if watch.holdingNeutral {
-                    let directHit: Bool = !scriptSightFired && tookHit;
-                    let sightReengage: Bool = scriptSightFired && (distance <= CLOSE_CONTACT_DIST || centerDistance <= NEAR_HOME_DIST);
+                    // 2026-12-05 (RedFalcon: memory wipe instead of Neutral): a calming guard stays Hostile, so the
+                    // game's own detection keeps running. Native detection now counts for re-engaging, with the same
+                    // proximity gate as ScriptSight (V within 3 m, or the guard's post area within 30 m of the center)
+                    // so a guard that still sees V running off doesn't bounce straight back into the fight.
+                    let gateOk: Bool = distance <= CLOSE_CONTACT_DIST || centerDistance <= NEAR_HOME_DIST;
+                    let directHit: Bool = tookHit;
+                    let sightReengage: Bool = (scriptSightFired || aware) && gateOk;
                     if sightReengage || directHit {
                         watch.holdingNeutral = false;
                         watch.squadAlerted = true;
@@ -4492,45 +4507,20 @@ public class GRSpawner extends ScriptableSystem {
                         watch.personalPursuit = directHit;
                         watch.lastAwareAt = this.Now();
                         GRLog("Guarida: " + this.GuardLabel(i, npc) + " se reengancha ("
-                            + (directHit ? "golpe directo, personal" : "ScriptSight") + ")");
-                    } else if !hostile {
-                        // the cascade-driven fight (if any) has ended without this guard ever being
-                        // directly re-engaged - clear the marker so a future notify is judged fresh.
+                            + (directHit ? "golpe directo, personal" : scriptSightFired ? "ScriptSight" : "deteccion") + ")");
+                    } else if watch.cascadeNotified && distance > CLOSE_CONTACT_DIST && centerDistance > NEAR_HOME_DIST {
+                        // A squad-alerted calming guard dragged past both V (3 m) and its post area (30 m from the
+                        // center): cut it loose again and restart the calm-down.
+                        this.WipeGuardCombat(watch, npc);
                         watch.cascadeNotified = false;
-                    } else if !watch.cascadeNotified {
-                        // 2026-12-01 (bug caught by the user: calmed down, then kept chasing/attacking far
-                        // past the limit with no real hit involved) - hostile is true, but it's not a hit,
-                        // not ScriptSight, and not an active cascade notification either: this is just the
-                        // native AI's own lingering perception/pursuit re-asserting itself with nothing
-                        // legitimate behind it (the same drift Attempt 1's every-tick forcing was trying to
-                        // suppress, just now correctly scoped - a real hit or ScriptSight above would have
-                        // already taken the branch out of here, and an active cascade would be left alone
-                        // by this condition). Snap it back down so it can't drift into an uncontrolled
-                        // permanent chase.
-                        npc.GetAttitudeAgent().SetAttitudeTowards(player.GetAttitudeAgent(), EAIAttitude.AIA_Neutral);
-                    } else if distance > CLOSE_CONTACT_DIST && centerDistance > NEAR_HOME_DIST {
-                        // 2026-11-30 (bug: "they continue to chase me again" even after gating the cascade's
-                        // initial pull-in above) - that gate only checked proximity at the MOMENT cascade
-                        // first alerted a held guard. Once successfully pulled in (cascadeNotified=true,
-                        // hostile=true, still holdingNeutral=true), the guard just keeps fighting - nothing
-                        // in this branch ever re-checks distance again as long as it stays genuinely hostile
-                        // and cascadeNotified stays true, so it could still get dragged arbitrarily far (the
-                        // gamelog showed several cascade-pulled guards never logging another DIAG/calm line
-                        // at all before the 200m hard reset finally cut them loose). Re-applies the SAME
-                        // proximity rule continuously, not just at pull-in time: if a cascade-fighting held
-                        // guard drifts past both V (3m) and its own home (30m from center), cut it loose and
-                        // re-affirm the hold, same as calming down normally.
-                        npc.GetAttitudeAgent().SetAttitudeTowards(player.GetAttitudeAgent(), EAIAttitude.AIA_Neutral);
-                        watch.cascadeNotified = false;
-                        // 2026-11-30 (user: "let's add it on a 10s timer to make hiding feel more
-                        // important. So begin calmdown with 10s timer to allow them to look around a
-                        // little bit, and then head back after that") - don't force the move/relaxed-state
-                        // transition right here; just mark the moment calming started and let the post-
-                        // loop check below handle the actual look-around delay and the walk home.
                         watch.calmAt = this.Now();
                         watch.returnedHome = false;
                         GRLog("Guarida: " + this.GuardLabel(i, npc) + " se aleja demasiado durante el combate de grupo, empieza a calmarse (centro="
                             + FloatToStringPrec(centerDistance, 0) + "m V=" + FloatToStringPrec(distance, 0) + "m)");
+                    } else if inCombat && !watch.cascadeNotified && this.Now() - watch.lastWipeAt >= 3.0 {
+                        // The game re-acquired V outside the gate (e.g. V still in view far from the post): wipe again,
+                        // at most every 3 s.
+                        this.WipeGuardCombat(watch, npc);
                     }
                 } else if !watch.engaged {
                     // A guard that has never genuinely engaged is handled here: real detection/hit/cascade escalates
@@ -4619,7 +4609,9 @@ public class GRSpawner extends ScriptableSystem {
                             + " centro=" + FloatToStringPrec(centerDistance, 0) + "m V=" + FloatToStringPrec(distance, 0) + "m", "Spawner");
                     }
                     if hostile && (thisGuardFarAway || (watch.lastAwareAt > 0.0 && this.Now() - watch.lastAwareAt > 10.0)) {
-                        npc.GetAttitudeAgent().SetAttitudeTowards(player.GetAttitudeAgent(), EAIAttitude.AIA_Neutral);
+                        // 2026-12-05 (RedFalcon): drop the fight with the game's memory wipe and stay Hostile, instead of
+                        // going Neutral (which switched the game's own detection off).
+                        this.WipeGuardCombat(watch, npc);
                         watch.squadAlerted = false;
                         watch.lastAwareAt = 0.0;
                         watch.holdingNeutral = true;
@@ -4666,6 +4658,14 @@ public class GRSpawner extends ScriptableSystem {
                     // travel timeout that re-sends the walk), then poses it. This used to send its own GRMoveTo to
                     // m_spawnPositions and re-send it every 5 s, a second copy of the same job.
                     this.HandHomeToPoseLoop(i, npc);
+                    // 2026-12-05 (RedFalcon): from here he is a fresh guard again - hostile-but-unaware, first
+                    // escalation on real detection / ScriptSight / hit / squad alert (the !watch.engaged branch).
+                    watch.holdingNeutral = false;
+                    watch.engaged = false;
+                    watch.squadAlerted = false;
+                    watch.cascadeNotified = false;
+                    watch.personalPursuit = false;
+                    watch.lastAwareAt = 0.0;
                     GRLog("Guarida: " + this.GuardLabel(i, npc) + " termina de investigar y vuelve a su puesto (sistema de poses)");
                 }
                 if !watch.nearLogged {
@@ -7410,7 +7410,10 @@ public class GRGuardWatch {
     // 50m/timeout de-escalation until it's genuinely re-engaged. While true, TickGuards takes no repeated
     // action on it (no forced re-neutralizing every tick, which was the original flutter bug all over
     // again) - it only reacts once, at the moment holdingNeutral is first set or cleared.
+    // 2026-12-05: now means "calming down" - the guard stays Hostile (memory wipe, see WipeGuardCombat), the name is
+    // historical. Cleared when it re-engages or when the 10 s search ends and it heads home as a fresh guard.
     public let holdingNeutral: Bool;
+    public let lastWipeAt: Float;
     // 2026-12-01 (user: "A notified guard should also fight, but only the direct attacked enemy should
     // lose its deescalate") - true while this guard's current Hostile attitude (if any) traces back to
     // being pulled in by the squad cascade rather than its own direct detection/hit. Lets it actually
