@@ -4688,7 +4688,7 @@ public class GRSpawner extends ScriptableSystem {
                     // otherwise treat it like when V shoots them and it becomes a vendetta"; "cant we do both?"; "lets drop
                     // that to 10 as well"). Replaces the distance leash (50 m from the center for home defenders, 50 m from V
                     // for a shot guard, the 150 m hard cap): while a guard keeps contact with V (his own sight, ScriptSight, a
-                    // hit, or a squadmate seeing V) nothing calms him; past 100 m from the center the stronghold still resets
+                    // hit, or a squadmate seeing V) nothing calms him; past the reset distance (150 m from the center) the stronghold still resets
                     // and he becomes a chaser (ReleaseStronghold). Once contact has been lost for 10 s:
                     // - within the limits (guard within 50 m of the center, not shot): he calms down and walks home;
                     // - shot (personalPursuit) or out past the limits: vendetta - he keeps hunting with his senses on, and
@@ -4697,7 +4697,10 @@ public class GRSpawner extends ScriptableSystem {
                     let usedPersonal: Bool = watch.personalPursuit;
                     let guardCenterDistance: Float = IsDefined(strongholdSys) ? Vector4.Distance2D(npc.GetWorldPosition(), strongholdSys.GetActivePos()) : 0.0;
                     let homeDefender: Bool = guardCenterDistance <= DEESCALATE_DIST;
-                    let contact: Bool = sees || squadSees || scriptSightFired || tookHit || watch.lastAwareAt == 0.0;
+                    // 2026-12-05 (RedFalcon, "what happened with this guard chase"): own contact only. Counting "a squadmate
+                    // sees V" kept the whole squad in the fight while one guard chased V 140 m out (ultimoConsciente=0s on
+                    // all of them, V 150 m away); the cascade still pulls guards in when a squadmate spots V.
+                    let contact: Bool = sees || scriptSightFired || tookHit || watch.lastAwareAt == 0.0;
                     if contact {
                         watch.lastAwareAt = this.Now();
                         if watch.vendettaAt > 0.0 {
