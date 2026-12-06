@@ -4484,6 +4484,20 @@ public class GRSpawner extends ScriptableSystem {
         return true;
     }
 
+    // 2026-12-06 (RedFalcon: "apply it to bosses, lieutenants and normal guards"): stronghold guards fight defensively
+    // (hold ground and cover instead of pushing out at V), so bosses and lieutenants cross their line less. Same steps
+    // as the game's AISetCombatPresetTask (aiSetCombatPresetCommand.swift): drop every preset ability, apply
+    // Ability.IsDefensive, and have him pick cover again.
+    private func SetDefensivePreset(npc: ref<ScriptedPuppet>) {
+        RPGManager.RemoveAbility(npc, TweakDBInterface.GetGameplayAbilityRecord(t"Ability.IsReckless"));
+        RPGManager.RemoveAbility(npc, TweakDBInterface.GetGameplayAbilityRecord(t"Ability.IsAggressive"));
+        RPGManager.RemoveAbility(npc, TweakDBInterface.GetGameplayAbilityRecord(t"Ability.IsBalanced"));
+        RPGManager.RemoveAbility(npc, TweakDBInterface.GetGameplayAbilityRecord(t"Ability.IsDefensive"));
+        RPGManager.RemoveAbility(npc, TweakDBInterface.GetGameplayAbilityRecord(t"Ability.IsCautious"));
+        RPGManager.ApplyAbility(npc, TweakDBInterface.GetGameplayAbilityRecord(t"Ability.IsDefensive"));
+        ScriptedPuppet.SendActionSignal(npc, n"InterruptCoverSelection", 0.50);
+    }
+
     // 2026-12-05 (walls/floors): the game's tracked-visible flag AND a clear line from V to the guard (static geometry).
     private func GuardSeesPlayer(npc: ref<ScriptedPuppet>, player: ref<PlayerPuppet>) -> Bool {
         return GRDetection.IsAwareOfPlayer(npc, player) && this.HasLineOfSight(player, npc.GetWorldPosition());
@@ -5920,6 +5934,7 @@ public class GRSpawner extends ScriptableSystem {
                 // there) sets it Hostile on genuine detection. KeepSensesAwake stays - unrelated to
                 // attitude, just forces perception to start ticking immediately.
                 this.KeepSensesAwake(npc, player);
+                this.SetDefensivePreset(npc);
                 // 2026-12-05 (RedFalcon): at this moment the game hasn't placed the guard yet - its position reads
                 // Z=0, about 2,400 m from V, on every guard. Log only the state now; CheckPlacement logs the
                 // distance and height once the position is real.
@@ -5928,7 +5943,7 @@ public class GRSpawner extends ScriptableSystem {
                 if stateAt >= 0 {
                     spawnStatus = StrRight(spawnStatus, StrLen(spawnStatus) - stateAt - 3);
                 }
-                GRLog("Guarida: " + this.GuardLabel(index, npc) + " aparece | " + spawnStatus);
+                GRLog("Guarida: " + this.GuardLabel(index, npc) + " aparece | " + spawnStatus + " | combate=defensivo");
                 ArrayPush(this.m_placeCheckIDs, event.GetEntityID());
                 ArrayPush(this.m_placeCheckAt, this.Now());
                 if this.m_nemesisIDs[index] > 0 && !this.m_hasMappin[index] {
