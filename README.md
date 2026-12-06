@@ -3,7 +3,7 @@
 ## Catch-up for Nova: everything on `RedFalcon` since PR #17
 
 PR #17 was merged into `main` on 2026-12-04 (its last commit was `48f472c`). Everything on `RedFalcon`
-from `17b15b0` on (2026-12-04 onward) is new. None of them is in a PR yet. Everything is still versioned
+from `17b15b0` on (2026-12-04 onward) is new, and none of it is in a PR yet. Everything is still versioned
 **1.6.0**, and nothing new has been built or released. The full reasoning and log evidence for each item is in
 `NOTES.md` / `NOTES.es.md` (entries dated 2026-12-04 to 12-06). This section is kept up to date as work lands,
 so it always covers everything since the last PR.
