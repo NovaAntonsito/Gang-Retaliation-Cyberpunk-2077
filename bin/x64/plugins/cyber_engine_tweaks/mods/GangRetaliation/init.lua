@@ -9,6 +9,7 @@ local Escorts = require("modules/escorts")
 local Vehicles = require("modules/vehicles")
 local Looks = require("modules/looks")
 local Roster = require("modules/roster")
+local RosterData = require("modules/rosterdata")
 
 -- Keep in sync with build/build_release.py's VERSION whenever it changes (that script's check_version()
 -- enforces this, along with CHANGELOG.md/README.md/Localization.reds's "Gang Retaliation vX.X.X" strings).
@@ -2899,6 +2900,71 @@ registerForEvent("onDraw", function()
                             end
                         end
                     end
+            end
+            -- 2026-12-06 (RedFalcon: "one to choose enemy template and one to choose aggression level"): spawn one roster
+            -- enemy near V with a forced combat style, through GRSpawner.DevSpawnStyled (same style code as strongholds).
+            if ImGui.CollapsingHeader("Test spawn###grDevTestSpawn") then
+                if not GR.devFighters then
+                    GR.devFighters = {}
+                    local gangs = {}
+                    for gang in pairs(RosterData.fighters or {}) do table.insert(gangs, gang) end
+                    table.sort(gangs)
+                    for _, gang in ipairs(gangs) do
+                        for _, f in ipairs(RosterData.fighters[gang]) do
+                            local short = f.id:gsub("^gr_[^_]+_", ""):gsub("_%%s_", "_")
+                            table.insert(GR.devFighters, { id = f.id, label = gang .. "  " .. short .. "  (" .. f.type .. ")" })
+                        end
+                    end
+                    GR.devFighterIdx = GR.devFighterIdx or 1
+                    GR.devTier = GR.devTier or 1
+                    GR.devStyle = GR.devStyle or 1
+                    if GR.devHostile == nil then GR.devHostile = true end
+                end
+                local tiers = { { "n", "Normal" }, { "r", "Rare" }, { "e", "Elite" }, { "b", "Boss" }, { "w", "Weak" } }
+                local styles = { { -1, "Record's own" }, { 0, "Reckless" }, { 1, "Aggressive" }, { 2, "Balanced" }, { 3, "Defensive" }, { 4, "Cautious" } }
+                local curF = GR.devFighters[GR.devFighterIdx]
+                ImGui.SetNextItemWidth(360)
+                if ImGui.BeginCombo("Enemy##grDevFighter", curF and curF.label or "-") then
+                    for i, f in ipairs(GR.devFighters) do
+                        local sel = i == GR.devFighterIdx
+                        if ImGui.Selectable(f.label .. "##grDevF" .. i, sel) ~= sel then GR.devFighterIdx = i end
+                    end
+                    ImGui.EndCombo()
+                end
+                ImGui.SetNextItemWidth(120)
+                if ImGui.BeginCombo("Rarity##grDevTier", tiers[GR.devTier][2]) then
+                    for i, t in ipairs(tiers) do
+                        local sel = i == GR.devTier
+                        if ImGui.Selectable(t[2] .. "##grDevT" .. i, sel) ~= sel then GR.devTier = i end
+                    end
+                    ImGui.EndCombo()
+                end
+                ImGui.SameLine()
+                ImGui.SetNextItemWidth(140)
+                if ImGui.BeginCombo("Style##grDevStyle", styles[GR.devStyle][2]) then
+                    for i, st in ipairs(styles) do
+                        local sel = i == GR.devStyle
+                        if ImGui.Selectable(st[2] .. "##grDevS" .. i, sel) ~= sel then GR.devStyle = i end
+                    end
+                    ImGui.EndCombo()
+                end
+                ImGui.SameLine()
+                GR.devHostile = ImGui.Checkbox("Hostile##grDevHostile", GR.devHostile)
+                local spawner = getSystem("GangRetaliation.GRSpawner")
+                if ImGui.Button("Spawn##grDevSpawn") and curF and spawner then
+                    local record = "Character." .. string.format(curF.id, tiers[GR.devTier][1])
+                    local ok, res = pcall(function() return spawner:DevSpawnStyled(record, styles[GR.devStyle][1], GR.devHostile) end)
+                    GR.lastAction = ok and res or tostring(res)
+                    debugLog("Test spawn: " .. GR.lastAction)
+                end
+                ImGui.SameLine()
+                if ImGui.Button("Despawn all##grDevDespawn") and spawner then
+                    GR.lastAction = tostring(spawner:DespawnGuardPreview()) .. " removed"
+                end
+                if spawner then
+                    local ok, last = pcall(function() return spawner:DevLastResult() end)
+                    if ok and last and last ~= "" then ImGui.TextDisabled(last) end
+                end
             end
             if ImGui.CollapsingHeader(text("GR-UiNemeses", "Nemeses") .. " (" .. tostring(#living) .. ")###grNemesisList") then
                 if #living == 0 then

@@ -29,6 +29,12 @@ public class GRSpawner extends ScriptableSystem {
     // kept around so later code (netrunner detection) can check it without needing GetRecordID() on a
     // GameObject, which doesn't exist (confirmed the hard way earlier this session).
     private let m_previewRecords: array<String>;
+    // 2026-12-06 dev window "Test spawn" (RedFalcon: "one to choose enemy template and one to choose aggression level"):
+    // preview spawns waiting for a combat style (-1 = keep the record's own) and hostility, applied when they load.
+    private let m_devStyleIDs: array<EntityID>;
+    private let m_devStyles: array<Int32>;
+    private let m_devHostile: array<Bool>;
+    private let m_devLast: String;
 
     // Proof-of-concept only (2026-11-27): tests whether a self-spawned invisible anchor entity (templatePath,
     // not a TweakDB character record) can carry a runtime-attached workspot pose for one of our own spawned
@@ -6048,7 +6054,92 @@ public class GRSpawner extends ScriptableSystem {
             if IsDefined(npc) && IsDefined(player) && IsDefined(npc.GetAttitudeAgent()) && IsDefined(player.GetAttitudeAgent()) {
                 npc.GetAttitudeAgent().SetAttitudeTowards(player.GetAttitudeAgent(), EAIAttitude.AIA_Friendly);
             }
+            let d: Int32 = 0;
+            while d < ArraySize(this.m_devStyleIDs) {
+                if Equals(this.m_devStyleIDs[d], event.GetEntityID()) {
+                    if IsDefined(npc) {
+                        let before: Int32 = this.PresetIndex(npc);
+                        if this.m_devStyles[d] >= 0 {
+                            this.ApplyPreset(npc, this.m_devStyles[d]);
+                        }
+                        if this.m_devHostile[d] && IsDefined(player) && IsDefined(npc.GetAttitudeAgent()) && IsDefined(player.GetAttitudeAgent()) {
+                            npc.GetAttitudeAgent().SetAttitudeTowards(player.GetAttitudeAgent(), EAIAttitude.AIA_Hostile);
+                        }
+                        this.m_devLast = TDBID.ToStringDEBUG(npc.GetRecordID()) + ": " + this.PresetName(before) + " -> " + this.PresetName(this.PresetIndex(npc))
+                            + (this.m_devHostile[d] ? ", hostile" : ", friendly");
+                        GRLog("Prueba dev: " + this.m_devLast);
+                    }
+                    ArrayErase(this.m_devStyleIDs, d);
+                    ArrayErase(this.m_devStyles, d);
+                    ArrayErase(this.m_devHostile, d);
+                } else {
+                    d += 1;
+                }
+            }
         }
+    }
+
+    // Dev window "Test spawn": one enemy of a record (optionally "record#look") 8-12 m from V, given combat style
+    // (0 Reckless .. 4 Cautious, -1 = the record's own) and hostile or friendly once it loads. Tagged GRPreview, so
+    // "Despawn" (DespawnGuardPreview) removes it with the rest of the preview.
+    public func DevSpawnStyled(entry: String, style: Int32, hostile: Bool) -> String {
+        let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance());
+        let des: ref<DynamicEntitySystem> = GameInstance.GetDynamicEntitySystem();
+        if !IsDefined(player) || !IsDefined(des) || !des.IsReady() {
+            return "not ready";
+        }
+        let center: Vector4 = player.GetWorldPosition();
+        let angle: Float = RandRangeF(0.0, 2.0 * Pi());
+        let pos: Vector4 = this.PostSpot(center, angle, RandRangeF(8.0, 12.0));
+        if Vector4.IsZero(pos) {
+            pos = this.PostSpot(center, angle, 4.0);
+        }
+        if !this.SpawnPreviewAt(des, entry, pos, player) {
+            return "spawn failed (no spot or bad record)";
+        }
+        ArrayPush(this.m_devStyleIDs, this.m_previewIDs[ArraySize(this.m_previewIDs) - 1]);
+        ArrayPush(this.m_devStyles, style);
+        ArrayPush(this.m_devHostile, hostile);
+        this.m_devLast = "spawning " + GRRecordOf(entry) + "...";
+        return "spawned " + GRRecordOf(entry);
+    }
+
+    public func DevLastResult() -> String {
+        return this.m_devLast;
+    }
+
+    // Index of the NPC's combat style (0 Reckless .. 4 Cautious) read from its stat, -1 if none.
+    private func PresetIndex(npc: ref<ScriptedPuppet>) -> Int32 {
+        let stats: array<gamedataStatType> = [gamedataStatType.IsReckless, gamedataStatType.IsAggressive, gamedataStatType.IsBalanced, gamedataStatType.IsDefensive, gamedataStatType.IsCautious];
+        let statsSys: ref<StatsSystem> = GameInstance.GetStatsSystem(npc.GetGame());
+        let k: Int32 = 0;
+        while k < ArraySize(stats) {
+            if statsSys.GetStatValue(Cast<StatsObjectID>(npc.GetEntityID()), stats[k]) > 0.0 {
+                return k;
+            }
+            k += 1;
+        }
+        return -1;
+    }
+
+    private func PresetName(index: Int32) -> String {
+        let names: array<String> = ["temerario", "agresivo", "equilibrado", "defensivo", "cauteloso"];
+        return index >= 0 && index < 5 ? names[index] : "sin estilo";
+    }
+
+    // Same steps as the game's AISetCombatPresetTask: drop every preset ability, apply the new one, pick cover again.
+    private func ApplyPreset(npc: ref<ScriptedPuppet>, index: Int32) {
+        let ids: array<TweakDBID> = [t"Ability.IsReckless", t"Ability.IsAggressive", t"Ability.IsBalanced", t"Ability.IsDefensive", t"Ability.IsCautious"];
+        if index < 0 || index >= ArraySize(ids) {
+            return;
+        }
+        let k: Int32 = 0;
+        while k < ArraySize(ids) {
+            RPGManager.RemoveAbility(npc, TweakDBInterface.GetGameplayAbilityRecord(ids[k]));
+            k += 1;
+        }
+        RPGManager.ApplyAbility(npc, TweakDBInterface.GetGameplayAbilityRecord(ids[index]));
+        ScriptedPuppet.SendActionSignal(npc, n"InterruptCoverSelection", 0.50);
     }
 
     private func SpawnPreviewAt(des: ref<DynamicEntitySystem>, entry: String, pos: Vector4, player: ref<PlayerPuppet>) -> Bool {
@@ -6127,6 +6218,9 @@ public class GRSpawner extends ScriptableSystem {
         GameInstance.GetDynamicEntitySystem().DeleteTagged(n"GRPreview");
         ArrayClear(this.m_previewIDs);
         ArrayClear(this.m_previewRecords);
+        ArrayClear(this.m_devStyleIDs);
+        ArrayClear(this.m_devStyles);
+        ArrayClear(this.m_devHostile);
         GRLog("Vista previa de guardias: " + IntToString(removed) + " eliminados");
         return removed;
     }
