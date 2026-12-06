@@ -4126,6 +4126,19 @@ public class GRSpawner extends ScriptableSystem {
         let lowZ: Float = MinF(npcZ, center.Z) - 4.0;
         let highZ: Float = MaxF(npcZ, center.Z) + 4.0;
         let guardDist: Float = MaxF(Vector4.Length2D(out), 1.0);
+        // 2026-12-06 (RedFalcon: after a snap-back, Lieutenant #280 Ken Takahashi was nowhere to be seen; the log had him
+        // stuck 40-45 m from the center, "heading back to his post" without moving): a navmesh point can sit in a pocket
+        // he can't walk out of (under the road / inside a structure on this two-level site). A spot now also needs room
+        // around it (IsClearSpot) and a walkable path to his post (the center if his post isn't known).
+        let home: Vector4;
+        let k: Int32 = 0;
+        while k < ArraySize(this.m_workspotGuardIDs) {
+            if this.m_workspotGuardIDs[k] == npc.GetEntityID() {
+                home = this.m_workspotHomePos[k];
+            }
+            k += 1;
+        }
+        let target: Vector4 = Vector4.IsZero(home) ? center : home;
         let inset: Float = 5.0;
         while inset <= 25.0 && inset < lineDist {
             let r: Float = lineDist - inset;
@@ -4137,21 +4150,15 @@ public class GRSpawner extends ScriptableSystem {
                 let raw: Vector4 = center + dir * r;
                 raw.Z = z + 3.0;
                 let spot: Vector4 = nav.GetNearestNavmeshPointBelowOnlyHumanNavmesh(raw, 3.0, 5);
-                if !Vector4.IsZero(spot) && spot.Z >= lowZ && spot.Z <= highZ && !this.IsSeenInCone(player, spot, 80.0) {
+                if !Vector4.IsZero(spot) && spot.Z >= lowZ && spot.Z <= highZ && !this.IsSeenInCone(player, spot, 80.0)
+                    && this.IsClearSpot(spot) && this.IsConnected(spot, target) {
                     return spot;
                 }
             }
             inset += 5.0;
         }
-        let k: Int32 = 0;
-        while k < ArraySize(this.m_workspotGuardIDs) {
-            if this.m_workspotGuardIDs[k] == npc.GetEntityID() {
-                let home: Vector4 = this.m_workspotHomePos[k];
-                if !Vector4.IsZero(home) && !this.IsSeenInCone(player, home, 80.0) {
-                    return home;
-                }
-            }
-            k += 1;
+        if !Vector4.IsZero(home) && !this.IsSeenInCone(player, home, 80.0) {
+            return home;
         }
         return Vector4.EmptyVector();
     }
