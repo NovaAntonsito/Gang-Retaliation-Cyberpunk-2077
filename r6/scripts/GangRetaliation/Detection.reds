@@ -27,6 +27,12 @@ public class GRCandidate {
     public let stallStreak: Int32;
     // 2026-12-05: a disarmed fleer missing a limb that stayed stuck; no more nudges until it moves again.
     public let cowering: Bool;
+    // 2026-12-05 (RedFalcon, option 1): a game-spawned fleer that got away (unseen 5 s past 40 m) hides where it is
+    // (fear-in-place reaction, no more nudges or flee restarts). hideSpot is where it stopped; hideMoveLogged is set
+    // once it is seen walking 10 m+ from there (the game pulling it back to its post).
+    public let hidden: Bool;
+    public let hideSpot: Vector4;
+    public let hideMoveLogged: Bool;
     public let limbsMissing: Bool;
     public let wasAware: Bool;
     // 2026-11-30 (user's call: "let's change the wording of it for a stronghold though, as its not an
@@ -1132,7 +1138,7 @@ public class GRDetection extends ScriptableSystem {
                     // drops out of Fear, but we reassert Fear every tick, so a stalled native flee never got a refresh.
                     // Progress check instead: no new 1 m of distance in 4 s -> nudge. Odd nudges restart the native
                     // Flee reaction; even ones send a scripted sprint to a navmesh point 40 m away from V.
-                    if candidate.nativeFlee && IsDefined(player) {
+                    if candidate.nativeFlee && IsDefined(player) && !candidate.hidden {
                         if run > candidate.stallRun + 1.0 {
                             candidate.stallRun = run;
                             candidate.stallTime = 0.0;
@@ -1193,7 +1199,7 @@ public class GRDetection extends ScriptableSystem {
                             NPCPuppet.ChangeHighLevelState(fleeingPuppet, gamedataNPCHighLevelState.Fear);
                         }
                         candidate.nativeFleePulse += 1.0;
-                        if candidate.nativeFleePulse >= 6.0 {
+                        if candidate.nativeFleePulse >= 6.0 && !candidate.hidden {
                             candidate.nativeFleePulse = 0.0;
                             // 2026-11-23: re-triggering GRForceFlee unconditionally every pulse restarts the
                             // Flee reaction from scratch (fresh AIReactionData, re-queued stim event) even
@@ -1235,6 +1241,25 @@ public class GRDetection extends ScriptableSystem {
                             done = true;
                         }
                     } else {
+                        // 2026-12-05 (RedFalcon: a maimed game-spawned Maelstrom ran 86 m, then turned back the second
+                        // combat ended and ran straight back to V and cowered - the game sends its NPCs home to their
+                        // post, and our nudges couldn't beat that; we can't teleport or delete a game spawn, so "escaped"
+                        // has to happen in the world). Same "got away" rule as our own spawns (unseen 5 s past 40 m):
+                        // stop the flee machinery and have it cower where it is (FearInPlace). Still tracked, so the
+                        // existing streamed-out promotion and neutralized checks keep working.
+                        if !candidate.hidden && candidate.unseen >= 5.0 && distance > 40.0 {
+                            candidate.hidden = true;
+                            candidate.hideSpot = npc.GetWorldPosition();
+                            let hider: ref<NPCPuppet> = npc as NPCPuppet;
+                            let hideReactions: ref<ReactionManagerComponent> = IsDefined(hider) ? hider.GetStimReactionComponent() : null;
+                            let started: Bool = IsDefined(hideReactions) && IsDefined(player) && hideReactions.GRForceFearInPlace(player);
+                            this.Debug("Huida: escapo de la vista (5 s sin ser visto a " + FloatToStringPrec(distance, 0) + " m), se esconde acobardado donde esta"
+                                + (started ? "" : " (sin reaccion de miedo)") + " (" + this.TagCandidate(candidate) + ")");
+                        } else if candidate.hidden && !candidate.hideMoveLogged && Vector4.Distance(npc.GetWorldPosition(), candidate.hideSpot) > 10.0 {
+                            candidate.hideMoveLogged = true;
+                            this.Debug("Huida: el escondido se mueve " + FloatToStringPrec(Vector4.Distance(npc.GetWorldPosition(), candidate.hideSpot), 0)
+                                + " m desde su escondite, V a " + FloatToStringPrec(distance, 0) + " m (el juego lo devuelve a su puesto?) (" + this.TagCandidate(candidate) + ")");
+                        }
                         // 2026-11-29: used to switch her into the stationary "hiding" state after
                         // 50m/25s, which staged her for VanishHiding()'s teleport+DeleteEntity - confirmed
                         // broken on a game-owned (non-own-spawn) NPC (neither call actually lands, she just
@@ -1842,6 +1867,40 @@ public func GRForceFlee(threat: ref<GameObject>) -> Bool {
         AnimationControllerComponent.SetAnimWrapperWeightOnOwnerAndItems(owner, this.GetRandomFearLocomotionAnimWrapper(3), 1.0);
         this.m_fearLocomotionWrapper = true;
     }
+    return true;
+}
+
+// 2026-12-05: same as GRForceFlee but the game's "fear in place" behavior (crouch/cower where it stands) instead of
+// running. Used for a game-spawned fleer that got away, so it stays out there instead of running back.
+@addMethod(ReactionManagerComponent)
+public func GRForceFearInPlace(threat: ref<GameObject>) -> Bool {
+    let owner: ref<GameObject> = this.GetOwner();
+    if !IsDefined(owner) || !IsDefined(threat) {
+        return false;
+    }
+    let game: GameInstance = owner.GetGame();
+    GameInstance.GetDelaySystem(game).CancelDelay(this.m_resetReactionDataID);
+    let reaction: ref<AIReactionData> = new AIReactionData();
+    reaction.reactionBehaviorName = gamedataOutput.FearInPlace;
+    reaction.stimTarget = threat;
+    reaction.stimSource = threat.GetWorldPosition();
+    reaction.stimType = gamedataStimType.Terror;
+    reaction.stimRecord = GameInstance.GetStimuliSystem(game).GetStimRecord(gamedataStimType.Terror);
+    reaction.reactionPriority = 9;
+    reaction.reactionBehaviorAIPriority = 7.0;
+    reaction.skipInitialAnimation = false;
+    if this.IsInPendingBehavior() {
+        reaction.validTillTimeStamp = EngineTime.ToFloat(GameInstance.GetSimTime(game)) + 10.0;
+        this.m_pendingReaction = reaction;
+        this.m_desiredReaction = null;
+        return true;
+    }
+    this.m_desiredReaction = reaction;
+    let trigger: ref<StimuliEvent> = new StimuliEvent();
+    trigger.SetStimType(gamedataStimType.Invalid);
+    trigger.name = n"triggerReaction";
+    owner.QueueEvent(trigger);
+    NPCPuppet.ChangeHighLevelState(owner, gamedataNPCHighLevelState.Fear);
     return true;
 }
 
