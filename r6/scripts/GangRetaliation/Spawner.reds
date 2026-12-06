@@ -4230,6 +4230,43 @@ public class GRSpawner extends ScriptableSystem {
         watch.lastWipeAt = this.Now();
     }
 
+    // 2026-12-05 (RedFalcon: "it keeps flickering in and out of combat when they are calming"; "yah that seems like a
+    // good compromise"): a calming guard, or a fresh one with V past the 50 m defense line, still saw V, so the game kept
+    // putting him back in combat and our once-a-second memory wipe took him out again - V's combat state flickered
+    // (and the wipe is audible). Now his senses are off while V is outside his zone, so the game can't re-detect V:
+    // - calming: off unless V is within 3 m of him or V is within 30 m of the center (the re-engage gate);
+    // - fresh: off while V is more than 50 m from the center.
+    // A few meters of hysteresis so V standing on a boundary doesn't toggle it every tick. A direct hit re-engages as
+    // before (hit event, not senses). Trade-off: meanwhile he doesn't react to noise or Distract from outside the zone.
+    private func UpdateGuardSenses(npc: ref<ScriptedPuppet>, watch: ref<GRGuardWatch>, label: String, distance: Float, centerDistance: Float) {
+        let wantOff: Bool = false;
+        let why: String = "";
+        if watch.holdingNeutral {
+            wantOff = distance > (watch.sensesOff ? 3.0 : 4.0) && centerDistance > (watch.sensesOff ? 30.0 : 33.0);
+            why = "se calma";
+        } else if !watch.engaged {
+            wantOff = centerDistance > (watch.sensesOff ? 50.0 : 55.0);
+            why = "V fuera de la linea de defensa";
+        }
+        if Equals(wantOff, watch.sensesOff) {
+            return;
+        }
+        let senses: ref<SenseComponent> = npc.GetSensesComponent();
+        if !IsDefined(senses) {
+            return;
+        }
+        watch.sensesOff = wantOff;
+        if wantOff {
+            senses.IgnoreLODChange(true);
+            senses.Toggle(false);
+            GRLog("Guarida: " + label + " sentidos apagados (" + why + ", V a " + FloatToStringPrec(centerDistance, 0) + " m del centro)");
+        } else {
+            senses.IgnoreLODChange(true);
+            senses.Toggle(true);
+            GRLog("Guarida: " + label + " sentidos encendidos (V vuelve a su zona, a " + FloatToStringPrec(centerDistance, 0) + " m del centro)");
+        }
+    }
+
     private func KeepSensesAwake(npc: ref<ScriptedPuppet>, player: ref<PlayerPuppet>) -> Bool {
         if ArraySize(this.m_wakeCounts) < 4 {
             this.m_wakeCounts = [0, 0, 0, 0];
@@ -4485,7 +4522,10 @@ public class GRSpawner extends ScriptableSystem {
                             + FloatToStringPrec(nearestAlert, 1) + " m) a " + FloatToStringPrec(distance, 1) + " m de V, va a investigar donde lo vieron");
                     }
                 }
-                if distance < 90.0 && !inCombat {
+                this.UpdateGuardSenses(npc, watch, this.GuardLabel(i, npc), distance, centerDistance);
+                if watch.sensesOff {
+                    watch.blindTicks = 0;
+                } else if distance < 90.0 && !inCombat {
                     if this.KeepSensesAwake(npc, player) {
                         watch.blindTicks += 1;
                     } else {
@@ -7492,6 +7532,9 @@ public class GRGuardWatch {
     public let lastWipeAt: Float;
     // "ve a V fuera de la linea de defensa" logged once until the guard engages or is back at his post.
     public let farSightLogged: Bool;
+    // 2026-12-05 (RedFalcon: "it keeps flickering in and out of combat when they are calming"): senses switched off on
+    // purpose while V is outside this guard's zone (see UpdateGuardSenses); KeepSensesAwake leaves him alone meanwhile.
+    public let sensesOff: Bool;
     // 2026-12-01 (user: "A notified guard should also fight, but only the direct attacked enemy should
     // lose its deescalate") - true while this guard's current Hostile attitude (if any) traces back to
     // being pulled in by the squad cascade rather than its own direct detection/hit. Lets it actually
