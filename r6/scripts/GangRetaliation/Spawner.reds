@@ -190,6 +190,10 @@ public class GRSpawner extends ScriptableSystem {
     private let m_spawnSide: Int32;
     private let m_raidMode: Bool;
     private let m_strongholdMode: Bool;
+    // 2026-12-05 hostile-flip diagnostic (HostileDiag.reds): which vanilla path is running right now, and how many
+    // times each guard was already reported (up to 3 per guard).
+    private let m_hostileCtx: String;
+    private let m_hostileLogged: array<EntityID>;
     private let m_raidHitGang: Bool;
     private let m_raidHitPolice: Bool;
     private let m_raidOutcome: String;
@@ -4117,6 +4121,46 @@ public class GRSpawner extends ScriptableSystem {
             return false;
         }
         return this.HasLineOfSight(player, pos);
+    }
+
+    public func SetHostileContext(ctx: String) {
+        this.m_hostileCtx = ctx;
+    }
+
+    // 2026-12-05 (RedFalcon, Valentinos ma_hey_spr_03: every guard went Hostile 1-2 s after spawning without seeing V,
+    // gang-to-player relation NEUTRAL; our per-guard resets were undone every ~3 s). Called from the
+    // TryChangingAttitudeToHostile wrapper when a stronghold guard is turned hostile toward V by a script path; logs
+    // the first 3 per guard with the caller (if one of the wrapped ones) and the guard's state. Logging only.
+    public func ReportHostileFlip(owner: ref<ScriptedPuppet>) {
+        if !this.m_strongholdMode || !IsDefined(owner) {
+            return;
+        }
+        let id: EntityID = owner.GetEntityID();
+        let index: Int32 = this.IndexOf(id);
+        if index < 0 {
+            return;
+        }
+        let count: Int32 = 0;
+        for logged in this.m_hostileLogged {
+            if logged == id {
+                count += 1;
+            }
+        }
+        if count >= 3 {
+            return;
+        }
+        ArrayPush(this.m_hostileLogged, id);
+        let gi: GameInstance = this.GetGameInstance();
+        let player: ref<PlayerPuppet> = GetPlayer(gi);
+        let aware: Bool = IsDefined(player) && GRDetection.IsAwareOfPlayer(owner, player);
+        let distance: Float = IsDefined(player) ? Vector4.Distance(owner.GetWorldPosition(), player.GetWorldPosition()) : -1.0;
+        let watch: ref<GRGuardWatch> = this.WatchOf(id);
+        let msg: String = "Guarida HOSTIL (" + IntToString(count + 1) + "/3): " + this.GuardLabel(index, owner) + " se pone hostil via "
+            + (StrLen(this.m_hostileCtx) > 0 ? this.m_hostileCtx : "otro") + " | detectaV=" + (aware ? "si" : "NO")
+            + " combate=" + (NPCPuppet.IsInCombat(owner) ? "si" : "no") + " estado=" + this.AIStateName(owner.GetHighLevelStateFromBlackboard())
+            + " enganchado=" + (IsDefined(watch) && watch.engaged ? "si" : "no") + " V a " + FloatToStringPrec(distance, 0) + " m";
+        GRLog(msg);
+        GRPushDebugLine(gi, msg, "Spawner");
     }
 
     private func WatchOf(id: EntityID) -> ref<GRGuardWatch> {
