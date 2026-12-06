@@ -152,3 +152,15 @@ public final func SetVisualData(puppet: ref<GameObject>, const incomingData: scr
         this.m_grVanishHid = false;
     }
 }
+
+// Script-side voice lines (RedFalcon 2026-12-05: "his voice" came back - Cazanu Limb Survival plays crawl pain lines
+// through GameObject.PlayVoiceOver every 4-5 s; the native chatter is already cut by the audio components being off).
+// Hooking the vanilla call keeps this independent of that mod being installed.
+@wrapMethod(GameObject)
+public final static func PlayVoiceOver(self: ref<GameObject>, voName: CName, debugInitialContext: CName, opt delay: Float, opt answeringEntityID: EntityID, opt canPlayInVehicle: Bool) -> DelayID {
+    if IsDefined(self) && GRIsVanishedEntity(self.GetGame(), self.GetEntityID()) {
+        let none: DelayID;
+        return none;
+    }
+    return wrappedMethod(self, voName, debugInitialContext, delay, answeringEntityID, canPlayInVehicle);
+}
