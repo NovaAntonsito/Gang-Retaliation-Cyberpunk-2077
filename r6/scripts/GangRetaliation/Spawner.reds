@@ -4288,6 +4288,18 @@ public class GRSpawner extends ScriptableSystem {
         watch.lastWipeAt = this.Now();
     }
 
+    // 2026-12-06 (RedFalcon: "as im fighting i'm hearing the brain zap of memory erase"): MemoryWipeExitCombat plays a
+    // sound, and two rules re-applied it every second (a calming guard pulled back into the squad's fight, a fresh guard
+    // seeing V past his line), plus the "strays too far in the group fight" cut-loose. Those now only clear his threat
+    // list (silent, as the fleers' repeats do); the audible wipe stays for the one-off calm-down after losing V.
+    private func ClearGuardThreats(watch: ref<GRGuardWatch>, npc: ref<ScriptedPuppet>) {
+        let tracker: ref<TargetTrackerComponent> = npc.GetTargetTrackerComponent();
+        if IsDefined(tracker) {
+            tracker.ClearThreats();
+        }
+        watch.lastWipeAt = this.Now();
+    }
+
     // 2026-12-05 (RedFalcon: "it keeps flickering in and out of combat when they are calming"; "yah that seems like a
     // good compromise"): a calming guard, or a fresh one with V past the 50 m defense line, still saw V, so the game kept
     // putting him back in combat and our once-a-second memory wipe took him out again - V's combat state flickered
@@ -4670,7 +4682,7 @@ public class GRSpawner extends ScriptableSystem {
                     } else if watch.cascadeNotified && distance > CLOSE_CONTACT_DIST && centerDistance > NEAR_HOME_DIST {
                         // A squad-alerted calming guard dragged past both V (3 m) and its post area (30 m from the
                         // center): cut it loose again and restart the calm-down.
-                        this.WipeGuardCombat(watch, npc);
+                        this.ClearGuardThreats(watch, npc);
                         watch.cascadeNotified = false;
                         watch.calmAt = this.Now();
                         watch.returnedHome = false;
@@ -4679,7 +4691,7 @@ public class GRSpawner extends ScriptableSystem {
                     } else if inCombat && !watch.cascadeNotified && this.Now() - watch.lastWipeAt >= 1.0 {
                         // The game put him back in combat without him seeing V inside the gate (V in view far from the
                         // post, or combat shared by the squad): wipe again, at most once a second.
-                        this.WipeGuardCombat(watch, npc);
+                        this.ClearGuardThreats(watch, npc);
                     }
                 } else if !watch.engaged {
                     // A guard that has never genuinely engaged is handled here: real detection/hit/cascade escalates
@@ -4696,7 +4708,7 @@ public class GRSpawner extends ScriptableSystem {
                     if pastLine && (aware || scriptSightFired || watch.cascadeNotified) {
                         watch.cascadeNotified = false;
                         if inCombat && this.Now() - watch.lastWipeAt >= 1.0 {
-                            this.WipeGuardCombat(watch, npc);
+                            this.ClearGuardThreats(watch, npc);
                             if !watch.farSightLogged {
                                 watch.farSightLogged = true;
                                 GRLog("Guarida: " + this.GuardLabel(i, npc) + " ve a V fuera de la linea de defensa (V a "
