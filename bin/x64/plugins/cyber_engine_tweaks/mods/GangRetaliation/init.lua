@@ -602,7 +602,7 @@ local function tryAmbush(force, warnSeconds, forceVehicle)
     local districtGangs = (warSys and War.districtGangs(campaign, warSys:GetCurrentDistrict()))
         or Ambush.parseGangs(spawner:GetDistrictGangs())
     local today = gameDay()
-    local n, resting = Ambush.pick(campaign.nemeses, districtGangs, not force, not force and today or nil, true)
+    local n, resting = Ambush.pick(campaign.nemeses, districtGangs, not force, not force and today or nil)
     for _, r in ipairs(resting) do
         debugLog(string.format("Emboscada: %s descartado, escapo hace %.2f dias (espera %s)", labelOf(r), today - r.escapedDay, tostring(Ambush.escapeRestDays)))
     end
@@ -657,7 +657,7 @@ local function tryVehicleChase(force)
     local districtGangs = (warSys and War.districtGangs(campaign, warSys:GetCurrentDistrict()))
         or Ambush.parseGangs(spawner:GetDistrictGangs())
     local today = gameDay()
-    local n, resting = Ambush.pick(campaign.nemeses, districtGangs, not force, not force and today or nil, true)
+    local n, resting = Ambush.pick(campaign.nemeses, districtGangs, not force, not force and today or nil)
     for _, r in ipairs(resting) do
         debugLog(string.format("Persecucion: %s descartado, escapo hace %.2f dias (espera %s)", labelOf(r), today - r.escapedDay, tostring(Ambush.escapeRestDays)))
     end
