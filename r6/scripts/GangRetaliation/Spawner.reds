@@ -4110,6 +4110,43 @@ public class GRSpawner extends ScriptableSystem {
         return z <= top + 0.1 && z >= bottom - 0.1;
     }
 
+    // 2026-12-06 (first in-game run: every snap-back logged "sin navmesh dentro"; one point 5 m inside the line at the
+    // guard's own height, 2 m search, missed on a two-level site). Tries points 5/10/15/20/25 m inside the line toward
+    // the center, at the guard's height and at the center's, 3 m search, then the guard's own post. First spot that is
+    // on the navmesh, not more than 3 m off the tried height, and out of V's sight wins; zero vector if none.
+    private func LineSnapSpot(player: ref<PlayerPuppet>, npc: ref<ScriptedPuppet>, center: Vector4, lineDist: Float) -> Vector4 {
+        let nav: ref<NavigationSystem> = GameInstance.GetNavigationSystem(this.GetGameInstance());
+        let out: Vector4 = npc.GetWorldPosition() - center;
+        out.Z = 0.0;
+        let dir: Vector4 = Vector4.Normalize(out);
+        let heights: array<Float>;
+        ArrayPush(heights, npc.GetWorldPosition().Z);
+        ArrayPush(heights, center.Z);
+        let inset: Float = 5.0;
+        while inset <= 25.0 && inset < lineDist {
+            for z in heights {
+                let raw: Vector4 = center + dir * (lineDist - inset);
+                raw.Z = z + 1.0;
+                let spot: Vector4 = nav.GetNearestNavmeshPointBelowOnlyHumanNavmesh(raw, 3.0, 5);
+                if !Vector4.IsZero(spot) && AbsF(spot.Z - z) <= 3.0 && !this.IsPostSeen(player, spot) {
+                    return spot;
+                }
+            }
+            inset += 5.0;
+        }
+        let k: Int32 = 0;
+        while k < ArraySize(this.m_workspotGuardIDs) {
+            if this.m_workspotGuardIDs[k] == npc.GetEntityID() {
+                let home: Vector4 = this.m_workspotHomePos[k];
+                if !Vector4.IsZero(home) && !this.IsPostSeen(player, home) {
+                    return home;
+                }
+            }
+            k += 1;
+        }
+        return Vector4.EmptyVector();
+    }
+
     public func IsPostSeen(player: ref<PlayerPuppet>, pos: Vector4) -> Bool {
         let toPos: Vector4 = pos - player.GetWorldPosition();
         toPos.Z = 0.0;
@@ -4749,9 +4786,8 @@ public class GRSpawner extends ScriptableSystem {
                                 let out: Vector4 = npc.GetWorldPosition() - center;
                                 out.Z = 0.0;
                                 let back: Vector4 = center + Vector4.Normalize(out) * (lineDist - 5.0);
-                                back.Z = npc.GetWorldPosition().Z + 1.0;
-                                let spot: Vector4 = GameInstance.GetNavigationSystem(this.GetGameInstance()).GetNearestNavmeshPointBelowOnlyHumanNavmesh(back, 2.0, 5);
-                                if !Vector4.IsZero(spot) && !this.IsPostSeen(player, spot) {
+                                let spot: Vector4 = this.LineSnapSpot(player, npc, center, lineDist);
+                                if !Vector4.IsZero(spot) {
                                     GameInstance.GetTeleportationFacility(this.GetGameInstance()).Teleport(npc, spot, Quaternion.ToEulerAngles(npc.GetWorldOrientation()));
                                     GRLog("Guarida: " + this.GuardLabel(i, npc) + " fuera de su linea y sin que V lo vea 2 s (a "
                                         + FloatToStringPrec(guardCenterDistance, 0) + " m del centro): se lo devuelve dentro");
@@ -4759,7 +4795,7 @@ public class GRSpawner extends ScriptableSystem {
                                     back.Z = npc.GetWorldPosition().Z;
                                     GRMoveTo(npc as NPCPuppet, back, moveMovementType.Run, 2.0);
                                     GRLog("Guarida: " + this.GuardLabel(i, npc) + " fuera de su linea y sin que V lo vea 2 s, "
-                                        + (Vector4.IsZero(spot) ? "sin navmesh dentro" : "V veria el sitio") + ": se le manda volver corriendo");
+                                        + "sin sitio en navmesh dentro que V no vea: se le manda volver corriendo");
                                 }
                             }
                         } else {
