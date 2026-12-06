@@ -4113,22 +4113,31 @@ public class GRSpawner extends ScriptableSystem {
     // 2026-12-06 (first in-game run: every snap-back logged "sin navmesh dentro"; one point 5 m inside the line at the
     // guard's own height, 2 m search, missed on a two-level site). Tries points 5/10/15/20/25 m inside the line toward
     // the center, at the guard's height and at the center's, 3 m search, then the guard's own post. First spot that is
-    // on the navmesh, not more than 3 m off the tried height, and out of V's sight wins; zero vector if none.
+    // on the navmesh and out of V's sight wins; zero vector if none.
+    // 2026-12-06 (RedFalcon: "you'll want to give it similar wiggle room since he could be runningup a hill"): each point
+    // is also tried at the height on the straight slope between the guard and the center, probes start 3 m above the
+    // tried height, and any ground within 4 m of the range between the guard's and the center's heights is accepted.
     private func LineSnapSpot(player: ref<PlayerPuppet>, npc: ref<ScriptedPuppet>, center: Vector4, lineDist: Float) -> Vector4 {
         let nav: ref<NavigationSystem> = GameInstance.GetNavigationSystem(this.GetGameInstance());
         let out: Vector4 = npc.GetWorldPosition() - center;
         out.Z = 0.0;
         let dir: Vector4 = Vector4.Normalize(out);
-        let heights: array<Float>;
-        ArrayPush(heights, npc.GetWorldPosition().Z);
-        ArrayPush(heights, center.Z);
+        let npcZ: Float = npc.GetWorldPosition().Z;
+        let lowZ: Float = MinF(npcZ, center.Z) - 4.0;
+        let highZ: Float = MaxF(npcZ, center.Z) + 4.0;
+        let guardDist: Float = MaxF(Vector4.Length2D(out), 1.0);
         let inset: Float = 5.0;
         while inset <= 25.0 && inset < lineDist {
+            let r: Float = lineDist - inset;
+            let heights: array<Float>;
+            ArrayPush(heights, center.Z + (npcZ - center.Z) * MinF(r / guardDist, 1.0));
+            ArrayPush(heights, npcZ);
+            ArrayPush(heights, center.Z);
             for z in heights {
-                let raw: Vector4 = center + dir * (lineDist - inset);
-                raw.Z = z + 1.0;
+                let raw: Vector4 = center + dir * r;
+                raw.Z = z + 3.0;
                 let spot: Vector4 = nav.GetNearestNavmeshPointBelowOnlyHumanNavmesh(raw, 3.0, 5);
-                if !Vector4.IsZero(spot) && AbsF(spot.Z - z) <= 3.0 && !this.IsPostSeen(player, spot) {
+                if !Vector4.IsZero(spot) && spot.Z >= lowZ && spot.Z <= highZ && !this.IsPostSeen(player, spot) {
                     return spot;
                 }
             }
