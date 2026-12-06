@@ -4724,6 +4724,7 @@ public class GRSpawner extends ScriptableSystem {
                         watch.lastAwareAt = this.Now();
                         watch.squadAlerted = true;
                         watch.personalPursuit = tookHit;
+                        watch.cascadeJoin = !(aware || scriptSightFired || tookHit);
                         GRLog("Guarida: " + this.GuardLabel(i, npc) + " nota a V por primera vez y se pone hostil ("
                             + (tookHit ? "golpe directo" : scriptSightFired ? "ScriptSight" : watch.cascadeNotified ? "grupo" : "deteccion") + ")");
                     }
@@ -4773,6 +4774,9 @@ public class GRSpawner extends ScriptableSystem {
                     let contact: Bool = sees || scriptSightFired || tookHit || watch.lastAwareAt == 0.0;
                     if contact {
                         watch.lastAwareAt = this.Now();
+                        if sees || scriptSightFired || tookHit {
+                            watch.cascadeJoin = false;
+                        }
                         if watch.vendettaAt > 0.0 {
                             watch.vendettaAt = 0.0;
                             GRLog("Guarida: " + this.GuardLabel(i, npc) + " vuelve a encontrar a V durante la venganza: sigue el combate");
@@ -4859,7 +4863,12 @@ public class GRSpawner extends ScriptableSystem {
                             }
                         }
                     }
-                    let lostContact: Bool = watch.lastAwareAt > 0.0 && this.Now() - watch.lastAwareAt > 10.0;
+                    // 2026-12-06 (RedFalcon: "if triggered by the cascade make it 30s but if triggered by stealth make it
+                    // 10s"): a guard pulled in by the squad alert who hasn't found V himself yet searches 30 s before
+                    // giving up (13 squad-alerted guards gave up 10 s after joining at 22-35 m from V); once he has seen
+                    // or been hit by V himself, 10 s.
+                    let searchFor: Float = watch.cascadeJoin ? 30.0 : 10.0;
+                    let lostContact: Bool = watch.lastAwareAt > 0.0 && this.Now() - watch.lastAwareAt > searchFor;
                     let calmWhy: String = "";
                     if watch.vendettaAt > 0.0 {
                         if distance > DEESCALATE_DIST {
@@ -4873,13 +4882,14 @@ public class GRSpawner extends ScriptableSystem {
                             GRLog("Guarida: " + this.GuardLabel(i, npc) + " pierde a V " + (usedPersonal ? "tras un golpe" : "lejos de la guarida (a "
                                 + FloatToStringPrec(guardCenterDistance, 0) + " m del centro)") + ": venganza, lo busca 10 s mas");
                         } else {
-                            calmWhy = "perdio a V hace 10 s";
+                            calmWhy = "perdio a V hace " + FloatToStringPrec(searchFor, 0) + " s" + (watch.cascadeJoin ? ", alertado por el grupo sin verlo" : "");
                         }
                     }
                     if StrLen(calmWhy) > 0 {
                         // 2026-12-05 (RedFalcon): drop the fight with the game's memory wipe and stay Hostile, instead of
                         // going Neutral (which switched the game's own detection off).
                         this.WipeGuardCombat(watch, npc);
+                        watch.cascadeJoin = false;
                         watch.squadAlerted = false;
                         watch.lastAwareAt = 0.0;
                         watch.holdingNeutral = true;
@@ -7696,6 +7706,9 @@ public class GRGuardWatch {
     // 2026-12-05 (RedFalcon): boss / lieutenant line - whether the crossing was logged; 2026-12-06: when V last stopped
     // seeing him past his line (0 = seen or inside), he is sent back after 2 s of that.
     public let lineUnseenAt: Float;
+    // 2026-12-06 (RedFalcon): engaged through the squad alert and hasn't seen / been hit by V himself since; he searches
+    // 30 s instead of 10 s before calming down.
+    public let cascadeJoin: Bool;
     // 2026-12-06: when he was last sent back inside (0 = not pending) and how far out he was, for a check log 1 s later.
     public let lineSnapAt: Float;
     public let lineSnapFrom: Float;
