@@ -143,7 +143,7 @@ confirmed in game yet. Untagged items are logging, tooling or internal changes.
   the navmesh. So far it has only fired as harmless false alarms far from V (collision not streamed in yet).
 - **Combat style by rank.** Boss -> Cautious, lieutenant -> Defensive, Nemesis soldier -> Balanced. Everyone else
   keeps their record's style. The earlier floors (melee, shotgun) were dropped: the guards that "didn't attack" were
-  a stuck Much Better AI state (see Things that bit us). **[untested]** in its final form.
+  a stuck Much Better AI state (see Things that bit us). **[tested]**
 - **Fleeing guards leave the pose loop [tested].** The pose loop took a fleeing lieutenant for a distracted guard
   and kept walking him back to his post mid-flee.
 
@@ -153,7 +153,7 @@ confirmed in game yet. Untagged items are logging, tooling or internal changes.
   says `NotOnRoad` on foot everywhere, so traffic is used instead (`GRSpawner.IsPlayerNearRoad`).
 - **Car spawn distance [tested].** Vehicle ambush cars spawn 50-80 m out in every direction (front/back were
   90-120 m and rarely reached a moving V).
-- **Nemesis rank roll [untested].** `Ambush.pick` (ambush.lua) rolls the rank first: 80% soldier, 20% lieutenant,
+- **Nemesis rank roll [tested].** `Ambush.pick` (ambush.lua) rolls the rank first: 80% soldier, 20% lieutenant,
   rescaled over the ranks that have an eligible Nemesis. Then it picks within that rank, with the old 4x weight
   for a gang that holds the district. Bosses are out of ambushes, chases, raids and gig / They Will Remember
   reinforcements (before, only ambushes and chases excluded them); the `noBoss` argument is gone. Street fights are
@@ -193,7 +193,7 @@ confirmed in game yet. Untagged items are logging, tooling or internal changes.
 ### 8. Phone
 - **"Moving tomorrow" tip [tested]** now lands in the phone, in a `gr_moving` thread under the Unknown contact,
   instead of only as a popup.
-- **Gang phone lines [untested].** `build/gang_phone_lines.json` holds every gang's own 12 ambush threats and 5
+- **Gang phone lines [tested].** `build/gang_phone_lines.json` holds every gang's own 12 ambush threats and 5
   return texts in en-us, es-es and es-mx (153 lines per language).
   - RedFalcon picked them from drafts written against each gang's vanilla barks and lore. Samples and picks are
     in `Other/gang_voice_samples/`.
@@ -222,7 +222,7 @@ confirmed in game yet. Untagged items are logging, tooling or internal changes.
 - **`Dispose()` only lasts until the area reloads**, hence the re-dispose.
 
 ### 11. Open items
-- **[untested]** items above: rank roll, gang phone lines, combat style by rank, the stuck-cower path, the flash escape.
+- **[untested]** items above: the stuck-cower path, the flash escape.
 - RedFalcon saw a fleeing lieutenant repeat a "fall out of combat" effect near the edge; not explained by the logs
   yet.
 - Distract Enemies and Bait on hostile-but-unaware guards still need a re-check.
