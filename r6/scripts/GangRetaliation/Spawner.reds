@@ -4824,9 +4824,13 @@ public class GRSpawner extends ScriptableSystem {
                         watch.lastAwareAt = this.Now();
                         watch.squadAlerted = true;
                         watch.personalPursuit = tookHit;
-                        watch.cascadeJoin = !(inCombat || scriptSightFired || tookHit);
+                        // 2026-12-06 (RedFalcon: "the definition of seeing vs alerting is that they got the red ! from directly
+                        // seeing V"): his own alert is combat while he sees V. Combat without seeing V (the game sharing the
+                        // squad's fight, or a noise) counts as alerted by the group: 30 s search.
+                        let ownAlert: Bool = (inCombat && sees) || scriptSightFired || tookHit;
+                        watch.cascadeJoin = !ownAlert;
                         GRLog("Guarida: " + this.GuardLabel(i, npc) + " nota a V por primera vez y se pone hostil ("
-                            + (tookHit ? "golpe directo" : scriptSightFired ? "ScriptSight" : watch.cascadeNotified ? "grupo" : "deteccion") + ")");
+                            + (tookHit ? "golpe directo" : scriptSightFired ? "ScriptSight" : ownAlert ? "deteccion" : watch.cascadeNotified ? "grupo" : "combate del grupo sin verlo") + ")");
                     }
                 } else {
                     // 2026-11-30 (user: "at this juncture that honestly seems more logical. it sort of
