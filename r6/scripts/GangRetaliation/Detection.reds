@@ -94,6 +94,12 @@ public class GRDetection extends ScriptableSystem {
     private let m_fleeing: array<ref<GRCandidate>>;
     // 2026-12-05: game spawns to remove with Entity.Dispose(), done by Lua right after UpdateFleeing (see RemoveEscaped).
     private let m_disposeQueue: array<EntityID>;
+    // 2026-12-05 (RedFalcon: a disposed hurt survivor was back on the same spot with the same 15% health after V left
+    // the area and came back; a console Dispose + the same trip brought him back again): Dispose() only lasts until
+    // the game streams the area back in. Every game spawn we disposed this play session is remembered here (not
+    // saved: a load brings everyone back anyway) and disposed again whenever it shows up (CheckDisposedReturn).
+    private let m_disposedIds: array<EntityID>;
+    private let m_redisposeLogged: array<EntityID>;
     private let m_fleeStart: array<Float>;
     private let m_lastFleeTickAt: Float;
     // 2026-12-05 (RedFalcon: a one-armed Sixth Street grunt "was punching me with the other instead of fleeing"):
@@ -1089,6 +1095,7 @@ public class GRDetection extends ScriptableSystem {
             return;
         }
         this.m_lastFleeTickAt = tickAt;
+        this.CheckDisposedReturn();
         this.RunPendingFlee();
         this.CheckMaimedArmed();
         let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance());
@@ -1307,7 +1314,34 @@ public class GRDetection extends ScriptableSystem {
         // unarmed; CET's Dispose() on him removed him for good): the redscript-declared native compiled and loaded
         // without errors but did nothing, so the call is made from Lua (init.lua, right after UpdateFleeing).
         ArrayPush(this.m_disposeQueue, candidate.entityID);
+        if !GRDetection.HasId(this.m_disposedIds, candidate.entityID) {
+            ArrayPush(this.m_disposedIds, candidate.entityID);
+        }
         return true;
+    }
+
+    // Manual loop: ArrayContains is unreliable for some types in redscript (silently never matches String).
+    private static func HasId(ids: array<EntityID>, id: EntityID) -> Bool {
+        for x in ids {
+            if x == id {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Re-queues any game spawn we already disposed that the game has loaded back in (see m_disposedIds). Runs once per
+    // flee tick; re-streams happen far from V, so he's never seen. Also covers a Dispose that didn't take.
+    private func CheckDisposedReturn() {
+        for id in this.m_disposedIds {
+            if IsDefined(this.FindPuppet(id)) && !GRDetection.HasId(this.m_disposeQueue, id) {
+                ArrayPush(this.m_disposeQueue, id);
+                if !GRDetection.HasId(this.m_redisposeLogged, id) {
+                    ArrayPush(this.m_redisposeLogged, id);
+                    this.Debug("Reaparece un NPC ya eliminado (el juego lo volvio a cargar), se vuelve a eliminar (" + EntityID.ToDebugString(id) + ")");
+                }
+            }
+        }
     }
 
     private func VanishFleeing(id: EntityID) {
