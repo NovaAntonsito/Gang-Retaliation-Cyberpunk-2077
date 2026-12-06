@@ -4516,11 +4516,11 @@ public class GRSpawner extends ScriptableSystem {
             to = from + 1;
         }
         // 2026-12-06 (RedFalcon: "when you made someone with a melee weapon defensive they didnt attack but did approach, so
-        // balanced should be the floor for melee"; then the Voodoo Boys boss, a fast shotgunner, and their shotgunners
-        // ("punishers"), all Defensive from their own records, stood in front of V without attacking: "yeah, lets try it"):
-        // any close-range guard (record name with "melee" or "shotgun"), of any rank, is never left below Balanced.
+        // balanced should be the floor for melee"): a melee guard (record name with "melee"), of any rank, is never left
+        // below Balanced. A matching floor for "shotgun" records was tried and removed the same day: the Voodoo Boys
+        // shotgunners that wouldn't attack were a stuck Much Better AI state, not their combat style (RedFalcon: "remove it").
         let rec: String = TDBID.ToStringDEBUG(npc.GetRecordID());
-        if (StrContains(rec, "melee") || StrContains(rec, "shotgun")) && to > 2 {
+        if StrContains(rec, "melee") && to > 2 {
             to = 2;
         }
         if to != from {
