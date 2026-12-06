@@ -1637,6 +1637,23 @@ public class GRDetection extends ScriptableSystem {
                         }
                     }
                 }
+            } else if IsDefined(candidate) && !IsDefined(npc) && !candidate.fleeing && !candidate.ddSpawn
+                && !(IsDefined(spawner) && spawner.IsOwnSpawn(candidate.entityID)) {
+                // 2026-12-05 (RedFalcon: "yes"): V ran off and combat only ended ~40 s later, after the game had unloaded
+                // the hurt survivors (three Scavengers, "no se encuentra en el mundo"). Judge a game spawn on his last
+                // known state (health is refreshed on every hit): hurt or fled -> he got away, promoted now (same as a
+                // tracked survivor the game unloads). 0.2% or less (0.1% stored as a float) is most likely knocked out (non-lethal leaves 0.1%),
+                // which can't be checked once he's unloaded, so he's skipped. Own spawns are left to GRSpawner.
+                if candidate.health <= 0.2 {
+                    this.Debug("Fin de combate: " + this.TagCandidate(candidate) + " ya descargado con vida " + FloatToStringPrec(candidate.health, 1)
+                        + "% (probablemente derribado), se omite");
+                } else if candidate.health <= threshold || candidate.fled {
+                    this.Debug("Fin de combate: " + this.TagCandidate(candidate) + " ya descargado por el juego con vida " + FloatToStringPrec(candidate.health, 1)
+                        + "%: se escapo, se asciende");
+                    this.PromoteGone(candidate);
+                } else {
+                    this.Debug("Fin de combate: " + this.TagCandidate(candidate) + " ya descargado con vida " + FloatToStringPrec(candidate.health, 1) + "%, no herido: se omite");
+                }
             } else if IsDefined(candidate) {
                 // 2026-12-05 (RedFalcon: a Scavenger left standing at 12% with a non-lethal gun was never evaluated):
                 // say why a candidate is skipped here instead of dropping it silently.
