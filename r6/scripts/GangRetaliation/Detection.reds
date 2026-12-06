@@ -993,9 +993,11 @@ public class GRDetection extends ScriptableSystem {
                             } else {
                                 candidate.unseen += 1.0;
                             }
+                            // 2026-12-05 (RedFalcon: "let's use the same 40m distance"): a non-walker also needs 40 m+, now that
+                            // "unseen" includes V just turning away (PlayerSees view cone).
                             let gone: Bool = walker
                                 ? ((candidate.unseen >= 5.0 && distance > 40.0) || distance > 200.0)
-                                : candidate.unseen >= 3.0;
+                                : (candidate.unseen >= 3.0 && distance > 40.0);
                             if gone {
                                 if this.VanishHiding(npc, candidate) {
                                     done = true;
