@@ -93,7 +93,9 @@ public class GRPhone extends ScriptableSystem {
     public func SendReturn(from: String, gang: String, fallbackText: String) -> Bool {
         let contact: String = this.GangContact(gang);
         if StrLen(contact) > 0 {
-            return this.SendJournalSms(contact, "gr_threats", 13, 15, from, "   - " + from, fallbackText);
+            // 2026-12-06 (RedFalcon: "gonna move to 5 return lines"): gang threads have return slots 13-17;
+            // gr_unknown (Nova's journal, below) still has 13-15.
+            return this.SendJournalSms(contact, "gr_threats", 13, this.HasSlot(contact, "gr_threats", 17) ? 17 : 15, from, "   - " + from, fallbackText);
         }
         return this.SendJournalSms("gr_unknown", "gr_threats", 13, 15, from, this.Signature(from, gang), fallbackText);
     }

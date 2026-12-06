@@ -9,10 +9,10 @@ risks losing content. ArchiveXL merges this second journal and second set of loc
 matches what the game already accepts.
 
 Per gang: contact id gr_gang_<gang lowercase>, display name GR_Phone_Gang_<Gang>, one thread gr_threats with slots
-sms_01..sms_15 (01-12 ambush threats, 13-15 return texts - the same ranges Phone.reds uses on gr_unknown).
-Each slot has its OWN localization key GR_Phone_Gang_<Gang>_Sms_NN, filled with the generic line
-(GR_Phone_Sms_NN) unless build/gang_phone_lines.json overrides it - so gang-specific taunts later only need that
-data file and a rebuild, no code change.
+sms_01..sms_17 (01-12 ambush threats, 13-17 return texts; gr_unknown itself keeps 01-15 / returns 13-15).
+Each slot has its OWN localization key GR_Phone_Gang_<Gang>_Sms_NN, filled from build/gang_phone_lines.json, else
+the generic line (GR_Phone_Sms_NN; slots 16-17 have no generic line of their own and reuse GR_Phone_Sms_13/14).
+2026-12-06 (RedFalcon: "gonna move to 5 return lines"): slots 16-17 are cloned from the template's sms_15.
 
 Never touches the game folder. WolvenKit.CLI is only given input/output paths (see NOTES: no unlisted options).
 """
@@ -33,7 +33,9 @@ OUT_NAME = "GangRetaliationGangPhones"
 OUT_ARCHIVE = MOD / "archive" / "pc" / "mod" / f"{OUT_NAME}.archive"
 LINES = HERE / "gang_phone_lines.json"
 LANGS = ["en-us", "es-es", "es-mx"]
-SLOTS = 15
+SLOTS = 17                             # per gang thread: 01-12 threats, 13-17 return texts
+TEMPLATE_SLOTS = 15                    # gr_unknown's own thread (Nova's journal) has sms_01..sms_15
+GENERIC_FALLBACK = {16: 13, 17: 14}    # generic line reused for slots the template has no line for
 SIG_LINE = "\n\u00a0"                  # must match GRPhone.SigPlaceholder() in Phone.reds
 
 # gang key (as used everywhere in the mod) -> display name (RedFalcon, 2026-12-01)
@@ -145,7 +147,7 @@ def main():
         loc_template = loc_template or loc
         entries = loc["Data"]["RootChunk"]["root"]["Data"]["entries"]
         generic[lang] = {e["secondaryKey"]: e.get("femaleVariant") or e.get("maleVariant") or "" for e in entries}
-        for n in range(1, SLOTS + 1):
+        for n in range(1, TEMPLATE_SLOTS + 1):
             if not generic[lang].get(f"GR_Phone_Sms_{n:02d}"):
                 fail(f"{lang}: generic line GR_Phone_Sms_{n:02d} missing")
 
@@ -164,9 +166,14 @@ def main():
         conv = c["entries"][0]["Data"]
         conv["id"] = "gr_threats"
         conv["title"]["value"] = f"GR_Phone_Gang_{gang}"
-        msgs = [m for m in conv["entries"] if m["Data"]["id"] in {f"sms_{n:02d}" for n in range(1, SLOTS + 1)}]
-        if len(msgs) != SLOTS:
+        msgs = [m for m in conv["entries"] if m["Data"]["id"] in {f"sms_{n:02d}" for n in range(1, TEMPLATE_SLOTS + 1)}]
+        if len(msgs) != TEMPLATE_SLOTS:
             fail("template thread doesn't have sms_01..sms_15")
+        last = [m for m in msgs if m["Data"]["id"] == f"sms_{TEMPLATE_SLOTS:02d}"][0]
+        for n in range(TEMPLATE_SLOTS + 1, SLOTS + 1):
+            extra = copy.deepcopy(last)
+            extra["Data"]["id"] = f"sms_{n:02d}"
+            msgs.append(extra)
         for m in msgs:
             m["Data"]["text"]["value"] = f"GR_Phone_Gang_{gang}_Sms_{m['Data']['id'][4:]}"
         conv["entries"] = msgs
@@ -207,7 +214,8 @@ def main():
         for gang, name in GANGS.items():
             add(f"GR_Phone_Gang_{gang}", name)
             for n in range(1, SLOTS + 1):
-                line = overrides.get(lang, {}).get(gang, {}).get(f"{n:02d}") or generic[lang][f"GR_Phone_Sms_{n:02d}"]
+                line = (overrides.get(lang, {}).get(gang, {}).get(f"{n:02d}")
+                        or generic[lang][f"GR_Phone_Sms_{GENERIC_FALLBACK.get(n, n):02d}"])
                 # 2026-12-01 (RedFalcon: "can you add a carriage return to the original text?"): a second line holding one
                 # non-breaking space, so the phone sizes the bubble for two lines; Phone.reds replaces it with the
                 # Nemesis's signature (a signature added only at draw time was clipped out of the one-line bubble).
