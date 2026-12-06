@@ -4512,6 +4512,12 @@ public class GRSpawner extends ScriptableSystem {
         // 2026-12-06 (RedFalcon: "with cautious they arent even attacking. likely wait to be attacked first"): Defensive is
         // the floor of the step; a Defensive leader stays Defensive and one whose own record is Cautious keeps it.
         let to: Int32 = from < 3 ? from + 1 : from;
+        // 2026-12-06 (RedFalcon: "when you made someone with a melee weapon defensive they didnt attack but did approach, so
+        // balanced should be the floor for melee"): a melee leader (record genericmelee / fastmelee / heavymelee) is never
+        // left below Balanced, even if his own record is Defensive or Cautious.
+        if StrContains(TDBID.ToStringDEBUG(npc.GetRecordID()), "melee") && to > 2 {
+            to = 2;
+        }
         if to != from {
             k = 0;
             while k < ArraySize(ids) {
