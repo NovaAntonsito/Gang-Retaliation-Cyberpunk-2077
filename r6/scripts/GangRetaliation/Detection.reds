@@ -25,6 +25,9 @@ public class GRCandidate {
     public let stallKicks: Int32;
     // 2026-12-05: nudges in a row with no progress (reset when the NPC gains 1 m). See UpdateFleeing.
     public let stallStreak: Int32;
+    // 2026-12-05 (RedFalcon): best distance from V so far; gaining 1 m on it also counts as progress (V walking away
+    // from a fleer that stopped isn't him being stuck).
+    public let stallDist: Float;
     // 2026-12-05: a disarmed fleer missing a limb that stayed stuck; no more nudges until it moves again.
     public let cowering: Bool;
     // 2026-12-05: set once when a game spawn that got away can't be removed yet (scene or story quest nearby).
@@ -674,7 +677,11 @@ public class GRDetection extends ScriptableSystem {
         if !IsDefined(player) || !IsDefined(spawner) {
             return false;
         }
-        return spawner.HasLineOfSight(player, npc.GetWorldPosition());
+        // 2026-12-05 (RedFalcon: "is there no way to make 'seen' only be V's line of sight? We could potentially use a
+        // similar function as car placement"): an open line alone counted a fleer behind V's back as seen, so in the
+        // open he was never "out of sight". Now he must also be within 60 deg of where V faces (IsPostSeen, the
+        // stronghold post check: same cone + static raycast).
+        return spawner.IsPostSeen(player, npc.GetWorldPosition());
     }
 
     // ignoreRaid: 2026-11-22, user's call - a disarmed/dismembered NPC should still try to flee even
@@ -1127,8 +1134,9 @@ public class GRDetection extends ScriptableSystem {
                     // Progress check instead: no new 1 m of distance in 4 s -> nudge. Odd nudges restart the native
                     // Flee reaction; even ones send a scripted sprint to a navmesh point 40 m away from V.
                     if candidate.nativeFlee && IsDefined(player) {
-                        if run > candidate.stallRun + 1.0 {
+                        if run > candidate.stallRun + 1.0 || distance > candidate.stallDist + 1.0 {
                             candidate.stallRun = run;
+                            candidate.stallDist = distance;
                             candidate.stallTime = 0.0;
                             candidate.stallStreak = 0;
                             candidate.cowering = false;
@@ -1142,12 +1150,16 @@ public class GRDetection extends ScriptableSystem {
                         // no progress, a game spawn stops fleeing and goes back to normal combat via StopFlee
                         // (hostile + combat stim). Our own spawns keep the nudges (they vanish out of sight).
                         // A disarmed NPC missing a limb keeps fleeing, as in UpdateHiding (fighting back is pointless).
+                        // 2026-12-05 (RedFalcon: an Animals fleer stopped at 20 m, gave up, came back to fight and dropped
+                        // out of tracking; "yes"): now that game spawns can be removed (RemoveEscaped), a stuck one cowers
+                        // instead (no more nudges, still tracked) and is removed once out of V's sight past 40 m or at 200 m.
                         let maimed: Bool = GRDetection.HasMissingLimb(npc) && !this.HasWeaponEquipped(npc);
-                        let stuckForGood: Bool = !ownSpawn && candidate.stallTime >= 4.0 && candidate.stallStreak >= 3 && !maimed;
-                        if stuckForGood {
-                            this.StopFlee(npc, candidate, "atascado " + IntToString(candidate.stallStreak) + " empujones seguidos sin avanzar, vuelve a pelear");
-                            done = true;
-                        } else if candidate.cowering {
+                        if !candidate.cowering && !ownSpawn && !maimed && candidate.stallTime >= 4.0 && candidate.stallStreak >= 3 {
+                            candidate.cowering = true;
+                            this.Debug("Huida atascada: NPC del juego, " + IntToString(candidate.stallStreak)
+                                + " empujones seguidos sin avanzar: se deja acobardado hasta perderlo de vista (" + this.TagCandidate(candidate) + ")");
+                        }
+                        if candidate.cowering {
                             // 2026-12-05 (RedFalcon: a disarmed, one-limbed Scavenger with nowhere to go cowered through 26+
                             // nudges - "that makes sense. We should have a stop for that too"): left cowering, no more
                             // nudges; still tracked, so it can still escape if it starts moving (progress clears this).
@@ -1175,6 +1187,7 @@ public class GRDetection extends ScriptableSystem {
                         } else if candidate.stallTime >= 4.0 {
                             candidate.stallTime = 0.0;
                             candidate.stallRun = run;
+                            candidate.stallDist = distance;
                             candidate.stallKicks += 1;
                             candidate.stallStreak += 1;
                             let stalled: ref<NPCPuppet> = npc as NPCPuppet;
