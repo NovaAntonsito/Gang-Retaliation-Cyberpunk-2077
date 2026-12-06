@@ -4985,7 +4985,7 @@ public class GRSpawner extends ScriptableSystem {
                     // 10s"): a guard pulled in by the squad alert who hasn't found V himself yet searches 30 s before
                     // giving up (13 squad-alerted guards gave up 10 s after joining at 22-35 m from V); once he has seen
                     // or been hit by V himself, 10 s.
-                    let searchFor: Float = watch.cascadeJoin ? 30.0 : 10.0;
+                    let searchFor: Float = watch.cascadeJoin ? 20.0 : 10.0; // 2026-12-06 RedFalcon: "30s is too long. let's reduce it to 20"
                     let lostContact: Bool = watch.lastAwareAt > 0.0 && this.Now() - watch.lastAwareAt > searchFor;
                     let calmWhy: String = "";
                     if watch.vendettaAt > 0.0 {
