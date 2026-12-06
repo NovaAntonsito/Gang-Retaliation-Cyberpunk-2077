@@ -1186,10 +1186,19 @@ public class GRDetection extends ScriptableSystem {
                             // 2026-12-05 (RedFalcon: two cowering Animals held V in combat until wiped in the console): a
                             // cowering fleer still in combat is memory-wiped (at most every 3 s), so V can leave combat.
                             // He stays tracked and scared, and vanishes once V is out of sight past 40 m.
+                            // The wipe plays a sound: only the first one is a real wipe, repeats just clear the threat list.
                             if NPCPuppet.IsInCombat(npc) && this.Now() - candidate.cowerWipeAt >= 3.0 {
+                                let firstWipe: Bool = candidate.cowerWipeAt <= 0.0;
                                 candidate.cowerWipeAt = this.Now();
-                                StatusEffectHelper.ApplyStatusEffect(npc, t"BaseStatusEffect.MemoryWipeExitCombat");
-                                this.Debug("Huida: el acobardado sigue en combate, se le borra la memoria para que V pueda salir de combate (" + this.TagCandidate(candidate) + ")");
+                                if firstWipe {
+                                    StatusEffectHelper.ApplyStatusEffect(npc, t"BaseStatusEffect.MemoryWipeExitCombat");
+                                    this.Debug("Huida: el acobardado sigue en combate, se le borra la memoria para que V pueda salir de combate (" + this.TagCandidate(candidate) + ")");
+                                } else {
+                                    let cowerTracker: ref<TargetTrackerComponent> = npc.GetTargetTrackerComponent();
+                                    if IsDefined(cowerTracker) {
+                                        cowerTracker.ClearThreats();
+                                    }
+                                }
                             }
                         } else if maimed && candidate.stallTime >= 4.0 && candidate.stallStreak >= 7 {
                             candidate.cowering = true;
@@ -1315,7 +1324,7 @@ public class GRDetection extends ScriptableSystem {
                             // 2026-12-05 (RedFalcon: vanish instead of only hiding): V hasn't seen him for 5 s+ here, so he
                             // also goes invisible / walk-through / silent / off the minimap where he stands. The game
                             // unloads him later and the streamed-out branch above promotes him as before.
-                            this.VanishInPlace(npc, player);
+                            this.VanishInPlace(npc, player, true);
                             candidate.vanished = true;
                             candidate.vanishTick = 0.0;
                             this.Debug("Huida: escapo de la vista (" + FloatToStringPrec(candidate.unseen, 0) + " s sin ser visto, dejo de alejarse a " + FloatToStringPrec(distance, 0) + " m), se esconde y desaparece donde esta"
@@ -1325,7 +1334,7 @@ public class GRDetection extends ScriptableSystem {
                             candidate.vanishTick += 1.0;
                             if candidate.vanishTick >= 5.0 {
                                 candidate.vanishTick = 0.0;
-                                this.VanishInPlace(npc, player);
+                                this.VanishInPlace(npc, player, false);
                             }
                         } else if candidate.hidden && !candidate.hideMoveLogged && Vector4.Distance(npc.GetWorldPosition(), candidate.hideSpot) > 10.0 {
                             candidate.hideMoveLogged = true;
@@ -1361,7 +1370,9 @@ public class GRDetection extends ScriptableSystem {
     // Collision: vanilla NPCPuppet.DisableCollision (the grapple/body flag, survives distance). Sound: audio components
     // off (alert barks too). Plus Neutral + memory wipe + senses and scanning off so he can't re-aggro or be scanned.
     // The minimap dot and overhead arrow are hidden by the wraps in VanishHide.reds (m_vanishedIds).
-    private func VanishInPlace(npc: ref<ScriptedPuppet>, player: ref<PlayerPuppet>) {
+    // first: the memory wipe plays a sound, so it's only applied when he first vanishes, not on the 5 s re-apply
+    // (RedFalcon 2026-12-05: "its constantly making it now").
+    private func VanishInPlace(npc: ref<ScriptedPuppet>, player: ref<PlayerPuppet>, first: Bool) {
         if !IsDefined(npc) {
             return;
         }
@@ -1369,7 +1380,9 @@ public class GRDetection extends ScriptableSystem {
         if IsDefined(player) && IsDefined(npc.GetAttitudeAgent()) && IsDefined(player.GetAttitudeAgent()) {
             npc.GetAttitudeAgent().SetAttitudeTowards(player.GetAttitudeAgent(), EAIAttitude.AIA_Neutral);
         }
-        StatusEffectHelper.ApplyStatusEffect(npc, t"BaseStatusEffect.MemoryWipeExitCombat");
+        if first {
+            StatusEffectHelper.ApplyStatusEffect(npc, t"BaseStatusEffect.MemoryWipeExitCombat");
+        }
         let puppet: ref<NPCPuppet> = npc as NPCPuppet;
         if IsDefined(puppet) {
             puppet.DisableCollision();
