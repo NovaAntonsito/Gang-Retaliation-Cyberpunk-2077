@@ -1602,7 +1602,10 @@ public class GRDetection extends ScriptableSystem {
                             this.Debug("Derribo: tirada fallida (" + IntToString(settings.knockoutChancePercent) + "%), no se registra: " + this.TagCandidate(candidate));
                         }
                     } else {
-                        if !pacified && !candidate.wasAware {
+                        // 2026-12-05 (RedFalcon, "for easier reading"): only for ordinary NPCs. An existing Nemesis knocked
+                        // out is recorded by the spawner's down record ("Nemesis #id muerto (knockout ...)") either way, so
+                        // "not recorded" was false for him (Bolt #345, a minute after his knockout was recorded).
+                        if !pacified && !candidate.wasAware && candidate.nemesisId == 0 {
                             this.Debug("Derribo sigiloso: no se registra (nunca vio a V, nemesisId=" + IntToString(candidate.nemesisId) + "): " + this.TagCandidate(candidate));
                         }
                     }
