@@ -4810,7 +4810,7 @@ public class GRSpawner extends ScriptableSystem {
                                     + FloatToStringPrec(centerDistance, 0) + " m del centro): no entra en combate");
                             }
                         }
-                    } else if inCombat || scriptSightFired || tookHit || watch.cascadeNotified {
+                    } else if (inCombat && sees) || scriptSightFired || tookHit || watch.cascadeNotified {
                         // 2026-12-06 (RedFalcon: "they saw V but werent fully alerted yet. Thats an important distinction.
                         // in game it only counts once the red ! appears"): the first escalation used "sees V" (the game's
                         // tracked-visible flag), which is already true while the detection meter is filling; a whole squad
@@ -4821,6 +4821,7 @@ public class GRSpawner extends ScriptableSystem {
                         }
                         watch.engaged = true;
                         watch.farSightLogged = false;
+                        watch.gameCombatLogged = false;
                         watch.lastAwareAt = this.Now();
                         watch.squadAlerted = true;
                         watch.personalPursuit = tookHit;
@@ -4830,7 +4831,18 @@ public class GRSpawner extends ScriptableSystem {
                         let ownAlert: Bool = (inCombat && sees) || scriptSightFired || tookHit;
                         watch.cascadeJoin = !ownAlert;
                         GRLog("Guarida: " + this.GuardLabel(i, npc) + " nota a V por primera vez y se pone hostil ("
-                            + (tookHit ? "golpe directo" : scriptSightFired ? "ScriptSight" : ownAlert ? "deteccion" : watch.cascadeNotified ? "grupo" : "combate del grupo sin verlo") + ")");
+                            + (tookHit ? "golpe directo" : scriptSightFired ? "ScriptSight" : ownAlert ? "deteccion" : "grupo") + ")");
+                    } else if inCombat && this.Now() - watch.lastWipeAt >= 1.0 {
+                        // 2026-12-06 (RedFalcon: "i dont think the calm is working"): the whole squad calmed and walked home,
+                        // then the game's shared squad combat put every guard at his post back in combat at once (V 36 m from
+                        // the center, 43-46 m from them, nobody seeing him) and they all engaged. Not an alert by RedFalcon's
+                        // definition (red "!" from seeing V): clear it, at most once a second. Our squad alert above is the
+                        // only way the squad pulls him in.
+                        this.ClearGuardThreats(watch, npc);
+                        if !watch.gameCombatLogged {
+                            watch.gameCombatLogged = true;
+                            GRLog("Guarida: " + this.GuardLabel(i, npc) + " en combate por el grupo del juego sin ver a V: se le borra, sigue en su puesto");
+                        }
                     }
                 } else {
                     // 2026-11-30 (user: "at this juncture that honestly seems more logical. it sort of
@@ -7813,6 +7825,7 @@ public class GRGuardWatch {
     // 2026-12-06 (RedFalcon): engaged through the squad alert and hasn't seen / been hit by V himself since; he searches
     // 30 s instead of 10 s before calming down.
     public let cascadeJoin: Bool;
+    public let gameCombatLogged: Bool;
     // 2026-12-06: when he was last sent back inside (0 = not pending) and how far out he was, for a check log 1 s later.
     public let lineSnapAt: Float;
     public let lineSnapFrom: Float;
