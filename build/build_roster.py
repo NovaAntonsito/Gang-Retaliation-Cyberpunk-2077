@@ -172,6 +172,12 @@ def main():
         lines.append("  visualTags: [ " + ", ".join(o["tags"]) + " ]")
         for flat, value in loot.get(o["source"], {}).items():
             lines.append(f"  {flat}: {value}")
+        # 2026-12-06 (RedFalcon: Barghest Nemesis Nils Gallagher #400, on prevention_dogtown_shotgun_ma, was "treated like a
+        # police officer" in a Kabuki ambush: one wanted star, then calmed with a blue marker). The Dogtown prevention
+        # sources use ReactionPresets.Police_Aggressive (read from tweakdb_ep1.bin; every other roster source is
+        # Ganger_Aggressive), and ScriptedPuppet.IsCharacterPolice() is just reaction group == "Police".
+        if o["source"].startswith("Character.prevention_"):
+            lines.append("  reactionPreset: ReactionPresets.Ganger_Aggressive")
         for letter, rarity in TIERS[1:]:
             lines.append(f"Character.{o['stem']}_{letter}_{o['body']}:")
             lines.append(f"  $base: {base_name}")

@@ -416,6 +416,7 @@ Character.gr_barghest_fastmelee_001_n_ma:
   rarity: NPCRarity.Normal
   visualTags: [ Lvl2, Operator ]
   lootDrop: Loot.KurtzFastMeleeFistsT3
+  reactionPreset: ReactionPresets.Ganger_Aggressive
 Character.gr_barghest_fastmelee_001_r_ma:
   $base: Character.gr_barghest_fastmelee_001_n_ma
   rarity: NPCRarity.Rare
@@ -537,6 +538,7 @@ Character.gr_barghest_genericranged_006_n_ma:
   rarity: NPCRarity.Normal
   visualTags: [ Lvl2, Operator ]
   lootDrop: Loot.KurtzGenericRangedRangerT1_rifle
+  reactionPreset: ReactionPresets.Ganger_Aggressive
 Character.gr_barghest_genericranged_006_r_ma:
   $base: Character.gr_barghest_genericranged_006_n_ma
   rarity: NPCRarity.Rare
@@ -706,6 +708,7 @@ Character.gr_barghest_genericranged_013_n_ma:
   rarity: NPCRarity.Normal
   visualTags: [ Lvl1, Operator ]
   lootDrop: Loot.KurtzGenericRangedRangerT1_rifle
+  reactionPreset: ReactionPresets.Ganger_Aggressive
 Character.gr_barghest_genericranged_013_r_ma:
   $base: Character.gr_barghest_genericranged_013_n_ma
   rarity: NPCRarity.Rare
@@ -755,6 +758,7 @@ Character.gr_barghest_heavymelee_002_n_mb:
   rarity: NPCRarity.Normal
   visualTags: [ NCPD, Lvl3, Martial, Big ]
   lootDrop: Loot.KurtzHeavyMeleeFistsT3
+  reactionPreset: ReactionPresets.Ganger_Aggressive
 Character.gr_barghest_heavymelee_002_r_mb:
   $base: Character.gr_barghest_heavymelee_002_n_mb
   rarity: NPCRarity.Rare
@@ -828,6 +832,7 @@ Character.gr_barghest_heavyranged_005_n_mb:
   rarity: NPCRarity.Normal
   visualTags: [ NCPD, Lvl3, Ranger, Big ]
   lootDrop: Loot.KurtzGunnerRangerT3
+  reactionPreset: ReactionPresets.Ganger_Aggressive
 Character.gr_barghest_heavyranged_005_r_mb:
   $base: Character.gr_barghest_heavyranged_005_n_mb
   rarity: NPCRarity.Rare
@@ -949,6 +954,7 @@ Character.gr_barghest_shotgunner_017_n_ma:
   rarity: NPCRarity.Normal
   visualTags: [ Lvl2, Operator ]
   lootDrop: Loot.KurtzShotgunSoldierT2
+  reactionPreset: ReactionPresets.Ganger_Aggressive
 Character.gr_barghest_shotgunner_017_r_ma:
   $base: Character.gr_barghest_shotgunner_017_n_ma
   rarity: NPCRarity.Rare
@@ -998,6 +1004,7 @@ Character.gr_barghest_sniper_019_n_ma:
   rarity: NPCRarity.Normal
   visualTags: [ Lvl2, Operator ]
   lootDrop: Loot.KurtzSniperReconT2
+  reactionPreset: ReactionPresets.Ganger_Aggressive
 Character.gr_barghest_sniper_019_r_ma:
   $base: Character.gr_barghest_sniper_019_n_ma
   rarity: NPCRarity.Rare
@@ -1096,6 +1103,7 @@ Character.gr_barghest_genericranged_004_n_wa:
   rarity: NPCRarity.Normal
   visualTags: [ Lvl2, Operator ]
   lootDrop: Loot.KurtzGenericRangedRangerT1_rifle
+  reactionPreset: ReactionPresets.Ganger_Aggressive
 Character.gr_barghest_genericranged_004_r_wa:
   $base: Character.gr_barghest_genericranged_004_n_wa
   rarity: NPCRarity.Rare
@@ -1169,6 +1177,7 @@ Character.gr_barghest_genericranged_007_n_wa:
   rarity: NPCRarity.Normal
   visualTags: [ Lvl1, Operator ]
   lootDrop: Loot.KurtzGenericRangedRangerT1_rifle
+  reactionPreset: ReactionPresets.Ganger_Aggressive
 Character.gr_barghest_genericranged_007_r_wa:
   $base: Character.gr_barghest_genericranged_007_n_wa
   rarity: NPCRarity.Rare
