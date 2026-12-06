@@ -33,6 +33,10 @@ public class GRCandidate {
     public let hidden: Bool;
     public let hideSpot: Vector4;
     public let hideMoveLogged: Bool;
+    // 2026-12-05 (RedFalcon: "if hes still booking it, we dont interrupt that"): once out of sight past 40 m, the
+    // best distance from V so far and seconds without beating it by 1 m; it only hides after 3 s with no gain.
+    public let hideBest: Float;
+    public let hideNoGain: Float;
     public let limbsMissing: Bool;
     public let wasAware: Bool;
     // 2026-11-30 (user's call: "let's change the wording of it for a stronghold though, as its not an
@@ -1107,7 +1111,7 @@ public class GRDetection extends ScriptableSystem {
                 done = true;
             } else {
                 if GRDetection.IsNeutralized(npc) {
-                    this.Debug("Huida abandonada: neutralizado por otra via, nunca llego a esconderse (" + this.TagCandidate(candidate) + ")");
+                    this.Debug("Huida abandonada: neutralizado por otra via, " + (candidate.hidden ? "mientras estaba escondido" : "nunca llego a esconderse") + " (" + this.TagCandidate(candidate) + ")");
                     done = true;
                 } else {
                     candidate.health = this.GetHealthPercent(npc);
@@ -1247,13 +1251,32 @@ public class GRDetection extends ScriptableSystem {
                         // has to happen in the world). Same "got away" rule as our own spawns (unseen 5 s past 40 m):
                         // stop the flee machinery and have it cower where it is (FearInPlace). Still tracked, so the
                         // existing streamed-out promotion and neutralized checks keep working.
-                        if !candidate.hidden && candidate.unseen >= 5.0 && distance > 40.0 {
+                        // 2026-12-05 (RedFalcon: TygerClaws fleer hid at 45 m while still sprinting ~5 m/s, and V found
+                        // him easily): don't stop a fleer who is still getting away. Out of sight past 40 m, track his best
+                        // distance from V (not distance run, which a chase or a circle fools); hide only after 3 s without
+                        // gaining 1 m. No upper cap: if he keeps going, the game streams him out (PromoteGone above).
+                        let readyToHide: Bool = false;
+                        if !candidate.hidden {
+                            if candidate.unseen >= 5.0 && distance > 40.0 {
+                                if distance > candidate.hideBest + 1.0 {
+                                    candidate.hideBest = distance;
+                                    candidate.hideNoGain = 0.0;
+                                } else {
+                                    candidate.hideNoGain += 1.0;
+                                }
+                                readyToHide = candidate.hideNoGain >= 3.0;
+                            } else {
+                                candidate.hideBest = 0.0;
+                                candidate.hideNoGain = 0.0;
+                            }
+                        }
+                        if readyToHide {
                             candidate.hidden = true;
                             candidate.hideSpot = npc.GetWorldPosition();
                             let hider: ref<NPCPuppet> = npc as NPCPuppet;
                             let hideReactions: ref<ReactionManagerComponent> = IsDefined(hider) ? hider.GetStimReactionComponent() : null;
                             let started: Bool = IsDefined(hideReactions) && IsDefined(player) && hideReactions.GRForceFearInPlace(player);
-                            this.Debug("Huida: escapo de la vista (5 s sin ser visto a " + FloatToStringPrec(distance, 0) + " m), se esconde acobardado donde esta"
+                            this.Debug("Huida: escapo de la vista (" + FloatToStringPrec(candidate.unseen, 0) + " s sin ser visto, dejo de alejarse a " + FloatToStringPrec(distance, 0) + " m), se esconde acobardado donde esta"
                                 + (started ? "" : " (sin reaccion de miedo)") + " (" + this.TagCandidate(candidate) + ")");
                         } else if candidate.hidden && !candidate.hideMoveLogged && Vector4.Distance(npc.GetWorldPosition(), candidate.hideSpot) > 10.0 {
                             candidate.hideMoveLogged = true;
