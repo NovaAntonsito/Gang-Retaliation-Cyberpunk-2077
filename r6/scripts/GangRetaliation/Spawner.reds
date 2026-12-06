@@ -4806,8 +4806,10 @@ public class GRSpawner extends ScriptableSystem {
                             this.ClearGuardThreats(watch, npc);
                             if !watch.farSightLogged {
                                 watch.farSightLogged = true;
-                                GRLog("Guarida: " + this.GuardLabel(i, npc) + " ve a V fuera de la linea de defensa (V a "
-                                    + FloatToStringPrec(centerDistance, 0) + " m del centro): no entra en combate");
+                                // 2026-12-06 (RedFalcon: "that means they saw me through an entire building"): this fires on
+                                // combat, not sight; the old text always said "ve a V". Now it says which one it was.
+                                GRLog("Guarida: " + this.GuardLabel(i, npc) + (sees ? " ve a V" : " en combate por el grupo del juego sin ver a V")
+                                    + " con V fuera de la linea de defensa (V a " + FloatToStringPrec(centerDistance, 0) + " m del centro): no entra en combate");
                             }
                         }
                     } else if (inCombat && sees) || scriptSightFired || tookHit || watch.cascadeNotified {
