@@ -54,9 +54,9 @@ confirmed in game yet. Untagged items are logging, tooling or internal changes.
 - **Rank health settings** (`rankHealthSoldier` / `Lieutenant` / `Boss`) now stack on top of the rarity. Range
   0.5-3, default 1. Saved values reset to 1 once.
 - **Techies count as netrunners** for stronghold poses (50/50 tech / neutral). **[tested]**
-- **Barghest Dogtown "prevention" fighters fixed [untested].** Nine Barghest roster fighters are built on the
+- **Barghest Dogtown "prevention" fighters fixed [tested].** Nine Barghest roster fighters are built on the
   Dogtown `prevention_*` records, which use the police reaction preset (`ReactionPresets.Police_Aggressive`). The game
-  treats an NPC as police purely from that, so attacking one in the city gave V a wanted star. Their roster records
+  treats an NPC as police purely from that, so in the city V couldn't attack one at first, and doing so gave a wanted star. Their roster records
   now use `ReactionPresets.Ganger_Aggressive` like every other fighter (`build_roster.py`).
 - **Voodoo Boys fast melee rebased [tested].** Our `gr_voodooboys_fastmelee_001` was built on a scripted-encounter
   record (`mws_gang_retaliation_enemies_voodoo_sidekick_2`) that stands at the red "!" and never fights. It now
@@ -222,7 +222,7 @@ confirmed in game yet. Untagged items are logging, tooling or internal changes.
 - **`Dispose()` only lasts until the area reloads**, hence the re-dispose.
 
 ### 11. Open items
-- **[untested]** items above: Barghest police preset fix, rank roll, gang phone lines, combat style by rank, the stuck-cower path, the flash escape.
+- **[untested]** items above: rank roll, gang phone lines, combat style by rank, the stuck-cower path, the flash escape.
 - RedFalcon saw a fleeing lieutenant repeat a "fall out of combat" effect near the edge; not explained by the logs
   yet.
 - Distract Enemies and Bait on hostile-but-unaware guards still need a re-check.
