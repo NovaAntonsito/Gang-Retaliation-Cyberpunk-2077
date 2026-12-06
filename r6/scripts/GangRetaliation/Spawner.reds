@@ -4484,19 +4484,42 @@ public class GRSpawner extends ScriptableSystem {
         return true;
     }
 
-    // 2026-12-06 (RedFalcon: "apply it to bosses, lieutenants and normal guards", "i meant normal vs weak": all but
-    // Weak-rarity guards, see the Spawned handler): stronghold guards fight defensively
-    // (hold ground and cover instead of pushing out at V), so bosses and lieutenants cross their line less. Same steps
-    // as the game's AISetCombatPresetTask (aiSetCombatPresetCommand.swift): drop every preset ability, apply
-    // Ability.IsDefensive, and have him pick cover again.
-    private func SetDefensivePreset(npc: ref<ScriptedPuppet>) {
-        RPGManager.RemoveAbility(npc, TweakDBInterface.GetGameplayAbilityRecord(t"Ability.IsReckless"));
-        RPGManager.RemoveAbility(npc, TweakDBInterface.GetGameplayAbilityRecord(t"Ability.IsAggressive"));
-        RPGManager.RemoveAbility(npc, TweakDBInterface.GetGameplayAbilityRecord(t"Ability.IsBalanced"));
-        RPGManager.RemoveAbility(npc, TweakDBInterface.GetGameplayAbilityRecord(t"Ability.IsDefensive"));
-        RPGManager.RemoveAbility(npc, TweakDBInterface.GetGameplayAbilityRecord(t"Ability.IsCautious"));
-        RPGManager.ApplyAbility(npc, TweakDBInterface.GetGameplayAbilityRecord(t"Ability.IsDefensive"));
-        ScriptedPuppet.SendActionSignal(npc, n"InterruptCoverSelection", 0.50);
+    // 2026-12-06 (RedFalcon: "bosses and lieutenants, lets drop them down a behavior level. so a balanced boss would
+    // become defensive and an aggressive one balanced. keeps their color while still trying to maintain a bit more logic
+    // on them being a higher rank"). Replaces "everyone but Weak guards is Defensive" (same day), which erased each gang's
+    // style (the game gives gangs their own: Animals/Maelstrom reckless, Voodoo Boys defensive...). Styles, most to least
+    // aggressive: Reckless, Aggressive, Balanced, Defensive, Cautious; one step toward Cautious, Cautious stays. Same
+    // steps as the game's AISetCombatPresetTask (aiSetCombatPresetCommand.swift): drop every preset ability, apply the
+    // new one, have him pick cover again. Returns the change for the log ("" if he had no style ability).
+    private func StepDownPreset(npc: ref<ScriptedPuppet>) -> String {
+        let names: array<String> = ["temerario", "agresivo", "equilibrado", "defensivo", "cauteloso"];
+        let ids: array<TweakDBID> = [t"Ability.IsReckless", t"Ability.IsAggressive", t"Ability.IsBalanced", t"Ability.IsDefensive", t"Ability.IsCautious"];
+        // The style is read from its stat, like the game's own checks (tweakAIConditionChecks.swift reads IsAggressive /
+        // IsReckless); AIActionHelper.CheckAbility only tests an ability's prereqs, which can be empty.
+        let stats: array<gamedataStatType> = [gamedataStatType.IsReckless, gamedataStatType.IsAggressive, gamedataStatType.IsBalanced, gamedataStatType.IsDefensive, gamedataStatType.IsCautious];
+        let statsSys: ref<StatsSystem> = GameInstance.GetStatsSystem(npc.GetGame());
+        let from: Int32 = -1;
+        let k: Int32 = 0;
+        while k < ArraySize(stats) && from < 0 {
+            if statsSys.GetStatValue(Cast<StatsObjectID>(npc.GetEntityID()), stats[k]) > 0.0 {
+                from = k;
+            }
+            k += 1;
+        }
+        if from < 0 {
+            return "";
+        }
+        let to: Int32 = Min(from + 1, ArraySize(ids) - 1);
+        if to != from {
+            k = 0;
+            while k < ArraySize(ids) {
+                RPGManager.RemoveAbility(npc, TweakDBInterface.GetGameplayAbilityRecord(ids[k]));
+                k += 1;
+            }
+            RPGManager.ApplyAbility(npc, TweakDBInterface.GetGameplayAbilityRecord(ids[to]));
+            ScriptedPuppet.SendActionSignal(npc, n"InterruptCoverSelection", 0.50);
+        }
+        return names[from] + " -> " + names[to];
     }
 
     // 2026-12-05 (walls/floors): the game's tracked-visible flag AND a clear line from V to the guard (static geometry).
@@ -5935,10 +5958,12 @@ public class GRSpawner extends ScriptableSystem {
                 // there) sets it Hostile on genuine detection. KeepSensesAwake stays - unrelated to
                 // attitude, just forces perception to start ticking immediately.
                 this.KeepSensesAwake(npc, player);
-                // 2026-12-06 (RedFalcon: "i meant normal vs weak"): everyone but Weak-rarity guards.
-                let defensive: Bool = !Equals(npc.GetNPCRarity(), gamedataNPCRarity.Weak);
-                if defensive {
-                    this.SetDefensivePreset(npc);
+                // 2026-12-06 (RedFalcon): bosses and lieutenants fight one style more carefully (see StepDownPreset);
+                // everyone else keeps the style his record gives him.
+                let styleLog: String = "";
+                if this.GetNemesisRank(event.GetEntityID()) >= 2 {
+                    let step: String = this.StepDownPreset(npc);
+                    styleLog = StrLen(step) > 0 ? " | combate " + step : " | combate: sin estilo, sin cambio";
                 }
                 // 2026-12-05 (RedFalcon): at this moment the game hasn't placed the guard yet - its position reads
                 // Z=0, about 2,400 m from V, on every guard. Log only the state now; CheckPlacement logs the
@@ -5948,7 +5973,7 @@ public class GRSpawner extends ScriptableSystem {
                 if stateAt >= 0 {
                     spawnStatus = StrRight(spawnStatus, StrLen(spawnStatus) - stateAt - 3);
                 }
-                GRLog("Guarida: " + this.GuardLabel(index, npc) + " aparece | " + spawnStatus + (defensive ? " | combate=defensivo" : " | combate=normal (debil)"));
+                GRLog("Guarida: " + this.GuardLabel(index, npc) + " aparece | " + spawnStatus + styleLog);
                 ArrayPush(this.m_placeCheckIDs, event.GetEntityID());
                 ArrayPush(this.m_placeCheckAt, this.Now());
                 if this.m_nemesisIDs[index] > 0 && !this.m_hasMappin[index] {
