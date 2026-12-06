@@ -189,6 +189,9 @@ confirmed in game yet. Untagged items are logging, tooling or internal changes.
 - No intel shard from a ganger or Nemesis killed within 100 m of their *own* gang's stronghold
   (`GRStronghold.IsNearGangSite`). Near another gang's stronghold, shards drop as usual.
 - A Nemesis downed there gets eddies instead: soldier 500-1,000, lieutenant 1,500-2,500, boss 4,000-6,000.
+- **[tested]** The shard or eddies now also end up in the loot bag a body leaves when it's removed. We add them
+  0.5 s after death, after the engine has cached the loot for that bag, so we re-cache it
+  (`npc.CacheLootForDropping()`) right after `GiveItem`.
 
 ### 8. Phone
 - **"Moving tomorrow" tip [tested]** now lands in the phone, in a `gr_moving` thread under the Unknown contact,

@@ -2980,6 +2980,9 @@ public class GRIntelSystem extends ScriptableSystem {
         let amount: Int32 = rank >= 3 ? RandRange(40, 61) * 100 : rank == 2 ? RandRange(15, 26) * 100 : RandRange(5, 11) * 100;
         let given: Bool = GameInstance.GetTransactionSystem(this.GetGameInstance()).GiveItem(npc, MarketSystem.Money(), amount);
         npc.EvaluateLootQualityEvent();
+        // 2026-12-06 (RedFalcon: a despawned Nemesis dropped its native loot but not the shard): the bag a body
+        // leaves when it's removed is built from loot cached at death; we add this 0.5 s later, so re-cache it.
+        npc.CacheLootForDropping();
         GRLog("Intel: en vez del shard, €$" + IntToString(amount) + (given ? " dados" : " FALLO al dar") + " (" + GRIntelSystem.RankName(rank) + ", cerca de una guarida) "
             + TDBID.ToStringDEBUG(npc.GetRecordID()));
     }
@@ -3064,6 +3067,9 @@ public class GRIntelSystem extends ScriptableSystem {
         }
         let given: Bool = ts.GiveItem(npc, id, 1);
         npc.EvaluateLootQualityEvent();
+        // 2026-12-06 (RedFalcon: a despawned Nemesis dropped its native loot but not the shard): the bag a body
+        // leaves when it's removed is built from loot cached at death; we add this 0.5 s later, so re-cache it.
+        npc.CacheLootForDropping();
         if !given {
             this.ForgetShard(npc.GetEntityID());
         }
