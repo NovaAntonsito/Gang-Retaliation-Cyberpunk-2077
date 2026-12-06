@@ -144,7 +144,7 @@ confirmed in game yet. Untagged items are logging, tooling or internal changes.
 - **Combat style by rank.** Boss -> Cautious, lieutenant -> Defensive, Nemesis soldier -> Balanced. Everyone else
   keeps their record's style. The earlier floors (melee, shotgun) were dropped: the guards that "didn't attack" were
   a stuck Much Better AI state (see Things that bit us). **[untested]** in its final form.
-- **Fleeing guards leave the pose loop [untested].** The pose loop took a fleeing lieutenant for a distracted guard
+- **Fleeing guards leave the pose loop [tested].** The pose loop took a fleeing lieutenant for a distracted guard
   and kept walking him back to his post mid-flee.
 
 ### 5. Ambushes and encounter ranks
@@ -170,7 +170,7 @@ confirmed in game yet. Untagged items are logging, tooling or internal changes.
   escaped **[tested]**.
 - **"Seen" checks.** A fleer is seen within 60 degrees of the camera's facing, if any of three rays (head, chest,
   knees) is clear (`GRSpawner.IsBodySeen`). It was one head ray along V's body facing, and a lieutenant was removed
-  as escaped while still visible. **[untested]**
+  as escaped while still visible. **[tested]**
 - **Stuck fleers.** A native flee that stops making progress is nudged. A game spawn stuck for 3 nudges cowers
   (no more nudges, still tracked), is memory-wiped once if still in combat so V can leave combat, and is removed
   once out of sight. A disarmed, maimed fleer cowers after about 30 s of no progress. The stuck check skips ticks
@@ -222,8 +222,7 @@ confirmed in game yet. Untagged items are logging, tooling or internal changes.
 - **`Dispose()` only lasts until the area reloads**, hence the re-dispose.
 
 ### 11. Open items
-- **[untested]** items above: Barghest police preset fix, rank roll, gang phone lines, combat style by rank, fleer seen check, fleeing guards
-  leaving the pose loop, the stuck-cower path, the flash escape.
+- **[untested]** items above: Barghest police preset fix, rank roll, gang phone lines, combat style by rank, the stuck-cower path, the flash escape.
 - RedFalcon saw a fleeing lieutenant repeat a "fall out of combat" effect near the edge; not explained by the logs
   yet.
 - Distract Enemies and Bait on hostile-but-unaware guards still need a re-check.
