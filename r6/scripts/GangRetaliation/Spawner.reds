@@ -4779,13 +4779,20 @@ public class GRSpawner extends ScriptableSystem {
                     let rank: Int32 = this.GetNemesisRank(id);
                     let lineDist: Float = rank == 3 ? 30.0 : (rank == 2 ? 50.0 : 0.0);
                     if lineDist > 0.0 && IsDefined(strongholdSys) {
+                        if watch.lineSnapAt > 0.0 && this.Now() - watch.lineSnapAt >= 1.0 {
+                            watch.lineSnapAt = 0.0;
+                            GRLog("Guarida: " + this.GuardLabel(i, npc) + " 1 s despues de devolverlo: a " + FloatToStringPrec(guardCenterDistance, 0)
+                                + " m del centro (antes " + FloatToStringPrec(watch.lineSnapFrom, 0) + " m)");
+                        }
                         if guardCenterDistance > lineDist + 2.0 {
                             if !watch.lineLogged {
                                 watch.lineLogged = true;
                                 GRLog("Guarida: " + this.GuardLabel(i, npc) + " pasa su linea (" + FloatToStringPrec(lineDist, 0) + " m, esta a "
                                     + FloatToStringPrec(guardCenterDistance, 0) + " m del centro): vuelve dentro cuando V lo pierda de vista 2 s");
                             }
-                            if this.IsPostSeen(player, npc.GetWorldPosition()) {
+                            // 2026-12-06: V 1 m from him still counted as "not seen" (outside the 60 deg cone in melee), and the
+                            // snap would happen in front of V; within 10 m of V counts as seen.
+                            if distance < 10.0 || this.IsPostSeen(player, npc.GetWorldPosition()) {
                                 watch.lineUnseenAt = 0.0;
                             } else if watch.lineUnseenAt <= 0.0 {
                                 watch.lineUnseenAt = this.Now();
@@ -4797,7 +4804,19 @@ public class GRSpawner extends ScriptableSystem {
                                 let back: Vector4 = center + Vector4.Normalize(out) * (lineDist - 5.0);
                                 let spot: Vector4 = this.LineSnapSpot(player, npc, center, lineDist);
                                 if !Vector4.IsZero(spot) {
-                                    GameInstance.GetTeleportationFacility(this.GetGameInstance()).Teleport(npc, spot, Quaternion.ToEulerAngles(npc.GetWorldOrientation()));
+                                    // 2026-12-06: TeleportationFacility.Teleport logged "se lo devuelve dentro" but the guard stayed
+                                    // 80-90 m out (in combat it is ignored or undone); the AI's own teleport command goes through his
+                                    // behavior tree like the run-back order, which does work in combat.
+                                    let tp: ref<AITeleportCommand> = new AITeleportCommand();
+                                    tp.position = spot;
+                                    tp.rotation = npc.GetWorldYaw();
+                                    tp.doNavTest = false;
+                                    let tpNpc: ref<NPCPuppet> = npc as NPCPuppet;
+                                    if IsDefined(tpNpc) && IsDefined(tpNpc.GetAIControllerComponent()) {
+                                        tpNpc.GetAIControllerComponent().SendCommand(tp);
+                                    }
+                                    watch.lineSnapAt = this.Now();
+                                    watch.lineSnapFrom = guardCenterDistance;
                                     GRLog("Guarida: " + this.GuardLabel(i, npc) + " fuera de su linea y sin que V lo vea 2 s (a "
                                         + FloatToStringPrec(guardCenterDistance, 0) + " m del centro): se lo devuelve dentro");
                                 } else {
@@ -7651,6 +7670,9 @@ public class GRGuardWatch {
     // 2026-12-05 (RedFalcon): boss / lieutenant line - whether the crossing was logged; 2026-12-06: when V last stopped
     // seeing him past his line (0 = seen or inside), he is sent back after 2 s of that.
     public let lineUnseenAt: Float;
+    // 2026-12-06: when he was last sent back inside (0 = not pending) and how far out he was, for a check log 1 s later.
+    public let lineSnapAt: Float;
+    public let lineSnapFrom: Float;
     public let lineLogged: Bool;
     // 2026-12-01 (user: "A notified guard should also fight, but only the direct attacked enemy should
     // lose its deescalate") - true while this guard's current Hostile attitude (if any) traces back to
@@ -7811,4 +7833,12 @@ protected cb func OnQuickHackDistraction(evt: ref<QuickHackDistraction>) -> Bool
         }
     }
     return result;
+}
+
+// 2026-12-06: the game's AI teleport command (native, quests use it; not declared in the game's scripts). GRSpawner sends
+// it to a boss / lieutenant past his line, because TeleportationFacility.Teleport is ignored on an NPC in combat.
+public native class AITeleportCommand extends AICommand {
+    public native let position: Vector4;
+    public native let rotation: Float;
+    public native let doNavTest: Bool;
 }
