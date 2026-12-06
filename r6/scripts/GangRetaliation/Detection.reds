@@ -1232,7 +1232,9 @@ public class GRDetection extends ScriptableSystem {
                         // behavior the pulse-gated reaction restart was guarding against), so it's safe
                         // to call constantly and is what actually prevents the ambient-wander fallback.
                         let fleeingPuppet: ref<NPCPuppet> = npc as NPCPuppet;
-                        if IsDefined(fleeingPuppet) {
+                        // 2026-12-05 (RedFalcon: a vanished fleer still spoke stock voice lines): not for a vanished one -
+                        // re-entering Fear can trigger a scared bark, and he's invisible anyway.
+                        if IsDefined(fleeingPuppet) && !candidate.vanished {
                             NPCPuppet.ChangeHighLevelState(fleeingPuppet, gamedataNPCHighLevelState.Fear);
                         }
                         // 2026-12-05 (RedFalcon: cowering Animals "never changed hostility" and V re-entered combat after

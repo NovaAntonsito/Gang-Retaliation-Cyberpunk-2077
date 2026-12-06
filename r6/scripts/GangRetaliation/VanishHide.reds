@@ -38,7 +38,9 @@ public func GRHideEntityParts(ent: ref<Entity>, full: Bool) {
             } else if full {
                 let cls: String = NameToString(c.GetClassName());
                 if StrContains(cls, "Audio") || StrContains(cls, "Sound") || StrContains(cls, "Voice") || StrContains(cls, "Vo")
-                    || IsDefined(c as SenseComponent) || IsDefined(c as ScanningComponent) {
+                    || IsDefined(c as SenseComponent) || IsDefined(c as ScanningComponent)
+                    || IsDefined(c as ReactionManagerComponent) {
+                    // ReactionManagerComponent: stim reactions and their stock voice lines (2026-12-05).
                     c.Toggle(false);
                 }
             }
