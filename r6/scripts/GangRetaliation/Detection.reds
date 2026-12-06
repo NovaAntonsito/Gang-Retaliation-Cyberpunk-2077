@@ -41,6 +41,9 @@ public class GRCandidate {
     // silent, off the minimap); vanishTick counts seconds to the next re-apply.
     public let vanished: Bool;
     public let vanishTick: Float;
+    // 2026-12-05 (RedFalcon: two cowering Animals kept V in combat; two CET memory wipes ended it): last time a
+    // cowering fleer was memory-wiped.
+    public let cowerWipeAt: Float;
     public let limbsMissing: Bool;
     public let wasAware: Bool;
     // 2026-11-30 (user's call: "let's change the wording of it for a stronghold though, as its not an
@@ -1178,6 +1181,14 @@ public class GRDetection extends ScriptableSystem {
                             // 2026-12-05 (RedFalcon: a disarmed, one-limbed Scavenger with nowhere to go cowered through 26+
                             // nudges - "that makes sense. We should have a stop for that too"): left cowering, no more
                             // nudges; still tracked, so it can still escape if it starts moving (progress clears this).
+                            // 2026-12-05 (RedFalcon: two cowering Animals held V in combat until wiped in the console): a
+                            // cowering fleer still in combat is memory-wiped (at most every 3 s), so V can leave combat.
+                            // He stays tracked and scared, and vanishes once V is out of sight past 40 m.
+                            if NPCPuppet.IsInCombat(npc) && this.Now() - candidate.cowerWipeAt >= 3.0 {
+                                candidate.cowerWipeAt = this.Now();
+                                StatusEffectHelper.ApplyStatusEffect(npc, t"BaseStatusEffect.MemoryWipeExitCombat");
+                                this.Debug("Huida: el acobardado sigue en combate, se le borra la memoria para que V pueda salir de combate (" + this.TagCandidate(candidate) + ")");
+                            }
                         } else if maimed && candidate.stallTime >= 4.0 && candidate.stallStreak >= 7 {
                             candidate.cowering = true;
                             this.Debug("Huida atascada: desarmado y mutilado, " + IntToString(candidate.stallStreak)
