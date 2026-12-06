@@ -4491,7 +4491,7 @@ public class GRSpawner extends ScriptableSystem {
     // aggressive: Reckless, Aggressive, Balanced, Defensive, Cautious; one step toward Cautious, Cautious stays. Same
     // steps as the game's AISetCombatPresetTask (aiSetCombatPresetCommand.swift): drop every preset ability, apply the
     // new one, have him pick cover again. Returns the change for the log ("" if he had no style ability).
-    private func StepDownPreset(npc: ref<ScriptedPuppet>) -> String {
+    private func StepDownPreset(npc: ref<ScriptedPuppet>, leader: Bool) -> String {
         let names: array<String> = ["temerario", "agresivo", "equilibrado", "defensivo", "cauteloso"];
         let ids: array<TweakDBID> = [t"Ability.IsReckless", t"Ability.IsAggressive", t"Ability.IsBalanced", t"Ability.IsDefensive", t"Ability.IsCautious"];
         // The style is read from its stat, like the game's own checks (tweakAIConditionChecks.swift reads IsAggressive /
@@ -4511,11 +4511,16 @@ public class GRSpawner extends ScriptableSystem {
         }
         // 2026-12-06 (RedFalcon: "with cautious they arent even attacking. likely wait to be attacked first"): Defensive is
         // the floor of the step; a Defensive leader stays Defensive and one whose own record is Cautious keeps it.
-        let to: Int32 = from < 3 ? from + 1 : from;
+        let to: Int32 = from;
+        if leader && from < 3 {
+            to = from + 1;
+        }
         // 2026-12-06 (RedFalcon: "when you made someone with a melee weapon defensive they didnt attack but did approach, so
-        // balanced should be the floor for melee"): a melee leader (record genericmelee / fastmelee / heavymelee) is never
-        // left below Balanced, even if his own record is Defensive or Cautious.
-        if StrContains(TDBID.ToStringDEBUG(npc.GetRecordID()), "melee") && to > 2 {
+        // balanced should be the floor for melee"; then the Voodoo Boys boss, a fast shotgunner, and their shotgunners
+        // ("punishers"), all Defensive from their own records, stood in front of V without attacking: "yeah, lets try it"):
+        // any close-range guard (record name with "melee" or "shotgun"), of any rank, is never left below Balanced.
+        let rec: String = TDBID.ToStringDEBUG(npc.GetRecordID());
+        if (StrContains(rec, "melee") || StrContains(rec, "shotgun")) && to > 2 {
             to = 2;
         }
         if to != from {
@@ -5968,10 +5973,18 @@ public class GRSpawner extends ScriptableSystem {
                 this.KeepSensesAwake(npc, player);
                 // 2026-12-06 (RedFalcon): bosses and lieutenants fight one style more carefully (see StepDownPreset);
                 // everyone else keeps the style his record gives him.
+                // Close-range guards of any rank are kept at Balanced or above (see StepDownPreset). Logged for leaders
+                // always, for the others only when the style changes.
                 let styleLog: String = "";
-                if this.GetNemesisRank(event.GetEntityID()) >= 2 {
-                    let step: String = this.StepDownPreset(npc);
+                let leader: Bool = this.GetNemesisRank(event.GetEntityID()) >= 2;
+                let step: String = this.StepDownPreset(npc, leader);
+                if leader {
                     styleLog = StrLen(step) > 0 ? " | combate " + step : " | combate: sin estilo, sin cambio";
+                } else if StrLen(step) > 0 {
+                    let arrow: Int32 = StrFindFirst(step, " -> ");
+                    if arrow >= 0 && !StrEndsWith(step, " -> " + StrLeft(step, arrow)) {
+                        styleLog = " | combate " + step;
+                    }
                 }
                 // 2026-12-05 (RedFalcon): at this moment the game hasn't placed the guard yet - its position reads
                 // Z=0, about 2,400 m from V, on every guard. Log only the state now; CheckPlacement logs the
