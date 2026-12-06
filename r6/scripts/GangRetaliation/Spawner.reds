@@ -4490,55 +4490,23 @@ public class GRSpawner extends ScriptableSystem {
         return true;
     }
 
-    // 2026-12-06 (RedFalcon: "bosses and lieutenants, lets drop them down a behavior level. so a balanced boss would
-    // become defensive and an aggressive one balanced. keeps their color while still trying to maintain a bit more logic
-    // on them being a higher rank"). Replaces "everyone but Weak guards is Defensive" (same day), which erased each gang's
-    // style (the game gives gangs their own: Animals/Maelstrom reckless, Voodoo Boys defensive...). Styles, most to least
-    // aggressive: Reckless, Aggressive, Balanced, Defensive, Cautious; one step toward Cautious, Cautious stays. Same
-    // steps as the game's AISetCombatPresetTask (aiSetCombatPresetCommand.swift): drop every preset ability, apply the
-    // new one, have him pick cover again. Returns the change for the log ("" if he had no style ability).
-    private func StepDownPreset(npc: ref<ScriptedPuppet>, leader: Bool) -> String {
-        let names: array<String> = ["temerario", "agresivo", "equilibrado", "defensivo", "cauteloso"];
-        let ids: array<TweakDBID> = [t"Ability.IsReckless", t"Ability.IsAggressive", t"Ability.IsBalanced", t"Ability.IsDefensive", t"Ability.IsCautious"];
-        // The style is read from its stat, like the game's own checks (tweakAIConditionChecks.swift reads IsAggressive /
-        // IsReckless); AIActionHelper.CheckAbility only tests an ability's prereqs, which can be empty.
-        let stats: array<gamedataStatType> = [gamedataStatType.IsReckless, gamedataStatType.IsAggressive, gamedataStatType.IsBalanced, gamedataStatType.IsDefensive, gamedataStatType.IsCautious];
-        let statsSys: ref<StatsSystem> = GameInstance.GetStatsSystem(npc.GetGame());
-        let from: Int32 = -1;
-        let k: Int32 = 0;
-        while k < ArraySize(stats) && from < 0 {
-            if statsSys.GetStatValue(Cast<StatsObjectID>(npc.GetEntityID()), stats[k]) > 0.0 {
-                from = k;
-            }
-            k += 1;
-        }
-        if from < 0 {
+    // 2026-12-06 (RedFalcon: "bosses at cautious, lieutenants at defensive, soldiers at balanced, and the mooks at
+    // default"): a fixed combat style by Nemesis rank. Replaces the same day's "one step toward Cautious for bosses and
+    // lieutenants" and its floors (leaders stop at Defensive, melee/shotgun at Balanced): those came from Voodoo Boys
+    // fighters that wouldn't attack, which turned out to be a stuck Much Better AI state; tested afterwards with the dev
+    // Test spawn, melee and the Sandevistan shotgunner both fight at Defensive and Cautious ("cautious tries to keep him at
+    // more of a distance"). Styles: 0 Reckless, 1 Aggressive, 2 Balanced, 3 Defensive, 4 Cautious. Non-Nemesis guards keep
+    // their record's style. Returns "from -> to" for the log ("" for a non-Nemesis guard).
+    private func SetRankPreset(npc: ref<ScriptedPuppet>, nemesis: Bool, rank: Int32) -> String {
+        if !nemesis {
             return "";
         }
-        // 2026-12-06 (RedFalcon: "with cautious they arent even attacking. likely wait to be attacked first"): Defensive is
-        // the floor of the step; a Defensive leader stays Defensive and one whose own record is Cautious keeps it.
-        let to: Int32 = from;
-        if leader && from < 3 {
-            to = from + 1;
+        let to: Int32 = rank >= 3 ? 4 : rank == 2 ? 3 : 2;
+        let from: Int32 = this.PresetIndex(npc);
+        if from != to {
+            this.ApplyPreset(npc, to);
         }
-        // 2026-12-06 (RedFalcon: "when you made someone with a melee weapon defensive they didnt attack but did approach, so
-        // balanced should be the floor for melee"): a melee guard (record name with "melee"), of any rank, is never left
-        // below Balanced. A matching floor for "shotgun" records was tried and removed the same day: the Voodoo Boys
-        // shotgunners that wouldn't attack were a stuck Much Better AI state, not their combat style (RedFalcon: "remove it").
-        let rec: String = TDBID.ToStringDEBUG(npc.GetRecordID());
-        if StrContains(rec, "melee") && to > 2 {
-            to = 2;
-        }
-        if to != from {
-            k = 0;
-            while k < ArraySize(ids) {
-                RPGManager.RemoveAbility(npc, TweakDBInterface.GetGameplayAbilityRecord(ids[k]));
-                k += 1;
-            }
-            RPGManager.ApplyAbility(npc, TweakDBInterface.GetGameplayAbilityRecord(ids[to]));
-            ScriptedPuppet.SendActionSignal(npc, n"InterruptCoverSelection", 0.50);
-        }
-        return names[from] + " -> " + names[to];
+        return this.PresetName(from) + " -> " + this.PresetName(this.PresetIndex(npc));
     }
 
     // 2026-12-05 (walls/floors): the game's tracked-visible flag AND a clear line from V to the guard (static geometry).
@@ -5977,20 +5945,13 @@ public class GRSpawner extends ScriptableSystem {
                 // there) sets it Hostile on genuine detection. KeepSensesAwake stays - unrelated to
                 // attitude, just forces perception to start ticking immediately.
                 this.KeepSensesAwake(npc, player);
-                // 2026-12-06 (RedFalcon): bosses and lieutenants fight one style more carefully (see StepDownPreset);
-                // everyone else keeps the style his record gives him.
-                // Close-range guards of any rank are kept at Balanced or above (see StepDownPreset). Logged for leaders
-                // always, for the others only when the style changes.
+                // 2026-12-06 (RedFalcon): combat style by Nemesis rank (see SetRankPreset); other guards keep their record's.
                 let styleLog: String = "";
-                let leader: Bool = this.GetNemesisRank(event.GetEntityID()) >= 2;
-                let step: String = this.StepDownPreset(npc, leader);
-                if leader {
-                    styleLog = StrLen(step) > 0 ? " | combate " + step : " | combate: sin estilo, sin cambio";
-                } else if StrLen(step) > 0 {
-                    let arrow: Int32 = StrFindFirst(step, " -> ");
-                    if arrow >= 0 && !StrEndsWith(step, " -> " + StrLeft(step, arrow)) {
-                        styleLog = " | combate " + step;
-                    }
+                let guardIndex: Int32 = this.IndexOf(event.GetEntityID());
+                let isNemesis: Bool = guardIndex >= 0 && guardIndex < ArraySize(this.m_nemesisIDs) && this.m_nemesisIDs[guardIndex] > 0;
+                let step: String = this.SetRankPreset(npc, isNemesis, this.GetNemesisRank(event.GetEntityID()));
+                if StrLen(step) > 0 {
+                    styleLog = " | combate " + step;
                 }
                 // 2026-12-05 (RedFalcon): at this moment the game hasn't placed the guard yet - its position reads
                 // Z=0, about 2,400 m from V, on every guard. Log only the state now; CheckPlacement logs the
