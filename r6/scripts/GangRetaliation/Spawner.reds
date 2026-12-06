@@ -4716,6 +4716,34 @@ public class GRSpawner extends ScriptableSystem {
                             + " venganza=" + (watch.vendettaAt > 0.0 ? "si" : "no")
                             + " centro=" + FloatToStringPrec(centerDistance, 0) + "m V=" + FloatToStringPrec(distance, 0) + "m", "Spawner");
                     }
+                    // 2026-12-05 (RedFalcon: "can we prevent the boss from passing the 30m line? seems like he would want to
+                    // avoid being murdered. also potentially keeps him around his soldiers"; "50 seems good for lieutenants").
+                    // The game's own restricted-movement area needs an area node placed in the world (AIAssignGuardAreaCommand
+                    // takes a NodeRef), so it can't be made for our sites. Instead: an engaged boss past 30 m from the
+                    // center (lieutenant: 50 m) is ordered back to a point 5 m inside his line, at most every 3 s; he fights
+                    // again from there. No vendetta for them (below).
+                    let rank: Int32 = this.GetNemesisRank(id);
+                    let lineDist: Float = rank == 3 ? 30.0 : (rank == 2 ? 50.0 : 0.0);
+                    if lineDist > 0.0 && IsDefined(strongholdSys) {
+                        if guardCenterDistance > lineDist + 2.0 {
+                            if this.Now() - watch.lineOrderAt >= 3.0 {
+                                watch.lineOrderAt = this.Now();
+                                let center: Vector4 = strongholdSys.GetActivePos();
+                                let out: Vector4 = npc.GetWorldPosition() - center;
+                                out.Z = 0.0;
+                                let back: Vector4 = center + Vector4.Normalize(out) * (lineDist - 5.0);
+                                back.Z = npc.GetWorldPosition().Z;
+                                GRMoveTo(npc as NPCPuppet, back, moveMovementType.Run, 2.0);
+                                if !watch.lineLogged {
+                                    watch.lineLogged = true;
+                                    GRLog("Guarida: " + this.GuardLabel(i, npc) + " pasa su linea (" + FloatToStringPrec(lineDist, 0) + " m, esta a "
+                                        + FloatToStringPrec(guardCenterDistance, 0) + " m del centro): vuelve dentro");
+                                }
+                            }
+                        } else if guardCenterDistance <= lineDist {
+                            watch.lineLogged = false;
+                        }
+                    }
                     let lostContact: Bool = watch.lastAwareAt > 0.0 && this.Now() - watch.lastAwareAt > 10.0;
                     let calmWhy: String = "";
                     if watch.vendettaAt > 0.0 {
@@ -4725,7 +4753,7 @@ public class GRSpawner extends ScriptableSystem {
                             calmWhy = "fin de la venganza: 10 s mas sin encontrar a V";
                         }
                     } else if lostContact {
-                        if usedPersonal || !homeDefender {
+                        if (usedPersonal || !homeDefender) && lineDist <= 0.0 {
                             watch.vendettaAt = this.Now();
                             GRLog("Guarida: " + this.GuardLabel(i, npc) + " pierde a V " + (usedPersonal ? "tras un golpe" : "lejos de la guarida (a "
                                 + FloatToStringPrec(guardCenterDistance, 0) + " m del centro)") + ": venganza, lo busca 10 s mas");
@@ -7550,6 +7578,9 @@ public class GRGuardWatch {
     public let sensesOff: Bool;
     // 2026-12-05 (RedFalcon): when this guard's vendetta hunt started (0 = none). See TickGuards' engaged branch.
     public let vendettaAt: Float;
+    // 2026-12-05 (RedFalcon): boss / lieutenant line - last "back inside" order, and whether it was logged this crossing.
+    public let lineOrderAt: Float;
+    public let lineLogged: Bool;
     // 2026-12-01 (user: "A notified guard should also fight, but only the direct attacked enemy should
     // lose its deescalate") - true while this guard's current Hostile attitude (if any) traces back to
     // being pulled in by the squad cascade rather than its own direct detection/hit. Lets it actually
