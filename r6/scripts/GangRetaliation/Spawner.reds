@@ -354,6 +354,7 @@ public class GRSpawner extends ScriptableSystem {
     private let m_watch: array<ref<GRGuardWatch>>;
     private let m_wakeCounts: array<Int32>;
     private let m_wakeLogs: Int32;
+    private let m_guardLastSeenPos: Vector4;
 
     public static func Get(gi: GameInstance) -> ref<GRSpawner> {
         return GameInstance.GetScriptableSystemsContainer(gi).Get(n"GangRetaliation.GRSpawner") as GRSpawner;
@@ -4288,6 +4289,34 @@ public class GRSpawner extends ScriptableSystem {
         return true;
     }
 
+    // 2026-12-05 (walls/floors): the game's tracked-visible flag AND a clear line from V to the guard (static geometry).
+    private func GuardSeesPlayer(npc: ref<ScriptedPuppet>, player: ref<PlayerPuppet>) -> Bool {
+        return GRDetection.IsAwareOfPlayer(npc, player) && this.HasLineOfSight(player, npc.GetWorldPosition());
+    }
+
+    // Squad alert without giving away V's position: a Distract stim from the nearest alerting teammate, pointing at
+    // the spot where the squad last saw V (same stim type devices use for Distract Enemies).
+    private func SendSquadInvestigate(npc: ref<ScriptedPuppet>, sources: array<ref<ScriptedPuppet>>, positions: array<Vector4>) {
+        let best: Int32 = -1;
+        let bestDist: Float = 0.0;
+        let k: Int32 = 0;
+        while k < ArraySize(sources) {
+            let d: Float = Vector4.Distance(npc.GetWorldPosition(), positions[k]);
+            if best < 0 || d < bestDist {
+                best = k;
+                bestDist = d;
+            }
+            k += 1;
+        }
+        if best < 0 {
+            return;
+        }
+        let data: stimInvestigateData;
+        ArrayPush(data.investigationSpots, this.m_guardLastSeenPos);
+        data.distrationPoint = this.m_guardLastSeenPos;
+        StimBroadcasterComponent.SendStimDirectly(sources[best], gamedataStimType.Distract, npc, data);
+    }
+
     private func TickGuards(player: ref<PlayerPuppet>) {
         let gi: GameInstance = this.GetGameInstance();
         let det: ref<GRDetection> = GRDetection.Get(gi);
@@ -4333,6 +4362,13 @@ public class GRSpawner extends ScriptableSystem {
         let ALERT_RADIUS: Float = 3.0;
         let ALERT_DELAY: Float = 3.0;
         let alertPositions: array<Vector4>;
+        let alertSources: array<ref<ScriptedPuppet>>;
+        // 2026-12-05 (RedFalcon: "seems like they can see through walls and floors"): "sees V" now needs a clear
+        // line from V to the guard (GRSpawner.HasLineOfSight), not only the game's tracked-visible flag, which
+        // squad-mates share. squadSees = some guard outside the calm-down sees V right now; engaged guards keep
+        // the fight only while that holds (or they are hit), so hiding from all of them works.
+        let squadSees: Bool = false;
+        let anySees: Bool = false;
         let j: Int32 = 0;
         while j < ArraySize(this.m_entityIDs) {
             let watchId: EntityID = this.m_entityIDs[j];
@@ -4353,20 +4389,30 @@ public class GRSpawner extends ScriptableSystem {
                 // 2026-12-05 (calm-down by memory wipe): every guard is Hostile now (hostile-but-unaware), so attitude
                 // no longer marks "still in the fight". A source is a guard in combat, or one that sees V and isn't
                 // calming down.
-                let selfAware: Bool = NPCPuppet.IsInCombat(watchNpc)
-                    || (!watchGuard.holdingNeutral && GRDetection.IsAwareOfPlayer(watchNpc, player));
+                let watchSees: Bool = this.GuardSeesPlayer(watchNpc, player);
+                if watchSees {
+                    anySees = true;
+                    if !watchGuard.holdingNeutral {
+                        squadSees = true;
+                    }
+                }
+                let selfAware: Bool = watchSees && (NPCPuppet.IsInCombat(watchNpc) || !watchGuard.holdingNeutral);
                 if selfAware {
                     if watchGuard.awareStart <= 0.0 {
                         watchGuard.awareStart = this.Now();
                     }
                     if this.Now() - watchGuard.awareStart >= ALERT_DELAY {
                         ArrayPush(alertPositions, watchNpc.GetWorldPosition());
+                        ArrayPush(alertSources, watchNpc);
                     }
                 } else {
                     watchGuard.awareStart = 0.0;
                 }
             }
             j += 1;
+        }
+        if anySees {
+            this.m_guardLastSeenPos = playerPos;
         }
         let i: Int32 = 0;
         while i < ArraySize(this.m_entityIDs) {
@@ -4422,10 +4468,11 @@ public class GRSpawner extends ScriptableSystem {
                     if IsDefined(npc.GetAttitudeAgent()) && IsDefined(player.GetAttitudeAgent()) {
                         npc.GetAttitudeAgent().SetAttitudeTowards(player.GetAttitudeAgent(), EAIAttitude.AIA_Hostile);
                     }
-                    TargetTrackingExtension.InjectThreat(npc, player);
-                    StimBroadcasterComponent.SendStimDirectly(player, gamedataStimType.CombatHit, npc);
+                    // 2026-12-05 (walls/floors): no InjectThreat / CombatHit (they hand over V's exact position). The
+                    // alerted guard is sent to search where the squad last saw V; his own detection does the rest.
+                    this.SendSquadInvestigate(npc, alertSources, alertPositions);
                     GRLog("Guarida: " + this.GuardLabel(i, npc) + " alertado por el grupo (compañero a "
-                        + FloatToStringPrec(nearestAlert, 1) + " m) a " + FloatToStringPrec(distance, 1) + " m de V");
+                        + FloatToStringPrec(nearestAlert, 1) + " m) a " + FloatToStringPrec(distance, 1) + " m de V, va a investigar donde lo vieron");
                 }
                 if distance < 90.0 && !inCombat {
                     if this.KeepSensesAwake(npc, player) {
@@ -4450,7 +4497,8 @@ public class GRSpawner extends ScriptableSystem {
                 // used throughout this session) - the clock only starts once hostility is first noticed
                 // (covers a guard that went hostile via ScriptSight/native combat, not just this loop's own
                 // squad-alert cascade) and only reverts after a sustained stretch with neither.
-                let aware: Bool = inCombat || GRDetection.IsAwareOfPlayer(npc, player);
+                let sees: Bool = this.GuardSeesPlayer(npc, player);
+                let aware: Bool = inCombat || sees;
                 let hostile: Bool = IsDefined(npc.GetAttitudeAgent()) && IsDefined(player.GetAttitudeAgent())
                     && Equals(GameObject.GetAttitudeBetween(npc, player), EAIAttitude.AIA_Hostile);
                 // 2026-11-30 (user's call: "they should start deescalating if V gets 100m away from them",
@@ -4502,7 +4550,7 @@ public class GRSpawner extends ScriptableSystem {
                     // so a guard that still sees V running off doesn't bounce straight back into the fight.
                     let gateOk: Bool = distance <= CLOSE_CONTACT_DIST || centerDistance <= NEAR_HOME_DIST;
                     let directHit: Bool = tookHit;
-                    let sightReengage: Bool = (scriptSightFired || aware) && gateOk;
+                    let sightReengage: Bool = (scriptSightFired || sees) && gateOk;
                     if sightReengage || directHit {
                         watch.holdingNeutral = false;
                         watch.squadAlerted = true;
@@ -4521,8 +4569,8 @@ public class GRSpawner extends ScriptableSystem {
                         GRLog("Guarida: " + this.GuardLabel(i, npc) + " se aleja demasiado durante el combate de grupo, empieza a calmarse (centro="
                             + FloatToStringPrec(centerDistance, 0) + "m V=" + FloatToStringPrec(distance, 0) + "m)");
                     } else if inCombat && !watch.cascadeNotified && this.Now() - watch.lastWipeAt >= 1.0 {
-                        // The game re-acquired V outside the gate (e.g. V still in view far from the post): wipe again,
-                        // at most once a second.
+                        // The game put him back in combat without him seeing V inside the gate (V in view far from the
+                        // post, or combat shared by the squad): wipe again, at most once a second.
                         this.WipeGuardCombat(watch, npc);
                     }
                 } else if !watch.engaged {
@@ -4582,19 +4630,9 @@ public class GRSpawner extends ScriptableSystem {
                     // existing sightReengage/directHit re-engage pattern, so this guard doesn't
                     // immediately get redundantly "notified" by its own squad-cascade check later in the
                     // same tick.
-                    if !hostile && (aware || scriptSightFired || tookHit) {
-                        if IsDefined(npc.GetAttitudeAgent()) && IsDefined(player.GetAttitudeAgent()) {
-                            npc.GetAttitudeAgent().SetAttitudeTowards(player.GetAttitudeAgent(), EAIAttitude.AIA_Hostile);
-                        }
-                        watch.lastAwareAt = this.Now();
-                        watch.squadAlerted = true;
-                        watch.personalPursuit = tookHit;
-                        // (first-ever escalation now lives in the !watch.engaged branch above; this only
-                        // catches an already-engaged, not-held guard whose native hostility lapsed while it
-                        // can still see/was hit by V)
-                        GRLog("Guarida: " + this.GuardLabel(i, npc) + " vuelve a ponerse hostil ("
-                            + (tookHit ? "golpe directo" : scriptSightFired ? "ScriptSight" : "deteccion") + ")");
-                    }
+                    // 2026-12-05 (walls/floors): the "vuelve a ponerse hostil" re-hostile step is gone. It fired on the
+                    // game's combat / shared tracking with no line of sight, in batches of 7-8 guards while V hid upstairs.
+                    // Guards are kept Hostile by KeepSensesAwake anyway.
                     let usedPersonal: Bool = watch.personalPursuit;
                     // 2026-12-01 (bug: "200m away and being chased") - personalPursuit's own "50m from V"
                     // check can never fire if the guard is actually keeping pace while chasing (it'll stay
@@ -4618,7 +4656,7 @@ public class GRSpawner extends ScriptableSystem {
                     // trail in gamelog.log (and the on-screen panel, Spawner category) without needing any
                     // debug setting flipped first: shows exactly which distance rule is active and why it
                     // isn't calming the guard down.
-                    if hostile && this.Now() - watch.lastDiagAt > 5.0 {
+                    if this.Now() - watch.lastDiagAt > 5.0 {
                         watch.lastDiagAt = this.Now();
                         GRLog("Guarida DIAG: " + this.GuardLabel(i, npc) + " personal=" + (usedPersonal ? "si" : "no")
                             + " centro=" + FloatToStringPrec(centerDistance, 0) + "m V=" + FloatToStringPrec(distance, 0) + "m"
@@ -4627,7 +4665,7 @@ public class GRSpawner extends ScriptableSystem {
                         GRPushDebugLine(gi, "DIAG " + this.GuardLabel(i, npc) + ": personal=" + (usedPersonal ? "si" : "no")
                             + " centro=" + FloatToStringPrec(centerDistance, 0) + "m V=" + FloatToStringPrec(distance, 0) + "m", "Spawner");
                     }
-                    if hostile && (thisGuardFarAway || (watch.lastAwareAt > 0.0 && this.Now() - watch.lastAwareAt > 10.0)) {
+                    if thisGuardFarAway || (watch.lastAwareAt > 0.0 && this.Now() - watch.lastAwareAt > 10.0) {
                         // 2026-12-05 (RedFalcon): drop the fight with the game's memory wipe and stay Hostile, instead of
                         // going Neutral (which switched the game's own detection off).
                         this.WipeGuardCombat(watch, npc);
@@ -4655,7 +4693,7 @@ public class GRSpawner extends ScriptableSystem {
                             + (hardCapped ? "V a " + FloatToStringPrec(centerDistance, 0) + " m del centro (limite duro)"
                               : thisGuardFarAway ? "V a " + FloatToStringPrec(usedPersonal ? distance : centerDistance, 0) + " m"
                               : "perdio a V hace 10 s") + ")");
-                    } else if aware || (hostile && watch.lastAwareAt == 0.0) {
+                    } else if sees || squadSees || scriptSightFired || tookHit || watch.lastAwareAt == 0.0 {
                         watch.lastAwareAt = this.Now();
                     }
                 }
