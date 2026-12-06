@@ -129,3 +129,26 @@ protected func Update() {
         this.SetForceHide(true);
     }
 }
+
+// Crosshair nameplate / health bar (RedFalcon 2026-12-05: "his health bar" came back when looking at him). The game
+// reuses one nameplate for whoever is under the crosshair and calls SetVisualData with each new target.
+@addField(NameplateVisualsLogicController)
+private let m_grVanishHid: Bool;
+
+@wrapMethod(NameplateVisualsLogicController)
+public final func SetVisualData(puppet: ref<GameObject>, const incomingData: script_ref<NPCNextToTheCrosshair>, opt isNewNpc: Bool) {
+    wrappedMethod(puppet, incomingData, isNewNpc);
+    let vanished: Bool = IsDefined(puppet) && GRIsVanishedEntity(puppet.GetGame(), puppet.GetEntityID());
+    let root: ref<inkWidget> = this.GetRootWidget();
+    if vanished {
+        if IsDefined(root) {
+            root.SetVisible(false);
+        }
+        this.m_grVanishHid = true;
+    } else if this.m_grVanishHid {
+        if IsDefined(root) {
+            root.SetVisible(true);
+        }
+        this.m_grVanishHid = false;
+    }
+}
