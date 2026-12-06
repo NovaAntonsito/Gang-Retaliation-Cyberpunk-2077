@@ -84,6 +84,11 @@ public class GRDetection extends ScriptableSystem {
     private let m_fleeing: array<ref<GRCandidate>>;
     private let m_fleeStart: array<Float>;
     private let m_lastFleeTickAt: Float;
+    // 2026-12-05 (RedFalcon: a one-armed Sixth Street grunt "was punching me with the other instead of fleeing"):
+    // NPCs missing a limb but still armed. The weapon check only ran on a hit, so one that dropped its club while
+    // V fought someone else punched for 30 s unnoticed. UpdateFleeing re-checks these once a second.
+    private let m_maimedArmed: array<EntityID>;
+    private let m_quietWeaponCheck: Bool;
 
     private let m_fleeMode: Int32;
 
@@ -467,7 +472,9 @@ public class GRDetection extends ScriptableSystem {
     private func HasWeaponInSlot(npc: ref<ScriptedPuppet>, slot: TweakDBID) -> Bool {
         let item: wref<ItemObject> = GameInstance.GetTransactionSystem(this.GetGameInstance()).GetItemInSlot(npc, slot);
         if !IsDefined(item) {
-            this.Debug("Chequeo de arma (" + TDBID.ToStringDEBUG(slot) + "): nada en esa mano");
+            if !this.m_quietWeaponCheck {
+                this.Debug("Chequeo de arma (" + TDBID.ToStringDEBUG(slot) + "): nada en esa mano");
+            }
             return false;
         }
         let itemType: gamedataItemType = RPGManager.GetItemType(item.GetItemData().GetID());
@@ -476,8 +483,10 @@ public class GRDetection extends ScriptableSystem {
         // can't really be used, so it doesn't count as armed - a one-armed shotgunner flees like a disarmed one.
         // Matches Cazanu Limb Survival, which only lets a one-armed NPC shoot handguns / revolvers.
         let twoHandedOneArm: Bool = !isFistsLike && GRDetection.HasMissingArm(npc) && !GRDetection.IsOneHanded(itemType);
+        if !this.m_quietWeaponCheck {
         this.Debug("Chequeo de arma (" + TDBID.ToStringDEBUG(slot) + "): " + EnumValueToString("gamedataItemType", Cast<Int64>(EnumInt(itemType)))
             + (isFistsLike ? " (punos/cyberware, no cuenta como arma)" : twoHandedOneArm ? " (arma a dos manos con un brazo menos, no cuenta)" : " (arma real)"));
+        }
         return !isFistsLike && !twoHandedOneArm;
     }
 
@@ -543,6 +552,17 @@ public class GRDetection extends ScriptableSystem {
             + "% miembro perdido=" + (missingLimb ? "si" : "no") + " con arma=" + (hasWeapon ? "si" : "no"));
         if health <= 0.0 {
             return;
+        }
+        if missingLimb && hasWeapon {
+            let listed: Bool = false;
+            for watched in this.m_maimedArmed {
+                if watched == id {
+                    listed = true;
+                }
+            }
+            if !listed {
+                ArrayPush(this.m_maimedArmed, id);
+            }
         }
         if !missingLimb || hasWeapon {
             // Dismemberment is asynchronous - DismembermentComponent.RequestDismemberment() only queues
@@ -690,7 +710,37 @@ public class GRDetection extends ScriptableSystem {
         if !IsDefined(npc) || GRDetection.IsNeutralized(npc) || this.GetHealthPercent(npc) <= 0.0 {
             return;
         }
+        // 2026-12-05 (RedFalcon): CheckLastStanding checks legs during the hit, but a leg cut off by that same hit
+        // only registers a moment later (a legless Sixth Street grunt got "ultimo en pie" and stuck nudges at 0 m).
+        // Check again here, right before the flee starts.
+        if GRDetection.HasDismemberedLeg(npc) {
+            this.Debug("Huida cancelada: sin piernas, se deja en manos del mod de desmembramiento (" + this.Tag(npc.GetEntityID(), npc.GetRecordID()) + ")");
+            return;
+        }
         this.MakeFleeMode(npc, this.m_pendingFleeMode, StrLen(this.m_pendingFleeReason) > 0 ? this.m_pendingFleeReason : "ultimo en pie");
+    }
+
+    // Once a second: a maimed NPC that is no longer holding a real weapon gets the disarm flee check without
+    // waiting for V's next hit. Dead, gone, or already fled/fleeing NPCs leave the list.
+    private func CheckMaimedArmed() {
+        let i: Int32 = ArraySize(this.m_maimedArmed) - 1;
+        while i >= 0 {
+            let id: EntityID = this.m_maimedArmed[i];
+            let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(this.GetGameInstance(), id) as ScriptedPuppet;
+            if !IsDefined(npc) || GRDetection.IsNeutralized(npc) || this.GetHealthPercent(npc) <= 0.0 || this.HasFled(id) || this.IsRunningAway(id) {
+                ArrayErase(this.m_maimedArmed, i);
+            } else {
+                this.m_quietWeaponCheck = true;
+                let armed: Bool = this.HasWeaponEquipped(npc);
+                this.m_quietWeaponCheck = false;
+                if !armed {
+                    ArrayErase(this.m_maimedArmed, i);
+                    this.Debug("Huida por desarme: solto el arma sin recibir golpe, se revisa la huida (" + this.Tag(id, npc.GetRecordID()) + ")");
+                    this.RunDisarmedFlee(id);
+                }
+            }
+            i -= 1;
+        }
     }
 
     public static func IsDrivingVehicle(gi: GameInstance, npc: ref<GameObject>) -> Bool {
@@ -1035,6 +1085,7 @@ public class GRDetection extends ScriptableSystem {
         }
         this.m_lastFleeTickAt = tickAt;
         this.RunPendingFlee();
+        this.CheckMaimedArmed();
         let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance());
         let i: Int32 = ArraySize(this.m_fleeing) - 1;
         while i >= 0 {
