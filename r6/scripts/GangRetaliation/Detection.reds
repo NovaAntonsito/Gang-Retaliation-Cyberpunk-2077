@@ -27,20 +27,8 @@ public class GRCandidate {
     public let stallStreak: Int32;
     // 2026-12-05: a disarmed fleer missing a limb that stayed stuck; no more nudges until it moves again.
     public let cowering: Bool;
-    // 2026-12-05 (RedFalcon, option 1): a game-spawned fleer that got away (unseen 5 s past 40 m) hides where it is
-    // (fear-in-place reaction, no more nudges or flee restarts). hideSpot is where it stopped; hideMoveLogged is set
-    // once it is seen walking 10 m+ from there (the game pulling it back to its post).
-    public let hidden: Bool;
-    public let hideSpot: Vector4;
-    public let hideMoveLogged: Bool;
-    // 2026-12-05 (RedFalcon: "if hes still booking it, we dont interrupt that"): once out of sight past 40 m, the
-    // best distance from V so far and seconds without beating it by 1 m; it only hides after 3 s with no gain.
-    public let hideBest: Float;
-    public let hideNoGain: Float;
-    // 2026-12-05 (RedFalcon: "lets do it"): a hidden game-spawned fleer also vanishes in place (invisible, no collision,
-    // silent, off the minimap); vanishTick counts seconds to the next re-apply.
-    public let vanished: Bool;
-    public let vanishTick: Float;
+    // 2026-12-05: set once when a game spawn that got away can't be removed yet (scene or story quest nearby).
+    public let removeBlockedLogged: Bool;
     // 2026-12-05 (RedFalcon: two cowering Animals kept V in combat; two CET memory wipes ended it): last time a
     // cowering fleer was memory-wiped.
     public let cowerWipeAt: Float;
@@ -101,8 +89,6 @@ public class GRDetection extends ScriptableSystem {
     private let m_someoneFled: Bool;
 
     private let m_fleeing: array<ref<GRCandidate>>;
-    // Entities made invisible by VanishInPlace (read by the marker wraps in VanishHide.reds).
-    private let m_vanishedIds: array<EntityID>;
     private let m_fleeStart: array<Float>;
     private let m_lastFleeTickAt: Float;
     // 2026-12-05 (RedFalcon: a one-armed Sixth Street grunt "was punching me with the other instead of fleeing"):
@@ -911,11 +897,6 @@ public class GRDetection extends ScriptableSystem {
 
     private func StopFlee(npc: ref<ScriptedPuppet>, candidate: ref<GRCandidate>, reason: String) {
         candidate.fleeing = false;
-        if candidate.vanished {
-            // 2026-12-05: never send an invisible, walk-through NPC back into combat.
-            this.Debug("Huida: no vuelve a pelear (" + reason + "): esta desaparecido (" + this.TagCandidate(candidate) + ")");
-            return;
-        }
         let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance());
         if !IsDefined(player) || !IsDefined(npc.GetAttitudeAgent()) || !IsDefined(player.GetAttitudeAgent()) {
             return;
@@ -990,7 +971,8 @@ public class GRDetection extends ScriptableSystem {
                             // own-spawn survivor with both legs walks away from V (re-ordered every 8 s) and goes by the
                             // flee rules - gone once unseen 5 s past 40 m, or past 200 m. A leg-dismembered one stays put
                             // (Relentless Live Dismemberment handles them) and keeps the old 3 s unseen vanish.
-                            let walker: Bool = this.IsOwnSpawn(candidate.entityID) && !GRDetection.HasDismemberedLeg(npc);
+                            // 2026-12-05 (RedFalcon): game spawns too, now that Dispose() can remove them (RemoveEscaped).
+                            let walker: Bool = !GRDetection.HasDismemberedLeg(npc);
                             let distance: Float = this.DistanceToPlayer(npc);
                             if walker {
                                 candidate.walkPulse -= 1.0;
@@ -1039,26 +1021,12 @@ public class GRDetection extends ScriptableSystem {
     }
 
     private func VanishHiding(npc: ref<ScriptedPuppet>, candidate: ref<GRCandidate>) -> Bool {
-        let gi: GameInstance = this.GetGameInstance();
-        let spawner: ref<GRSpawner> = GRSpawner.Get(gi);
-        if IsDefined(spawner) && spawner.IsOwnSpawn(candidate.entityID) {
-            spawner.Vanish(candidate.entityID);
-            this.PromoteGone(candidate);
-            this.Debug("Superviviente se retira (fuera de vista o lejos, spawn propio): " + this.TagCandidate(candidate));
-            return true;
+        let ownSpawn: Bool = this.IsOwnSpawn(candidate.entityID);
+        if !this.RemoveEscaped(npc, candidate) {
+            return false;
         }
-        // 2026-11-29: confirmed in game (not just suspected) that neither Teleport() nor DeleteEntity()
-        // actually land on a non-own-spawn (game-owned) NPC - checked her position synchronously right
-        // after each call and she never moved, then a 1 s later re-check found DeleteEntity never removed
-        // her either. Checked the vanilla script dump for a safer native despawn call scoped to a
-        // non-dynamically-spawned NPC: CommunitySystem (the real owner of a wild gang NPC's spawn slot)
-        // exposes no per-entity despawn method to script at all, and the only two that exist anywhere
-        // (PreventionSpawnSystem.RequestDespawn, CompanionSystem.DespawnSubcharacter) are both hard-scoped
-        // to NCPD units / unique companions, not generic gang mooks. No safer alternative exists, so stop
-        // trying to force her gone - she shouldn't even reach this branch anymore (every path that used to
-        // feed non-own-spawns into m_hiding now keeps them actively fleeing instead), but if she somehow
-        // does, just send her running again rather than attempting a no-op teleport/delete.
-        this.MakeFlee(npc, "escondido no-propio, no se puede ocultar ni eliminar");
+        this.PromoteGone(candidate);
+        this.Debug("Superviviente se retira (fuera de vista o lejos, " + (ownSpawn ? "spawn propio" : "NPC del juego, Dispose") + "): " + this.TagCandidate(candidate));
         return true;
     }
 
@@ -1127,7 +1095,7 @@ public class GRDetection extends ScriptableSystem {
                 done = true;
             } else {
                 if GRDetection.IsNeutralized(npc) {
-                    this.Debug("Huida abandonada: neutralizado por otra via, " + (candidate.hidden ? "mientras estaba escondido" : "nunca llego a esconderse") + " (" + this.TagCandidate(candidate) + ")");
+                    this.Debug("Huida abandonada: neutralizado por otra via (" + this.TagCandidate(candidate) + ")");
                     done = true;
                 } else {
                     candidate.health = this.GetHealthPercent(npc);
@@ -1158,7 +1126,7 @@ public class GRDetection extends ScriptableSystem {
                     // drops out of Fear, but we reassert Fear every tick, so a stalled native flee never got a refresh.
                     // Progress check instead: no new 1 m of distance in 4 s -> nudge. Odd nudges restart the native
                     // Flee reaction; even ones send a scripted sprint to a navmesh point 40 m away from V.
-                    if candidate.nativeFlee && IsDefined(player) && !candidate.hidden {
+                    if candidate.nativeFlee && IsDefined(player) {
                         if run > candidate.stallRun + 1.0 {
                             candidate.stallRun = run;
                             candidate.stallTime = 0.0;
@@ -1232,9 +1200,7 @@ public class GRDetection extends ScriptableSystem {
                         // behavior the pulse-gated reaction restart was guarding against), so it's safe
                         // to call constantly and is what actually prevents the ambient-wander fallback.
                         let fleeingPuppet: ref<NPCPuppet> = npc as NPCPuppet;
-                        // 2026-12-05 (RedFalcon: a vanished fleer still spoke stock voice lines): not for a vanished one -
-                        // re-entering Fear can trigger a scared bark, and he's invisible anyway.
-                        if IsDefined(fleeingPuppet) && !candidate.vanished {
+                        if IsDefined(fleeingPuppet) {
                             NPCPuppet.ChangeHighLevelState(fleeingPuppet, gamedataNPCHighLevelState.Fear);
                         }
                         // 2026-12-05 (RedFalcon: cowering Animals "never changed hostility" and V re-entered combat after
@@ -1250,7 +1216,7 @@ public class GRDetection extends ScriptableSystem {
                             }
                         }
                         candidate.nativeFleePulse += 1.0;
-                        if candidate.nativeFleePulse >= 6.0 && !candidate.hidden {
+                        if candidate.nativeFleePulse >= 6.0 {
                             candidate.nativeFleePulse = 0.0;
                             // 2026-11-23: re-triggering GRForceFlee unconditionally every pulse restarts the
                             // Flee reaction from scratch (fresh AIReactionData, re-queued stim event) even
@@ -1271,93 +1237,25 @@ public class GRDetection extends ScriptableSystem {
                             }
                         }
                     }
-                    if ownSpawn {
-                        // 2026-12-01 (RedFalcon: "I honestly dont like them hiding and vanishing. I'd like them to do the
-                        // same run away the grunts do, only with a distance limit of like 200m"): no more vanishing once
-                        // unseen 3 s past 25 m (or past 50 m), and no 60 s give-up - they keep running like a wild grunt
-                        // and are removed + promoted only at 200 m from V. Then (RedFalcon: "we can also keep an out of
-                        // site rule, so if they run around a corner they can 'disappear'"): or unseen 5 s at 40 m+.
-                        let outOfSight: Bool = candidate.unseen >= 5.0 && distance > 40.0;
-                        if distance > 200.0 || outOfSight {
-                            // 2026-11-24: used to promote here without ever actually despawning the NPC -
-                            // left to wander off on native AI alone, so the map marker could linger long
-                            // after "fled" fired. Actually vanish them (same call VanishHiding/
-                            // VanishFleeing already use for an own-spawn) before promoting.
-                            let spawner: ref<GRSpawner> = GRSpawner.Get(this.GetGameInstance());
-                            if IsDefined(spawner) {
-                                spawner.Vanish(candidate.entityID);
-                            }
-                            this.Debug("Huida completa: " + (outOfSight ? "5 s sin ser visto a mas de 40 m" : "a mas de 200 m de V") + ", se retira (" + this.TagCandidate(candidate) + ")");
+                    // 2026-12-01 (RedFalcon: "I honestly dont like them hiding and vanishing. I'd like them to do the
+                    // same run away the grunts do, only with a distance limit of like 200m"): they keep running like a
+                    // wild grunt and are removed + promoted at 200 m from V, or (RedFalcon: "we can also keep an out of
+                    // site rule, so if they run around a corner they can 'disappear'") once unseen 5 s at 40 m+.
+                    // 2026-12-05 (RedFalcon: "yup sounds good"): game spawns now go by the same rule. They used to hide
+                    // and turn invisible in place (we couldn't delete them; the dismemberment stump stayed visible
+                    // through every hide); Entity.Dispose() removes them, tested in CET on living NPCs and corpses.
+                    let outOfSight: Bool = candidate.unseen >= 5.0 && distance > 40.0;
+                    if distance > 200.0 || outOfSight {
+                        if this.RemoveEscaped(npc, candidate) {
+                            this.Debug("Huida completa: " + (outOfSight ? "5 s sin ser visto a mas de 40 m" : "a mas de 200 m de V") + ", se retira ("
+                                + (ownSpawn ? "spawn propio" : "NPC del juego, Dispose") + ", " + this.TagCandidate(candidate) + ")");
                             this.PromoteGone(candidate);
                             done = true;
                         }
-                    } else {
-                        // 2026-12-05 (RedFalcon: a maimed game-spawned Maelstrom ran 86 m, then turned back the second
-                        // combat ended and ran straight back to V and cowered - the game sends its NPCs home to their
-                        // post, and our nudges couldn't beat that; we can't teleport or delete a game spawn, so "escaped"
-                        // has to happen in the world). Same "got away" rule as our own spawns (unseen 5 s past 40 m):
-                        // stop the flee machinery and have it cower where it is (FearInPlace). Still tracked, so the
-                        // existing streamed-out promotion and neutralized checks keep working.
-                        // 2026-12-05 (RedFalcon: TygerClaws fleer hid at 45 m while still sprinting ~5 m/s, and V found
-                        // him easily): don't stop a fleer who is still getting away. Out of sight past 40 m, track his best
-                        // distance from V (not distance run, which a chase or a circle fools); hide only after 3 s without
-                        // gaining 1 m. No upper cap: if he keeps going, the game streams him out (PromoteGone above).
-                        let readyToHide: Bool = false;
-                        if !candidate.hidden {
-                            if candidate.unseen >= 5.0 && distance > 40.0 {
-                                if distance > candidate.hideBest + 1.0 {
-                                    candidate.hideBest = distance;
-                                    candidate.hideNoGain = 0.0;
-                                } else {
-                                    candidate.hideNoGain += 1.0;
-                                }
-                                readyToHide = candidate.hideNoGain >= 3.0;
-                            } else {
-                                candidate.hideBest = 0.0;
-                                candidate.hideNoGain = 0.0;
-                            }
-                        }
-                        if readyToHide {
-                            candidate.hidden = true;
-                            candidate.hideSpot = npc.GetWorldPosition();
-                            let hider: ref<NPCPuppet> = npc as NPCPuppet;
-                            let hideReactions: ref<ReactionManagerComponent> = IsDefined(hider) ? hider.GetStimReactionComponent() : null;
-                            let started: Bool = IsDefined(hideReactions) && IsDefined(player) && hideReactions.GRForceFearInPlace(player);
-                            // 2026-12-05 (RedFalcon: vanish instead of only hiding): V hasn't seen him for 5 s+ here, so he
-                            // also goes invisible / walk-through / silent / off the minimap where he stands. The game
-                            // unloads him later and the streamed-out branch above promotes him as before.
-                            this.VanishInPlace(npc, player, true);
-                            candidate.vanished = true;
-                            candidate.vanishTick = 0.0;
-                            this.Debug("Huida: escapo de la vista (" + FloatToStringPrec(candidate.unseen, 0) + " s sin ser visto, dejo de alejarse a " + FloatToStringPrec(distance, 0) + " m), se esconde y desaparece donde esta"
-                                + (started ? "" : " (sin reaccion de miedo)") + " (" + this.TagCandidate(candidate) + ")");
-                        } else if candidate.vanished {
-                            // Re-apply every 5 s (a weapon drawn again, or a component the game switched back on).
-                            candidate.vanishTick += 1.0;
-                            if candidate.vanishTick >= 5.0 {
-                                candidate.vanishTick = 0.0;
-                                this.VanishInPlace(npc, player, false);
-                            }
-                        } else if candidate.hidden && !candidate.hideMoveLogged && Vector4.Distance(npc.GetWorldPosition(), candidate.hideSpot) > 10.0 {
-                            candidate.hideMoveLogged = true;
-                            this.Debug("Huida: el escondido se mueve " + FloatToStringPrec(Vector4.Distance(npc.GetWorldPosition(), candidate.hideSpot), 0)
-                                + " m desde su escondite, V a " + FloatToStringPrec(distance, 0) + " m (el juego lo devuelve a su puesto?) (" + this.TagCandidate(candidate) + ")");
-                        }
-                        // 2026-11-29: used to switch her into the stationary "hiding" state after
-                        // 50m/25s, which staged her for VanishHiding()'s teleport+DeleteEntity - confirmed
-                        // broken on a game-owned (non-own-spawn) NPC (neither call actually lands, she just
-                        // sits in place). Can't despawn a game spawn ourselves, so stop trying to stage one:
-                        // keep her in m_fleeing, reasserting the flee reaction above, indefinitely. The
-                        // !IsDefined(npc) branch at the top of this loop already fires PromoteGone (the
-                        // flee message + nemesis) the moment the engine's own streaming actually removes
-                        // her; IsNeutralized() above covers getting caught up with.
                     }
                 }
             }
             if done {
-                if candidate.vanished {
-                    this.UnmarkVanished(candidate.entityID);
-                }
                 ArrayErase(this.m_fleeing, i);
                 ArrayErase(this.m_fleeStart, i);
             }
@@ -1366,65 +1264,30 @@ public class GRDetection extends ScriptableSystem {
         this.UpdateHiding();
     }
 
-    // 2026-12-05 (RedFalcon, verified piece by piece in the CET console on game-spawned NPCs): we can't delete or
-    // teleport a game spawn, but we can make it gone for V. Meshes: chunkMask 0 then a Toggle off/on reload (plain
-    // Toggle(false) is undone by LOD swaps; the mask alone does nothing until reloaded); same for the held weapons.
-    // Collision: vanilla NPCPuppet.DisableCollision (the grapple/body flag, survives distance). Sound: audio components
-    // off (alert barks too). Plus Neutral + memory wipe + senses and scanning off so he can't re-aggro or be scanned.
-    // The minimap dot and overhead arrow are hidden by the wraps in VanishHide.reds (m_vanishedIds).
-    // first: the memory wipe plays a sound, so it's only applied when he first vanishes, not on the 5 s re-apply
-    // (RedFalcon 2026-12-05: "its constantly making it now").
-    private func VanishInPlace(npc: ref<ScriptedPuppet>, player: ref<PlayerPuppet>, first: Bool) {
+    // 2026-12-05 (RedFalcon): removes an NPC that got away. Own spawns: GRSpawner.Vanish (DeleteEntity + markers +
+    // stronghold bookkeeping). Game spawns: Entity.Dispose(), which (unlike DeleteEntity/Teleport) works on an NPC
+    // we didn't spawn - found via AMM's Despawn Target, tested in CET on living NPCs and corpses (the dismemberment
+    // stump goes too). The game may respawn it later on an area change or reload, as a normal NPC. Not near a scene
+    // or story quest, and never a quest-flagged NPC (anygoodname: some hostiles are key quest objects); then it
+    // returns false and the caller keeps tracking (the game streaming it out still promotes it).
+    private func RemoveEscaped(npc: ref<ScriptedPuppet>, candidate: ref<GRCandidate>) -> Bool {
+        let spawner: ref<GRSpawner> = GRSpawner.Get(this.GetGameInstance());
+        if IsDefined(spawner) && spawner.IsOwnSpawn(candidate.entityID) {
+            spawner.Vanish(candidate.entityID);
+            return true;
+        }
         if !IsDefined(npc) {
-            return;
+            return true;
         }
-        let gi: GameInstance = this.GetGameInstance();
-        if IsDefined(player) && IsDefined(npc.GetAttitudeAgent()) && IsDefined(player.GetAttitudeAgent()) {
-            npc.GetAttitudeAgent().SetAttitudeTowards(player.GetAttitudeAgent(), EAIAttitude.AIA_Neutral);
-        }
-        if first {
-            StatusEffectHelper.ApplyStatusEffect(npc, t"BaseStatusEffect.MemoryWipeExitCombat");
-        }
-        let puppet: ref<NPCPuppet> = npc as NPCPuppet;
-        if IsDefined(puppet) {
-            puppet.DisableCollision();
-        }
-        GRHideEntityParts(npc, true);
-        let ts: ref<TransactionSystem> = GameInstance.GetTransactionSystem(gi);
-        let right: ref<ItemObject> = ts.GetItemInSlot(npc, t"AttachmentSlots.WeaponRight");
-        if IsDefined(right) {
-            GRHideEntityParts(right, false);
-        }
-        let left: ref<ItemObject> = ts.GetItemInSlot(npc, t"AttachmentSlots.WeaponLeft");
-        if IsDefined(left) {
-            GRHideEntityParts(left, false);
-        }
-        let id: EntityID = npc.GetEntityID();
-        if !this.IsVanished(id) {
-            ArrayPush(this.m_vanishedIds, id);
-        }
-    }
-
-    // Manual loops, not ArrayContains/ArrayRemove (ArrayContains silently fails on some value types in redscript).
-    public func IsVanished(id: EntityID) -> Bool {
-        let k: Int32 = 0;
-        while k < ArraySize(this.m_vanishedIds) {
-            if this.m_vanishedIds[k] == id {
-                return true;
+        if npc.IsQuest() || (IsDefined(spawner) && (spawner.IsInScene() || spawner.IsStoryQuestNearby())) {
+            if !candidate.removeBlockedLogged {
+                candidate.removeBlockedLogged = true;
+                this.Debug("Se escapo pero no se elimina: NPC de mision o escena/mision cerca, se sigue hasta que el juego lo descargue (" + this.TagCandidate(candidate) + ")");
             }
-            k += 1;
+            return false;
         }
-        return false;
-    }
-
-    private func UnmarkVanished(id: EntityID) {
-        let k: Int32 = ArraySize(this.m_vanishedIds) - 1;
-        while k >= 0 {
-            if this.m_vanishedIds[k] == id {
-                ArrayErase(this.m_vanishedIds, k);
-            }
-            k -= 1;
-        }
+        npc.Dispose();
+        return true;
     }
 
     private func VanishFleeing(id: EntityID) {
@@ -1459,23 +1322,18 @@ public class GRDetection extends ScriptableSystem {
         candidate.health = this.GetHealthPercent(npc);
         candidate.position = npc.GetWorldPosition();
         candidate.limbsMissing = GRDetection.HasMissingLimb(npc);
-        let gi: GameInstance = this.GetGameInstance();
-        let spawner: ref<GRSpawner> = GRSpawner.Get(gi);
-        if IsDefined(spawner) && spawner.IsOwnSpawn(id) {
+        let ownSpawn: Bool = this.IsOwnSpawn(id);
+        if this.RemoveEscaped(npc, candidate) {
             ArrayErase(this.m_fleeing, index);
             ArrayErase(this.m_fleeStart, index);
             candidate.fleeing = false;
-            spawner.Vanish(id);
             this.PromoteGone(candidate);
-            this.Debug("Desaparece con flash (spawn propio): " + this.TagCandidate(candidate));
+            this.Debug("Desaparece con flash (" + (ownSpawn ? "spawn propio" : "NPC del juego, Dispose") + "): " + this.TagCandidate(candidate));
             return;
         }
-        // 2026-11-29: non-own-spawn (game-owned) NPC - confirmed we can't reliably teleport or delete her,
-        // so don't erase her from m_fleeing and don't attempt the flash-teleport/hiding handoff at all.
-        // Leave her exactly as she was; UpdateFleeing's own loop keeps reasserting the flee reaction and
-        // will promote her (flee message + nemesis) once the engine itself despawns her, or stop tracking
-        // her if she gets caught up with.
-        this.Debug("Desaparece con flash: NPC no propio, sigue huyendo en vez de esconderse (" + this.TagCandidate(candidate) + ")");
+        // Blocked (quest NPC, scene or story quest nearby): keeps fleeing; UpdateFleeing promotes him once the game
+        // streams him out, or stops tracking him if he's caught.
+        this.Debug("Desaparece con flash: no se puede eliminar aqui, sigue huyendo (" + this.TagCandidate(candidate) + ")");
     }
 
     public func GetFleeMode() -> Int32 {
@@ -1746,17 +1604,14 @@ public class GRDetection extends ScriptableSystem {
                             ArrayPush(this.m_deferredWar, warCrew);
                             this.Debug("Fin de combate: " + this.TagCandidate(candidate) + " herido/huyo en un encuentro en curso, se evalua al terminar el encuentro");
                         }
-                    } else if IsDefined(spawner) && spawner.IsOwnSpawn(candidate.entityID) {
+                    } else {
+                        // 2026-12-05: game spawns too (they used to be sent running, as we couldn't remove them).
                         if !IsDefined(this.FindHiding(candidate.entityID)) {
                             candidate.unseen = 0.0;
-                            candidate.atStronghold = spawner.IsStrongholdActive();
+                            candidate.atStronghold = IsDefined(spawner) && spawner.IsStrongholdActive();
                             ArrayPush(this.m_hiding, candidate);
                             this.Debug("Fin de combate: " + this.TagCandidate(candidate) + " queda en seguimiento hasta perderse de vista de verdad");
                         }
-                    } else {
-                        // 2026-11-29: non-own-spawn - don't park her stationary waiting on a vanish that
-                        // can't land. Actually send her running instead, same as an active flee.
-                        this.MakeFlee(npc, "fin de combate, vida baja o ya habia huido");
                     }
                 }
             }
@@ -2228,3 +2083,8 @@ protected cb func OnCombatStateChanged(newState: Int32) -> Bool {
     }
     return result;
 }
+
+// 2026-12-05: Entity.Dispose() is a native on entEntity (native DB) that the game's scripts don't declare; AMM calls it
+// from CET to despawn any NPC. Declared here so GRDetection.RemoveEscaped can call it.
+@addMethod(Entity)
+public native func Dispose()
