@@ -1079,6 +1079,10 @@ public class GRSpawner extends ScriptableSystem {
         ArrayPush(this.m_deathEntityIDs, id);
         ArrayPush(this.m_deathSince, this.Now());
         let cause: String = this.TakeLastHit(nemesisId);
+        if Equals(cause, "") {
+            cause = "v";
+            GRLog("Nemesis #" + IntToString(nemesisId) + ": muerte atribuida a V (" + kind + "): ningun golpe de otro actor registrado (derribo/remate tras hack o golpe de V)");
+        }
         if NotEquals(cause, "v") && this.KilledByPlayer(npc as NPCPuppet) {
             GRLog("Nemesis #" + IntToString(nemesisId) + ": muerte indirecta (" + cause + "), atribuida a V");
             cause = "v";
@@ -1518,7 +1522,7 @@ public class GRSpawner extends ScriptableSystem {
     private func TakeLastHit(nemesisId: Int32) -> String {
         let i: Int32 = ArrayFindFirst(this.m_lastHitIds, nemesisId);
         if i < 0 {
-            return "other";
+            return "";
         }
         let source: String = this.m_lastHitBy[i];
         ArrayErase(this.m_lastHitIds, i);

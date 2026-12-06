@@ -102,6 +102,7 @@ public class GREnglish extends ModLocalizationPackage {
         this.Text("GR-RankSoldier", "Soldier");
         this.Text("GR-RankLieutenant", "Lieutenant");
         this.Text("GR-RankBoss", "Boss");
+        this.Text("GR-GigFinish", "Finish off the {rank}");
         this.Text("GR-MsgEscaped", "%s got away wounded. They will remember you.");
         this.Text("GR-MsgEscapedDismembered", "%s slipped away missing some meat. Your days are numbered.");
         // 2026-11-30 (user's call: a mook left standing at their own stronghold isn't "escaping" V, they
@@ -681,6 +682,7 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-RankSoldier", "Soldado");
         this.Text("GR-RankLieutenant", "Teniente");
         this.Text("GR-RankBoss", "Jefe");
+        this.Text("GR-GigFinish", "Remata al {rank}");
         this.Text("GR-MsgEscaped", "%s se te ha escapado con vida. No te olvidará.");
         this.Text("GR-MsgEscapedDismembered", "%s se escabulló sin un poco de carne. Tus días están contados.");
         this.Text("GR-MsgEscapedStronghold", "%s te hizo retroceder y fue reconocido con cyberware nuevo. Volverá a terminar el trabajo.");

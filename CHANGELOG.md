@@ -1,5 +1,29 @@
 # Changelog - Gang Retaliation
 
+## [Unreleased]
+
+### English
+
+#### Changed
+- **A bounty lost because someone else took the target down is offered again the next day.** If the Nemesis is still alive, free and eligible, the same fixer re-offers the contract once (not for contracts that simply ran out of time).
+
+#### Fixed
+- **A downed bounty target no longer reads "Murder X".** While the target of an accepted contract is knocked out but the contract is still open (for example a Boss contract downed outside the lair), the gig objective reads "Finish off the Lieutenant" (or Soldier/Boss) and goes back to normal if the contract resets.
+- **Killing a Nemesis in the same instant it goes down is credited to you** when no other actor's hit is on record.
+- **Knocking a Nemesis out with quickhacks now counts as your kill.** Memory Wipe + Reboot Optics + Sonic Shock (or any hack combo that drops the target without a weapon hit) used to log the Nemesis as "died under unknown circumstances": the bounty was not paid ("Someone else got there first") and a Boss gave no weapon. A knockout with no hit from the NCPD or another gang on record is now attributed to you; NCPD and gang kills are unchanged. Thanks to Aephiex (Nexus) for the report.
+- **Bounty contracts now close when the target dies to someone else.** If the NCPD, another gang or an accident killed the Nemesis of an offered or accepted contract, the contract stayed open (and the search zone and gig stayed up) until the deadline ran out. The roster is now checked every tick: the contract fails right away with "Someone else got there first", the zone and gig come down and the open-contract slot is freed. Thanks to jonj2 (Nexus) for the report.
+
+### Español
+
+#### Cambiado
+- **Un contrato perdido porque a otro le derribaron al objetivo se vuelve a ofrecer al día siguiente.** Si el Nemesis sigue vivo, libre y elegible, el mismo fixer lo ofrece una sola vez más (no aplica a los contratos que vencieron por plazo).
+
+#### Corregido
+- **Un objetivo derribado ya no dice "Asesinar a X".** Mientras el objetivo de un contrato aceptado está inconsciente pero el contrato sigue abierto (por ejemplo un contrato de Jefe derribado fuera de la guarida), el objetivo del encargo dice "Remata al Teniente" (o Soldado/Jefe) y vuelve al texto normal si el contrato se reinicia.
+- **Matar a un Nemesis en el mismo instante en que cae se te acredita a ti** cuando no hay ningún golpe de otro actor registrado.
+- **Dejar inconsciente a un Nemesis con quickhacks ahora cuenta como tu baja.** Memory Wipe + Reboot Optics + Sonic Shock (o cualquier combo de hacks que lo derribe sin golpe de arma) registraba al Nemesis como "murió en circunstancias desconocidas": no se pagaba el contrato ("Alguien se te adelantó") y un Jefe no daba el arma. Ahora un derribo sin golpe registrado de la NCPD u otra banda se atribuye a V; las muertes de la NCPD y otras bandas siguen igual. Gracias a Aephiex (Nexus) por el reporte.
+- **Los contratos del Bounty Board ahora se cierran cuando al objetivo lo mata otro.** Si la NCPD, otra banda o un accidente mataba al Nemesis de un contrato ofrecido o aceptado, el contrato seguía abierto (con la zona de búsqueda y el gig activos) hasta que vencía el plazo. Ahora se revisa la lista en cada tick: el contrato falla en el acto con "Alguien se te adelantó", bajan la zona y el gig y se libera el cupo de contratos abiertos. Gracias a jonj2 (Nexus) por el reporte.
+
 ## [1.6.0] - 2026-12-01
 
 ### English

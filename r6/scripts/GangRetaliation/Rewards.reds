@@ -1511,6 +1511,9 @@ public class GRBounties extends ScriptableSystem {
     // Paralelo a m_ids: 1 = contrato ESPECIAL de Rogue (al cobrarlo se entrega la replica). 0 en contratos viejos (backfill en Repair).
     private persistent let m_specials: array<Int32>;
     private persistent let m_lastDay: Int32;
+    private persistent let m_reIds: array<Int32>;
+    private persistent let m_reDays: array<Int32>;
+    private persistent let m_reDone: array<Int32>;
     // Easter egg de Rogue: true cuando el arma se entrego o cuando se vio que V ya la tiene (equipada, inventario o alijo). Una vez true no se vuelve a tirar.
     // Bool persistente: por defecto false, sirve tal cual para partidas viejas (no hace falta backfill en Repair).
     private persistent let m_silverhandGiven: Bool;
@@ -1555,6 +1558,7 @@ public class GRBounties extends ScriptableSystem {
     private let m_gigLoud: Bool;
     private let m_gigSuppress: Bool;
     private let m_gigChecked: Bool;
+    private let m_gigFinish: Bool;
     private let m_gigX: Float;
     private let m_gigY: Float;
     // Chequeo de pines duplicados del encargo (GRGigZone.PinReport): hora del proximo chequeo y cuantos quedan tras mostrarse el encargo.
@@ -2042,6 +2046,9 @@ public class GRBounties extends ScriptableSystem {
                 GRLog("Bounty: zona de busqueda vacia agregada a " + IntToString(zoneAdded) + " contratos de una version anterior");
             }
         }
+        let reN: Int32 = Min(ArraySize(this.m_reIds), ArraySize(this.m_reDays));
+        ArrayResize(this.m_reIds, reN);
+        ArrayResize(this.m_reDays, reN);
         let n: Int32 = ArraySize(this.m_ids);
         n = Min(n, ArraySize(this.m_fixers));
         n = Min(n, ArraySize(this.m_conds));
@@ -2341,9 +2348,63 @@ public class GRBounties extends ScriptableSystem {
         if IsDefined(spawnerRef) {
             spawnerRef.DrainBountyDeaths(this);
         }
+        if this.m_loadChecked {
+            this.FailDeadTargets(today);
+        }
         this.RefreshZones();
         this.TickGig();
         this.FlushNotify();
+    }
+
+    private func FailDeadTargets(today: Int32) {
+        let entries: array<ref<GRMenuEntry>> = this.Entries();
+        if ArraySize(entries) == 0 {
+            return;
+        }
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_ids) && i < ArraySize(this.m_states) && i < ArraySize(this.m_vDown) {
+            if GRBounties.IsOpenState(this.m_states[i]) && this.m_vDown[i] == 0 {
+                let entry: ref<GRMenuEntry> = this.FindEntry(this.m_ids[i]);
+                if IsDefined(entry) && entry.dead {
+                    GRLog("Bounty: el objetivo #" + IntToString(this.m_ids[i]) + " figura muerto sin que V cumpliera el contrato, se cierra");
+                    this.Fail(i, 2, today);
+                }
+            }
+            i += 1;
+        }
+    }
+
+    private func ReOffer(today: Int32) {
+        let stronghold: ref<GRStronghold> = GRStronghold.Get(this.GetGameInstance());
+        let k: Int32 = ArraySize(this.m_reIds) - 1;
+        while k >= 0 {
+            if k < ArraySize(this.m_reIds) && k < ArraySize(this.m_reDays) && today >= this.m_reDays[k] {
+                let id: Int32 = this.m_reIds[k];
+                let entry: ref<GRMenuEntry> = this.FindEntry(id);
+                let boss: Bool = IsDefined(entry) && entry.rank >= 3;
+                let eligible: Bool = IsDefined(entry) && !entry.dead && entry.known && entry.id > 0 && this.OpenIndex(id) < 0 && IsDefined(stronghold);
+                if eligible {
+                    eligible = boss ? stronghold.IsLairMember(id) : (entry.rank < 3 && stronghold.IsMember(id) && stronghold.HasHuntCandidates(entry.gangKey));
+                }
+                if !eligible {
+                    GRLog("Bounty: re-oferta de #" + IntToString(id) + " descartada (ya no es elegible)");
+                    ArrayErase(this.m_reIds, k);
+                    ArrayErase(this.m_reDays, k);
+                } else if this.OfferedCount() < GRBounties.MaxOffers() && (!boss || this.OpenBossCount() == 0) {
+                    ArrayErase(this.m_reIds, k);
+                    ArrayErase(this.m_reDays, k);
+                    ArrayPush(this.m_reDone, id);
+                    GRLog("Bounty: re-oferta de #" + IntToString(id) + " (" + entry.name + "), el contrato anterior fallo porque lo derribo otro");
+                    if boss {
+                        this.PushOffer(entry, GRBounties.LairCond(), today + RandRange(5, 9), today);
+                    } else {
+                        let cond: Int32 = RandRange(0, 3) == 1 ? 1 : 2;
+                        this.PushOffer(entry, cond, today + (cond == 1 ? RandRange(2, 4) : RandRange(4, 7)), today);
+                    }
+                }
+            }
+            k -= 1;
+        }
     }
 
     private func Daily(today: Int32) {
@@ -2368,6 +2429,7 @@ public class GRBounties extends ScriptableSystem {
             }
             i += 1;
         }
+        this.ReOffer(today);
         if this.OfferedCount() < GRBounties.MaxOffers() && this.OpenBossCount() == 0 {
             let bossRoll: Int32 = RandRange(0, 100);
             if bossRoll < GRBounties.BossChance() {
@@ -2537,6 +2599,7 @@ public class GRBounties extends ScriptableSystem {
             RPGManager.AwardExperienceInstantly(player, xp, gamedataProficiencyType.Level);
             RPGManager.AwardExperienceInstantly(player, cred, gamedataProficiencyType.StreetCred);
         }
+        ArrayRemove(this.m_reDone, this.m_ids[i]);
         this.m_states[i] = 1;
         this.m_paids[i] = amount;
         this.m_closeDays[i] = today;
@@ -2775,6 +2838,12 @@ public class GRBounties extends ScriptableSystem {
 
     private func Fail(i: Int32, reason: Int32, today: Int32) {
         let wasOffer: Bool = this.m_states[i] == 3;
+        let again: Bool = ArrayContains(this.m_reDone, this.m_ids[i]);
+        ArrayRemove(this.m_reDone, this.m_ids[i]);
+        if reason == 2 && !again {
+            ArrayPush(this.m_reIds, this.m_ids[i]);
+            ArrayPush(this.m_reDays, today + 1);
+        }
         this.m_states[i] = 2;
         this.m_reasons[i] = reason;
         this.m_closeDays[i] = today;
@@ -3372,6 +3441,16 @@ public class GRBounties extends ScriptableSystem {
         return this.Text("GR-BountyUnknown");
     }
 
+    public func GigFinishText() -> String {
+        let i: Int32 = this.FirstWithState(0);
+        if i < 0 || i >= ArraySize(this.m_ids) || i >= ArraySize(this.m_vDown) || i >= ArraySize(this.m_ranks) || this.m_vDown[i] == 0 {
+            return "";
+        }
+        let rank: Int32 = this.m_ranks[i];
+        let rankText: String = this.Text(rank >= 3 ? "GR-RankBoss" : (rank == 2 ? "GR-RankLieutenant" : "GR-RankSoldier"));
+        return StrReplaceAll(this.Text("GR-GigFinish"), "{rank}", rankText);
+    }
+
     public func GigState() -> String {
         let spawner: ref<GRSpawner> = GRSpawner.Get(this.GetGameInstance());
         let now: Float = IsDefined(spawner) ? spawner.GetTime() : 0.0;
@@ -3426,6 +3505,13 @@ public class GRBounties extends ScriptableSystem {
         }
         if this.m_gigSuppress {
             return;
+        }
+        let finish: Bool = StrLen(this.GigFinishText()) > 0;
+        if (finish && !this.m_gigFinish) || (!finish && this.m_gigFinish) {
+            this.m_gigFinish = finish;
+            if this.m_gigShown > 0 && this.m_gigStep == 0 {
+                GRLog("Gig: el objetivo pasa a " + (finish ? "'Remata al ...' (objetivo derribado)" : "su texto original") + " -> " + GRGigZone.TrackObjective(journal));
+            }
         }
         let cx: Float;
         let cy: Float;
