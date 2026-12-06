@@ -1891,6 +1891,21 @@ local function update(delta)
 
         local det = getDetection()
         if det then prof("Detection:UpdateFleeing", function() det:UpdateFleeing() end) end
+        -- 2026-12-05: game spawns that got away are removed here. Entity.Dispose() works from CET but not when
+        -- declared from redscript, so GRDetection.RemoveEscaped queues the ids and this makes the call.
+        if det then
+            local n = det:GetDisposeCount()
+            if n > 0 then
+                for i = 0, n - 1 do
+                    local ok, err = pcall(function()
+                        local ent = Game.FindEntityByID(det:GetDispose(i))
+                        if ent then ent:Dispose() end
+                    end)
+                    if not ok then print("[GangRetaliation] Error en Dispose: " .. tostring(err)) end
+                end
+                det:ClearDisposeQueue()
+            end
+        end
         local speech = getSystem("GangRetaliation.GRSpeech")
         if speech then prof("Speech:Tick", function() speech:Tick() end) end
         local spawner = getSpawner()

@@ -92,6 +92,8 @@ public class GRDetection extends ScriptableSystem {
     private let m_someoneFled: Bool;
 
     private let m_fleeing: array<ref<GRCandidate>>;
+    // 2026-12-05: game spawns to remove with Entity.Dispose(), done by Lua right after UpdateFleeing (see RemoveEscaped).
+    private let m_disposeQueue: array<EntityID>;
     private let m_fleeStart: array<Float>;
     private let m_lastFleeTickAt: Float;
     // 2026-12-05 (RedFalcon: a one-armed Sixth Street grunt "was punching me with the other instead of fleeing"):
@@ -1301,7 +1303,10 @@ public class GRDetection extends ScriptableSystem {
             }
             return false;
         }
-        npc.Dispose();
+        // 2026-12-05 (RedFalcon: Animals #9011032 was logged "Dispose" but was still standing there, hostile and
+        // unarmed; CET's Dispose() on him removed him for good): the redscript-declared native compiled and loaded
+        // without errors but did nothing, so the call is made from Lua (init.lua, right after UpdateFleeing).
+        ArrayPush(this.m_disposeQueue, candidate.entityID);
         return true;
     }
 
@@ -1753,6 +1758,18 @@ public class GRDetection extends ScriptableSystem {
         ArrayClear(this.m_pending);
     }
 
+    public func GetDisposeCount() -> Int32 {
+        return ArraySize(this.m_disposeQueue);
+    }
+
+    public func GetDispose(index: Int32) -> EntityID {
+        return this.m_disposeQueue[index];
+    }
+
+    public func ClearDisposeQueue() {
+        ArrayClear(this.m_disposeQueue);
+    }
+
     public func GetFightGangs() -> String {
         let result: String = "";
         for combatant in this.m_combatants {
@@ -2098,8 +2115,3 @@ protected cb func OnCombatStateChanged(newState: Int32) -> Bool {
     }
     return result;
 }
-
-// 2026-12-05: Entity.Dispose() is a native on entEntity (native DB) that the game's scripts don't declare; AMM calls it
-// from CET to despawn any NPC. Declared here so GRDetection.RemoveEscaped can call it.
-@addMethod(Entity)
-public native func Dispose()
