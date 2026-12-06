@@ -4359,7 +4359,11 @@ public class GRSpawner extends ScriptableSystem {
         // single site-wide broadcast, 25m per hop was wider than intended) - reduced from 25.0 to 3.0,
         // matching NearbyGuardIsAware's own radius below so the cosmetic pose-break and the real hostility
         // cascade now agree on the same close-quarters-only reach.
-        let ALERT_RADIUS: Float = 3.0;
+        // 2026-12-05 (RedFalcon: "if the alert is raised and any other enemies are [2 m] away they go into full combat,
+        // anyone past that goes to tracking"): teammates within ENGAGE_RADIUS of the alerting guard fight (exact
+        // threat); those out to SEARCH_RADIUS go search where V was last seen and only fight if they spot V themselves.
+        let ENGAGE_RADIUS: Float = 2.0;
+        let SEARCH_RADIUS: Float = 30.0;
         let ALERT_DELAY: Float = 3.0;
         let alertPositions: array<Vector4>;
         let alertSources: array<ref<ScriptedPuppet>>;
@@ -4460,7 +4464,7 @@ public class GRSpawner extends ScriptableSystem {
                 // re-engagement.
                 // 2026-12-05 (RedFalcon, "they were still on me"): a guard not already in the fight isn't pulled in while V
                 // is past the 50 m defense line (same as DEESCALATE_DIST below).
-                if nearestAlert >= 0.0 && nearestAlert <= ALERT_RADIUS && !inCombat && !watch.squadAlerted
+                if nearestAlert >= 0.0 && nearestAlert <= SEARCH_RADIUS && !inCombat && !watch.squadAlerted
                     && (!watch.holdingNeutral || distance <= CLOSE_CONTACT_DIST || centerDistance <= NEAR_HOME_DIST)
                     && (centerDistance <= 50.0 || (watch.engaged && !watch.holdingNeutral)) {
                     watch.squadAlerted = true;
@@ -4468,11 +4472,18 @@ public class GRSpawner extends ScriptableSystem {
                     if IsDefined(npc.GetAttitudeAgent()) && IsDefined(player.GetAttitudeAgent()) {
                         npc.GetAttitudeAgent().SetAttitudeTowards(player.GetAttitudeAgent(), EAIAttitude.AIA_Hostile);
                     }
-                    // 2026-12-05 (walls/floors): no InjectThreat / CombatHit (they hand over V's exact position). The
-                    // alerted guard is sent to search where the squad last saw V; his own detection does the rest.
-                    this.SendSquadInvestigate(npc, alertSources, alertPositions);
-                    GRLog("Guarida: " + this.GuardLabel(i, npc) + " alertado por el grupo (compañero a "
-                        + FloatToStringPrec(nearestAlert, 1) + " m) a " + FloatToStringPrec(distance, 1) + " m de V, va a investigar donde lo vieron");
+                    if nearestAlert <= ENGAGE_RADIUS {
+                        TargetTrackingExtension.InjectThreat(npc, player);
+                        StimBroadcasterComponent.SendStimDirectly(player, gamedataStimType.CombatHit, npc);
+                        GRLog("Guarida: " + this.GuardLabel(i, npc) + " alertado por el grupo (compañero a "
+                            + FloatToStringPrec(nearestAlert, 1) + " m) a " + FloatToStringPrec(distance, 1) + " m de V, entra en combate");
+                    } else {
+                        // 2026-12-05 (walls/floors): no InjectThreat / CombatHit past ENGAGE_RADIUS (they hand over V's
+                        // exact position): sent to search where the squad last saw V; his own detection does the rest.
+                        this.SendSquadInvestigate(npc, alertSources, alertPositions);
+                        GRLog("Guarida: " + this.GuardLabel(i, npc) + " alertado por el grupo (compañero a "
+                            + FloatToStringPrec(nearestAlert, 1) + " m) a " + FloatToStringPrec(distance, 1) + " m de V, va a investigar donde lo vieron");
+                    }
                 }
                 if distance < 90.0 && !inCombat {
                     if this.KeepSensesAwake(npc, player) {
