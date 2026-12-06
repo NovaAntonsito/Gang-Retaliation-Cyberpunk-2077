@@ -7841,11 +7841,3 @@ protected cb func OnQuickHackDistraction(evt: ref<QuickHackDistraction>) -> Bool
     }
     return result;
 }
-
-// 2026-12-06: the game's AI teleport command (native, quests use it; not declared in the game's scripts). GRSpawner sends
-// it to a boss / lieutenant past his line, because TeleportationFacility.Teleport is ignored on an NPC in combat.
-public native class AITeleportCommand extends AICommand {
-    public native let position: Vector4;
-    public native let rotation: Float;
-    public native let doNavTest: Bool;
-}
