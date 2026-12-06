@@ -4725,26 +4725,48 @@ public class GRSpawner extends ScriptableSystem {
                     // takes a NodeRef), so it can't be made for our sites. Instead: an engaged boss past 30 m from the
                     // center (lieutenant: 50 m) is ordered back to a point 5 m inside his line, at most every 3 s; he fights
                     // again from there. No vendetta for them (below).
+                    // 2026-12-06 (RedFalcon: the lieutenant "did seem to rubberband at the limit"; "if V looses sight of them
+                    // while they are outside their limits then rubberband them back. then at least its not a visual bounce";
+                    // "like 2s"): while V can see him past his line nothing is done; once V hasn't seen him for 2 s he is
+                    // teleported to the navmesh 5 m inside his line, if V can't see that spot either (else the old run-back
+                    // order, still out of V's sight).
                     let rank: Int32 = this.GetNemesisRank(id);
                     let lineDist: Float = rank == 3 ? 30.0 : (rank == 2 ? 50.0 : 0.0);
                     if lineDist > 0.0 && IsDefined(strongholdSys) {
                         if guardCenterDistance > lineDist + 2.0 {
-                            if this.Now() - watch.lineOrderAt >= 3.0 {
-                                watch.lineOrderAt = this.Now();
+                            if !watch.lineLogged {
+                                watch.lineLogged = true;
+                                GRLog("Guarida: " + this.GuardLabel(i, npc) + " pasa su linea (" + FloatToStringPrec(lineDist, 0) + " m, esta a "
+                                    + FloatToStringPrec(guardCenterDistance, 0) + " m del centro): vuelve dentro cuando V lo pierda de vista 2 s");
+                            }
+                            if this.IsPostSeen(player, npc.GetWorldPosition()) {
+                                watch.lineUnseenAt = 0.0;
+                            } else if watch.lineUnseenAt <= 0.0 {
+                                watch.lineUnseenAt = this.Now();
+                            } else if this.Now() - watch.lineUnseenAt >= 2.0 {
+                                watch.lineUnseenAt = 0.0;
                                 let center: Vector4 = strongholdSys.GetActivePos();
                                 let out: Vector4 = npc.GetWorldPosition() - center;
                                 out.Z = 0.0;
                                 let back: Vector4 = center + Vector4.Normalize(out) * (lineDist - 5.0);
-                                back.Z = npc.GetWorldPosition().Z;
-                                GRMoveTo(npc as NPCPuppet, back, moveMovementType.Run, 2.0);
-                                if !watch.lineLogged {
-                                    watch.lineLogged = true;
-                                    GRLog("Guarida: " + this.GuardLabel(i, npc) + " pasa su linea (" + FloatToStringPrec(lineDist, 0) + " m, esta a "
-                                        + FloatToStringPrec(guardCenterDistance, 0) + " m del centro): vuelve dentro");
+                                back.Z = npc.GetWorldPosition().Z + 1.0;
+                                let spot: Vector4 = GameInstance.GetNavigationSystem(this.GetGameInstance()).GetNearestNavmeshPointBelowOnlyHumanNavmesh(back, 2.0, 5);
+                                if !Vector4.IsZero(spot) && !this.IsPostSeen(player, spot) {
+                                    GameInstance.GetTeleportationFacility(this.GetGameInstance()).Teleport(npc, spot, Quaternion.ToEulerAngles(npc.GetWorldOrientation()));
+                                    GRLog("Guarida: " + this.GuardLabel(i, npc) + " fuera de su linea y sin que V lo vea 2 s (a "
+                                        + FloatToStringPrec(guardCenterDistance, 0) + " m del centro): se lo devuelve dentro");
+                                } else {
+                                    back.Z = npc.GetWorldPosition().Z;
+                                    GRMoveTo(npc as NPCPuppet, back, moveMovementType.Run, 2.0);
+                                    GRLog("Guarida: " + this.GuardLabel(i, npc) + " fuera de su linea y sin que V lo vea 2 s, "
+                                        + (Vector4.IsZero(spot) ? "sin navmesh dentro" : "V veria el sitio") + ": se le manda volver corriendo");
                                 }
                             }
-                        } else if guardCenterDistance <= lineDist {
-                            watch.lineLogged = false;
+                        } else {
+                            watch.lineUnseenAt = 0.0;
+                            if guardCenterDistance <= lineDist {
+                                watch.lineLogged = false;
+                            }
                         }
                     }
                     let lostContact: Bool = watch.lastAwareAt > 0.0 && this.Now() - watch.lastAwareAt > 10.0;
@@ -7581,8 +7603,9 @@ public class GRGuardWatch {
     public let sensesOff: Bool;
     // 2026-12-05 (RedFalcon): when this guard's vendetta hunt started (0 = none). See TickGuards' engaged branch.
     public let vendettaAt: Float;
-    // 2026-12-05 (RedFalcon): boss / lieutenant line - last "back inside" order, and whether it was logged this crossing.
-    public let lineOrderAt: Float;
+    // 2026-12-05 (RedFalcon): boss / lieutenant line - whether the crossing was logged; 2026-12-06: when V last stopped
+    // seeing him past his line (0 = seen or inside), he is sent back after 2 s of that.
+    public let lineUnseenAt: Float;
     public let lineLogged: Bool;
     // 2026-12-01 (user: "A notified guard should also fight, but only the direct attacked enemy should
     // lose its deescalate") - true while this guard's current Hostile attitude (if any) traces back to
