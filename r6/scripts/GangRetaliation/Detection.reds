@@ -44,6 +44,8 @@ public class GRCandidate {
     // 2026-12-05 (RedFalcon: two cowering Animals kept V in combat; two CET memory wipes ended it): last time a
     // cowering fleer was memory-wiped.
     public let cowerWipeAt: Float;
+    // Set once the first time a fleer's attitude is found flipped back to Hostile (log once).
+    public let hostileFlipLogged: Bool;
     public let limbsMissing: Bool;
     public let wasAware: Bool;
     // 2026-11-30 (user's call: "let's change the wording of it for a stronghold though, as its not an
@@ -1223,6 +1225,18 @@ public class GRDetection extends ScriptableSystem {
                         let fleeingPuppet: ref<NPCPuppet> = npc as NPCPuppet;
                         if IsDefined(fleeingPuppet) {
                             NPCPuppet.ChangeHighLevelState(fleeingPuppet, gamedataNPCHighLevelState.Fear);
+                        }
+                        // 2026-12-05 (RedFalcon: cowering Animals "never changed hostility" and V re-entered combat after
+                        // a wipe): Neutral is only set when the flee starts, and the game can flip it back (squad-wide
+                        // hostility). Reassert it every tick, like Fear.
+                        // Set unconditionally: the attitude read can say Neutral while the squad group is hostile.
+                        if IsDefined(player) && IsDefined(npc.GetAttitudeAgent()) && IsDefined(player.GetAttitudeAgent()) {
+                            let wasNeutral: Bool = Equals(GameObject.GetAttitudeBetween(npc, player), EAIAttitude.AIA_Neutral);
+                            npc.GetAttitudeAgent().SetAttitudeTowards(player.GetAttitudeAgent(), EAIAttitude.AIA_Neutral);
+                            if !wasNeutral && !candidate.hostileFlipLogged {
+                                candidate.hostileFlipLogged = true;
+                                this.Debug("Huida: su actitud volvio a no neutral, se le vuelve a poner neutral (" + this.TagCandidate(candidate) + ")");
+                            }
                         }
                         candidate.nativeFleePulse += 1.0;
                         if candidate.nativeFleePulse >= 6.0 && !candidate.hidden {
