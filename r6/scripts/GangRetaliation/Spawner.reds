@@ -4595,7 +4595,10 @@ public class GRSpawner extends ScriptableSystem {
                         squadSees = true;
                     }
                 }
-                let selfAware: Bool = watchSees && (NPCPuppet.IsInCombat(watchNpc) || !watchGuard.holdingNeutral);
+                // 2026-12-06 (RedFalcon: "they saw V but werent fully alerted yet... in game it only counts once the red !
+                // appears"): seeing V while the detection meter is still filling doesn't alert the squad; only a guard in
+                // combat (the red "!") counts as a source.
+                let selfAware: Bool = watchSees && NPCPuppet.IsInCombat(watchNpc);
                 if selfAware {
                     if watchGuard.awareStart <= 0.0 {
                         watchGuard.awareStart = this.Now();
@@ -4761,7 +4764,8 @@ public class GRSpawner extends ScriptableSystem {
                     // so a guard that still sees V running off doesn't bounce straight back into the fight.
                     let gateOk: Bool = distance <= CLOSE_CONTACT_DIST || centerDistance <= NEAR_HOME_DIST;
                     let directHit: Bool = tookHit;
-                    let sightReengage: Bool = (scriptSightFired || sees) && gateOk;
+                    // 2026-12-06 (RedFalcon, red "!"): seeing V only counts once he is in combat, not while his meter fills.
+                    let sightReengage: Bool = (scriptSightFired || (sees && inCombat)) && gateOk;
                     if sightReengage || directHit {
                         watch.holdingNeutral = false;
                         watch.squadAlerted = true;
@@ -4806,7 +4810,12 @@ public class GRSpawner extends ScriptableSystem {
                                     + FloatToStringPrec(centerDistance, 0) + " m del centro): no entra en combate");
                             }
                         }
-                    } else if aware || scriptSightFired || tookHit || watch.cascadeNotified {
+                    } else if inCombat || scriptSightFired || tookHit || watch.cascadeNotified {
+                        // 2026-12-06 (RedFalcon: "they saw V but werent fully alerted yet. Thats an important distinction.
+                        // in game it only counts once the red ! appears"): the first escalation used "sees V" (the game's
+                        // tracked-visible flag), which is already true while the detection meter is filling; a whole squad
+                        // logged "nota a V por primera vez" and then calmed 10 s later. Now only combat (the red "!"),
+                        // ScriptSight, a hit or the squad cascade count.
                         if !hostile && IsDefined(npc.GetAttitudeAgent()) && IsDefined(player.GetAttitudeAgent()) {
                             npc.GetAttitudeAgent().SetAttitudeTowards(player.GetAttitudeAgent(), EAIAttitude.AIA_Hostile);
                         }
@@ -4815,7 +4824,7 @@ public class GRSpawner extends ScriptableSystem {
                         watch.lastAwareAt = this.Now();
                         watch.squadAlerted = true;
                         watch.personalPursuit = tookHit;
-                        watch.cascadeJoin = !(aware || scriptSightFired || tookHit);
+                        watch.cascadeJoin = !(inCombat || scriptSightFired || tookHit);
                         GRLog("Guarida: " + this.GuardLabel(i, npc) + " nota a V por primera vez y se pone hostil ("
                             + (tookHit ? "golpe directo" : scriptSightFired ? "ScriptSight" : watch.cascadeNotified ? "grupo" : "deteccion") + ")");
                     }
