@@ -37,6 +37,10 @@ public class GRCandidate {
     // best distance from V so far and seconds without beating it by 1 m; it only hides after 3 s with no gain.
     public let hideBest: Float;
     public let hideNoGain: Float;
+    // 2026-12-05 (RedFalcon: "lets do it"): a hidden game-spawned fleer also vanishes in place (invisible, no collision,
+    // silent, off the minimap); vanishTick counts seconds to the next re-apply.
+    public let vanished: Bool;
+    public let vanishTick: Float;
     public let limbsMissing: Bool;
     public let wasAware: Bool;
     // 2026-11-30 (user's call: "let's change the wording of it for a stronghold though, as its not an
@@ -92,6 +96,8 @@ public class GRDetection extends ScriptableSystem {
     private let m_someoneFled: Bool;
 
     private let m_fleeing: array<ref<GRCandidate>>;
+    // Entities made invisible by VanishInPlace (read by the marker wraps in VanishHide.reds).
+    private let m_vanishedIds: array<EntityID>;
     private let m_fleeStart: array<Float>;
     private let m_lastFleeTickAt: Float;
     // 2026-12-05 (RedFalcon: a one-armed Sixth Street grunt "was punching me with the other instead of fleeing"):
@@ -900,6 +906,11 @@ public class GRDetection extends ScriptableSystem {
 
     private func StopFlee(npc: ref<ScriptedPuppet>, candidate: ref<GRCandidate>, reason: String) {
         candidate.fleeing = false;
+        if candidate.vanished {
+            // 2026-12-05: never send an invisible, walk-through NPC back into combat.
+            this.Debug("Huida: no vuelve a pelear (" + reason + "): esta desaparecido (" + this.TagCandidate(candidate) + ")");
+            return;
+        }
         let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance());
         if !IsDefined(player) || !IsDefined(npc.GetAttitudeAgent()) || !IsDefined(player.GetAttitudeAgent()) {
             return;
@@ -1276,8 +1287,21 @@ public class GRDetection extends ScriptableSystem {
                             let hider: ref<NPCPuppet> = npc as NPCPuppet;
                             let hideReactions: ref<ReactionManagerComponent> = IsDefined(hider) ? hider.GetStimReactionComponent() : null;
                             let started: Bool = IsDefined(hideReactions) && IsDefined(player) && hideReactions.GRForceFearInPlace(player);
-                            this.Debug("Huida: escapo de la vista (" + FloatToStringPrec(candidate.unseen, 0) + " s sin ser visto, dejo de alejarse a " + FloatToStringPrec(distance, 0) + " m), se esconde acobardado donde esta"
+                            // 2026-12-05 (RedFalcon: vanish instead of only hiding): V hasn't seen him for 5 s+ here, so he
+                            // also goes invisible / walk-through / silent / off the minimap where he stands. The game
+                            // unloads him later and the streamed-out branch above promotes him as before.
+                            this.VanishInPlace(npc, player);
+                            candidate.vanished = true;
+                            candidate.vanishTick = 0.0;
+                            this.Debug("Huida: escapo de la vista (" + FloatToStringPrec(candidate.unseen, 0) + " s sin ser visto, dejo de alejarse a " + FloatToStringPrec(distance, 0) + " m), se esconde y desaparece donde esta"
                                 + (started ? "" : " (sin reaccion de miedo)") + " (" + this.TagCandidate(candidate) + ")");
+                        } else if candidate.vanished {
+                            // Re-apply every 5 s (a weapon drawn again, or a component the game switched back on).
+                            candidate.vanishTick += 1.0;
+                            if candidate.vanishTick >= 5.0 {
+                                candidate.vanishTick = 0.0;
+                                this.VanishInPlace(npc, player);
+                            }
                         } else if candidate.hidden && !candidate.hideMoveLogged && Vector4.Distance(npc.GetWorldPosition(), candidate.hideSpot) > 10.0 {
                             candidate.hideMoveLogged = true;
                             this.Debug("Huida: el escondido se mueve " + FloatToStringPrec(Vector4.Distance(npc.GetWorldPosition(), candidate.hideSpot), 0)
@@ -1295,12 +1319,72 @@ public class GRDetection extends ScriptableSystem {
                 }
             }
             if done {
+                if candidate.vanished {
+                    this.UnmarkVanished(candidate.entityID);
+                }
                 ArrayErase(this.m_fleeing, i);
                 ArrayErase(this.m_fleeStart, i);
             }
             i -= 1;
         }
         this.UpdateHiding();
+    }
+
+    // 2026-12-05 (RedFalcon, verified piece by piece in the CET console on game-spawned NPCs): we can't delete or
+    // teleport a game spawn, but we can make it gone for V. Meshes: chunkMask 0 then a Toggle off/on reload (plain
+    // Toggle(false) is undone by LOD swaps; the mask alone does nothing until reloaded); same for the held weapons.
+    // Collision: vanilla NPCPuppet.DisableCollision (the grapple/body flag, survives distance). Sound: audio components
+    // off (alert barks too). Plus Neutral + memory wipe + senses and scanning off so he can't re-aggro or be scanned.
+    // The minimap dot and overhead arrow are hidden by the wraps in VanishHide.reds (m_vanishedIds).
+    private func VanishInPlace(npc: ref<ScriptedPuppet>, player: ref<PlayerPuppet>) {
+        if !IsDefined(npc) {
+            return;
+        }
+        let gi: GameInstance = this.GetGameInstance();
+        if IsDefined(player) && IsDefined(npc.GetAttitudeAgent()) && IsDefined(player.GetAttitudeAgent()) {
+            npc.GetAttitudeAgent().SetAttitudeTowards(player.GetAttitudeAgent(), EAIAttitude.AIA_Neutral);
+        }
+        StatusEffectHelper.ApplyStatusEffect(npc, t"BaseStatusEffect.MemoryWipeExitCombat");
+        let puppet: ref<NPCPuppet> = npc as NPCPuppet;
+        if IsDefined(puppet) {
+            puppet.DisableCollision();
+        }
+        GRHideEntityParts(npc, true);
+        let ts: ref<TransactionSystem> = GameInstance.GetTransactionSystem(gi);
+        let right: ref<ItemObject> = ts.GetItemInSlot(npc, t"AttachmentSlots.WeaponRight");
+        if IsDefined(right) {
+            GRHideEntityParts(right, false);
+        }
+        let left: ref<ItemObject> = ts.GetItemInSlot(npc, t"AttachmentSlots.WeaponLeft");
+        if IsDefined(left) {
+            GRHideEntityParts(left, false);
+        }
+        let id: EntityID = npc.GetEntityID();
+        if !this.IsVanished(id) {
+            ArrayPush(this.m_vanishedIds, id);
+        }
+    }
+
+    // Manual loops, not ArrayContains/ArrayRemove (ArrayContains silently fails on some value types in redscript).
+    public func IsVanished(id: EntityID) -> Bool {
+        let k: Int32 = 0;
+        while k < ArraySize(this.m_vanishedIds) {
+            if this.m_vanishedIds[k] == id {
+                return true;
+            }
+            k += 1;
+        }
+        return false;
+    }
+
+    private func UnmarkVanished(id: EntityID) {
+        let k: Int32 = ArraySize(this.m_vanishedIds) - 1;
+        while k >= 0 {
+            if this.m_vanishedIds[k] == id {
+                ArrayErase(this.m_vanishedIds, k);
+            }
+            k -= 1;
+        }
     }
 
     private func VanishFleeing(id: EntityID) {
