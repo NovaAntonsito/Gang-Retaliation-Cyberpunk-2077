@@ -4137,7 +4137,7 @@ public class GRSpawner extends ScriptableSystem {
                 let raw: Vector4 = center + dir * r;
                 raw.Z = z + 3.0;
                 let spot: Vector4 = nav.GetNearestNavmeshPointBelowOnlyHumanNavmesh(raw, 3.0, 5);
-                if !Vector4.IsZero(spot) && spot.Z >= lowZ && spot.Z <= highZ && !this.IsPostSeen(player, spot) {
+                if !Vector4.IsZero(spot) && spot.Z >= lowZ && spot.Z <= highZ && !this.IsSeenInCone(player, spot, 80.0) {
                     return spot;
                 }
             }
@@ -4147,7 +4147,7 @@ public class GRSpawner extends ScriptableSystem {
         while k < ArraySize(this.m_workspotGuardIDs) {
             if this.m_workspotGuardIDs[k] == npc.GetEntityID() {
                 let home: Vector4 = this.m_workspotHomePos[k];
-                if !Vector4.IsZero(home) && !this.IsPostSeen(player, home) {
+                if !Vector4.IsZero(home) && !this.IsSeenInCone(player, home, 80.0) {
                     return home;
                 }
             }
@@ -4157,9 +4157,14 @@ public class GRSpawner extends ScriptableSystem {
     }
 
     public func IsPostSeen(player: ref<PlayerPuppet>, pos: Vector4) -> Bool {
+        return this.IsSeenInCone(player, pos, 60.0);
+    }
+
+    // Within maxAngle degrees of V's facing and a clear static line from V's eyes.
+    public func IsSeenInCone(player: ref<PlayerPuppet>, pos: Vector4, maxAngle: Float) -> Bool {
         let toPos: Vector4 = pos - player.GetWorldPosition();
         toPos.Z = 0.0;
-        if Vector4.GetAngleBetween(player.GetWorldForward(), toPos) > 60.0 {
+        if Vector4.GetAngleBetween(player.GetWorldForward(), toPos) > maxAngle {
             return false;
         }
         return this.HasLineOfSight(player, pos);
@@ -4791,8 +4796,10 @@ public class GRSpawner extends ScriptableSystem {
                                     + FloatToStringPrec(guardCenterDistance, 0) + " m del centro): vuelve dentro cuando V lo pierda de vista 2 s");
                             }
                             // 2026-12-06: V 1 m from him still counted as "not seen" (outside the 60 deg cone in melee), and the
-                            // snap would happen in front of V; within 10 m of V counts as seen.
-                            if distance < 10.0 || this.IsPostSeen(player, npc.GetWorldPosition()) {
+                            // snap would happen in front of V. RedFalcon: "if he's outside the vision cone let's do 3 m like the
+                            // others. let's widen the cone to 80 degrees": within 3 m of V, or within 80 deg of V's facing with
+                            // a clear line, counts as seen.
+                            if distance < 3.0 || this.IsSeenInCone(player, npc.GetWorldPosition(), 80.0) {
                                 watch.lineUnseenAt = 0.0;
                             } else if watch.lineUnseenAt <= 0.0 {
                                 watch.lineUnseenAt = this.Now();
