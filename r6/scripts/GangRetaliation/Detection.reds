@@ -1510,6 +1510,9 @@ public class GRDetection extends ScriptableSystem {
         }
         let index: Int32 = this.FindCandidate(id);
         if index >= 0 {
+            // 2026-12-05: logged, so a candidate dropped by a death event shows up (a survivor went missing with no line).
+            this.Debug("Muerte: " + this.TagCandidate(this.m_candidates[index]) + " deja de seguirse (IsDead="
+                + (IsDefined(deadNpc) ? (deadNpc.IsDead() ? "si" : "no") + ", vida " + FloatToStringPrec(this.GetHealthPercent(deadNpc), 1) + "%" : "no encontrado") + ")");
             ArrayErase(this.m_candidates, index);
         }
         let f: Int32 = 0;
@@ -1634,6 +1637,11 @@ public class GRDetection extends ScriptableSystem {
                         }
                     }
                 }
+            } else if IsDefined(candidate) {
+                // 2026-12-05 (RedFalcon: a Scavenger left standing at 12% with a non-lethal gun was never evaluated):
+                // say why a candidate is skipped here instead of dropping it silently.
+                this.Debug("Fin de combate: " + this.TagCandidate(candidate) + " se omite ("
+                    + (!IsDefined(npc) ? "no se encuentra en el mundo" : npc.IsDead() ? "muerto" : "aliado de V") + ")");
             }
             i += 1;
         }
