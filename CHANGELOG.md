@@ -1,6 +1,6 @@
 # Changelog - Gang Retaliation
 
-## [1.6.0] - 2026-12-01
+## [1.6.0] - 2026-12-07
 
 ### English
 
@@ -10,8 +10,8 @@
   - Break contact (hide, or get about 50 m from the base) and guards look around for 10 seconds, then walk back to their posts and settle in again.
   - A guard you actually shot takes it personally and keeps after you until you're 50 m from *them*.
   - Bodies get found and searched for, and hiding works.
-  - Get 100 m away and the stronghold resets. Anyone still standing is first promoted, knocked out or recorded as having held you off.
-  - Strongholds appear from further away when you're driving, so you don't roll up on an empty base.
+  - Get 150 m away and the stronghold resets. Anyone still standing is first promoted, knocked out or recorded as having held you off.
+  - Strongholds appear 120 m away, on foot or driving, so you don't roll up on an empty base.
   - Running isn't a clean escape: guards already out chasing you keep chasing after the reset, and a new ambush can find you on the way. Guards still fighting back at the base give up.
 - **Quickhacks work on idle guards.**
   - **Bait** pulls a guard out of its pose to investigate.
@@ -31,6 +31,11 @@
   - If you run off on foot, they only drive after you if they actually saw you, and only to where they last saw you. Then they get out and search.
 - **Hiding pays off.** Lose an ambush or chase and every Nemesis in it "chased you off". A badly hurt crew member who makes it out can become a new Nemesis who "ran you out of town".
 - **Every gang texts from its own contact.** Threats and return texts now arrive from 6th Street Patriots, The Animals, Barghest Peacekeeping Force, Maelstrom motherfucker, Scavengers, Tyger Claw Dynasty, Valentino Familia, DA V00D00 B0Y5 or Wraith Brotherhood, each in its own thread.
+- **Each gang fields its own fighters.** Ordinary members, Nemeses, promotions and recruits now come from Gang Retaliation's own roster of 238 gang fighters, each wearing a real look of its gang. Rank makes a fighter tougher: soldiers are Rare, lieutenants Elite, and bosses Elite with 50% more health, better aim and more resistance to quickhacks.
+- **Nemesis looks change with their story.** A Nemesis keeps its face. It only gains chrome by losing a limb or coming back from the dead, and takes its helmet off when promoted to lieutenant. Barghest Nemeses move up through their gear sets instead.
+- **Strongholds have a standing crew.** Each gang keeps 20 guards. The dead are replaced by recruits 1-2 days later, and survivors move with the gang. At most 5 Nemeses stand guard (a boss, a lieutenant and 3 soldiers, or 2 lieutenants and 3 soldiers), and a Nemesis who just fled or was knocked out sits out for a day, so you can't farm one by leaving and coming back.
+- **Every gang talks like itself.** Each gang has its own 12 threats and 5 return texts, written in its own voice (English and Spanish).
+- A Nemesis downed near their own gang's stronghold carries eddies instead of an intel shard: 500-1,000 for a soldier, 1,500-2,500 for a lieutenant, 4,000-6,000 for a boss.
 
 #### Changed
 - A stronghold falls once all of its Nemeses are down; you no longer have to hunt every last regular member. Regular members left standing after that aren't promoted, unless they actually fled.
@@ -48,6 +53,18 @@
 - An alerted guard that isn't fighting investigates for up to 10 seconds, and a guard that can't reach its post picks a new one nearby.
 - Reaching 100% intel shows a single notification: "{gang} Stronghold Located."
 - The fallen list on the GANGS screen shows the most recent first.
+- **Stronghold guards are smarter about what they see.**
+  - A guard needs a clear line of sight to spot you, and only a guard that actually goes into combat (the red "!") counts as having noticed you.
+  - A guard who's been fighting you for 3 seconds alerts the squad: teammates within 2 m join in, and those up to 30 m away go search where you were last seen.
+  - A guard who loses you walks back to his post after 10 seconds (20 if the squad pulled him in). A guard you shot hunts you until you're 50 m from him.
+  - The boss stays within 30 m of the stronghold's center and lieutenants within 50 m.
+  - Bosses fight cautiously, lieutenants defensively, and Nemesis soldiers in a balanced style.
+- **Ambushes.** On foot near moving traffic, an ambush always comes by car; elsewhere the chance is 20% (was 40%). Ambush cars spawn 50-80 m away so they actually reach you.
+- Ambushes, chases, raids and reinforcements bring a Nemesis soldier 80% of the time and a lieutenant 20%. Bosses only appear at their stronghold.
+- No intel shard drops from gang members killed within 100 m of their own gang's stronghold. Near another gang's stronghold, shards drop as usual.
+- Gang members the game spawned (not just the mod's own) who get away are now gone for good and count as having escaped. A fleer who gets stuck cowers instead of fighting on, and a maimed fighter who drops his weapon runs at once.
+- The "moving tomorrow" tip now arrives as a text in your phone.
+- The rank health settings now apply on top of each rank's own toughness. Their saved values are reset to 1 once.
 
 #### Fixed
 - Several crashes around strongholds:
@@ -67,6 +84,14 @@
 - Bounties whose target was already dead or gone (for example after loading an older save) staying open forever. They now fail on load: "The target skipped town."
 - Encounters being built for gangs the mod doesn't track (for example, the Aldecados).
 
+- Stronghold guards seeing you through walls and floors.
+- V flickering in and out of combat near a stronghold.
+- Barghest fighters in Dogtown acting as police: you couldn't attack them, and doing so gave you a wanted level.
+- Some Voodoo Boys melee fighters standing still and never attacking.
+- Nemeses with a female body getting male names.
+- A body removed from the world dropping its loot bag without the intel shard or eddies.
+- Guards appearing on the floor below, or never appearing at all.
+- A fleeing guard being walked back to his post, and fleers counted as escaped while still in view.
 
 ### Español
 
@@ -76,8 +101,8 @@
   - Si cortás el contacto (te escondés o te alejás unos 50 m de la base), los guardias miran alrededor durante 10 segundos, después vuelven a sus puestos y retoman su pose.
   - Un guardia al que le disparaste se lo toma como algo personal y te sigue hasta que estés a 50 m de *él*.
   - Encuentran los cuerpos y salen a buscarte, y esconderte funciona.
-  - Si te alejás 100 m, la guarida se reinicia. Antes, quien siga en pie es ascendido, queda inconsciente o queda registrado como que te hizo frente.
-  - Las guaridas aparecen desde más lejos cuando vas manejando, así no llegás a una base vacía.
+  - Si te alejás 150 m, la guarida se reinicia. Antes, quien siga en pie es ascendido, queda inconsciente o queda registrado como que te hizo frente.
+  - Las guaridas aparecen a 120 m, a pie o manejando, así no llegás a una base vacía.
   - Huir no es una salida limpia: los guardias que ya salieron a perseguirte siguen persiguiéndote después del reinicio, y una nueva emboscada puede encontrarte en el camino. Los que siguen peleando en la base se rinden.
 - **Los hackeos rápidos funcionan con los guardias en pose.**
   - **Señuelo** (Bait) saca al guardia de su pose para investigar.
@@ -97,6 +122,11 @@
   - Si te vas a pie, solo te siguen con el auto si realmente te vieron, y solo hasta donde te vieron por última vez. Ahí se bajan y te buscan.
 - **Esconderse rinde.** Si perdés una emboscada o persecución, cada Némesis que estaba en ella "te hizo huir". Un tripulante muy herido que logra salir puede convertirse en un nuevo Némesis que "te echó de la ciudad".
 - **Cada pandilla escribe desde su propio contacto.** Las amenazas y los mensajes de regreso ahora llegan de 6th Street Patriots, The Animals, Barghest Peacekeeping Force, Maelstrom motherfucker, Scavengers, Tyger Claw Dynasty, Valentino Familia, DA V00D00 B0Y5 o Wraith Brotherhood, cada uno en su propio hilo.
+- **Cada pandilla tiene sus propios combatientes.** Los miembros comunes, los Némesis, los ascensos y los reclutas ahora salen de la plantilla propia de Gang Retaliation, con 238 combatientes de pandilla, cada uno con un aspecto real de su pandilla. El rango los hace más duros: los soldados son Raros, los tenientes Élite, y los jefes Élite con 50% más de vida, mejor puntería y más resistencia a los hackeos rápidos.
+- **El aspecto de los Némesis cambia con su historia.** Un Némesis conserva su cara. Solo gana cromo al perder un miembro o al volver de la muerte, y se saca el casco cuando lo ascienden a teniente. Los Némesis de Barghest, en cambio, suben por sus juegos de equipo.
+- **Las guaridas tienen una tripulación fija.** Cada pandilla tiene 20 guardias. Los muertos se reemplazan con reclutas 1-2 días después, y los sobrevivientes se mudan con la pandilla. Como mucho 5 Némesis montan guardia (un jefe, un teniente y 3 soldados, o 2 tenientes y 3 soldados), y un Némesis que acaba de huir o quedó inconsciente descansa un día, así no podés irte y volver para aprovecharte.
+- **Cada pandilla habla a su manera.** Cada una tiene sus propias 12 amenazas y 5 mensajes de regreso, escritos con su propia voz (inglés y español).
+- Un Némesis derribado cerca de la guarida de su propia pandilla lleva eddies en vez de un fragmento de intel: 500-1.000 un soldado, 1.500-2.500 un teniente, 4.000-6.000 un jefe.
 
 #### Cambiado
 - Una guarida cae cuando caen todos sus Némesis; ya no hace falta cazar hasta el último miembro común. Los miembros comunes que queden en pie después de eso no son ascendidos, salvo que realmente hayan huido.
@@ -114,6 +144,18 @@
 - Un guardia alertado que no está peleando investiga hasta 10 segundos, y un guardia que no puede llegar a su puesto elige uno nuevo cerca.
 - Llegar al 100% de intel muestra una sola notificación: "Guarida de {gang} Localizada."
 - La lista de caídos en la pantalla PANDILLAS muestra primero los más recientes.
+- **Los guardias de las guaridas son más listos con lo que ven.**
+  - Un guardia necesita una línea de visión despejada para verte, y solo cuenta como que te notó el guardia que realmente entra en combate (el "!" rojo).
+  - Un guardia que lleva 3 segundos peleando con vos alerta al grupo: los compañeros a menos de 2 m se suman, y los que están hasta a 30 m van a buscar donde te vieron por última vez.
+  - Un guardia que te pierde vuelve a su puesto después de 10 segundos (20 si lo sumó el grupo). Un guardia al que le disparaste te busca hasta que estés a 50 m de él.
+  - El jefe no se aleja más de 30 m del centro de la guarida, y los tenientes no más de 50 m.
+  - Los jefes pelean con cautela, los tenientes a la defensiva, y los soldados Némesis de forma equilibrada.
+- **Emboscadas.** A pie cerca del tráfico en movimiento, una emboscada siempre llega en auto; en otros lugares la probabilidad es 20% (antes 40%). Los autos de emboscada aparecen a 50-80 m para que realmente te alcancen.
+- Las emboscadas, persecuciones, redadas y refuerzos traen un soldado Némesis el 80% de las veces y un teniente el 20%. Los jefes solo aparecen en su guarida.
+- Los pandilleros que mueren a menos de 100 m de la guarida de su propia pandilla no sueltan fragmentos de intel. Cerca de la guarida de otra pandilla, los fragmentos caen como siempre.
+- Los pandilleros que generó el juego (no solo los del mod) y que logran escapar ahora desaparecen del todo y cuentan como que escaparon. Un fugitivo que se traba se acobarda en vez de seguir peleando, y un combatiente mutilado que suelta el arma sale corriendo enseguida.
+- El aviso de "se mudan mañana" ahora llega como mensaje al teléfono.
+- Los ajustes de vida por rango ahora se aplican sobre la dureza propia de cada rango. Sus valores guardados vuelven a 1 una vez.
 
 #### Arreglado
 - Varios cierres del juego alrededor de las guaridas:
@@ -132,6 +174,14 @@
 - Combatientes heridos de las guerras de pandillas obligados a huir en cuanto salías del combate.
 - Recompensas cuyo objetivo ya estaba muerto o ya no existía (por ejemplo, al cargar una partida anterior) que quedaban abiertas para siempre. Ahora fallan al cargar: "El objetivo se fue de la ciudad."
 - Encuentros que se armaban para pandillas que el mod no sigue (por ejemplo, los Aldecados).
+- Guardias de las guaridas que te veían a través de paredes y pisos.
+- V que entraba y salía del combate sin parar cerca de una guarida.
+- Combatientes de Barghest en Dogtown que actuaban como policía: no podías atacarlos, y hacerlo te daba nivel de búsqueda.
+- Algunos combatientes cuerpo a cuerpo de los Voodoo Boys que se quedaban quietos y nunca atacaban.
+- Némesis con cuerpo femenino que recibían nombres masculinos.
+- Un cuerpo retirado del mundo que dejaba su bolsa de botín sin el fragmento de intel ni los eddies.
+- Guardias que aparecían en el piso de abajo, o que nunca aparecían.
+- Un guardia que huía y era llevado de vuelta a su puesto, y fugitivos que contaban como escapados estando todavía a la vista.
 
 
 ## [1.5.7] - 2026-11-24
