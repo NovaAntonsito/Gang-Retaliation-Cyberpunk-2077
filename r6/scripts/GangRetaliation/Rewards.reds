@@ -1491,6 +1491,11 @@ public class GRBounties extends ScriptableSystem {
     // Sim time after which the load check may run (set on the first tick after a load, +15 s), so the roster Lua
     // pushes (GRMenuData) is surely the loaded campaign's and not left over from the previous save.
     private let m_loadCheckAfter: Float;
+    // 2026-12-04 (RedFalcon): bumped when a contract is accepted or failed. An accepted hunt changes who stands at
+    // the stronghold (pushStronghold posts hunted Nemeses last), so Lua re-sends the stronghold lists when this
+    // changes, next to Store.version. Not on payment: a paid contract means V took the Nemesis down, and that
+    // death / knockout already re-sends the lists (bumping here too briefly re-posted the downed Nemesis).
+    private let m_huntStamp: Int32;
     private persistent let m_ids: array<Int32>;
     private persistent let m_fixers: array<Int32>;
     private persistent let m_conds: array<Int32>;
@@ -2163,6 +2168,20 @@ public class GRBounties extends ScriptableSystem {
         return this.OpenIndex(nemesisId) >= 0;
     }
 
+    // 2026-12-04 (RedFalcon): an ACCEPTED hunt contract (state 0, not the boss-in-his-lair kind) sends V to the target's
+    // own spot, so the stronghold posts him only as a last option (init.lua pushStronghold).
+    public func HasAcceptedHunt(nemesisId: Int32) -> Bool {
+        let n: Int32 = Min(ArraySize(this.m_ids), Min(ArraySize(this.m_states), ArraySize(this.m_conds)));
+        let i: Int32 = 0;
+        while i < n {
+            if this.m_ids[i] == nemesisId && this.m_states[i] == 0 && this.m_conds[i] != GRBounties.LairCond() {
+                return true;
+            }
+            i += 1;
+        }
+        return false;
+    }
+
     private func CountState(wanted: Int32) -> Int32 {
         let count: Int32 = 0;
         for state in this.m_states {
@@ -2776,6 +2795,7 @@ public class GRBounties extends ScriptableSystem {
     private func Fail(i: Int32, reason: Int32, today: Int32) {
         let wasOffer: Bool = this.m_states[i] == 3;
         this.m_states[i] = 2;
+        this.m_huntStamp += 1;
         this.m_reasons[i] = reason;
         this.m_closeDays[i] = today;
         let why: String = "murio sin que V cumpliera el contrato";
@@ -2794,8 +2814,13 @@ public class GRBounties extends ScriptableSystem {
         this.QueueSms(text, this.m_fixers[i], 4, this.m_ids[i], 0, 0, reason);
     }
 
+    public func HuntStamp() -> Int32 {
+        return this.m_huntStamp;
+    }
+
     private func Accept(i: Int32) {
         this.m_states[i] = 0;
+        this.m_huntStamp += 1;
         GRLog("Bounty: aceptado #" + IntToString(this.m_ids[i]) + " " + GRBounties.FixerName(this.m_fixers[i]) + " (" + this.NameOf(this.m_ids[i]) + ", "
             + IntToString(this.AcceptedCount()) + "/" + IntToString(GRBounties.MaxOpen()) + " aceptados)");
         let zone: Int32 = this.SetupZone(i, false);
@@ -3598,6 +3623,47 @@ public class GRBounties extends ScriptableSystem {
             result = this.AcceptAt(i, this.m_ids[i]);
         }
         GRLog("Bounty: DevAccept -> " + result);
+        return result;
+    }
+
+    // Dev: offer and accept a hunt contract on one chosen lieutenant / soldier (no intel or random pick needed).
+    public func DevHunt(nemesisId: Int32) -> String {
+        this.Repair();
+        let result: String;
+        let stronghold: ref<GRStronghold> = GRStronghold.Get(this.GetGameInstance());
+        let pick: ref<GRMenuEntry>;
+        for entry in this.Entries() {
+            if entry.id == nemesisId {
+                pick = entry;
+            }
+        }
+        if !IsDefined(pick) {
+            result = "Nemesis #" + IntToString(nemesisId) + " no encontrado";
+        } else if pick.dead {
+            result = "esta muerto";
+        } else if pick.rank >= 3 {
+            result = "es jefe (contrato de guarida, no de caza)";
+        } else if this.OpenIndex(nemesisId) >= 0 {
+            result = "ya tiene un contrato abierto";
+        } else if !IsDefined(stronghold) || !stronghold.IsMember(nemesisId) {
+            result = "no es miembro de ninguna guarida";
+        } else if !stronghold.HasHuntCandidates(pick.gangKey) {
+            result = "su banda no tiene puntos de caza";
+        } else if this.AcceptedCount() >= GRBounties.MaxOpen() {
+            result = "cupo lleno (" + IntToString(this.AcceptedCount()) + "/" + IntToString(GRBounties.MaxOpen()) + " aceptados)";
+        } else {
+            let today: Int32 = this.Today();
+            let cond: Int32 = RandRange(0, 3) == 1 ? 1 : 2;
+            let expire: Int32 = today + (cond == 1 ? RandRange(2, 4) : RandRange(4, 7));
+            let offered: String = this.PushOffer(pick, cond, expire, today);
+            let i: Int32 = this.OpenIndex(nemesisId);
+            if i < 0 {
+                result = "no se pudo ofrecer: " + offered;
+            } else {
+                result = this.AcceptAt(i, nemesisId);
+            }
+        }
+        GRLog("Bounty: DevHunt -> " + result);
         return result;
     }
 

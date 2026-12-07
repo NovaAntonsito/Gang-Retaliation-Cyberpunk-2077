@@ -6,6 +6,19 @@ public func GRLog(msg: String) {
     FTLog("[GangRetaliation] " + msg);
 }
 
+// 2026-12-04 roster step 2: ordinary members (escorts, stronghold guards, war fighters) come from the Lua side as
+// "record#appearance" (modules/roster.lua picks a usable promotion-1 look from RedFalcon's sheet); a plain
+// "record" still works and spawns with a random appearance.
+public func GRRecordOf(entry: String) -> String {
+    let i: Int32 = StrFindFirst(entry, "#");
+    return i < 0 ? entry : StrLeft(entry, i);
+}
+
+public func GRLookOf(entry: String) -> String {
+    let i: Int32 = StrFindFirst(entry, "#");
+    return i < 0 ? "" : StrMid(entry, i + 1);
+}
+
 // 2026-12-01 (user's own diagnosis after several misdiagnosed crashes near strongholds: "Opening the menu
 // or map or any overlay freezes the game. If done while loading the enemies in the stronghold i think it
 // crashes the script") - UI_SystemDef.IsInMenu is the real native "a menu/overlay is currently open" flag

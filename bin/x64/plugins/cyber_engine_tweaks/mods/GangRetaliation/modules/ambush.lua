@@ -1,4 +1,5 @@
 local Escorts = require("modules/escorts")
+local Roster = require("modules/roster")
 local Hierarchy = require("modules/hierarchy")
 
 local Ambush = {}
@@ -17,27 +18,52 @@ end
 
 Ambush.escapeRestDays = 1
 
-function Ambush.pick(nemeses, districtGangs, metOnly, today, noBoss)
-    local pool, total, resting = {}, 0, {}
+-- 2026-12-06 (RedFalcon: "bosses stay at strongholds. then everything else could be an even 80/20"): every
+-- non-stronghold encounter (ambush, vehicle ambush, chase, raid, gig / external reinforcement) rolls the rank
+-- first - soldier 80, lieutenant 20, bosses never - over the ranks that have someone eligible (shares rescale),
+-- then picks within that rank, 4x for a gang that holds the district. Before: weight = rank x district.
+Ambush.rankShare = { [Hierarchy.SOLDIER] = 80, [Hierarchy.LIEUTENANT] = 20 }
+
+function Ambush.pick(nemeses, districtGangs, metOnly, today)
+    local pools, totals, resting = {}, {}, {}
     for _, n in ipairs(nemeses) do
         -- pendingReveal: a knockout promotion V hasn't been told about yet (see deferOrAnnounceKnockout,
         -- init.lua) - excluded regardless of metOnly, since hasMetV() would read true immediately off
         -- encounters=1 even though the player has no idea this Nemesis exists.
+        local rank = n.rank or Hierarchy.SOLDIER
         if n.status ~= "dead" and not n.jailedUntil and not n.pendingReveal and n.recordID and n.id and (not metOnly or Ambush.hasMetV(n))
-            and not (noBoss and n.rank == Hierarchy.BOSS) then
+            and Ambush.rankShare[rank] then
             local since = today and n.escapedDay and (today - n.escapedDay)
             if since and since >= 0 and since < Ambush.escapeRestDays then
                 table.insert(resting, n)
             else
-                local weight = (n.rank or 1) * (districtGangs[n.gang] and 4 or 1)
-                total = total + weight
-                table.insert(pool, { n = n, w = weight })
+                local weight = districtGangs[n.gang] and 4 or 1
+                pools[rank] = pools[rank] or {}
+                table.insert(pools[rank], { n = n, w = weight })
+                totals[rank] = (totals[rank] or 0) + weight
             end
         end
     end
-    if total == 0 then return nil, resting end
 
-    local roll = math.random() * total
+    local shareTotal = 0
+    for rank, share in pairs(Ambush.rankShare) do
+        if pools[rank] then shareTotal = shareTotal + share end
+    end
+    if shareTotal == 0 then return nil, resting end
+
+    local rankRoll, pickedRank = math.random() * shareTotal, nil
+    for rank, share in pairs(Ambush.rankShare) do
+        if pools[rank] and not pickedRank then
+            rankRoll = rankRoll - share
+            if rankRoll <= 0 then pickedRank = rank end
+        end
+    end
+    if not pickedRank then
+        for rank in pairs(pools) do pickedRank = rank end
+    end
+
+    local pool = pools[pickedRank]
+    local roll = math.random() * totals[pickedRank]
     for _, entry in ipairs(pool) do
         roll = roll - entry.w
         if roll <= 0 then return entry.n, resting end
@@ -66,6 +92,9 @@ function Ambush.escorts(nemesis, maxEscorts)
     local count = math.min(maxEscorts or 0, byRank[nemesis.rank or 1] or 1)
     if count <= 0 then return "" end
 
+    -- 2026-12-04 roster step 2: Normal-rarity roster members with a picked promotion-1 look ("record#look").
+    local picked = Roster.members(nemesis.gang, count)
+    if picked then return picked end
     local list = Escorts[nemesis.gang]
     local ids = {}
     for i = 1, count do

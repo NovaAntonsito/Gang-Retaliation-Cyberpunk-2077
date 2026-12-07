@@ -303,8 +303,9 @@ public class GRWar extends ScriptableSystem {
             let pos: Vector4 = spawner.GroupSpot(at, 2.5, 1.5, this.m_placed, null);
             ArrayPush(this.m_placed, pos);
             let spec: ref<DynamicEntitySpec> = new DynamicEntitySpec();
-            spec.recordID = TDBID.Create(list[i]);
-            spec.appearanceName = n"random";
+            let look: String = GRLookOf(list[i]);
+            spec.recordID = TDBID.Create(GRRecordOf(list[i]));
+            spec.appearanceName = StrLen(look) > 0 ? StringToName(look) : n"random";
             spec.position = pos;
             spec.orientation = EulerAngles.ToQuat(Vector4.ToRotation(facing - at));
             spec.persistState = false;

@@ -7,7 +7,9 @@ local Hierarchy = require("modules/hierarchy")
 local War = require("modules/war")
 local Escorts = require("modules/escorts")
 local Vehicles = require("modules/vehicles")
-local CyberLooks = require("modules/cyberlooks")
+local Looks = require("modules/looks")
+local Roster = require("modules/roster")
+local RosterData = require("modules/rosterdata")
 
 -- Keep in sync with build/build_release.py's VERSION whenever it changes (that script's check_version()
 -- enforces this, along with CHANGELOG.md/README.md/Localization.reds's "Gang Retaliation vX.X.X" strings).
@@ -73,6 +75,14 @@ local function debugLog(msg)
     if settings.debugOnScreen then
         local sys = getSystem("GangRetaliation.GRSystem")
         if sys then sys:PushDebugLine(msg) end
+    end
+end
+
+-- Roster step 2 test aid (2026-12-04): one debug line per ordinary member picked (record + look).
+Roster.onPick = function(gang, ids)
+    for i, entry in ipairs(ids) do
+        local rec, app = string.match(entry, "^Character%.(.-)#(.+)$")
+        debugLog(string.format("Miembro %d/%d (%s): %s | look %s", i, #ids, gang, rec or entry, app or "-"))
     end
 end
 
@@ -160,7 +170,7 @@ local function announceKnockout(n, limbsMissing, again)
             History.record(key, { n.gang }, { n.name }, { label })
         else
             local key = "GR-MsgKnockedOut"
-            local msg = string.format(text(key, "%s upgraded their chrome, vowing revenge."), label)
+            local msg = string.format(text(key, "%s staggered to their feet, vowing revenge."), label)
             notify(msg)
             History.record(key, { n.gang }, { n.name }, { label })
         end
@@ -191,17 +201,17 @@ local function updateNemesis(evt)
 
     n.escapes = (n.escapes or 0) + 1
     n.escapedDay = gameDay()
+    -- 2026-12-04 (RedFalcon): only a defeat (fled / knocked out) sends a Nemesis to rest away from the stronghold;
+    -- one who escaped or chased V off ("escaped") can be back at once.
+    if evt.origin == "fled" or evt.origin == "fleddismembered" or evt.origin == "knockedout" then n.restDay = gameDay() end
     -- 2026-11-30 (user's call: "protecting a stronghold is important so more points") - holding off V at
     -- a stronghold again is worth more than a generic repeat fled/knockedout/escaped encounter (2).
     local repeatHeldOffAtStronghold = evt.atStronghold and evt.origin ~= "fled" and evt.origin ~= "fleddismembered" and evt.origin ~= "knockedout"
     Hierarchy.addRenown(n, repeatHeldOffAtStronghold and 3 or 2)
     Traits.ensure(n)
     Traits.grow(n)
-    if evt.limbsMissing then
-        local oldRecordID = n.recordID
-        local applied = CyberLooks.apply(n)
-        debugLog(string.format("CyberLooks (reaparicion): %s %s -> %s (aplicado=%s)", labelOf(n), tostring(oldRecordID), tostring(n.recordID), tostring(applied)))
-    end
+    -- 2026-12-04 roster step 4: a limb loss is +1 chrome; the look pass (Looks.reconcile) picks the new look.
+    if evt.limbsMissing then Looks.addChrome(n, "miembro perdido") end
 
     -- Mirrors createNemesis's origin branching below - this used to always say "escaped you again"
     -- regardless of evt.origin, which was wrong for a recaptured knockout (the body is still right
@@ -278,7 +288,11 @@ local function createNemesis(evt)
     for _, other in ipairs(Store.campaign(GR.campaignId).nemeses) do
         if other.gang == gang and other.name then taken[other.name] = true end
     end
-    local name, titleEn, titleEs = Names.generate(gang, evt.gender, evt.origin, taken)
+    -- 2026-12-04 roster step 4: gender from the record body (_wa/_wb female); the game's value (often "None") only
+    -- for a record without one. Fixes female Nemeses getting male names.
+    local gender = Looks.genderOf(evt.recordID)
+    if not gender then gender = (evt.gender == "Female" or evt.gender == "Male") and evt.gender or "Male" end
+    local name, titleEn, titleEs = Names.generate(gang, gender, evt.origin, taken)
     local nemesis = Store.addNemesis(GR.campaignId, {
         name = name,
         titleEn = titleEn,
@@ -290,19 +304,16 @@ local function createNemesis(evt)
         encounters = 1,
         recordID = evt.recordID,
         appearance = evt.appearance,
-        gender = evt.gender,
+        gender = gender,
         health = evt.health,
         pos = { x = evt.posX, y = evt.posY, z = evt.posZ },
         created = os.time(),
         escapedDay = gameDay(),
+        restDay = (evt.origin == "fled" or evt.origin == "fleddismembered" or evt.origin == "knockedout") and gameDay() or nil,
         traits = {},
     })
     Traits.ensure(nemesis)
-    if evt.limbsMissing then
-        local oldRecordID = nemesis.recordID
-        local applied = CyberLooks.apply(nemesis)
-        debugLog(string.format("CyberLooks (primer ascenso): %s %s -> %s (aplicado=%s)", labelOf(nemesis), tostring(oldRecordID), tostring(nemesis.recordID), tostring(applied)))
-    end
+    if evt.limbsMissing then Looks.addChrome(nemesis, "miembro perdido") end
     Store.save()
 
     local label = Names.display(nemesis, lang()) .. " (" .. Names.gangLabel(gang) .. ")"
@@ -528,7 +539,11 @@ local function launchAmbush(n, forceVehicle)
     local line = text(Ambush.lineKey(n), "...")
     local escorts = Ambush.escorts(n, settings.ambushMaxEscorts)
     pushTraits(n)
-    local useVehicle = forceVehicle or math.random(100) <= Vehicles.chancePercent
+    -- 2026-12-05 (RedFalcon): V on foot near a road (moving traffic within Vehicles.roadRadius m) always gets a
+    -- car; anywhere else the normal roll (Vehicles.chancePercent, lowered 40 -> 20).
+    local nearRoad = not forceVehicle and spawner:IsPlayerNearRoad(Vehicles.roadRadius)
+    local useVehicle = forceVehicle or nearRoad or math.random(100) <= Vehicles.chancePercent
+    debugLog(string.format("Emboscada: #%d cerca de carretera = %s, vehiculo = %s", n.id, tostring(nearRoad), tostring(useVehicle)))
     local vehicle = useVehicle and Vehicles.pick(n.gang) or nil
     local started = vehicle and spawner:StartVehicleAmbush(n.id, n.recordID, n.appearance or "", escorts, line, speaker, vehicle)
     local vehicleFailReason = (vehicle and not started) and tostring(spawner:GetLastSpawnFailReason()) or nil
@@ -587,7 +602,7 @@ local function tryAmbush(force, warnSeconds, forceVehicle)
     local districtGangs = (warSys and War.districtGangs(campaign, warSys:GetCurrentDistrict()))
         or Ambush.parseGangs(spawner:GetDistrictGangs())
     local today = gameDay()
-    local n, resting = Ambush.pick(campaign.nemeses, districtGangs, not force, not force and today or nil, true)
+    local n, resting = Ambush.pick(campaign.nemeses, districtGangs, not force, not force and today or nil)
     for _, r in ipairs(resting) do
         debugLog(string.format("Emboscada: %s descartado, escapo hace %.2f dias (espera %s)", labelOf(r), today - r.escapedDay, tostring(Ambush.escapeRestDays)))
     end
@@ -642,7 +657,7 @@ local function tryVehicleChase(force)
     local districtGangs = (warSys and War.districtGangs(campaign, warSys:GetCurrentDistrict()))
         or Ambush.parseGangs(spawner:GetDistrictGangs())
     local today = gameDay()
-    local n, resting = Ambush.pick(campaign.nemeses, districtGangs, not force, not force and today or nil, true)
+    local n, resting = Ambush.pick(campaign.nemeses, districtGangs, not force, not force and today or nil)
     for _, r in ipairs(resting) do
         debugLog(string.format("Persecucion: %s descartado, escapo hace %.2f dias (espera %s)", labelOf(r), today - r.escapedDay, tostring(Ambush.escapeRestDays)))
     end
@@ -825,6 +840,24 @@ local function tryExternalSquad()
     return squad .. ": Nemesis #" .. n.id
 end
 
+-- Roster step 3 (2026-12-04): every living Nemesis wears its rank's roster record (soldier _r, lieutenant _e,
+-- boss _b); Nemeses on a pre-roster vanilla record move to the roster fighter wearing their look. Runs when the
+-- campaign data changes (promotions, demotions, new Nemeses, returns), so the change is in place before the next
+-- spawn. One line per change, always in the CET log + on the on-screen debug panel.
+local function rankLog(msg)
+    print("[GangRetaliation] " .. msg)
+    local sys = getSystem("GangRetaliation.GRSystem")
+    if sys then sys:PushDebugLine(msg) end
+end
+
+-- 2026-12-04 roster step 4: the look picker (modules/looks.lua) now does the whole pass: gender from the record,
+-- a look for Nemeses with none, chrome gains, promotions / demotions, and the rank record (step 3's realign).
+local function realignRecords()
+    local campaign = Store.campaign(GR.campaignId)
+    if not campaign then return end
+    if Looks.reconcile(campaign, gameDay(), rankLog, labelOf) then Store.dirty = true end
+end
+
 local function processAppearances()
     local spawner = getSpawner()
     if not spawner or spawner:GetAppearanceReportCount() == 0 then return end
@@ -997,7 +1030,11 @@ local function updateWar(campaign, settings)
     War.update(campaign, warContext(campaign, settings))
 end
 
-local function groupRecords(gang, count)
+local function groupRecords(gang, count, quiet, normal)
+    -- 2026-12-04 roster step 2: our own Normal-rarity roster with a picked promotion-1 look ("record#look");
+    -- the old vanilla escort list only for a gang the roster doesn't have. normal: see Roster.members (Weak after it).
+    local picked = Roster.members(gang, count, quiet, normal)
+    if picked then return picked end
     local list = Escorts[gang]
     if not list or #list == 0 then return nil end
     local ids = {}
@@ -1175,9 +1212,90 @@ local function checkRaid()
 end
 
 local STRONGHOLD_MAX = 20
+local STRONGHOLD_NEMESES = 5
+local STRONGHOLD_REST_DAYS = 1
+
+-- 2026-12-05 guard crew (RedFalcon): each gang keeps a saved crew of 20 guards (campaign.crews[gang], one entry per
+-- place: e = "record#look", w = Weak, back = game day a lost place gets a new recruit). 5-8 places are Normal, the
+-- rest Weak, fixed when the crew is made. Every look is unique in the crew and not worn by a living Nemesis of the
+-- gang. A guard who dies or becomes a Nemesis is reported by GRSpawner ("crewlost" event); the place is refilled
+-- 1-2 game days later with a new look. The crew belongs to the gang, so a relocated stronghold keeps its survivors.
+-- Bounty-hunt escorts come from the crew too; ambush escorts and war fighters stay random.
+local function nemesisLooks(campaign, gang)
+    local worn = {}
+    for _, n in ipairs(campaign.nemeses) do
+        if n.gang == gang and n.status ~= "dead" and n.appearance then worn[n.appearance] = true end
+    end
+    return worn
+end
+
+local function crewLook(entry)
+    return entry and string.match(entry, "#(.+)$")
+end
+
+local function ensureCrew(campaign, gang, today)
+    if not Roster.hasGang(gang) then return nil end
+    campaign.crews = campaign.crews or {}
+    local crew = campaign.crews[gang]
+    local worn = nemesisLooks(campaign, gang)
+    local changed = {}
+    if not crew then
+        crew = {}
+        for i = 1, STRONGHOLD_MAX do crew[i] = {} end
+        campaign.crews[gang] = crew
+        Store.dirty = true
+    end
+    -- 2026-12-05 (RedFalcon): Normal / Weak is rolled again every time places are filled: roll 5-8 Normals; new
+    -- recruits are Normal until the living crew has that many, the rest Weak (a roll at or below the Normals already
+    -- there makes every recruit Weak). Living guards keep their tier.
+    local filling, normals = {}, 0
+    for i, slot in ipairs(crew) do
+        if not slot.e or (slot.back and today >= slot.back) then
+            filling[i] = true
+        elseif not slot.back and not slot.w then
+            normals = normals + 1
+        end
+    end
+    local roll
+    if next(filling) then
+        roll = math.random(5, 8)
+        local had = normals
+        for i in pairs(filling) do crew[i].w = nil end
+        for i = 1, STRONGHOLD_MAX do
+            if filling[i] then
+                crew[i].w = normals >= roll
+                if not crew[i].w then normals = normals + 1 end
+            end
+        end
+        table.insert(changed, string.format("tirada %d normales (habia %d)", roll, had))
+    end
+    -- Looks in use: the crew's living guards plus the gang's living Nemeses.
+    local avoid = {}
+    for app in pairs(worn) do avoid[app] = true end
+    for _, slot in ipairs(crew) do
+        local app = crewLook(slot.e)
+        if app and not slot.back and not worn[app] then avoid[app] = true end
+    end
+    for i, slot in ipairs(crew) do
+        local app = crewLook(slot.e)
+        local refill = slot.back and today >= slot.back
+        if not slot.e or refill or (not slot.back and app and worn[app]) then
+            slot.e = Roster.crewMember(gang, avoid, slot.w and "w" or "n")
+            if refill or (app and worn[app]) then
+                table.insert(changed, string.format("%d %s", i, refill and (slot.w and "nuevo recluta debil" or "nuevo recluta normal") or "cambia de cara (la lleva un Nemesis)"))
+            end
+            slot.back = nil
+            Store.dirty = true
+        end
+    end
+    if #changed > 1 or (#changed == 1 and not roll) then debugLog(string.format("Guarida (%s): tripulacion: %s", gang, table.concat(changed, ", "))) end
+    return crew
+end
+
 local function pushStronghold()
     local sys = getSystem("GangRetaliation.GRStronghold")
     if not sys then return end
+    GR.strongholdRestUntil = nil
     local campaign = Store.campaign(GR.campaignId)
     if campaign.stronghold then
         campaign.stronghold = nil
@@ -1198,16 +1316,122 @@ local function pushStronghold()
                 if (a.rank or 1) ~= (b.rank or 1) then return (a.rank or 1) > (b.rank or 1) end
                 return (a.renown or 0) > (b.renown or 0)
             end)
-            local lieutenants, boss = 0, false
             for i, n in ipairs(members) do
                 if i > STRONGHOLD_MAX then break end
                 pushTraits(n)
                 sys:AddMember(gang, n.id, n.recordID, n.appearance or "", fullName(n), n.rank or Hierarchy.SOLDIER)
-                if n.rank == Hierarchy.LIEUTENANT then lieutenants = lieutenants + 1 end
-                if n.rank == Hierarchy.BOSS then boss = true end
             end
-            local guards = math.min(8 + 3 * lieutenants + (boss and 2 or 0), STRONGHOLD_MAX - math.min(#members, STRONGHOLD_MAX))
-            sys:SetGuards(gang, guards > 0 and groupRecords(gang, guards) or "")
+            -- 2026-12-04 (RedFalcon): at most 5 Nemeses stand at the stronghold. With a boss: boss + 1 lieutenant +
+            -- 3 soldiers; without: 2 lieutenants + 3 soldiers; empty places filled with what's left (soldiers first,
+            -- then lieutenants). Best renown first in each rank (members is already sorted that way). The rest stay
+            -- members (bounty hunts) but are not posted.
+            -- 2026-12-04 (RedFalcon): lieutenants / soldiers with an accepted hunt contract are on their way to the
+            -- hunt spot, so they are left out of that pick entirely (as if they weren't there) and only used if the 5
+            -- places can't be filled otherwise: soldiers first, then lieutenants. The boss is never held back.
+            local bounties = getSystem("GangRetaliation.GRBounties")
+            local byRank, hunted, resting = { {}, {}, {} }, { {}, {}, {} }, {}
+            -- 2026-12-04 (RedFalcon): a Nemesis who fled V (or was just made from a fleeing / knocked-out ganger) sits out
+            -- the stronghold for a game day, so leaving and coming straight back can't farm them. restDay is stamped
+            -- only by fled / knocked-out events (createNemesis / updateNemesis), not by "escaped" (chased V off);
+            -- knocked-out Nemeses are away 2-4 days anyway. They stay members.
+            local today = gameDay()
+            for i, n in ipairs(members) do
+                if i > STRONGHOLD_MAX then break end
+                local rank = math.max(1, math.min(3, n.rank or 1))
+                local since = n.restDay and (today - n.restDay)
+                if since and since >= 0 and since < STRONGHOLD_REST_DAYS then
+                    table.insert(resting, n)
+                    local back = n.restDay + STRONGHOLD_REST_DAYS
+                    if not GR.strongholdRestUntil or back < GR.strongholdRestUntil then GR.strongholdRestUntil = back end
+                elseif rank < 3 and bounties and bounties:HasAcceptedHunt(n.id) then
+                    table.insert(hunted[rank], n)
+                else
+                    table.insert(byRank[rank], n)
+                end
+            end
+            local posted, count = {}, { 0, 0, 0 }
+            local function take(rank, max, pool)
+                for _, n in ipairs((pool or byRank)[rank]) do
+                    if max <= 0 or #posted >= STRONGHOLD_NEMESES then return end
+                    if not posted[n] then
+                        posted[n] = true
+                        table.insert(posted, n)
+                        count[rank] = count[rank] + 1
+                        max = max - 1
+                    end
+                end
+            end
+            local hasBoss = #byRank[3] > 0
+            take(3, 1)
+            take(2, hasBoss and 1 or 2)
+            take(1, 3)
+            take(1, STRONGHOLD_NEMESES)
+            take(2, STRONGHOLD_NEMESES)
+            take(1, STRONGHOLD_NEMESES, hunted)
+            take(2, STRONGHOLD_NEMESES, hunted)
+            for i, n in ipairs(members) do
+                if i > STRONGHOLD_MAX then break end
+                if not posted[n] then sys:Unpost(n.id) end
+            end
+            -- Guards grow with rank and with the number of Nemeses: 5 + 4 boss + 3 per lieutenant + 1 per soldier
+            -- (boss + 1 lieutenant + 3 soldiers = 15 guards, 20 bodies).
+            local guards = 5 + 4 * count[3] + 3 * count[2] + count[1]
+            guards = math.min(guards, STRONGHOLD_MAX - #posted)
+            -- 2026-12-05: the first living places of the gang's crew (Normal / Weak fixed per place). A gang the roster
+            -- doesn't have keeps the old random list.
+            local crew = ensureCrew(campaign, gang, today)
+            local nNormal, nWeak, nAway, nextBack = 0, 0, 0, nil
+            if crew then
+                -- Living Normals go out first, then Weak, so the rolled Normals are the ones fielded.
+                local entries, slots = {}, {}
+                for pass = 1, 2 do
+                    for i, slot in ipairs(crew) do
+                        if slot.back then
+                            if pass == 1 then
+                                nAway = nAway + 1
+                                if not nextBack or slot.back < nextBack then nextBack = slot.back end
+                                if not GR.strongholdRestUntil or slot.back < GR.strongholdRestUntil then GR.strongholdRestUntil = slot.back end
+                            end
+                        elseif #entries < guards and (slot.w and pass == 2 or not slot.w and pass == 1) then
+                            table.insert(entries, slot.e)
+                            table.insert(slots, tostring(i))
+                            if slot.w then nWeak = nWeak + 1 else nNormal = nNormal + 1 end
+                        end
+                    end
+                end
+                guards = #entries
+                sys:SetGuards(gang, table.concat(entries, ","))
+                sys:SetGuardCrew(gang, table.concat(slots, ","))
+            else
+                local normal = math.random(5, 8)
+                sys:SetGuards(gang, guards > 0 and groupRecords(gang, guards, true, normal) or "")
+                sys:SetGuardCrew(gang, "")
+                nNormal, nWeak = math.min(normal, guards), math.max(0, guards - normal)
+            end
+            local rankTag = { "soldado", "teniente", "jefe" }
+            local names, held, rest = {}, {}, {}
+            for _, n in ipairs(resting) do
+                table.insert(rest, string.format("%s (vuelve el dia %.1f)", fullName(n), n.restDay + STRONGHOLD_REST_DAYS))
+            end
+            for _, n in ipairs(posted) do
+                local r = math.max(1, math.min(3, n.rank or 1))
+                table.insert(names, fullName(n) .. " (" .. rankTag[r] .. (bounties and r < 3 and bounties:HasAcceptedHunt(n.id) and ", con caza" or "") .. ")")
+            end
+            for r = 1, 2 do
+                for _, n in ipairs(hunted[r]) do
+                    if not posted[n] then table.insert(held, fullName(n) .. " (" .. rankTag[r] .. ")") end
+                end
+            end
+            -- Logged only when something in the line changed (the sync re-runs on every save change).
+            local line = string.format("Guarida (%s): Nemeses en la guarida: %s | fuera por caza aceptada: %s | descansando tras huir: %s | guardias %d (%d normales, %d debiles)%s",
+                gang, #names > 0 and table.concat(names, ", ") or "ninguno", #held > 0 and table.concat(held, ", ") or "ninguno",
+                #rest > 0 and table.concat(rest, ", ") or "ninguno", guards, nNormal, nWeak,
+                nAway > 0 and string.format(" | tripulacion: %d bajas, el proximo recluta llega el dia %.1f", nAway, nextBack) or "")
+            GR.strongholdLines = GR.strongholdLines or {}
+            if GR.strongholdLines[gang] ~= line then
+                GR.strongholdLines[gang] = line
+                debugLog(line)
+            end
         end
     end
 end
@@ -1218,7 +1442,20 @@ local function strongholdEvents()
     local ev = sys:TakeEvent()
     while ev ~= "" do
         local kind, gang = string.match(ev, "^(%a+):(.+)$")
-        if kind == "cleared" then
+        if kind == "crewlost" then
+            -- 2026-12-05 guard crew: "<gang>:<place>:<muerto|nemesis>" -> the place gets a new recruit in 1-2 game days.
+            local g, place, why = string.match(gang, "^(.-):(%d+):(%a+)$")
+            local campaign = Store.campaign(GR.campaignId)
+            local crew = g and campaign.crews and campaign.crews[g]
+            local slot = crew and crew[tonumber(place)]
+            if slot and not slot.back then
+                slot.back = gameDay() + 1 + math.random()
+                Store.dirty = true
+                GR.strongholdVersion = nil
+                debugLog(string.format("Guarida (%s): guardia %s de la tripulacion %s, nuevo recluta el dia %.1f",
+                    g, place, why == "nemesis" and "ahora es Nemesis" or "caido", slot.back))
+            end
+        elseif kind == "cleared" then
             local msgKey = "GR-MsgStrongholdCleared"
             local msg = string.format(text(msgKey, "The %s stronghold has fallen."), Names.gangLabel(gang))
             notify(msg)
@@ -1235,7 +1472,7 @@ local function strongholdEvents()
             local msg = string.format(text(msgKey, fallbacks[pick]), Names.gangLabel(gang))
             local phone = getSystem("GangRetaliation.GRPhone")
             local from = text("GR-SmsCallerUnknown", "Unknown Caller")
-            if phone then phone:SendSms(from, msg) else notify(msg) end
+            if phone then phone:SendMoving(gang, pick, from, msg) else notify(msg) end
         end
         ev = sys:TakeEvent()
     end
@@ -1638,6 +1875,12 @@ local function update(delta)
     end
 
     if tick then
+        if Store.version ~= GR.rosterVersion or GR.campaignId ~= GR.rosterCampaign then
+            GR.rosterVersion = Store.version
+            GR.rosterCampaign = GR.campaignId
+            local okR, errR = prof("realignRecords", pcall, realignRecords)
+            if not okR then print("[GangRetaliation] Error al ajustar records: " .. tostring(errR)) end
+        end
         prof("processPending", processPending)
         prof("processPendingReveals", processPendingReveals)
         prof("processDeaths", processDeaths)
@@ -1649,14 +1892,37 @@ local function update(delta)
 
         local det = getDetection()
         if det then prof("Detection:UpdateFleeing", function() det:UpdateFleeing() end) end
+        -- 2026-12-05: game spawns that got away are removed here. Entity.Dispose() works from CET but not when
+        -- declared from redscript, so GRDetection.RemoveEscaped queues the ids and this makes the call.
+        if det then
+            local n = det:GetDisposeCount()
+            if n > 0 then
+                for i = 0, n - 1 do
+                    local ok, err = pcall(function()
+                        local ent = Game.FindEntityByID(det:GetDispose(i))
+                        if ent then ent:Dispose() end
+                    end)
+                    if not ok then print("[GangRetaliation] Error en Dispose: " .. tostring(err)) end
+                end
+                det:ClearDisposeQueue()
+            end
+        end
         local speech = getSystem("GangRetaliation.GRSpeech")
         if speech then prof("Speech:Tick", function() speech:Tick() end) end
         local spawner = getSpawner()
         if spawner then prof("Spawner:Tick", function() spawner:Tick() end) end
         local warSys = getSystem("GangRetaliation.GRWar")
         if warSys then prof("War:Tick", function() warSys:Tick() end) end
-        if Store.version ~= GR.strongholdVersion or GR.campaignId ~= GR.strongholdCampaign then
+        -- 2026-12-05: stronghold events (crew losses) before the stronghold sync, so a guard just promoted to Nemesis
+        -- frees its crew place before the sync sees "a Nemesis wears this guard's face".
+        prof("strongholdEvents", pcall, strongholdEvents)
+        -- 2026-12-04 (RedFalcon): accepting / closing a hunt contract changes who is posted, so re-send then too.
+        local huntBounties = getSystem("GangRetaliation.GRBounties")
+        local huntStamp = huntBounties and huntBounties:HuntStamp() or 0
+        if Store.version ~= GR.strongholdVersion or GR.campaignId ~= GR.strongholdCampaign or huntStamp ~= GR.strongholdHunts
+            or (GR.strongholdRestUntil and gameDay() >= GR.strongholdRestUntil) then
             GR.strongholdVersion = Store.version
+            GR.strongholdHunts = huntStamp
             GR.strongholdCampaign = GR.campaignId
             local okS, errS = prof("pushStronghold", pcall, pushStronghold)
             if not okS then print("[GangRetaliation] Error en guarida: " .. tostring(errS)) end
@@ -1669,7 +1935,6 @@ local function update(delta)
         end
         local stronghold = getSystem("GangRetaliation.GRStronghold")
         if stronghold then prof("Stronghold:Tick", function() stronghold:Tick() end) end
-        prof("strongholdEvents", pcall, strongholdEvents)
         prof("updatePendingAmbush", pcall, updatePendingAmbush)
         prof("updateHomes", pcall, updateHomes)
         GR.menuTimer = (GR.menuTimer or 0) + 1
@@ -2152,52 +2417,6 @@ registerForEvent("onDraw", function()
             end
 
             ImGui.Separator()
-            if #campaign.nemeses == 0 then
-                ImGui.Text(text("GR-UiNoData", "No Nemeses yet."))
-            end
-            local spawner = getSpawner()
-            for _, n in ipairs(campaign.nemeses) do
-                local dead = n.status == "dead"
-                ImGui.Text(string.format("#%d %s%s", n.id or 0, Names.display(n, l), dead and (" [" .. text("GR-UiDead", "dead") .. "]") or ""))
-                ImGui.Text(string.format("    %s - %s - %s - %.0f%% - x%d - ren %d", Names.gangLabel(n.gang), rankLabel(n.rank, n.gender), n.origin or "?", n.health or 0, n.encounters or 1, n.renown or 0))
-                if n.recordID then
-                    if n.traits and #n.traits > 0 then
-                        local parts = {}
-                        for _, t in ipairs(n.traits) do
-                            table.insert(parts, (Traits.isWeakness(t.key) and "-" or "+") .. traitName(t.key) .. (t.revealed and "" or " (?)"))
-                        end
-                        ImGui.TextWrapped("    " .. table.concat(parts, ", "))
-                    end
-                    ImGui.TextDisabled("    " .. tostring(n.recordID) .. " / " .. tostring(n.appearance))
-                    if spawner and not dead and n.id then
-                        ImGui.SameLine()
-                        if ImGui.SmallButton(text("GR-UiSpawn", "Spawn") .. "##" .. tostring(n.id)) then
-                            pushTraits(n)
-                            local ok = spawner:SpawnNearPlayer(n.id, n.recordID, n.appearance or "", 8.0, fullName(n))
-                            GR.lastAction = ok and ("Spawn #" .. n.id) or "Spawn: no disponible / not available"
-                        end
-                        ImGui.SameLine()
-                        if ImGui.SmallButton(text("GR-UiMarkDead", "Mark dead") .. "##dead" .. tostring(n.id)) then
-                            n.status = "dead"
-                            n.diedAt = os.time()
-                            Store.save()
-                        end
-                        ImGui.SameLine()
-
-                        if ImGui.SmallButton("Debug: dies, returns##ret" .. tostring(n.id)) then
-                            n.status = "dead"
-                            n.diedAt = os.time()
-                            n.confirmed = nil
-                            n.returnDay = gameDay()
-                            Hierarchy.onDeath(Store.ensureCampaign(GR.campaignId), n, gameDay())
-                            Store.save()
-                            GR.lastAction = "#" .. n.id .. " volvera con +1 game day"
-                        end
-                    end
-                end
-            end
-
-            ImGui.Separator()
             if ImGui.Button(text("GR-UiPromoteTarget", "Debug: make target a Nemesis")) then
                 local det2 = getDetection()
                 if det2 then
@@ -2277,6 +2496,43 @@ registerForEvent("onDraw", function()
             if ImGui.Button(text("GR-UiDespawnAll", "Despawn all")) then
                 local sp = getSpawner()
                 if sp then sp:DespawnAll() end
+            end
+            do
+                local camp = Store.campaign(GR.campaignId)
+                local list, cur = {}, nil
+                for _, n in ipairs(camp.nemeses or {}) do
+                    if n.id and n.status ~= "dead" and (n.rank or 1) < 3 then
+                        table.insert(list, n)
+                        if n.id == GR.devHuntId then cur = n end
+                    end
+                end
+                table.sort(list, function(a, b)
+                    if a.gang ~= b.gang then return tostring(a.gang) < tostring(b.gang) end
+                    return fullName(a) < fullName(b)
+                end)
+                local function huntLabel(n)
+                    return string.format("%s - %s (%s)", Names.gangLabel(n.gang), fullName(n), (n.rank or 1) == 2 and "lt" or "soldier")
+                end
+                ImGui.SetNextItemWidth(320)
+                if ImGui.BeginCombo("##grDevHunt", cur and huntLabel(cur) or "-") then
+                    for _, n in ipairs(list) do
+                        local sel = n.id == GR.devHuntId
+                        if ImGui.Selectable(huntLabel(n), sel) ~= sel then GR.devHuntId = n.id end
+                    end
+                    ImGui.EndCombo()
+                end
+                ImGui.SameLine()
+                if ImGui.Button("Debug: accept hunt") and GR.devHuntId then
+                    local b = getSystem("GangRetaliation.GRBounties")
+                    GR.lastAction = b and b:DevHunt(GR.devHuntId) or "no GRBounties"
+                    debugLog("Debug hunt: " .. GR.lastAction)
+                end
+            end
+            if ImGui.Button("Debug: moving text (nearest stronghold)") then
+                local sh = getSystem("GangRetaliation.GRStronghold")
+                local g = sh and sh:GetNearestGang() or ""
+                if g ~= "" then sh:AddEvent("movingsoon:" .. g) end
+                GR.lastAction = "moving text: " .. (g ~= "" and g or "no stronghold")
             end
             ImGui.TextDisabled(string.format("game day %.2f (+%d debug)", gameDay(), GR.dayOffset))
             if ImGui.Button("Debug: +1 game day") then
@@ -2582,6 +2838,143 @@ registerForEvent("onDraw", function()
                 debugLog("Reset History Import: historial de la campana borrado, " .. tostring(migrated) .. " evento(s) importado(s) y recargados")
             end
             if GR.lastAction ~= "" then ImGui.TextDisabled(GR.lastAction) end
+            -- 2026-12-05 (RedFalcon): living and dead Nemeses in two collapsible sections, dead underneath, both closed.
+            ImGui.Separator()
+            local spawner = getSpawner()
+            local living, fallen = {}, {}
+            for _, n in ipairs(campaign.nemeses) do
+                table.insert(n.status == "dead" and fallen or living, n)
+            end
+            local function nemesisRow(n)
+                    local dead = n.status == "dead"
+                    ImGui.Text(string.format("#%d %s", n.id or 0, Names.display(n, l)))
+                    ImGui.Text(string.format("    %s - %s - %s - %.0f%% - x%d - ren %d", Names.gangLabel(n.gang), rankLabel(n.rank, n.gender), n.origin or "?", n.health or 0, n.encounters or 1, n.renown or 0))
+                    if n.recordID then
+                        if n.traits and #n.traits > 0 then
+                            local parts = {}
+                            for _, t in ipairs(n.traits) do
+                                table.insert(parts, (Traits.isWeakness(t.key) and "-" or "+") .. traitName(t.key) .. (t.revealed and "" or " (?)"))
+                            end
+                            ImGui.TextWrapped("    " .. table.concat(parts, ", "))
+                        end
+                        ImGui.TextDisabled("    " .. tostring(n.recordID) .. " / " .. tostring(n.appearance))
+                        if spawner and not dead and n.id then
+                            ImGui.SameLine()
+                            if ImGui.SmallButton(text("GR-UiSpawn", "Spawn") .. "##" .. tostring(n.id)) then
+                                pushTraits(n)
+                                local ok = spawner:SpawnNearPlayer(n.id, n.recordID, n.appearance or "", 8.0, fullName(n))
+                                GR.lastAction = ok and ("Spawn #" .. n.id) or "Spawn: no disponible / not available"
+                            end
+                            ImGui.SameLine()
+                            if ImGui.SmallButton(text("GR-UiMarkDead", "Mark dead") .. "##dead" .. tostring(n.id)) then
+                                n.status = "dead"
+                                n.diedAt = os.time()
+                                Store.save()
+                            end
+                            ImGui.SameLine()
+
+                            if ImGui.SmallButton("Debug: dies, returns##ret" .. tostring(n.id)) then
+                                n.status = "dead"
+                                n.diedAt = os.time()
+                                n.confirmed = nil
+                                n.returnDay = gameDay()
+                                Hierarchy.onDeath(Store.ensureCampaign(GR.campaignId), n, gameDay())
+                                Store.save()
+                                GR.lastAction = "#" .. n.id .. " volvera con +1 game day"
+                            end
+                            -- 2026-12-05 (RedFalcon): force a chrome step / promotion to test look changes. Runs the
+                            -- look pass right away (logs the usual "Nemesis:" line); the rank caps still apply later.
+                            ImGui.SameLine()
+                            if ImGui.SmallButton("+Chrome##chr" .. tostring(n.id)) then
+                                Looks.addChrome(n, "debug")
+                                realignRecords()
+                                Store.save()
+                                GR.lastAction = "#" .. n.id .. " +cromo -> " .. tostring(n.chrome)
+                            end
+                            ImGui.SameLine()
+                            if ImGui.SmallButton("+Promo##pro" .. tostring(n.id)) then
+                                Hierarchy.promote(n, { day = gameDay() })
+                                realignRecords()
+                                Store.save()
+                                GR.lastAction = "#" .. n.id .. " +rango -> " .. tostring(n.rank)
+                            end
+                        end
+                    end
+            end
+            -- 2026-12-06 (RedFalcon: "one to choose enemy template and one to choose aggression level"): spawn one roster
+            -- enemy near V with a forced combat style, through GRSpawner.DevSpawnStyled (same style code as strongholds).
+            if ImGui.CollapsingHeader("Test spawn###grDevTestSpawn") then
+                if not GR.devFighters then
+                    GR.devFighters = {}
+                    local gangs = {}
+                    for gang in pairs(RosterData.fighters or {}) do table.insert(gangs, gang) end
+                    table.sort(gangs)
+                    for _, gang in ipairs(gangs) do
+                        for _, f in ipairs(RosterData.fighters[gang]) do
+                            local short = f.id:gsub("^gr_[^_]+_", ""):gsub("_%%s_", "_")
+                            table.insert(GR.devFighters, { id = f.id, label = gang .. "  " .. short .. "  (" .. f.type .. ")" })
+                        end
+                    end
+                    GR.devFighterIdx = GR.devFighterIdx or 1
+                    GR.devTier = GR.devTier or 1
+                    GR.devStyle = GR.devStyle or 1
+                    if GR.devHostile == nil then GR.devHostile = true end
+                end
+                local tiers = { { "n", "Normal" }, { "r", "Rare" }, { "e", "Elite" }, { "b", "Boss" }, { "w", "Weak" } }
+                local styles = { { -1, "Record's own" }, { 0, "Reckless" }, { 1, "Aggressive" }, { 2, "Balanced" }, { 3, "Defensive" }, { 4, "Cautious" } }
+                local curF = GR.devFighters[GR.devFighterIdx]
+                ImGui.SetNextItemWidth(360)
+                if ImGui.BeginCombo("Enemy##grDevFighter", curF and curF.label or "-") then
+                    for i, f in ipairs(GR.devFighters) do
+                        local sel = i == GR.devFighterIdx
+                        if ImGui.Selectable(f.label .. "##grDevF" .. i, sel) ~= sel then GR.devFighterIdx = i end
+                    end
+                    ImGui.EndCombo()
+                end
+                ImGui.SetNextItemWidth(120)
+                if ImGui.BeginCombo("Rarity##grDevTier", tiers[GR.devTier][2]) then
+                    for i, t in ipairs(tiers) do
+                        local sel = i == GR.devTier
+                        if ImGui.Selectable(t[2] .. "##grDevT" .. i, sel) ~= sel then GR.devTier = i end
+                    end
+                    ImGui.EndCombo()
+                end
+                ImGui.SameLine()
+                ImGui.SetNextItemWidth(140)
+                if ImGui.BeginCombo("Style##grDevStyle", styles[GR.devStyle][2]) then
+                    for i, st in ipairs(styles) do
+                        local sel = i == GR.devStyle
+                        if ImGui.Selectable(st[2] .. "##grDevS" .. i, sel) ~= sel then GR.devStyle = i end
+                    end
+                    ImGui.EndCombo()
+                end
+                ImGui.SameLine()
+                GR.devHostile = ImGui.Checkbox("Hostile##grDevHostile", GR.devHostile)
+                local spawner = getSystem("GangRetaliation.GRSpawner")
+                if ImGui.Button("Spawn##grDevSpawn") and curF and spawner then
+                    local record = "Character." .. string.format(curF.id, tiers[GR.devTier][1])
+                    local ok, res = pcall(function() return spawner:DevSpawnStyled(record, styles[GR.devStyle][1], GR.devHostile) end)
+                    GR.lastAction = ok and res or tostring(res)
+                    debugLog("Test spawn: " .. GR.lastAction)
+                end
+                ImGui.SameLine()
+                if ImGui.Button("Despawn all##grDevDespawn") and spawner then
+                    GR.lastAction = tostring(spawner:DespawnGuardPreview()) .. " removed"
+                end
+                if spawner then
+                    local ok, last = pcall(function() return spawner:DevLastResult() end)
+                    if ok and last and last ~= "" then ImGui.TextDisabled(last) end
+                end
+            end
+            if ImGui.CollapsingHeader(text("GR-UiNemeses", "Nemeses") .. " (" .. tostring(#living) .. ")###grNemesisList") then
+                if #living == 0 then
+                    ImGui.Text(text("GR-UiNoData", "No Nemeses yet."))
+                end
+                for _, n in ipairs(living) do nemesisRow(n) end
+            end
+            if ImGui.CollapsingHeader("Dead Nemeses (" .. tostring(#fallen) .. ")###grNemesisDead") then
+                for _, n in ipairs(fallen) do nemesisRow(n) end
+            end
         end
     end
     ImGui.End()

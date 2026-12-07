@@ -93,7 +93,9 @@ public class GRPhone extends ScriptableSystem {
     public func SendReturn(from: String, gang: String, fallbackText: String) -> Bool {
         let contact: String = this.GangContact(gang);
         if StrLen(contact) > 0 {
-            return this.SendJournalSms(contact, "gr_threats", 13, 15, from, "   - " + from, fallbackText);
+            // 2026-12-06 (RedFalcon: "gonna move to 5 return lines"): gang threads have return slots 13-17;
+            // gr_unknown (Nova's journal, below) still has 13-15.
+            return this.SendJournalSms(contact, "gr_threats", 13, this.HasSlot(contact, "gr_threats", 17) ? 17 : 15, from, "   - " + from, fallbackText);
         }
         return this.SendJournalSms("gr_unknown", "gr_threats", 13, 15, from, this.Signature(from, gang), fallbackText);
     }
@@ -106,6 +108,29 @@ public class GRPhone extends ScriptableSystem {
         let id: String = "gr_gang_" + StrLower(gang);
         let journal: ref<JournalManager> = GameInstance.GetJournalManager(this.GetGameInstance());
         return IsDefined(journal.GetEntryByString("contacts/" + id, "gameJournalContact")) ? id : "";
+    }
+
+    // 2026-12-05 (RedFalcon: the "moving tomorrow" tip showed only as a popup; "the phone should be done with unknown
+    // number like the gangs used to do"): thread gr_moving on gr_unknown, built by build/build_gang_phones.py - slot
+    // gangIndex * 4 + line, gang order as MOVING_GANGS there. line = 1-4. Popup only if the slot isn't in the journal.
+    public func SendMoving(gang: String, line: Int32, from: String, fallbackText: String) -> Bool {
+        let gangs: array<String> = ["Animals", "Barghest", "Maelstrom", "Scavengers", "SixthStreet", "TygerClaws", "Valentinos", "VoodooBoys", "Wraiths"];
+        let g: Int32 = 0;
+        let found: Int32 = -1;
+        while g < ArraySize(gangs) {
+            if Equals(gangs[g], gang) {
+                found = g;
+            }
+            g += 1;
+        }
+        let slot: Int32 = found * 4 + Max(1, Min(4, line));
+        if found < 0 || !this.HasSlot("gr_unknown", "gr_moving", slot) {
+            GRLog("SMS: falta el hilo de mudanza en el journal, solo aviso");
+            return this.SendSms(from, fallbackText);
+        }
+        this.ActivateSlot("gr_unknown", "gr_moving", slot, true);
+        GRLog("SMS al telefono: mudanza sms_" + GRPhone.Pad(slot) + " (" + gang + ")");
+        return true;
     }
 
     public func SendTWR(first: Int32, fallbackText: String) -> Bool {

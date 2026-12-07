@@ -2,7 +2,8 @@
 local Traits = require("modules/traits")
 local Names = require("modules/names")
 local Escorts = require("modules/escorts")
-local CyberLooks = require("modules/cyberlooks")
+local Looks = require("modules/looks")
+local Roster = require("modules/roster")
 
 local Hierarchy = {}
 
@@ -93,9 +94,15 @@ function Hierarchy.promote(n, ctx)
 end
 
 local function recruit(campaign, gang, rank, ctx, origin)
-    local recordID
+    -- 2026-12-04 roster step 3: a recruit is a roster member (usable promotion-1 look); the rank pass in init.lua
+    -- (realignRecords) then moves it to its rank's tier. Step 6 refines the look (chrome 3 + promotion 2 first).
+    local recordID, appearance
+    local entry = Roster.member(gang)
+    if entry then recordID, appearance = string.match(entry, "^(.-)#(.+)$") end
     local list = Escorts[gang]
-    if list and #list > 0 then
+    if recordID then
+        -- picked from the roster
+    elseif list and #list > 0 then
         recordID = list[math.floor(ctx.random() * #list) + 1]
     else
         local any = Hierarchy.members(campaign, gang)[1]
@@ -112,7 +119,7 @@ local function recruit(campaign, gang, rank, ctx, origin)
     local n = ctx.addNemesis({
         name = name, titleEn = titleEn, titleEs = titleEs,
         gang = gang, rank = 1, origin = origin or "promoted", status = "alive",
-        encounters = 0, recordID = recordID, gender = gender, health = 100,
+        encounters = 0, recordID = recordID, appearance = appearance, gender = gender, health = 100,
         renown = Hierarchy.fastRenown[rank] or 0, created = os.time(), traits = {},
     })
     Traits.ensure(n)
@@ -197,6 +204,7 @@ local function feud(campaign, gang, ctx)
         if killed then
             loser.status = "dead"
             loser.diedAt = os.time()
+            loser.deathDay = ctx.day -- step 4: "in use" looks count the dead for 20 game days
             loser.diedBy = "feud"
         else
             loser.rank = math.max(1, targetRank - 1)
@@ -208,6 +216,7 @@ local function feud(campaign, gang, ctx)
         if killed then
             loser.status = "dead"
             loser.diedAt = os.time()
+            loser.deathDay = ctx.day
             loser.diedBy = "feud"
         else
             loser.renown = math.max(0, (loser.renown or 0) - 2)
@@ -285,7 +294,7 @@ function Hierarchy.revive(campaign, n, ctx)
     Hierarchy.addRenown(n, 3)
     Traits.add(n, { "tough", "hardhead", "blastproof", "insulated", "deadly" })
     if not Traits.addKey(n, "weak_hack") then Traits.addKey(n, "weak_shock") end
-    CyberLooks.apply(n)
+    Looks.addChrome(n, "volvio de la muerte") -- roster step 4: the look pass picks the new look
 
     local rank = n.rank or 1
     while rank > 1 and #Hierarchy.members(campaign, n.gang, rank) - 1 >= Hierarchy.cap[rank] do
