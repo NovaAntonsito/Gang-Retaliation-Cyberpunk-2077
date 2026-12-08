@@ -437,6 +437,16 @@ public class GRSettings extends ScriptableSystem {
     @runtimeProperty("ModSettings.description", "GR-SetDebugOnScreenDesc")
     public let debugOnScreen: Bool = false;
 
+    // 2026-12-07 (RedFalcon: separate the on-screen window from the log file). Writes the same lines the
+    // on-screen panel gets (same category checkboxes) to data/debug_onscreen.log, flushed per line, with or
+    // without the panel showing. The panel toggle above is now display-only.
+    @runtimeProperty("ModSettings.mod", "GR-ModName")
+    @runtimeProperty("ModSettings.category", "GR-CatDebug")
+    @runtimeProperty("ModSettings.category.order", "90")
+    @runtimeProperty("ModSettings.displayName", "GR-SetEventLog")
+    @runtimeProperty("ModSettings.description", "GR-SetEventLogDesc")
+    public let eventLog: Bool = false;
+
     // 2026-11-29 (user's call: separate toggle from the general debug log) - previously RefreshMappins()
     // showed every gang's stronghold mappin (and, via the same code path, a Lair-bounty contract's zone
     // pin) regardless of real intel progress whenever debugLog was on, so turning on log spam also spoiled

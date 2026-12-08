@@ -36,6 +36,7 @@
 - **Strongholds have a standing crew.** Each gang keeps 20 guards. The dead are replaced by recruits 1-2 days later, and survivors move with the gang. At most 5 Nemeses stand guard (a boss, a lieutenant and 3 soldiers, or 2 lieutenants and 3 soldiers), and a Nemesis who just fled or was knocked out sits out for a day, so you can't farm one by leaving and coming back.
 - **Every gang talks like itself.** Each gang has its own 12 threats and 5 return texts, written in its own voice (English and Spanish).
 - A Nemesis downed near their own gang's stronghold carries eddies instead of an intel shard: 500-1,000 for a soldier, 1,500-2,500 for a lieutenant, 4,000-6,000 for a boss.
+- A "Gang Retaliation Event Log" debug setting: saves the debug messages to a file without showing the on-screen panel, for bug reports.
 
 #### Changed
 - A stronghold falls once all of its Nemeses are down; you no longer have to hunt every last regular member. Regular members left standing after that aren't promoted, unless they actually fled.
@@ -65,6 +66,7 @@
 - Gang members the game spawned (not just the mod's own) who get away are now gone for good and count as having escaped. A fleer who gets stuck cowers instead of fighting on, and a maimed fighter who drops his weapon runs at once.
 - The "moving tomorrow" tip now arrives as a text in your phone.
 - The rank health settings now apply on top of each rank's own toughness. Their saved values are reset to 1 once.
+- A Nemesis who never found you (never saw you, never got within 10 m, never traded a hit with you) no longer gets credit when an ambush or car chase ends: they "called off the ambush", with no promotion and no renown for surviving it.
 
 #### Fixed
 - Several crashes around strongholds:
@@ -92,6 +94,9 @@
 - A body removed from the world dropping its loot bag without the intel shard or eddies.
 - Guards appearing on the floor below, or never appearing at all.
 - A fleeing guard being walked back to his post, and fleers counted as escaped while still in view.
+- Non-damaging quickhacks (Memory Wipe, Reboot Optics, Sonic Shock and the like) now count as V's work: a Nemesis who drops within 10 seconds of anything V did to them is credited to V instead of dying "in unclear circumstances". Stealth still doesn't create or promote Nemeses who never saw you.
+- A bounty contract failing with "Someone else got there first" when you took part in bringing the target down.
+- Ambushes, threat texts, car chases, war fights and police raids starting in the game's Safe zones, even ones where you can draw a weapon.
 
 ### Español
 
@@ -127,6 +132,7 @@
 - **Las guaridas tienen una tripulación fija.** Cada pandilla tiene 20 guardias. Los muertos se reemplazan con reclutas 1-2 días después, y los sobrevivientes se mudan con la pandilla. Como mucho 5 Némesis montan guardia (un jefe, un teniente y 3 soldados, o 2 tenientes y 3 soldados), y un Némesis que acaba de huir o quedó inconsciente descansa un día, así no podés irte y volver para aprovecharte.
 - **Cada pandilla habla a su manera.** Cada una tiene sus propias 12 amenazas y 5 mensajes de regreso, escritos con su propia voz (inglés y español).
 - Un Némesis derribado cerca de la guarida de su propia pandilla lleva eddies en vez de un fragmento de intel: 500-1.000 un soldado, 1.500-2.500 un teniente, 4.000-6.000 un jefe.
+- Un ajuste de depuración "Registro de eventos de Gang Retaliation": guarda los mensajes de depuración en un archivo sin mostrar el panel en pantalla, para reportar errores.
 
 #### Cambiado
 - Una guarida cae cuando caen todos sus Némesis; ya no hace falta cazar hasta el último miembro común. Los miembros comunes que queden en pie después de eso no son ascendidos, salvo que realmente hayan huido.
@@ -156,6 +162,7 @@
 - Los pandilleros que generó el juego (no solo los del mod) y que logran escapar ahora desaparecen del todo y cuentan como que escaparon. Un fugitivo que se traba se acobarda en vez de seguir peleando, y un combatiente mutilado que suelta el arma sale corriendo enseguida.
 - El aviso de "se mudan mañana" ahora llega como mensaje al teléfono.
 - Los ajustes de vida por rango ahora se aplican sobre la dureza propia de cada rango. Sus valores guardados vuelven a 1 una vez.
+- Un Némesis que nunca te encontró (nunca te vio, nunca estuvo a menos de 10 m, nunca intercambió un golpe contigo) ya no se lleva el mérito cuando termina una emboscada o persecución: "cancela la emboscada", sin ascenso y sin renombre por sobrevivirla.
 
 #### Arreglado
 - Varios cierres del juego alrededor de las guaridas:
@@ -182,7 +189,9 @@
 - Un cuerpo retirado del mundo que dejaba su bolsa de botín sin el fragmento de intel ni los eddies.
 - Guardias que aparecían en el piso de abajo, o que nunca aparecían.
 - Un guardia que huía y era llevado de vuelta a su puesto, y fugitivos que contaban como escapados estando todavía a la vista.
-
+- Los quickhacks sin daño (Memory Wipe, Reboot Optics, Sonic Shock y similares) ahora cuentan como obra de V: un Némesis que cae dentro de los 10 segundos de cualquier cosa que V le hizo se atribuye a V en vez de morir "en circunstancias poco claras". El sigilo sigue sin crear ni ascender Némesis que nunca te vieron.
+- Un contrato de recompensa que fallaba con "Alguien se te adelantó" cuando participaste en derribar al objetivo.
+- Emboscadas, textos de amenaza, persecuciones, peleas de guerra y redadas policiales que empezaban en las Zonas Seguras del juego, aunque ahí se puedan sacar armas.
 
 ## [1.5.7] - 2026-11-24
 

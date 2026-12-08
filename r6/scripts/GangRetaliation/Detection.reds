@@ -327,6 +327,73 @@ public class GRDetection extends ScriptableSystem {
         this.Debug("V se escondio: " + this.TagCandidate(candidate) + " queda en seguimiento hasta perderse de vista (te hizo huir)");
     }
 
+    // 2026-12-07: sticky wasAware of a tracked candidate (hiding, deferred or combat candidate).
+    public func WasAwareOfV(id: EntityID) -> Bool {
+        let c: ref<GRCandidate> = this.FindHiding(id);
+        if IsDefined(c) && c.wasAware {
+            return true;
+        }
+        c = this.FindDeferred(id);
+        if IsDefined(c) && c.wasAware {
+            return true;
+        }
+        let index: Int32 = this.FindCandidate(id);
+        return index >= 0 && this.m_candidates[index].wasAware;
+    }
+
+    // 2026-12-07: drops a survivor from hiding tracking (a Nemesis that called off the ambush gets no escape promotion).
+    public func CancelHiding(id: EntityID) {
+        let keep: array<ref<GRCandidate>>;
+        for c in this.m_hiding {
+            if c.entityID != id {
+                ArrayPush(keep, c);
+            }
+        }
+        this.m_hiding = keep;
+    }
+
+    // 2026-12-07 (RedFalcon: Omar #406 / Lorna #444 got no ending): a hide ending after V drove off finds the Nemesis
+    // already unloaded, and QueueChasedOff needs the puppet. Queue the last known candidate (or a bare one) into
+    // m_hiding instead - UpdateHiding promotes an unloaded entry at once (PromoteGone) with the "chased you off" flags.
+    public func QueueChasedOffUnloaded(id: EntityID, nemesisId: Int32, pos: Vector4) {
+        if this.WasPromoted(id) {
+            return;
+        }
+        let existing: ref<GRCandidate> = this.FindHiding(id);
+        if IsDefined(existing) {
+            existing.atStronghold = true;
+            existing.chasedOff = true;
+            return;
+        }
+        let candidate: ref<GRCandidate>;
+        let index: Int32 = this.FindCandidate(id);
+        if index >= 0 {
+            candidate = this.m_candidates[index];
+        } else {
+            candidate = this.FindDeferred(id);
+        }
+        if !IsDefined(candidate) {
+            candidate = new GRCandidate();
+            candidate.entityID = id;
+            candidate.health = 100.0;
+            candidate.position = pos;
+            candidate.wasAware = true;
+        }
+        candidate.nemesisId = nemesisId;
+        this.QueueChasedOffCandidate(candidate);
+    }
+
+    private func QueueChasedOffCandidate(candidate: ref<GRCandidate>) {
+        if IsDefined(this.FindHiding(candidate.entityID)) {
+            return;
+        }
+        candidate.atStronghold = true;
+        candidate.chasedOff = true;
+        candidate.unseen = 0.0;
+        ArrayPush(this.m_hiding, candidate);
+        this.Debug("V se escondio: " + this.TagCandidate(candidate) + " (Nemesis #" + IntToString(candidate.nemesisId) + ") ya descargado por el juego, te hizo huir");
+    }
+
     private func FindDeferred(id: EntityID) -> ref<GRCandidate> {
         for candidate in this.m_deferred {
             if candidate.entityID == id {
@@ -351,7 +418,15 @@ public class GRDetection extends ScriptableSystem {
                 ArrayPush(keepWar, isWar);
             } else {
                 let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(this.GetGameInstance(), candidate.entityID) as ScriptedPuppet;
-                if IsDefined(npc) && !GRDetection.IsNeutralized(npc) && !this.WasPromoted(candidate.entityID) {
+                let spawnerRef: ref<GRSpawner> = GRSpawner.Get(this.GetGameInstance());
+                let sawV: Bool = candidate.wasAware || (IsDefined(spawnerRef) && spawnerRef.SawVThisEncounter(candidate.entityID));
+                if !war && !sawV {
+                    // 2026-12-07 (RedFalcon: "apply it to all endings where they never see V"): no promotion.
+                    this.Debug("Fin de encuentro: " + this.TagCandidate(candidate) + " nunca vio a V, sin promocion");
+                } else if chasedOff && !IsDefined(npc) && !this.WasPromoted(candidate.entityID) {
+                    // 2026-12-07: already unloaded (V drove off) - still gets the "chased you off" ending.
+                    this.QueueChasedOffCandidate(candidate);
+                } else if IsDefined(npc) && !GRDetection.IsNeutralized(npc) && !this.WasPromoted(candidate.entityID) {
                     if chasedOff {
                         this.QueueChasedOff(npc);
                     } else if !IsDefined(this.FindHiding(candidate.entityID)) {
@@ -1774,6 +1849,11 @@ public class GRDetection extends ScriptableSystem {
 
     private func Promote(candidate: ref<GRCandidate>, origin: String) {
         if this.WasPromoted(candidate.entityID) {
+            return;
+        }
+        let calledOffSpawner: ref<GRSpawner> = GRSpawner.Get(this.GetGameInstance());
+        if IsDefined(calledOffSpawner) && calledOffSpawner.WasCalledOff(candidate.entityID) {
+            this.Debug("Sin promocion: " + this.TagCandidate(candidate) + " cancelo la emboscada (nunca vio a V)");
             return;
         }
         ArrayPush(this.m_promoted, candidate.entityID);

@@ -58,7 +58,7 @@ public func GRDebugOnScreenCategoryEnabled(settings: ref<GRSettings>, category: 
 // whenever debugLog is off. Call the existing GRLog(msg) separately alongside this for the file write.
 public func GRPushDebugLine(gi: GameInstance, msg: String, category: String) {
     let settings: ref<GRSettings> = GRSettings.Get(gi);
-    if !IsDefined(settings) || !settings.debugOnScreen || !GRDebugOnScreenCategoryEnabled(settings, category) {
+    if !IsDefined(settings) || !(settings.debugOnScreen || settings.eventLog) || !GRDebugOnScreenCategoryEnabled(settings, category) {
         return;
     }
     let hud: ref<GRHud> = GRHud.Get(gi);
@@ -82,7 +82,7 @@ public func GRDebugLog(gi: GameInstance, msg: String, category: String) {
     if settings.debugLog {
         GRLog(msg);
     }
-    if settings.debugOnScreen && GRDebugOnScreenCategoryEnabled(settings, category) {
+    if (settings.debugOnScreen || settings.eventLog) && GRDebugOnScreenCategoryEnabled(settings, category) {
         let hud: ref<GRHud> = GRHud.Get(gi);
         if IsDefined(hud) {
             hud.PushDebugLine(msg);
@@ -116,7 +116,7 @@ public class GRSystem extends ScriptableSystem {
     // on-screen panel, called via getSystem("GangRetaliation.GRSystem"):PushDebugLine(msg) from init.lua.
     public func PushDebugLine(msg: String) {
         let settings: ref<GRSettings> = GRSettings.Get(this.GetGameInstance());
-        if !IsDefined(settings) || !settings.debugOnScreen || !settings.debugOnScreenCampaign {
+        if !IsDefined(settings) || !(settings.debugOnScreen || settings.eventLog) || !settings.debugOnScreenCampaign {
             return;
         }
         let hud: ref<GRHud> = GRHud.Get(this.GetGameInstance());
