@@ -185,6 +185,14 @@ public class GRSpawner extends ScriptableSystem {
 
     private let m_headRemovedIds: array<EntityID>;
 
+    // 2026-12-07 (RedFalcon: Gus Hart #296 was beheaded while downed and still came back): a knockout locks
+    // in after the corpse window, but an unconscious body is not a corpse and can lie there much longer.
+    // Bodies of knockouts already resolved stay watched here (last 16); a later beheading queues the
+    // Nemesis in m_lateConfirmIds so Lua turns the knockout into a permanent death.
+    private let m_downedBodyIds: array<EntityID>;
+    private let m_downedNemesisIds: array<Int32>;
+    private let m_lateConfirmIds: array<Int32>;
+
     private let m_lines: array<String>;
 
     private let m_speakers: array<String>;
@@ -1220,6 +1228,18 @@ public class GRSpawner extends ScriptableSystem {
                 return;
             }
             pendingIndex -= 1;
+        }
+        let downedIndex: Int32 = ArraySize(this.m_downedBodyIds) - 1;
+        while downedIndex >= 0 {
+            if Equals(this.m_downedBodyIds[downedIndex], id) {
+                let nemesisId: Int32 = this.m_downedNemesisIds[downedIndex];
+                ArrayErase(this.m_downedBodyIds, downedIndex);
+                ArrayErase(this.m_downedNemesisIds, downedIndex);
+                ArrayPush(this.m_lateConfirmIds, nemesisId);
+                GRLog("Nemesis #" + IntToString(nemesisId) + ": decapitado mientras seguia derribado, el derribo pasa a muerte confirmada (no vuelve)");
+                return;
+            }
+            downedIndex -= 1;
         }
         if !ArrayContains(this.m_headRemovedIds, id) {
             ArrayPush(this.m_headRemovedIds, id);
@@ -8119,11 +8139,31 @@ public class GRSpawner extends ScriptableSystem {
     }
 
     public func RemoveDeathAt(index: Int32) {
+        if index < ArraySize(this.m_deathKinds) && Equals(this.m_deathKinds[index], "knockout") && index < ArraySize(this.m_deathEntityIDs) {
+            ArrayPush(this.m_downedBodyIds, this.m_deathEntityIDs[index]);
+            ArrayPush(this.m_downedNemesisIds, this.m_deaths[index]);
+            if ArraySize(this.m_downedBodyIds) > 16 {
+                ArrayErase(this.m_downedBodyIds, 0);
+                ArrayErase(this.m_downedNemesisIds, 0);
+            }
+        }
         ArrayErase(this.m_deaths, index);
         ArrayErase(this.m_deathKinds, index);
         ArrayErase(this.m_deathCauses, index);
         ArrayErase(this.m_deathEntityIDs, index);
         ArrayErase(this.m_deathSince, index);
+    }
+
+    public func GetLateConfirmCount() -> Int32 {
+        return ArraySize(this.m_lateConfirmIds);
+    }
+
+    public func GetLateConfirm(index: Int32) -> Int32 {
+        return this.m_lateConfirmIds[index];
+    }
+
+    public func ClearLateConfirms() {
+        ArrayClear(this.m_lateConfirmIds);
     }
 
     public func DrainBountyDeaths(bounties: ref<GRBounties>) {
@@ -8345,7 +8385,11 @@ protected func Deactivate(context: ScriptExecutionContext) {
 // outline uses sourceID = the NPC itself, so "source is not me" isolates the preview.
 @wrapMethod(VisionModeComponent)
 protected final cb func OnForceVisionApperance(evt: ref<ForceVisionApperanceEvent>) -> Bool {
-    let result: Bool = wrappedMethod(evt);
+    // 2026-12-08 hotfix: call it as a plain statement. Some setups (another mod's wrapper, or a different game
+    // build) make this callback return Void, and "let result: Bool = wrappedMethod(evt)" then fails the whole
+    // script compile (Nexus report: "can't coerce 'Void' into 'Bool'"). Vanilla only ever does a bare
+    // "return;" here, so returning false matches what it gave back anyway.
+    wrappedMethod(evt);
     if IsDefined(evt) && evt.apply && IsDefined(evt.forcedHighlight)
         && Equals(evt.forcedHighlight.outlineType, EFocusOutlineType.DISTRACTION) {
         let owner: ref<GameObject> = this.GetOwner();
@@ -8356,7 +8400,7 @@ protected final cb func OnForceVisionApperance(evt: ref<ForceVisionApperanceEven
             }
         }
     }
-    return result;
+    return false;
 }
 
 // Hack half - Device's own Distract handler (vanilla deviceBase.swift); start = not completed. Subclass
