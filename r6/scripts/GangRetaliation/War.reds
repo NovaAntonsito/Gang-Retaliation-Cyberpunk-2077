@@ -229,6 +229,9 @@ public class GRWar extends ScriptableSystem {
         if StatusEffectSystem.ObjectHasStatusEffectWithTag(player, n"NoCombat") {
             return "no-combat zone";
         }
+        if GRSpawner.IsInSafeZone(player) {
+            return "safe zone";
+        }
         if IsDefined(spawner) && spawner.IsInScene() {
             return "scene (no weapons)";
         }

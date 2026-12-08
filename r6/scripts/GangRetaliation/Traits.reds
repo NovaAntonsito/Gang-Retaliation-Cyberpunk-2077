@@ -206,6 +206,9 @@ public class GRTraits extends ScriptableSystem {
             if !IsDefined(hitEvent as gameVehicleHitEvent) && GRTraits.TotalDamage(hitEvent) > 0.0 {
                 spawner.RecordDirectHit(hitEvent.target.GetEntityID());
             }
+            if GRTraits.TotalDamage(hitEvent) > 0.0 {
+                spawner.RecordSawV(hitEvent.target.GetEntityID());
+            }
             let targetId: Int32 = spawner.GetNemesisId(hitEvent.target.GetEntityID());
             if targetId > 0 {
                 traits.ApplyDefense(targetId, hitEvent);
@@ -215,6 +218,9 @@ public class GRTraits extends ScriptableSystem {
             }
         } else {
             if hitEvent.target.IsPlayer() {
+                if GRTraits.TotalDamage(hitEvent) > 0.0 {
+                    spawner.RecordSawV(instigator.GetEntityID());
+                }
                 let attackerId: Int32 = spawner.GetNemesisId(instigator.GetEntityID());
                 if attackerId > 0 {
                     traits.ScaleAll(attackerId, hitEvent, "deadly", 1.3);
@@ -272,6 +278,22 @@ public class GRTraits extends ScriptableSystem {
     public func ClearReveals() {
         ArrayClear(this.m_reveals);
     }
+}
+
+// 2026-12-07: a status effect V applies to a Nemesis (Memory Wipe, Reboot Optics, Sonic Shock... no damage, so
+// no hit event) still counts as V touching them, for death credit (10 s) and bounty payout (any time this encounter).
+@wrapMethod(NPCPuppet)
+protected cb func OnStatusEffectApplied(evt: ref<ApplyStatusEffectEvent>) -> Bool {
+    if IsDefined(evt) && !evt.isAppliedOnSpawn && EntityID.IsDefined(evt.instigatorEntityID) {
+        let player: ref<PlayerPuppet> = GetPlayer(this.GetGame());
+        if IsDefined(player) && evt.instigatorEntityID == player.GetEntityID() {
+            let spawner: ref<GRSpawner> = GRSpawner.Get(this.GetGame());
+            if IsDefined(spawner) && spawner.HasOwnSpawns() {
+                spawner.RecordVTouch(spawner.GetNemesisId(this.GetEntityID()));
+            }
+        }
+    }
+    return wrappedMethod(evt);
 }
 
 @wrapMethod(DamageSystem)

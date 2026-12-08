@@ -2,12 +2,59 @@
 
 ## Catch-up for Nova: everything on `RedFalcon` since PR #18
 
-PR #18 was merged into `main` on 2026-12-06 (merge commit `5f65b96`) and released as **1.6.0** (2026-12-07). The
+PR #18 was merged into `main` on 2026-12-06 (merge commit `5f65b96`) and built as **1.6.0** (2026-12-07). The
 previous catch-up (everything from PR #17 to PR #18) is in git history at `f071ff9`, and every 1.6.0 change is
-summarized for players in `CHANGELOG.md`. Nothing new since then yet.
+summarized for players in `CHANGELOG.md`. Everything below landed after PR #19 and is folded into the same 1.6.0
+build (rebuilt 2026-12-07, released on GitHub as v1.6.0).
 
 **Tags:** **[tested]** = confirmed in game by RedFalcon. **[untested]** = compiles and is deployed, but not
 confirmed in game yet. Untagged items are logging, tooling or internal changes.
+
+### Dev window (CET)
+- **`GR.holdEvents` [untested]:** a flag on the table `init.lua` returns. While it's true, no ambush, car chase,
+  skirmish, raid, gig or external squad starts. Nothing in GR sets it: RedFalcon's GR Spawn Studio (a separate dev tool)
+  has a "No Gang Retaliation events" checkbox that does, so a fight doesn't start next to a photo shoot. It isn't
+  saved, so it's off after a restart.
+
+### Death credit and bounties
+- **Hacks count for V [tested 2026-12-07: bounties with damaging hacks and Cyberpsychosis paid, credited natively; the touch fallback itself hasn't been seen firing]:** a Nemesis who drops within 10 s of V's last touch is credited to V. A touch
+  is any hit (zero damage included) or any status effect V applies, so non-damaging quickhacks count (Memory
+  Wipe, Reboot Optics, Sonic Shock...). New `NPCPuppet.OnStatusEffectApplied` wrap (Traits.reds), touch table in
+  Spawner.reds (`RecordVTouch`/`TakeVTouchAge`, `VTouchWindow()` = 10 s). Detection plays no part, so the
+  awareness gate for promotions and Nemesis creation is untouched.
+- **Bounties always pay if V was involved [untested]:** the bounty gets its own cause. If V touched the target
+  at any point this encounter, the contract counts as V's, even if the general death credit doesn't. Fixes a
+  Nexus report: knocked out by hacks, then decapitated -> "died in unclear circumstances" and "someone else got
+  there first". The knockout fires the death event, so the death was recorded before V ever dealt damage.
+- Explosives were already fine: barrels and other explosive devices pass V through as the explosion's
+  instigator when V shoots or hacks them (vanilla `ExplosiveDevice`), so the existing hit check credits V.
+
+### Ambush endings
+- **"Called off the ambush" [tested 2026-12-07: Pablo Téllez #415, hide ending 17:08:20, GR-MsgCalledOff, no survival renown]:** whenever an ambush or car chase ends (any `EndEncounter` outside
+  strongholds/raids: hide, time cap, stuck, dismount-far, chase over, plus `EvadeVehicleChase`), a living Nemesis
+  that never saw V gets `GR-MsgCalledOff` ("%s called off the ambush. Don't worry, they'll try again.") instead of
+  any promotion, and skips the +1 survival renown. "Saw V" = at any tick of the encounter (`GRSpawner.TickSawV` ->
+  `m_sawVIds`, cleared with `m_ambushSawCombat`) natively visible (`tracked.visible`), within 10 m with a clear line of
+  sight (`HasLineOfSight`), or a real hit with damage either way (`RecordSawV` from the Traits.reds OnHit wrap), or the
+  candidate's sticky `wasAware`. A Nemesis the game already unloaded still counts (still listed = alive).
+- **Chased-you-off for an unloaded Nemesis [tested 2026-12-07: Fritz Occident #402 saw V, unloaded at the hide ending, got GR-MsgAgainEscapedStronghold]:** a Nemesis who saw V but was already unloaded at the hide ending (V drove off: Omar #406, Lorna #444) got no ending at all. `GRDetection.QueueChasedOffUnloaded` now queues their last candidate into `m_hiding`, and `UpdateHiding` promotes it at once. Called-off ids go in `m_calledOffIds`; `GRDetection.Promote` skips them, and
+  `ReleaseDeferred` skips never-saw-V deferred crew (not wars). The message rides the evaded queue
+  (`GetVehicleEvadedKey`); Lua polls it before `checkEncounter` so the renown is skipped. Not the AI combat target: our own spawn/dismount/provoke CombatHit stim makes V everyone's target unseen (Lorna #444 chased V with `visible` never true).
+
+### Safe zones
+- **Game "SAFE ZONE" blocks events [tested 2026-12-07: both dev summon buttons report "blocked: safe zone" under AREA: SAFE]:** new `GRSpawner.IsInSafeZone(player)` reads the minimap's
+  "AREA: SAFE" source, `PlayerStateMachine.SecurityZoneData` (`SecurityAreaData.securityAreaType == SAFE`, not
+  hidden), with `PlayerStateMachine.Zones == Safe` as a fallback. The first version read only `Zones` and missed it. Added next to the `NoCombat` check in `GetAmbushBlocker`
+  (ambush + its threat text, and NCPD/Barghest raids via `tryRaid`), `GetVehicleChaseBlocker` and War.reds's event blocker. Many Safe zones still allow
+  weapons, so `NoCombat` alone missed them (RedFalcon got an ambush text in one: gamelog 2026-12-07 14:42,
+  `sms_11` from #422). Strongholds ignore it. News texts (return, moving, bounty) still arrive anywhere.
+
+### Debug settings
+- **"Gang Retaliation Event Log" toggle [tested 2026-12-07: file fills live]:** new `GRSettings.eventLog` (Debug category, default off).
+  It now owns `data/debug_onscreen.log` (name kept); "On-screen debug log" is display-only. Lines are produced
+  when either is on (Core.reds gates, Lua `debugLog()`), `GRHud.PushDebugLine` buffers them but only shows the
+  panel if `debugOnScreen`, and init.lua's `onPushDebugLine` writes the file only if `eventLog`. Category
+  checkboxes filter both. History migration still writes to the file directly, ungated.
 
 ## Repository layout
 Source tree for our changes to NovaAntonsito's Gang Retaliation (Cyberpunk 2077), laid out like the game folder

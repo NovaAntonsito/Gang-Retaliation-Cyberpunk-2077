@@ -65,6 +65,7 @@ History.KIND = {
     ["GR-MsgAgainFled"] = "ESCAPED",
     ["GR-MsgAgainFledDismembered"] = "ESCAPED",
     ["GR-MsgEvaded"] = "ESCAPED",
+    ["GR-MsgCalledOff"] = "ESCAPED",
     ["GR-MsgKnockedOut"] = "ESCAPED",
     ["GR-MsgKnockedOutDismembered"] = "ESCAPED",
     ["GR-MsgAgainKnockedOut"] = "ESCAPED",

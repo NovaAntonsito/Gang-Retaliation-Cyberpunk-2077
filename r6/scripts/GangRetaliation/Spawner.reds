@@ -225,6 +225,10 @@ public class GRSpawner extends ScriptableSystem {
 
     private let m_lastHitIds: array<Int32>;
     private let m_lastHitBy: array<String>;
+    // 2026-12-07: V's last "touch" on a Nemesis (any hit, or a status effect V applied, e.g. a non-damaging
+    // quickhack). Death credit: touched within VTouchWindow() s -> V. Bounty payout: touched at all this encounter.
+    private let m_vTouchIds: array<Int32>;
+    private let m_vTouchAt: array<Float>;
     private let m_deathCauses: array<String>;
 
     private let m_appearanceReports: array<String>;
@@ -261,6 +265,14 @@ public class GRSpawner extends ScriptableSystem {
     // polled and cleared by Lua same tick-poll pattern as m_appearanceReports, so it can fire the
     // "evaded" message.
     private let m_vehicleEvadedIds: array<Int32>;
+    // 2026-12-07: message key per queued id ("GR-MsgEvaded" or "GR-MsgCalledOff"), parallel to m_vehicleEvadedIds.
+    private let m_vehicleEvadedKeys: array<String>;
+    // 2026-12-07 (RedFalcon: "if the ambush ends and they never see V, it should instead say '%s called off the
+    // ambush...' and no promotions"): every crew member natively aware of V (tracked + visible) at any point in the
+    // current ambush/chase. Cleared with m_ambushSawCombat at each encounter start.
+    private let m_sawVIds: array<EntityID>;
+    // 2026-12-07: crew that "called off" an ending (never saw V) - GRDetection.Promote skips them. Last 32 kept.
+    private let m_calledOffIds: array<EntityID>;
     // 2026-11-24: how long the chase vehicle has been continuously undefined (0.0 = currently defined).
     // Debounces EvadeVehicleChase() - a single undefined tick can be a transient streaming/occlusion
     // blip even while V is right next to the car, not the engine's real distance-culling unload; see the
@@ -1165,6 +1177,16 @@ public class GRSpawner extends ScriptableSystem {
             GRLog("Nemesis #" + IntToString(nemesisId) + ": muerte indirecta (" + cause + "), atribuida a V");
             cause = "v";
         }
+        let touchAge: Float = this.TakeVTouchAge(nemesisId);
+        if NotEquals(cause, "v") && touchAge >= 0.0 && touchAge <= GRSpawner.VTouchWindow() {
+            GRLog("Nemesis #" + IntToString(nemesisId) + ": V lo toco hace " + FloatToStringPrec(touchAge, 1) + " s (hackeo/golpe), atribuida a V");
+            cause = "v";
+        }
+        let bountyCause: String = cause;
+        if NotEquals(cause, "v") && touchAge >= 0.0 {
+            GRLog("Nemesis #" + IntToString(nemesisId) + ": V lo toco en este encuentro (hace " + FloatToStringPrec(touchAge, 1) + " s), el contrato cuenta como de V");
+            bountyCause = "v";
+        }
         if Equals(kind, "confirmed") && NotEquals(cause, "v") && !headRemoved {
             kind = "normal";
         }
@@ -1176,7 +1198,7 @@ public class GRSpawner extends ScriptableSystem {
         let strongholdRef: ref<GRStronghold> = GRStronghold.Get(this.GetGameInstance());
         ArrayPush(this.m_bountyIds, nemesisId);
         ArrayPush(this.m_bountyKinds, kind);
-        ArrayPush(this.m_bountyCauses, cause);
+        ArrayPush(this.m_bountyCauses, bountyCause);
         ArrayPush(this.m_bountyLairs, IsDefined(strongholdRef) && strongholdRef.SpawnedInLair(nemesisId));
         ArrayRemove(this.m_finisherIds, nemesisId);
         ArrayRemove(this.m_headRemovedIds, id);
@@ -1607,7 +1629,37 @@ public class GRSpawner extends ScriptableSystem {
         return source;
     }
 
+    public static func VTouchWindow() -> Float {
+        return 10.0;
+    }
+
+    public func RecordVTouch(nemesisId: Int32) {
+        if nemesisId <= 0 {
+            return;
+        }
+        let i: Int32 = ArrayFindFirst(this.m_vTouchIds, nemesisId);
+        if i >= 0 {
+            this.m_vTouchAt[i] = this.Now();
+        } else {
+            ArrayPush(this.m_vTouchIds, nemesisId);
+            ArrayPush(this.m_vTouchAt, this.Now());
+        }
+    }
+
+    // Seconds since V last touched this Nemesis, or -1 if never this encounter. Consumes the entry.
+    private func TakeVTouchAge(nemesisId: Int32) -> Float {
+        let i: Int32 = ArrayFindFirst(this.m_vTouchIds, nemesisId);
+        if i < 0 {
+            return -1.0;
+        }
+        let age: Float = MaxF(0.0, this.Now() - this.m_vTouchAt[i]);
+        ArrayErase(this.m_vTouchIds, i);
+        ArrayErase(this.m_vTouchAt, i);
+        return age;
+    }
+
     public func RecordPlayerHit(nemesisId: Int32, finisher: Bool) {
+        this.RecordVTouch(nemesisId);
         this.RecordHitBy(nemesisId, "v");
         if finisher {
             if !ArrayContains(this.m_finisherIds, nemesisId) {
@@ -1730,6 +1782,29 @@ public class GRSpawner extends ScriptableSystem {
         return "";
     }
 
+    // 2026-12-07: the game's own "SAFE ZONE" (minimap "AREA: SAFE"; also PlayerStateMachine.Zones == Safe). Not the same as the
+    // NoCombat tag: many Safe zones still let V draw a weapon. Blocks ambushes (and their threat text), car chases
+    // and gang war events; strongholds ignore it (V goes there on purpose).
+    public static func IsInSafeZone(player: ref<PlayerPuppet>) -> Bool {
+        if !IsDefined(player) {
+            return false;
+        }
+        let bb: ref<IBlackboard> = player.GetPlayerStateMachineBlackboard();
+        if !IsDefined(bb) {
+            return false;
+        }
+        // The minimap's "AREA: SAFE" label reads SecurityZoneData (vanilla minimap.swift GetSecurityZoneBasedOnAreaData),
+        // not Zones: RedFalcon was ambushed under "AREA: SAFE" while Zones didn't say Safe. Same test as the minimap.
+        let data: Variant = bb.GetVariant(GetAllBlackboardDefs().PlayerStateMachine.SecurityZoneData);
+        if IsDefined(data) {
+            let area: SecurityAreaData = FromVariant<SecurityAreaData>(data);
+            if !area.shouldHideOnMinimap && Equals(area.securityAreaType, ESecurityAreaType.SAFE) {
+                return true;
+            }
+        }
+        return bb.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Zones) == EnumInt(gamePSMZones.Safe);
+    }
+
     public func GetAmbushBlocker() -> String {
         let blocker: String = this.GetSpawnBlocker();
         if StrLen(blocker) > 0 {
@@ -1741,6 +1816,9 @@ public class GRSpawner extends ScriptableSystem {
         }
         if StatusEffectSystem.ObjectHasStatusEffectWithTag(player, n"NoCombat") {
             return "no-combat zone";
+        }
+        if GRSpawner.IsInSafeZone(player) {
+            return "safe zone";
         }
         if this.IsInScene() {
             return "scene (no weapons)";
@@ -2236,6 +2314,7 @@ public class GRSpawner extends ScriptableSystem {
             return false;
         }
         this.m_ambushSawCombat = false;
+        ArrayClear(this.m_sawVIds);
         GRLog("Emboscada: Nemesis #" + IntToString(nemesisId));
         return true;
     }
@@ -2318,6 +2397,7 @@ public class GRSpawner extends ScriptableSystem {
         this.m_ambushStart = this.Now();
         this.m_ambushCalmSince = 0.0;
         this.m_ambushSawCombat = false;
+        ArrayClear(this.m_sawVIds);
         this.m_stuckChecked = true;
         GRDebugLog(this.GetGameInstance(), "Emboscada en vehiculo: Nemesis #" + IntToString(nemesisId) + " (" + vehicleRecord + ")", "Spawner");
         return true;
@@ -2506,6 +2586,9 @@ public class GRSpawner extends ScriptableSystem {
         if StatusEffectSystem.ObjectHasStatusEffectWithTag(player, n"NoCombat") {
             return "no-combat zone";
         }
+        if GRSpawner.IsInSafeZone(player) {
+            return "safe zone";
+        }
         if this.IsInScene() {
             return "scene (no weapons)";
         }
@@ -2619,6 +2702,7 @@ public class GRSpawner extends ScriptableSystem {
         this.m_footDrivePending = false;
         this.m_footDriveActive = false;
         this.m_ambushSawCombat = false;
+        ArrayClear(this.m_sawVIds);
         this.m_ambushCalmSince = 0.0;
         this.m_vehicleState = 1;
         this.m_vehicleStateTime = this.Now();
@@ -2644,6 +2728,7 @@ public class GRSpawner extends ScriptableSystem {
         this.m_ambushStart = this.Now();
         this.m_ambushCalmSince = 0.0;
         this.m_ambushSawCombat = false;
+        ArrayClear(this.m_sawVIds);
         this.m_stuckChecked = true;
         GRDebugLog(this.GetGameInstance(), "Persecucion en vehiculo: Nemesis #" + IntToString(nemesisId) + " (" + vehicleRecord + ")", "Spawner");
         return true;
@@ -3586,8 +3671,13 @@ public class GRSpawner extends ScriptableSystem {
     // once V stops seeing them" flow - at 600m away V is nowhere near seeing them anyway) and queues the
     // nemesis id so Lua's periodic poll can fire the "evaded" message with their name/gang.
     private func EvadeVehicleChase() {
-        if ArraySize(this.m_nemesisIDs) > 0 {
-            ArrayPush(this.m_vehicleEvadedIds, this.m_nemesisIDs[0]);
+        if ArraySize(this.m_nemesisIDs) > 0 && ArraySize(this.m_entityIDs) > 0 {
+            if this.NemesisSawV(this.m_entityIDs[0]) {
+                ArrayPush(this.m_vehicleEvadedIds, this.m_nemesisIDs[0]);
+                ArrayPush(this.m_vehicleEvadedKeys, "GR-MsgEvaded");
+            } else {
+                this.MarkCalledOff(this.m_entityIDs[0], this.m_nemesisIDs[0], "Persecucion evadida");
+            }
         }
         let des: ref<DynamicEntitySystem> = GameInstance.GetDynamicEntitySystem();
         for id in this.m_entityIDs {
@@ -3608,8 +3698,122 @@ public class GRSpawner extends ScriptableSystem {
         return this.m_vehicleEvadedIds[index];
     }
 
+    public func GetVehicleEvadedKey(index: Int32) -> String {
+        if index < ArraySize(this.m_vehicleEvadedKeys) {
+            return this.m_vehicleEvadedKeys[index];
+        }
+        return "GR-MsgEvaded";
+    }
+
     public func ClearVehicleEvadedIds() {
         ArrayClear(this.m_vehicleEvadedIds);
+        ArrayClear(this.m_vehicleEvadedKeys);
+    }
+
+    // 2026-12-07: true if this crew member was natively aware of V (tracked + visible) during the current encounter.
+    public func SawVThisEncounter(id: EntityID) -> Bool {
+        for seen in this.m_sawVIds {
+            if seen == id {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // 2026-12-07: a real hit with damage between V and a crew member, either direction (Traits.reds OnHit wrap),
+    // counts as having seen V.
+    public func RecordSawV(id: EntityID) {
+        if !this.m_ambushActive || this.m_strongholdMode || this.SawVThisEncounter(id) {
+            return;
+        }
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_entityIDs) {
+            if this.m_entityIDs[i] == id {
+                ArrayPush(this.m_sawVIds, id);
+                if i < ArraySize(this.m_nemesisIDs) && this.m_nemesisIDs[i] > 0 {
+                    GRDebugLog(this.GetGameInstance(), "Encuentro: Nemesis #" + IntToString(this.m_nemesisIDs[i]) + " vio a V (golpe)", "Spawner");
+                }
+                return;
+            }
+            i += 1;
+        }
+    }
+
+    // 2026-12-07: saw V this encounter, or the Detection candidate's sticky wasAware.
+    private func NemesisSawV(id: EntityID) -> Bool {
+        if this.SawVThisEncounter(id) {
+            return true;
+        }
+        let det: ref<GRDetection> = GRDetection.Get(this.GetGameInstance());
+        return IsDefined(det) && det.WasAwareOfV(id);
+    }
+
+    public func WasCalledOff(id: EntityID) -> Bool {
+        for c in this.m_calledOffIds {
+            if c == id {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Queues the "called off" message (no promotion, Lua skips the survival renown) for one living Nemesis.
+    private func MarkCalledOff(id: EntityID, nemesisId: Int32, reason: String) {
+        if this.WasCalledOff(id) {
+            return;
+        }
+        ArrayPush(this.m_calledOffIds, id);
+        if ArraySize(this.m_calledOffIds) > 32 {
+            ArrayErase(this.m_calledOffIds, 0);
+        }
+        let det: ref<GRDetection> = GRDetection.Get(this.GetGameInstance());
+        if IsDefined(det) {
+            det.CancelHiding(id);
+        }
+        ArrayPush(this.m_vehicleEvadedIds, nemesisId);
+        ArrayPush(this.m_vehicleEvadedKeys, "GR-MsgCalledOff");
+        GRDebugLog(this.GetGameInstance(), reason + ": Nemesis #" + IntToString(nemesisId) + " nunca vio a V, cancela la emboscada (sin promocion)", "Spawner");
+    }
+
+    // 2026-12-07 (RedFalcon: "apply it to all endings where they never see V"): every ambush/chase ending.
+    private func QueueCalledOff(reason: String) {
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_entityIDs) {
+            let id: EntityID = this.m_entityIDs[i];
+            if i < ArraySize(this.m_nemesisIDs) && this.m_nemesisIDs[i] > 0 && !this.NemesisSawV(id) {
+                // Still listed = alive (MarkDead zeroes the id). Also covers a Nemesis the game already unloaded:
+                // Lorna #444 (16:32:48 hide ending) got no ending at all because FindEntityByID found nothing.
+                let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(this.GetGameInstance(), id) as ScriptedPuppet;
+                if !IsDefined(npc) || !GRDetection.IsNeutralized(npc) {
+                    this.MarkCalledOff(id, this.m_nemesisIDs[i], reason);
+                }
+            }
+            i += 1;
+        }
+    }
+
+    private func TickSawV(player: ref<PlayerPuppet>) {
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_entityIDs) {
+            let id: EntityID = this.m_entityIDs[i];
+            if !this.SawVThisEncounter(id) {
+                let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(this.GetGameInstance(), id) as ScriptedPuppet;
+                let visible: Bool = IsDefined(npc) && !GRDetection.IsNeutralized(npc) && GRDetection.IsAwareOfPlayer(npc, player);
+                // 2026-12-07 (RedFalcon, "i'd go with 10m"): Lorna #444 chased V with tracked.visible never true. Her AI
+                // combat target can't be used - our own spawn/dismount/provoke CombatHit stim makes V everyone's target
+                // without being seen. So: within 10 m with a clear line of sight counts too (real hits: RecordSawV).
+                let close: Bool = !visible && IsDefined(npc) && !GRDetection.IsNeutralized(npc)
+                    && Vector4.Distance(npc.GetWorldPosition(), player.GetWorldPosition()) <= 10.0
+                    && this.HasLineOfSight(player, npc.GetWorldPosition());
+                if visible || close {
+                    ArrayPush(this.m_sawVIds, id);
+                    if i < ArraySize(this.m_nemesisIDs) && this.m_nemesisIDs[i] > 0 {
+                        GRDebugLog(this.GetGameInstance(), "Encuentro: Nemesis #" + IntToString(this.m_nemesisIDs[i]) + " vio a V (" + (visible ? "a la vista" : "a menos de 10 m") + ")", "Spawner");
+                    }
+                }
+            }
+            i += 1;
+        }
     }
 
     private func SetVehicleState(state: Int32, now: Float) {
@@ -4019,6 +4223,7 @@ public class GRSpawner extends ScriptableSystem {
         this.m_ambushActive = true;
         this.m_ambushStart = this.Now();
         this.m_ambushSawCombat = false;
+        ArrayClear(this.m_sawVIds);
         ArrayClear(this.m_watch);
         this.m_wakeLogs = 0;
     }
@@ -5277,6 +5482,9 @@ public class GRSpawner extends ScriptableSystem {
             return;
         }
         let now: Float = this.Now();
+        if !this.m_strongholdMode {
+            this.TickSawV(player);
+        }
         if this.m_vehicleState >= 1 && this.m_vehicleState <= 3 {
             this.TickVehicle(player, now);
             return;
@@ -5357,8 +5565,15 @@ public class GRSpawner extends ScriptableSystem {
         let i: Int32 = 0;
         while i < ArraySize(this.m_entityIDs) {
             let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(this.GetGameInstance(), this.m_entityIDs[i]) as ScriptedPuppet;
-            if IsDefined(npc) && this.m_nemesisIDs[i] > 0 {
-                det.QueueChasedOff(npc);
+            if this.m_nemesisIDs[i] > 0 && this.NemesisSawV(this.m_entityIDs[i]) {
+                // 2026-12-07 (RedFalcon): a Nemesis that never saw V gets "called off" from EndEncounter instead.
+                // Unloaded (V drove off; Omar #406, Lorna #444) used to get no ending at all.
+                if IsDefined(npc) {
+                    det.QueueChasedOff(npc);
+                } else {
+                    let lastPos: Vector4 = i < ArraySize(this.m_spawnPositions) ? this.m_spawnPositions[i] : GetPlayer(this.GetGameInstance()).GetWorldPosition();
+                    det.QueueChasedOffUnloaded(this.m_entityIDs[i], this.m_nemesisIDs[i], lastPos);
+                }
             }
             i += 1;
         }
@@ -5458,6 +5673,9 @@ public class GRSpawner extends ScriptableSystem {
 
     private func EndEncounter(reason: String) {
         this.CheckNeutralized();
+        if !this.m_strongholdMode && !this.m_raidMode {
+            this.QueueCalledOff(reason);
+        }
         let i: Int32 = 0;
         while i < ArraySize(this.m_entityIDs) {
             this.AddLeftover(this.m_entityIDs[i], this.m_nemesisIDs[i], this.m_speakers[i]);
@@ -5664,6 +5882,9 @@ public class GRSpawner extends ScriptableSystem {
     }
 
     private func RemoveLeftover(i: Int32) {
+        if this.m_leftNemesis[i] > 0 {
+            this.TakeVTouchAge(this.m_leftNemesis[i]);
+        }
         ArrayErase(this.m_leftIDs, i);
         ArrayErase(this.m_leftNemesis, i);
         ArrayErase(this.m_leftSince, i);
@@ -6020,6 +6241,7 @@ public class GRSpawner extends ScriptableSystem {
             if this.m_nemesisIDs[index] > 0 {
                 GRNotifyBossBar(GetPlayer(this.GetGameInstance()), null, true);
                 this.TakeLastHit(this.m_nemesisIDs[index]);
+                this.TakeVTouchAge(this.m_nemesisIDs[index]);
             }
             this.RemoveMappin(index);
             ArrayErase(this.m_entityIDs, index);

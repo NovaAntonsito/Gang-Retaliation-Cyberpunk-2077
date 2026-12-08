@@ -56,7 +56,9 @@ public class GREnglish extends ModLocalizationPackage {
         this.Text("GR-SetRevealHiddenSites", "Reveal hidden strongholds/contracts");
         this.Text("GR-SetRevealHiddenSitesDesc", "Shows every gang's stronghold map pin (and a Lair bounty's zone pin) even before you've located it through normal intel. Independent of the debug log setting - for testing placement, not meant for normal play.");
         this.Text("GR-SetDebugOnScreen", "On-screen debug log");
-        this.Text("GR-SetDebugOnScreenDesc", "Shows debug messages in a scrolling panel while you play, so you don't need to wait for gamelog.log to flush. Independent of the debug log setting above - turn on either, both, or neither. Use the three checkboxes below to pick which categories actually show up.");
+        this.Text("GR-SetDebugOnScreenDesc", "Shows debug messages in a scrolling panel while you play, so you don't need to wait for gamelog.log to flush. Independent of the debug log setting above - turn on either, both, or neither. Use the checkboxes below to pick which categories actually show up.");
+        this.Text("GR-SetEventLog", "Gang Retaliation Event Log");
+        this.Text("GR-SetEventLogDesc", "Writes the same messages as the on-screen debug log to data/debug_onscreen.log in the mod's folder, saved line by line so nothing is lost on a crash. Works with the on-screen panel on or off, and uses the same category checkboxes.");
         this.Text("GR-SetDebugOnScreenDetection", "On-screen: Detection & Flee");
         this.Text("GR-SetDebugOnScreenDetectionDesc", "Combat, flee, hide, vanish, and disarm messages. Only shown when the on-screen debug log above is also on.");
         this.Text("GR-SetDebugOnScreenSpawner", "On-screen: Spawner & Despawn");
@@ -275,6 +277,7 @@ public class GREnglish extends ModLocalizationPackage {
         this.Text("GR-MsgFled", "%s ran away. They will come back for you.");
         this.Text("GR-MsgFledDismembered", "%s ran away, well, most of them did. Watch your back.");
         this.Text("GR-MsgEvaded", "%s was evaded, but they vow to get you next time.");
+        this.Text("GR-MsgCalledOff", "%s called off the ambush. Don't worry, they'll try again.");
 
         this.Text("GR-Gang-Maelstrom", "Maelstrom");
         this.Text("GR-Gang-TygerClaws", "Tyger Claw");
@@ -637,7 +640,9 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-SetRevealHiddenSites", "Revelar guaridas/contratos ocultos");
         this.Text("GR-SetRevealHiddenSitesDesc", "Muestra el pin de guarida de cada banda (y el pin de zona de un contrato de Jefe) aunque todavía no lo hayas localizado por inteligencia normal. Independiente del log de depuración - para pruebas de colocación, no pensado para partidas normales.");
         this.Text("GR-SetDebugOnScreen", "Log de depuración en pantalla");
-        this.Text("GR-SetDebugOnScreenDesc", "Muestra mensajes de depuración en un panel desplazable mientras juegas, sin esperar a que se vuelque gamelog.log. Es independiente del log de depuración de arriba: activa cualquiera de los dos, ambos, o ninguno. Usa las tres casillas de abajo para elegir que categorias se muestran.");
+        this.Text("GR-SetDebugOnScreenDesc", "Muestra mensajes de depuración en un panel desplazable mientras juegas, sin esperar a que se vuelque gamelog.log. Es independiente del log de depuración de arriba: activa cualquiera de los dos, ambos, o ninguno. Usa las casillas de abajo para elegir que categorias se muestran.");
+        this.Text("GR-SetEventLog", "Registro de eventos de Gang Retaliation");
+        this.Text("GR-SetEventLogDesc", "Escribe los mismos mensajes que el log de depuración en pantalla en data/debug_onscreen.log, en la carpeta del mod, guardados línea por línea para que no se pierda nada si el juego se cierra de golpe. Funciona con el panel en pantalla encendido o apagado, y usa las mismas casillas de categorías.");
         this.Text("GR-SetDebugOnScreenDetection", "En pantalla: Deteccion y huida");
         this.Text("GR-SetDebugOnScreenDetectionDesc", "Mensajes de combate, huida, escondite, desaparicion y desarme. Solo se muestra si el log de depuración en pantalla de arriba tambien esta activo.");
         this.Text("GR-SetDebugOnScreenSpawner", "En pantalla: Aparicion y desaparicion");
@@ -854,6 +859,7 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-MsgFled", "%s ha huido. Volverá a por ti.");
         this.Text("GR-MsgFledDismembered", "%s huyó, bueno, la mayor parte al menos. Cuídate las espaldas.");
         this.Text("GR-MsgEvaded", "%s fue esquivado, pero jura atraparte la próxima vez.");
+        this.Text("GR-MsgCalledOff", "%s canceló la emboscada. No te preocupes, lo volverá a intentar.");
 
         this.Text("GR-Gang-Maelstrom", "Maelstrom");
         this.Text("GR-Gang-TygerClaws", "Tyger Claw");

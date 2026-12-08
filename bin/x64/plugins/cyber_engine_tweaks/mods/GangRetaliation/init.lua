@@ -72,7 +72,7 @@ local function debugLog(msg)
     if settings.debugLog then
         print("[GangRetaliation] " .. msg)
     end
-    if settings.debugOnScreen then
+    if settings.debugOnScreen or settings.eventLog then
         local sys = getSystem("GangRetaliation.GRSystem")
         if sys then sys:PushDebugLine(msg) end
     end
@@ -881,8 +881,14 @@ local function processVehicleEvaded()
     for i = 0, spawner:GetVehicleEvadedCount() - 1 do
         local n = findNemesis(spawner:GetVehicleEvadedId(i))
         if n then
-            local key = "GR-MsgEvaded"
-            local msg = string.format(text(key, "%s was evaded, but they vow to get you next time."), labelOf(n))
+            -- 2026-12-07: same queue carries "called off" (Nemesis never saw V before V hid): no survival renown.
+            local key = spawner:GetVehicleEvadedKey(i) or "GR-MsgEvaded"
+            local fallback = "%s was evaded, but they vow to get you next time."
+            if key == "GR-MsgCalledOff" then
+                fallback = "%s called off the ambush. Don't worry, they'll try again."
+                if GR.encounterId == n.id then GR.encounterId = nil end
+            end
+            local msg = string.format(text(key, fallback), labelOf(n))
             notify(msg)
             History.record(key, { n.gang }, { n.name }, { labelOf(n) })
         end
@@ -1797,6 +1803,9 @@ local function appendDebugLogLine(msg)
 end
 
 local function onPushDebugLine(self, msg)
+    -- 2026-12-07: the file is its own setting now (Gang Retaliation Event Log); the panel toggle is display-only.
+    local settings = getSettings()
+    if not settings or not settings.eventLog then return end
     local ok, err = pcall(appendDebugLogLine, msg)
     if not ok then
         print("[GangRetaliation] Error en gancho PushDebugLine: " .. tostring(err))
@@ -1884,10 +1893,10 @@ local function update(delta)
         prof("processPending", processPending)
         prof("processPendingReveals", processPendingReveals)
         prof("processDeaths", processDeaths)
+        prof("processVehicleEvaded", processVehicleEvaded)
         prof("checkEncounter", checkEncounter)
         prof("checkRaid", checkRaid)
         prof("processAppearances", processAppearances)
-        prof("processVehicleEvaded", processVehicleEvaded)
         prof("processReveals", processReveals)
 
         local det = getDetection()
@@ -1945,25 +1954,34 @@ local function update(delta)
             local okM, errM = prof("pushMenu", pcall, pushMenu)
             if not okM then print("[GangRetaliation] Error en datos del menu: " .. tostring(errM)) end
         end
-        local ok, result = prof("tryGig", pcall, tryGig, false)
-        if result then debugLog("Gig: " .. tostring(result)) end
-        local okE, resultE = prof("tryExternalSquad", pcall, tryExternalSquad)
-        if resultE then debugLog("Escuadron externo: " .. tostring(resultE)) end
+        -- 2026-12-06 (RedFalcon): GR Spawn Studio's "No Gang Retaliation events" sets GR.holdEvents (not saved).
+        if not GR.holdEvents then
+            local ok, result = prof("tryGig", pcall, tryGig, false)
+            if result then debugLog("Gig: " .. tostring(result)) end
+            local okE, resultE = prof("tryExternalSquad", pcall, tryExternalSquad)
+            if resultE then debugLog("Escuadron externo: " .. tostring(resultE)) end
+        end
     end
 
     GR.ambushTimer = (GR.ambushTimer or 0) + delta
     if tick and GR.ambushTimer >= 60 then
         GR.ambushTimer = 0
-        local ok, result = prof("tryAmbush", pcall, tryAmbush, false)
-        debugLog("Emboscada: " .. tostring(result))
-        local okV, resultV = prof("tryVehicleChase", pcall, tryVehicleChase, false)
-        debugLog("Persecucion: " .. tostring(resultV))
+        if GR.holdEvents then
+            debugLog("Eventos: en pausa (GR Spawn Studio)")
+        else
+            local ok, result = prof("tryAmbush", pcall, tryAmbush, false)
+            debugLog("Emboscada: " .. tostring(result))
+            local okV, resultV = prof("tryVehicleChase", pcall, tryVehicleChase, false)
+            debugLog("Persecucion: " .. tostring(resultV))
+        end
         local okH, errH = prof("updateHierarchy", pcall, updateHierarchy)
         if not okH then print("[GangRetaliation] Error en jerarquia: " .. tostring(errH)) end
-        local okS, resultS = prof("trySkirmish", pcall, trySkirmish, false)
-        debugLog("Escaramuza: " .. tostring(resultS))
-        local okR, resultR = prof("tryRaid", pcall, tryRaid, false)
-        debugLog("Redada: " .. tostring(resultR))
+        if not GR.holdEvents then
+            local okS, resultS = prof("trySkirmish", pcall, trySkirmish, false)
+            debugLog("Escaramuza: " .. tostring(resultS))
+            local okR, resultR = prof("tryRaid", pcall, tryRaid, false)
+            debugLog("Redada: " .. tostring(resultR))
+        end
         local intelSys = getSystem("GangRetaliation.GRIntelSystem")
         if intelSys then
             local okSweep, swept = pcall(function() return intelSys:SweepPlayerInventory() end)
