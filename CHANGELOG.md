@@ -50,7 +50,7 @@
 - Nemesis texts are signed with the Nemesis's name and nickname, both in the notification and in the phone thread, and the signature stays after reloading.
 - A full phone thread now only drops its oldest message instead of clearing the whole thread.
 - Escorts, stronghold guards, raiders and gang war fighters spawn at least 1 m apart when there's room.
-- A bounty target now spawns right at the marked spot (within 2 m), with its escorts around it.
+- A bounty target now spawns right at its hidden hunt point inside the search circle (within 2 m), with its escorts around it.
 - An alerted guard that isn't fighting investigates for up to 10 seconds, and a guard that can't reach its post picks a new one nearby.
 - Reaching 100% intel shows a single notification: "{gang} Stronghold Located."
 - The fallen list on the GANGS screen shows the most recent first.
@@ -146,7 +146,7 @@
 - Los mensajes de los Némesis llegan firmados con el nombre y el apodo del Némesis, tanto en la notificación como en el hilo del teléfono, y la firma se conserva al recargar.
 - Un hilo del teléfono lleno ahora solo descarta su mensaje más viejo en vez de vaciar todo el hilo.
 - Escoltas, guardias de guaridas, asaltantes y combatientes de guerras de pandillas aparecen al menos a 1 m entre sí cuando hay lugar.
-- El objetivo de una recompensa ahora aparece justo en el punto marcado (a menos de 2 m), con sus escoltas alrededor.
+- El objetivo de una recompensa ahora aparece justo en su punto de caza oculto dentro del círculo de búsqueda (a menos de 2 m), con sus escoltas alrededor.
 - Un guardia alertado que no está peleando investiga hasta 10 segundos, y un guardia que no puede llegar a su puesto elige uno nuevo cerca.
 - Llegar al 100% de intel muestra una sola notificación: "Guarida de {gang} Localizada."
 - La lista de caídos en la pantalla PANDILLAS muestra primero los más recientes.
