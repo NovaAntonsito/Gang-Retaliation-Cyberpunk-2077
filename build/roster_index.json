@@ -1,0 +1,1960 @@
+{
+ "Animals": {
+  "Man": [
+   {
+    "id": "gr_animals_genericmelee_001_{tier}_mb",
+    "body": "mb",
+    "archetype": "GenericMelee",
+    "source": "Character.animals_grunt1_melee1_baseball_mb",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_animals_mb.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_animals_genericmelee_002_{tier}_mb",
+    "body": "mb",
+    "archetype": "GenericMelee",
+    "source": "Character.animals_bouncer1_melee1_baton_mb",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_animals_mb.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_animals_genericmelee_003_{tier}_mb",
+    "body": "mb",
+    "archetype": "GenericMelee",
+    "source": "Character.animals_grunt2_melee2_machete_mb",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_animals_mb.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_animals_genericmelee_004_{tier}_mb",
+    "body": "mb",
+    "archetype": "GenericMelee",
+    "source": "Character.animals_bouncer2_melee2_fists_mb",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_animals_mb.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_animals_genericmelee_005_{tier}_mb",
+    "body": "mb",
+    "archetype": "GenericMelee",
+    "source": "Character.animals_grunt2_melee2_hammer_mb",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_animals_mb.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_animals_genericranged_006_{tier}_mb",
+    "body": "mb",
+    "archetype": "GenericRanged",
+    "source": "Character.animals_bouncer2_ranged2_burya_mb",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_animals_mb.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_animals_genericranged_007_{tier}_mb",
+    "body": "mb",
+    "archetype": "GenericRanged",
+    "source": "Character.animals_elite2_ranged3_burya_mba_rare",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_animals_mba.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_animals_genericranged_008_{tier}_mb",
+    "body": "mb",
+    "archetype": "GenericRanged",
+    "source": "Character.animals_grunt2_ranged2_pulsar_mb",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_animals_mb.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_animals_heavymelee_009_{tier}_mb",
+    "body": "mb",
+    "archetype": "HeavyMelee",
+    "source": "Character.animals_elite2_hmelee2_fists_mba_rare",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_animals_mba.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_animals_heavymelee_010_{tier}_mb",
+    "body": "mb",
+    "archetype": "HeavyMelee",
+    "source": "Character.animals_elite2_hmelee2_hammer_mba_rare",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_animals_mba.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_animals_heavyranged_011_{tier}_mb",
+    "body": "mb",
+    "archetype": "HeavyRanged",
+    "source": "Character.animals_grunt3_gunner2_defender_mb_rare",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_animals_mb.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_animals_heavyranged_012_{tier}_mb",
+    "body": "mb",
+    "archetype": "HeavyRanged",
+    "source": "Character.animals_elite3_gunner3_hmg_mba_elite",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_animals_mba.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_animals_shotgunner_013_{tier}_mb",
+    "body": "mb",
+    "archetype": "Shotgunner",
+    "source": "Character.animals_elite3_shotgun3_carnage_mba_elite",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_animals_mba.ent",
+    "kind": "vanilla"
+   }
+  ],
+  "Woman": [
+   {
+    "id": "gr_animals_heavymelee_001_{tier}_wb",
+    "body": "wb",
+    "archetype": "HeavyMelee",
+    "source": "Character.animals_grunt2_hmelee2_fists_wba_rare",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_animals_wba.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_animals_heavymelee_002_{tier}_wb",
+    "body": "wb",
+    "archetype": "HeavyMelee",
+    "source": "Character.animals_grunt2_hmelee2_hammer_wba_rare",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_animals_wba.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_animals_shotgunner_003_{tier}_wb",
+    "body": "wb",
+    "archetype": "Shotgunner",
+    "source": "Character.animals_grunt2_shotgun2_igla_wba_rare",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_animals_wba.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_animals_genericmelee_004_{tier}_wb",
+    "body": "wb",
+    "archetype": "GenericMelee",
+    "source": "Character.animals_grunt2_melee2_machete_mb",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_animals_wba.ent",
+    "kind": "clone"
+   },
+   {
+    "id": "gr_animals_genericranged_005_{tier}_wb",
+    "body": "wb",
+    "archetype": "GenericRanged",
+    "source": "Character.animals_grunt2_ranged2_pulsar_mb",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_animals_wba.ent",
+    "kind": "clone"
+   },
+   {
+    "id": "gr_animals_genericranged_006_{tier}_wb",
+    "body": "wb",
+    "archetype": "GenericRanged",
+    "source": "Character.animals_bouncer2_ranged2_burya_mb",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_animals_wba.ent",
+    "kind": "clone"
+   },
+   {
+    "id": "gr_animals_heavyranged_007_{tier}_wb",
+    "body": "wb",
+    "archetype": "HeavyRanged",
+    "source": "Character.animals_elite3_gunner3_hmg_mba_elite",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_animals_wba.ent",
+    "kind": "clone"
+   }
+  ]
+ },
+ "Barghest": {
+  "Man": [
+   {
+    "id": "gr_barghest_fastmelee_001_{tier}_ma",
+    "body": "ma",
+    "archetype": "FastMelee",
+    "source": "Character.prevention_dogtown_martial_fmelee3_fists_ma_rare",
+    "template": "ep1\\characters\\entities\\gang\\gang__kurtz_army_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_barghest_fastmelee_002_{tier}_ma",
+    "body": "ma",
+    "archetype": "FastMelee",
+    "source": "Character.kurtz_martial_fmelee3_fists_ma_rare",
+    "template": "ep1\\characters\\entities\\gang\\gang__kurtz_army_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_barghest_fastranged_003_{tier}_ma",
+    "body": "ma",
+    "archetype": "FastRanged",
+    "source": "Character.kurtz_tech_franged2_handgun_ma_rare",
+    "template": "ep1\\characters\\entities\\gang\\gang__kurtz_army_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_barghest_genericranged_004_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericRanged",
+    "source": "Character.kurtz_soldier1_ranged2_rifle_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__kurtz_army_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_barghest_genericranged_005_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericRanged",
+    "source": "Character.kurtz_v2_grunt1_ranged1_saratoga_ma",
+    "template": "base\\characters\\entities\\gang\\gang_kurtz_v2_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_barghest_genericranged_006_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericRanged",
+    "source": "Character.prevention_dogtown_rifle_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__kurtz_army_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_barghest_genericranged_007_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericRanged",
+    "source": "Character.hpark_kurtz_sa_ep1_37_Grad",
+    "template": "ep1\\characters\\entities\\gang\\gang__kurtz_army_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_barghest_genericranged_008_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericRanged",
+    "source": "Character.kurtz_grunt1_ranged1_handgun_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__kurtz_army_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_barghest_genericranged_009_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericRanged",
+    "source": "Character.kurtz_grunt1_ranged1_saratoga_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__kurtz_army_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_barghest_genericranged_010_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericRanged",
+    "source": "Character.kurtz_rifle_flashlight2_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__kurtz_army_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_barghest_genericranged_011_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericRanged",
+    "source": "Character.hpark_kurtz_sa_ep1_37_Metel",
+    "template": "ep1\\characters\\entities\\gang\\gang__kurtz_army_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_barghest_genericranged_012_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericRanged",
+    "source": "Character.hpark_kurtz_sa_ep1_37_Pozhar",
+    "template": "ep1\\characters\\entities\\gang\\gang__kurtz_army_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_barghest_genericranged_013_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericRanged",
+    "source": "Character.prevention_dogtown_saratoga_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__kurtz_army_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_barghest_heavymelee_001_{tier}_mb",
+    "body": "mb",
+    "archetype": "HeavyMelee",
+    "source": "Character.kurtz_strongarms_hmelee3_fists_mb_elite",
+    "template": "ep1\\characters\\entities\\gang\\gang__kurtz_army_mb.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_barghest_heavymelee_002_{tier}_mb",
+    "body": "mb",
+    "archetype": "HeavyMelee",
+    "source": "Character.prevention_dogtown_martial_hmelee3_fists_mb_elite",
+    "template": "ep1\\characters\\entities\\gang\\gang__kurtz_army_mb.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_barghest_heavymelee_003_{tier}_mb",
+    "body": "mb",
+    "archetype": "HeavyMelee",
+    "source": "Character.kurtz_martial_hmelee3_fists_mb_elite",
+    "template": "ep1\\characters\\entities\\gang\\gang__kurtz_army_mb.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_barghest_heavyranged_004_{tier}_mb",
+    "body": "mb",
+    "archetype": "HeavyRanged",
+    "source": "Character.kurtz_elite3_gunner3_LMG_mb_elite",
+    "template": "ep1\\characters\\entities\\gang\\gang__kurtz_army_mb.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_barghest_heavyranged_005_{tier}_mb",
+    "body": "mb",
+    "archetype": "HeavyRanged",
+    "source": "Character.prevention_dogtown_HMG_mb",
+    "template": "ep1\\characters\\entities\\gang\\gang__kurtz_army_mb.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_barghest_heavyranged_006_{tier}_mb",
+    "body": "mb",
+    "archetype": "HeavyRanged",
+    "source": "Character.kurtz_elite3_gunner3_HMG_mb_elite",
+    "template": "ep1\\characters\\entities\\gang\\gang__kurtz_army_mb.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_barghest_netrunner_014_{tier}_ma",
+    "body": "ma",
+    "archetype": "Netrunner",
+    "source": "Character.kurtz_netrunner2_netrunner2_lexington_ma_rare",
+    "template": "ep1\\characters\\entities\\gang\\gang__kurtz_army_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_barghest_shotgunner_015_{tier}_ma",
+    "body": "ma",
+    "archetype": "Shotgunner",
+    "source": "Character.hpark_kurtz_sa_ep1_37_burya_default",
+    "template": "ep1\\characters\\entities\\gang\\gang__kurtz_army_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_barghest_shotgunner_016_{tier}_ma",
+    "body": "ma",
+    "archetype": "Shotgunner",
+    "source": "Character.kurtz_soldier2_shotgun3_shotgun_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__kurtz_army_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_barghest_shotgunner_017_{tier}_ma",
+    "body": "ma",
+    "archetype": "Shotgunner",
+    "source": "Character.prevention_dogtown_shotgun_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__kurtz_army_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_barghest_sniper_018_{tier}_ma",
+    "body": "ma",
+    "archetype": "Sniper",
+    "source": "Character.kurtz_recon_sniper2_achilles_ma_rare",
+    "template": "ep1\\characters\\entities\\gang\\gang__kurtz_army_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_barghest_sniper_019_{tier}_ma",
+    "body": "ma",
+    "archetype": "Sniper",
+    "source": "Character.prevention_recon_sniper2_achilles_ma_rare",
+    "template": "ep1\\characters\\entities\\gang\\gang__kurtz_army_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_barghest_genericranged_020_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericRanged",
+    "source": "Character.kurtz_soldier1_ranged2_rifle_ma",
+    "template": "ep1\\quest\\main_quests\\q304\\characters\\q304_kurt_soldier_male.ent",
+    "kind": "questlook"
+   }
+  ],
+  "Woman": [
+   {
+    "id": "gr_barghest_fastranged_001_{tier}_wa",
+    "body": "wa",
+    "archetype": "FastRanged",
+    "source": "Character.sts_ep1_06_enemy_handgun_rare_suit_wa",
+    "template": "ep1\\openworld\\street_stories\\sts_ep1_06_zembinsky\\characters\\sts_ep1_06_kurtz_guard_hh_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_barghest_genericranged_002_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericRanged",
+    "source": "Character.kurtz_soldier1_ranged2_rifle_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__kurtz_army_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_barghest_genericranged_003_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericRanged",
+    "source": "Character.kurtz_v2_grunt1_ranged1_saratoga_wa",
+    "template": "base\\characters\\entities\\gang\\gang_kurtz_v2_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_barghest_genericranged_004_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericRanged",
+    "source": "Character.prevention_dogtown_rifle_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__kurtz_army_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_barghest_genericranged_005_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericRanged",
+    "source": "Character.kurtz_grunt1_ranged1_handgun_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__kurtz_army_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_barghest_genericranged_006_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericRanged",
+    "source": "Character.kurtz_grunt1_ranged1_saratoga_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__kurtz_army_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_barghest_genericranged_007_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericRanged",
+    "source": "Character.prevention_dogtown_saratoga_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__kurtz_army_wa.ent",
+    "kind": "vanilla"
+   }
+  ]
+ },
+ "Maelstrom": {
+  "Man": [
+   {
+    "id": "gr_maelstrom_fastmelee_001_{tier}_ma",
+    "body": "ma",
+    "archetype": "FastMelee",
+    "source": "Character.maelstrom_fast_fmelee2_machete_ma_rare",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_maelstrom_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_maelstrom_fastmelee_002_{tier}_ma",
+    "body": "ma",
+    "archetype": "FastMelee",
+    "source": "Character.maelstrom_fast2_fmelee2_knife_ma_rare",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_maelstrom_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_maelstrom_genericmelee_003_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericMelee",
+    "source": "Character.maelstrom_grunt1_melee1_wrench_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_maelstrom_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_maelstrom_genericmelee_004_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericMelee",
+    "source": "Character.maelstrom_grunt2_melee2_hammer_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_maelstrom_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_maelstrom_genericmelee_005_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericMelee",
+    "source": "Character.maelstrom_grunt2_melee2_machete_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_maelstrom_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_maelstrom_genericmelee_006_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericMelee",
+    "source": "Character.maelstrom_grunt1_melee1_knife_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_maelstrom_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_maelstrom_genericranged_007_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericRanged",
+    "source": "Character.maelstrom_grunt1_ranged1_copperhead_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_maelstrom_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_maelstrom_genericranged_008_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericRanged",
+    "source": "Character.maelstrom_grunt1_ranged1_lexington_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_maelstrom_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_maelstrom_genericranged_009_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericRanged",
+    "source": "Character.maelstrom_fast_franged2_pulsar_ma_rare",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_maelstrom_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_maelstrom_heavyranged_001_{tier}_mb",
+    "body": "mb",
+    "archetype": "HeavyRanged",
+    "source": "Character.maelstrom_strong_gunner2_defender_mb_rare",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_maelstrom_mb.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_maelstrom_netrunner_010_{tier}_ma",
+    "body": "ma",
+    "archetype": "Netrunner",
+    "source": "Character.maelstrom_netrunner_netrunner2_lexington_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_maelstrom_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_maelstrom_shotgunner_011_{tier}_ma",
+    "body": "ma",
+    "archetype": "Shotgunner",
+    "source": "Character.gang_retaliation__enemies_maelstom_shotgun2_carnage_ma_rare_nid_05",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_maelstrom_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_maelstrom_shotgunner_012_{tier}_ma",
+    "body": "ma",
+    "archetype": "Shotgunner",
+    "source": "Character.maelstom_strong_shotgun2_igla_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_maelstrom_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_maelstrom_sniper_013_{tier}_ma",
+    "body": "ma",
+    "archetype": "Sniper",
+    "source": "Character.maelstrom_fast_sniper2_grad_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_maelstrom_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_maelstrom_techie_014_{tier}_ma",
+    "body": "ma",
+    "archetype": "Techie",
+    "source": "Character.maelstrom_techie_grenadier2_lexington_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_maelstrom_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_maelstrom_tdbid0000000000_015_{tier}_ma",
+    "body": "ma",
+    "archetype": "arch:<TDBID:00000000:00>",
+    "source": "Character.maelstrom_officer_officer_lexington_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_maelstrom_ma.ent",
+    "kind": "vanilla"
+   }
+  ],
+  "Woman": [
+   {
+    "id": "gr_maelstrom_fastmelee_001_{tier}_wa",
+    "body": "wa",
+    "archetype": "FastMelee",
+    "source": "Character.maelstrom_fast_fmelee3_mantis_wa_elite",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_maelstrom_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_maelstrom_genericmelee_002_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericMelee",
+    "source": "Character.maelstrom_grunt2_melee2_hammer_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_maelstrom_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_maelstrom_genericmelee_003_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericMelee",
+    "source": "Character.maelstrom_grunt1_melee1_wrench_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_maelstrom_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_maelstrom_genericmelee_004_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericMelee",
+    "source": "Character.maelstrom_grunt2_melee2_machete_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_maelstrom_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_maelstrom_genericranged_005_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericRanged",
+    "source": "Character.maelstrom_grunt1_ranged1_copperhead_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_maelstrom_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_maelstrom_genericranged_006_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericRanged",
+    "source": "Character.maelstrom_grunt1_ranged1_lexington_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_maelstrom_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_maelstrom_shotgunner_007_{tier}_wa",
+    "body": "wa",
+    "archetype": "Shotgunner",
+    "source": "Character.maelstom_strong_shotgun2_igla_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_maelstrom_wa.ent",
+    "kind": "clone"
+   },
+   {
+    "id": "gr_maelstrom_netrunner_008_{tier}_wa",
+    "body": "wa",
+    "archetype": "Netrunner",
+    "source": "Character.maelstrom_netrunner_netrunner2_lexington_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_maelstrom_wa.ent",
+    "kind": "clone"
+   },
+   {
+    "id": "gr_maelstrom_sniper_009_{tier}_wa",
+    "body": "wa",
+    "archetype": "Sniper",
+    "source": "Character.maelstrom_fast_sniper2_grad_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_maelstrom_wa.ent",
+    "kind": "clone"
+   },
+   {
+    "id": "gr_maelstrom_techie_010_{tier}_wa",
+    "body": "wa",
+    "archetype": "Techie",
+    "source": "Character.maelstrom_techie_grenadier2_lexington_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_maelstrom_wa.ent",
+    "kind": "clone"
+   },
+   {
+    "id": "gr_maelstrom_genericranged_011_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericRanged",
+    "source": "Character.maelstrom_fast_franged2_pulsar_ma_rare",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_maelstrom_wa.ent",
+    "kind": "clone"
+   }
+  ]
+ },
+ "Scavengers": {
+  "Man": [
+   {
+    "id": "gr_scavengers_fastmelee_001_{tier}_ma",
+    "body": "ma",
+    "archetype": "FastMelee",
+    "source": "Character.scavenger_fast2_fmelee2rare_knife_ma_rare",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_scavenger_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_scavengers_genericmelee_002_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericMelee",
+    "source": "Character.ep1_scavenger_grunt1_melee1_fists_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__scavenger_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_scavengers_genericmelee_003_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericMelee",
+    "source": "Character.scavenger_grunt1_melee1_fists_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_scavenger_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_scavengers_genericmelee_004_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericMelee",
+    "source": "Character.ep1_scavenger_grunt2_melee2_baseball_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__scavenger_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_scavengers_genericmelee_005_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericMelee",
+    "source": "Character.scavenger_grunt2_melee2_baseball_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_scavenger_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_scavengers_genericmelee_006_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericMelee",
+    "source": "Character.ep1_scavenger_grunt1_melee1_tireiron_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__scavenger_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_scavengers_genericmelee_007_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericMelee",
+    "source": "Character.scavenger_grunt1_melee1_tireiron_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_scavenger_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_scavengers_genericmelee_008_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericMelee",
+    "source": "Character.ep1_scavenger_grunt2_melee2_knife_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__scavenger_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_scavengers_genericmelee_009_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericMelee",
+    "source": "Character.scavenger_grunt2_melee2_knife_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_scavenger_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_scavengers_genericranged_010_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericRanged",
+    "source": "Character.ep1_scavenger_grunt1_ranged1_nova_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__scavenger_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_scavengers_genericranged_011_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericRanged",
+    "source": "Character.scavenger_grunt1_ranged1_nova_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_scavenger_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_scavengers_genericranged_012_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericRanged",
+    "source": "Character.ep1_scavenger_grunt2_ranged2_copperhead_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__scavenger_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_scavengers_genericranged_013_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericRanged",
+    "source": "Character.scavenger_grunt2_ranged2_copperhead_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_scavenger_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_scavengers_genericranged_014_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericRanged",
+    "source": "Character.scavenger_grunt1_ranged1_pulsar_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_scavenger_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_scavengers_genericranged_015_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericRanged",
+    "source": "Character.ep1_scavenger_grunt1_ranged1_pulsar_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__scavenger_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_scavengers_heavymelee_001_{tier}_mb",
+    "body": "mb",
+    "archetype": "HeavyMelee",
+    "source": "Character.ep1_scavenger_butcher3_hmelee2_machete_mb_rare",
+    "template": "ep1\\characters\\entities\\gang\\gang__scavenger_mb.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_scavengers_heavymelee_002_{tier}_mb",
+    "body": "mb",
+    "archetype": "HeavyMelee",
+    "source": "Character.scavenger_butcher3_hmelee2_machete_mb_rare",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_scavenger_mb.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_scavengers_heavyranged_003_{tier}_mb",
+    "body": "mb",
+    "archetype": "HeavyRanged",
+    "source": "Character.ep1_scavenger_strong3_gunner2_defender_mb_rare",
+    "template": "ep1\\characters\\entities\\gang\\gang__scavenger_mb.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_scavengers_heavyranged_004_{tier}_mb",
+    "body": "mb",
+    "archetype": "HeavyRanged",
+    "source": "Character.scavenger_strong3_gunner2_defender_mb_rare",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_scavenger_mb.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_scavengers_netrunner_016_{tier}_ma",
+    "body": "ma",
+    "archetype": "Netrunner",
+    "source": "Character.scavenger_grunt3_netrunner2_nova_ma_rare",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_scavenger_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_scavengers_shotgunner_017_{tier}_ma",
+    "body": "ma",
+    "archetype": "Shotgunner",
+    "source": "Character.ep1_scavenger_elite2_shotgun_igla_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__scavenger_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_scavengers_shotgunner_018_{tier}_ma",
+    "body": "ma",
+    "archetype": "Shotgunner",
+    "source": "Character.scavenger_elite2_shotgun_igla_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_scavenger_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_scavengers_shotgunner_019_{tier}_ma",
+    "body": "ma",
+    "archetype": "Shotgunner",
+    "source": "Character.ep1_scavenger_elite2_shotgun_tactician_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__scavenger_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_scavengers_shotgunner_020_{tier}_ma",
+    "body": "ma",
+    "archetype": "Shotgunner",
+    "source": "Character.scavenger_elite2_shotgun_tactician_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_scavenger_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_scavengers_sniper_021_{tier}_ma",
+    "body": "ma",
+    "archetype": "Sniper",
+    "source": "Character.scavenger_elite3_sniper2_grad_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_scavenger_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_scavengers_sniper_022_{tier}_ma",
+    "body": "ma",
+    "archetype": "Sniper",
+    "source": "Character.ep1_scavenger_elite3_sniper2_grad_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__scavenger_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_scavengers_genericranged_023_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericRanged",
+    "source": "Character.scavenger_grunt2_ranged2_copperhead_ma",
+    "template": "ep1\\quest\\minor_quests\\mq303\\characters\\mq303_ent_gangers.ent",
+    "kind": "questlook"
+   },
+   {
+    "id": "gr_scavengers_heavyranged_005_{tier}_mb",
+    "body": "mb",
+    "archetype": "HeavyRanged",
+    "source": "Character.scavenger_strong3_gunner2_defender_mb_rare",
+    "template": "ep1\\quest\\minor_quests\\mq303\\characters\\mq303_ent_gangers_mb.ent",
+    "kind": "questlook"
+   }
+  ],
+  "Woman": [
+   {
+    "id": "gr_scavengers_fastmelee_001_{tier}_wa",
+    "body": "wa",
+    "archetype": "FastMelee",
+    "source": "Character.scavenger_fast3_fmelee3_machete_wa_elite",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_scavenger_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_scavengers_genericmelee_002_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericMelee",
+    "source": "Character.ep1_scavenger_grunt1_melee1_fists_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__scavenger_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_scavengers_genericmelee_003_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericMelee",
+    "source": "Character.scavenger_grunt1_melee1_fists_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_scavenger_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_scavengers_genericmelee_004_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericMelee",
+    "source": "Character.ep1_scavenger_grunt1_melee1_tireiron_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__scavenger_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_scavengers_genericmelee_005_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericMelee",
+    "source": "Character.scavenger_grunt1_melee1_tireiron_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_scavenger_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_scavengers_genericmelee_006_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericMelee",
+    "source": "Character.ep1_scavenger_grunt2_melee2_knife_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__scavenger_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_scavengers_genericmelee_007_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericMelee",
+    "source": "Character.scavenger_grunt2_melee2_knife_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_scavenger_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_scavengers_genericranged_008_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericRanged",
+    "source": "Character.ep1_scavenger_grunt1_ranged1_nova_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__scavenger_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_scavengers_genericranged_009_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericRanged",
+    "source": "Character.scavenger_grunt1_ranged1_nova_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_scavenger_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_scavengers_genericranged_010_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericRanged",
+    "source": "Character.ep1_scavenger_grunt2_ranged2_copperhead_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__scavenger_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_scavengers_genericranged_011_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericRanged",
+    "source": "Character.scavenger_grunt2_ranged2_copperhead_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_scavenger_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_scavengers_genericranged_012_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericRanged",
+    "source": "Character.scavenger_grunt1_ranged1_pulsar_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_scavenger_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_scavengers_genericranged_013_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericRanged",
+    "source": "Character.ep1_scavenger_grunt1_ranged1_pulsar_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__scavenger_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_scavengers_netrunner_014_{tier}_wa",
+    "body": "wa",
+    "archetype": "Netrunner",
+    "source": "Character.ep1_scavenger_netrunner2_netrunner2_nova_wa_rare",
+    "template": "ep1\\characters\\entities\\gang\\gang__scavenger_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_scavengers_netrunner_015_{tier}_wa",
+    "body": "wa",
+    "archetype": "Netrunner",
+    "source": "Character.scavenger_netrunner2_netrunner2_nova_wa_rare",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_scavenger_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_scavengers_genericranged_016_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericRanged",
+    "source": "Character.scavenger_grunt2_ranged2_copperhead_wa",
+    "template": "ep1\\quest\\minor_quests\\mq303\\characters\\mq303_ent_gangers_wa.ent",
+    "kind": "questlook"
+   }
+  ]
+ },
+ "SixthStreet": {
+  "Man": [
+   {
+    "id": "gr_sixthstreet_fastranged_001_{tier}_ma",
+    "body": "ma",
+    "archetype": "FastRanged",
+    "source": "Character.sixthstreet_veteran3_ranged2_ajax_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_6thstreet_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_sixthstreet_fastshotgunner_002_{tier}_ma",
+    "body": "ma",
+    "archetype": "FastShotgunner",
+    "source": "Character.sixthstreet_patrol2_shotgun3_satara_ma_elite",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_6thstreet_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_sixthstreet_genericmelee_003_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericMelee",
+    "source": "Character.sixthstreet_hooligan_melee1_ironpipe_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_6thstreet_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_sixthstreet_genericmelee_004_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericMelee",
+    "source": "Character.sixthstreet_hooligan_melee1_knife_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_6thstreet_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_sixthstreet_genericranged_005_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericRanged",
+    "source": "Character.sixthstreet_hooligan_ranged1_nova_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_6thstreet_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_sixthstreet_genericranged_006_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericRanged",
+    "source": "Character.sixthstreet_hooligan_ranged1_saratoga_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_6thstreet_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_sixthstreet_shotgunner_007_{tier}_ma",
+    "body": "ma",
+    "archetype": "Shotgunner",
+    "source": "Character.sixthstreet_menace1_shotgun2_igla_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_6thstreet_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_sixthstreet_sniper_008_{tier}_ma",
+    "body": "ma",
+    "archetype": "Sniper",
+    "source": "Character.sixthstreet_sniper2_sniper2_grad_ma_rare",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_6thstreet_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_sixthstreet_techie_009_{tier}_ma",
+    "body": "ma",
+    "archetype": "Techie",
+    "source": "Character.sixthstreet_prepers3_grenadier2_nova_ma_rare",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_6thstreet_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_sixthstreet_tdbid0000000000_010_{tier}_ma",
+    "body": "ma",
+    "archetype": "arch:<TDBID:00000000:00>",
+    "source": "Character.sixthstreet_officer_officer_overture_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_6thstreet_ma.ent",
+    "kind": "vanilla"
+   }
+  ],
+  "Woman": [
+   {
+    "id": "gr_sixthstreet_fastmelee_001_{tier}_wa",
+    "body": "wa",
+    "archetype": "FastMelee",
+    "source": "Character.sixthstreet_menace1_fmelee2_baton_wa_rare",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_6thstreet_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_sixthstreet_fastshotgunner_002_{tier}_wa",
+    "body": "wa",
+    "archetype": "FastShotgunner",
+    "source": "Character.sixthstreet_menace1_fshotgun2_tactician_wa_rare",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_6thstreet_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_sixthstreet_fastshotgunner_003_{tier}_wa",
+    "body": "wa",
+    "archetype": "FastShotgunner",
+    "source": "Character.ma_std_rcr_08_outpost_miniboss",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_6thstreet_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_sixthstreet_genericmelee_004_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericMelee",
+    "source": "Character.sixthstreet_patrol2_melee2_baseball_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_6thstreet_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_sixthstreet_genericmelee_005_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericMelee",
+    "source": "Character.sixthstreet_hooligan_melee1_ironpipe_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_6thstreet_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_sixthstreet_genericmelee_006_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericMelee",
+    "source": "Character.sixthstreet_hooligan_melee1_knife_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_6thstreet_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_sixthstreet_genericranged_007_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericRanged",
+    "source": "Character.sixthstreet_patrol2_ranged2_ajax_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_6thstreet_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_sixthstreet_genericranged_008_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericRanged",
+    "source": "Character.sixthstreet_hooligan_ranged1_nova_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_6thstreet_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_sixthstreet_genericranged_009_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericRanged",
+    "source": "Character.sixthstreet_hooligan_ranged1_saratoga_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_6thstreet_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_sixthstreet_techie_010_{tier}_wa",
+    "body": "wa",
+    "archetype": "Techie",
+    "source": "Character.mq059_6th_street_grenadier",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_6thstreet_wa.ent",
+    "kind": "vanilla"
+   }
+  ]
+ },
+ "TygerClaws": {
+  "Man": [
+   {
+    "id": "gr_tygerclaws_fastmelee_001_{tier}_ma",
+    "body": "ma",
+    "archetype": "FastMelee",
+    "source": "Character.tyger_claws_martial_fmelee2_katana_ma_rare",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_tyger_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_tygerclaws_fastmelee_002_{tier}_ma",
+    "body": "ma",
+    "archetype": "FastMelee",
+    "source": "Character.tyger_claws_martial_fmelee2_fists_ma_rare",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_tyger_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_tygerclaws_fastranged_003_{tier}_ma",
+    "body": "ma",
+    "archetype": "FastRanged",
+    "source": "Character.tyger_claws_gangster3_ranged3_sidewinder_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_tyger_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_tygerclaws_genericmelee_004_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericMelee",
+    "source": "Character.tyger_claws_biker1_melee1_baseball_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_tyger_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_tygerclaws_genericmelee_005_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericMelee",
+    "source": "Character.tyger_claws_biker2_melee2_baseball_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_tyger_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_tygerclaws_genericmelee_006_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericMelee",
+    "source": "Character.tyger_claws_biker1_melee1_tireiron_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_tyger_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_tygerclaws_genericmelee_007_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericMelee",
+    "source": "Character.tyger_claws_gangster1_melee1_knife_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_tyger_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_tygerclaws_genericmelee_008_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericMelee",
+    "source": "Character.tyger_claws_biker1_melee1_fists_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_tyger_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_tygerclaws_genericmelee_009_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericMelee",
+    "source": "Character.tyger_claws_gangster2_melee2_fists_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_tyger_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_tygerclaws_genericranged_010_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericRanged",
+    "source": "Character.tyger_claws_biker1_ranged1_nue_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_tyger_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_tygerclaws_genericranged_011_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericRanged",
+    "source": "Character.tyger_claws_gangster1_ranged1_copperhead_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_tyger_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_tygerclaws_genericranged_012_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericRanged",
+    "source": "Character.tyger_claws_biker2_ranged2_copperhead_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_tyger_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_tygerclaws_genericranged_013_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericRanged",
+    "source": "Character.tyger_claws_biker1_ranged1_saratoga_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_tyger_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_tygerclaws_genericranged_014_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericRanged",
+    "source": "Character.tyger_claws_biker2_ranged2_shingen_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_tyger_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_tygerclaws_heavymelee_015_{tier}_ma",
+    "body": "ma",
+    "archetype": "HeavyMelee",
+    "source": "Character.tyger_claws_martial_hmelee2_StrongArms_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_tyger_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_tygerclaws_heavymelee_001_{tier}_mb",
+    "body": "mb",
+    "archetype": "HeavyMelee",
+    "source": "Character.tyger_claws_martial_hmelee3_StrongArms_mb",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_tyger_mb.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_tygerclaws_heavymelee_002_{tier}_mb",
+    "body": "mb",
+    "archetype": "HeavyMelee",
+    "source": "Character.tyger_claws_ozeki_hmelee3_hammer_mb",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_tyger_mb.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_tygerclaws_heavymelee_003_{tier}_mb",
+    "body": "mb",
+    "archetype": "HeavyMelee",
+    "source": "Character.tyger_claws_martial_hmelee2_hammer_mb",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_tyger_mb.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_tygerclaws_shotgunner_016_{tier}_ma",
+    "body": "ma",
+    "archetype": "Shotgunner",
+    "source": "Character.tyger_claws_biker3_shotgun3_zhuo_ma_elite",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_tyger_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_tygerclaws_tdbid0000000000_017_{tier}_ma",
+    "body": "ma",
+    "archetype": "arch:<TDBID:00000000:00>",
+    "source": "Character.tyger_claws_officerbiker_officer_nue_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_tyger_ma.ent",
+    "kind": "vanilla"
+   }
+  ],
+  "Woman": [
+   {
+    "id": "gr_tygerclaws_fastmelee_001_{tier}_wa",
+    "body": "wa",
+    "archetype": "FastMelee",
+    "source": "Character.tyger_claws_kunoichi_fmelee3_katana_wa_elite",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_tyger_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_tygerclaws_fastmelee_002_{tier}_wa",
+    "body": "wa",
+    "archetype": "FastMelee",
+    "source": "Character.tyger_claws_kunoichi_fmelee3_fists_ma_elite",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_tyger_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_tygerclaws_genericmelee_003_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericMelee",
+    "source": "Character.tyger_claws_biker1_melee1_baseball_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_tyger_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_tygerclaws_genericmelee_004_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericMelee",
+    "source": "Character.tyger_claws_biker2_melee2_baseball_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_tyger_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_tygerclaws_genericmelee_005_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericMelee",
+    "source": "Character.tyger_claws_biker1_melee1_tireiron_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_tyger_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_tygerclaws_genericmelee_006_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericMelee",
+    "source": "Character.tyger_claws_gangster1_melee1_knife_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_tyger_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_tygerclaws_genericmelee_007_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericMelee",
+    "source": "Character.tyger_claws_biker1_melee1_fists_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_tyger_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_tygerclaws_genericranged_008_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericRanged",
+    "source": "Character.tyger_claws_biker1_ranged1_nue_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_tyger_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_tygerclaws_genericranged_009_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericRanged",
+    "source": "Character.tyger_claws_gangster1_ranged1_copperhead_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_tyger_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_tygerclaws_genericranged_010_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericRanged",
+    "source": "Character.tyger_claws_biker2_ranged2_copperhead_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_tyger_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_tygerclaws_genericranged_011_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericRanged",
+    "source": "Character.tyger_claws_biker1_ranged1_saratoga_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_tyger_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_tygerclaws_genericranged_012_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericRanged",
+    "source": "Character.tyger_claws_biker2_ranged2_shingen_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_tyger_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_tygerclaws_netrunner_013_{tier}_wa",
+    "body": "wa",
+    "archetype": "Netrunner",
+    "source": "Character.tygerclaw_gangster3_netrunner_nue_wa_rare",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_tyger_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_tygerclaws_shotgunner_014_{tier}_wa",
+    "body": "wa",
+    "archetype": "Shotgunner",
+    "source": "Character.tyger_claws_biker3_shotgun2_tactician_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_tyger_wa.ent",
+    "kind": "vanilla"
+   }
+  ]
+ },
+ "Valentinos": {
+  "Man": [
+   {
+    "id": "gr_valentinos_fastmelee_001_{tier}_ma",
+    "body": "ma",
+    "archetype": "FastMelee",
+    "source": "Character.valentinos_grunt3_fmelee2_machete_ma_rare",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_valentinos_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_valentinos_fastmelee_002_{tier}_ma",
+    "body": "ma",
+    "archetype": "FastMelee",
+    "source": "Character.valentinos_grunt3_fmelee2_knife_ma_rare",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_valentinos_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_valentinos_fastranged_003_{tier}_ma",
+    "body": "ma",
+    "archetype": "FastRanged",
+    "source": "Character.valentinos_elite3_ranged3_dual_ma_elite",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_valentinos_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_valentinos_fastshotgunner_004_{tier}_ma",
+    "body": "ma",
+    "archetype": "FastShotgunner",
+    "source": "Character.valentinos_strong2_shotgun2_igla_ma_rare",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_valentinos_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_valentinos_genericmelee_005_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericMelee",
+    "source": "Character.gang_retaliation_enemies_valentinos_melee1_baseball_ma_rey_02",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_valentinos_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_valentinos_genericmelee_006_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericMelee",
+    "source": "Character.valentinos_grunt2_melee2_machete_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_valentinos_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_valentinos_genericmelee_007_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericMelee",
+    "source": "Character.valentinos_grunt1_melee1_knife_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_valentinos_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_valentinos_genericranged_008_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericRanged",
+    "source": "Character.valentinos_grunt2_ranged2_ajax_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_valentinos_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_valentinos_genericranged_009_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericRanged",
+    "source": "Character.valentinos_grunt1_ranged1_nue_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_valentinos_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_valentinos_genericranged_010_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericRanged",
+    "source": "Character.valentinos_elite2_ranged3_dual_ma_rare",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_valentinos_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_valentinos_heavymelee_001_{tier}_mb",
+    "body": "mb",
+    "archetype": "HeavyMelee",
+    "source": "Character.valentinos_grunt4_hmelee2_fists_mb_rare",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_valentinos_mb.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_valentinos_heavymelee_002_{tier}_mb",
+    "body": "mb",
+    "archetype": "HeavyMelee",
+    "source": "Character.valentinos_grunt4_hmelee2_knife_mb_rare",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_valentinos_mb.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_valentinos_genericranged_011_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericRanged",
+    "source": "Character.valentinos_grunt2_ranged2_ajax_ma",
+    "template": "base\\quest\\main_quests\\prologue\\q000\\characters\\q000_kid_bar_valentinos.ent",
+    "kind": "questlook"
+   }
+  ],
+  "Woman": [
+   {
+    "id": "gr_valentinos_fastsniper_001_{tier}_wa",
+    "body": "wa",
+    "archetype": "FastSniper",
+    "source": "Character.valentinos_sniper_sniper3_grad_wa_elite",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_valentinos_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_valentinos_genericmelee_002_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericMelee",
+    "source": "Character.valentinos_grunt1_melee1_baseball_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_valentinos_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_valentinos_genericmelee_003_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericMelee",
+    "source": "Character.valentinos_grunt2_melee2_machete_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_valentinos_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_valentinos_genericmelee_004_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericMelee",
+    "source": "Character.valentinos_grunt1_melee1_knife_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_valentinos_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_valentinos_genericranged_005_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericRanged",
+    "source": "Character.valentinos_grunt2_ranged2_ajax_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_valentinos_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_valentinos_genericranged_006_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericRanged",
+    "source": "Character.valentinos_grunt1_ranged1_nue_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_valentinos_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_valentinos_fastmelee_007_{tier}_wa",
+    "body": "wa",
+    "archetype": "FastMelee",
+    "source": "Character.valentinos_grunt3_fmelee2_machete_ma_rare",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_valentinos_wa.ent",
+    "kind": "clone"
+   },
+   {
+    "id": "gr_valentinos_fastranged_008_{tier}_wa",
+    "body": "wa",
+    "archetype": "FastRanged",
+    "source": "Character.valentinos_elite3_ranged3_dual_ma_elite",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_valentinos_wa.ent",
+    "kind": "clone"
+   },
+   {
+    "id": "gr_valentinos_fastshotgunner_009_{tier}_wa",
+    "body": "wa",
+    "archetype": "FastShotgunner",
+    "source": "Character.valentinos_strong2_shotgun2_igla_ma_rare",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_valentinos_wa.ent",
+    "kind": "clone"
+   }
+  ]
+ },
+ "VoodooBoys": {
+  "Man": [
+   {
+    "id": "gr_voodooboys_fastmelee_001_{tier}_ma",
+    "body": "ma",
+    "archetype": "FastMelee",
+    "source": "Character.voodooboys_grunt1_fmelee2rare_baseball_ma_rare",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_voodoo_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_voodooboys_fastshotgunner_002_{tier}_ma",
+    "body": "ma",
+    "archetype": "FastShotgunner",
+    "source": "Character.voodooboys_grunt3coat_shotgun3_zhuo_ma_elite",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_voodoo_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_voodooboys_fastshotgunner_003_{tier}_ma",
+    "body": "ma",
+    "archetype": "FastShotgunner",
+    "source": "Character.ep1_voodooboys_grunt3coat_shotgun3_zhuo_ma_elite",
+    "template": "ep1\\characters\\entities\\gang\\gang__voodoo_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_voodooboys_genericranged_004_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericRanged",
+    "source": "Character.mws_gang_retaliation_enemies_voodoo_male",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_voodoo_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_voodooboys_genericranged_005_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericRanged",
+    "source": "Character.voodooboys_grunt1_ranged2_sidewinder_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_voodoo_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_voodooboys_genericranged_006_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericRanged",
+    "source": "Character.ep1_voodooboys_grunt1_ranged2_sidewinder_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__voodoo_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_voodooboys_genericranged_007_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericRanged",
+    "source": "Character.voodooboys_grunt1_ranged2_saratoga_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_voodoo_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_voodooboys_genericranged_008_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericRanged",
+    "source": "Character.ep1_voodooboys_grunt1_ranged2_saratoga_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__voodoo_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_voodooboys_netrunner_009_{tier}_ma",
+    "body": "ma",
+    "archetype": "Netrunner",
+    "source": "Character.ep1_voodooboys_netrunner3_netrunner3_quasar_ma_elite",
+    "template": "ep1\\characters\\entities\\gang\\gang__voodoo_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_voodooboys_netrunner_010_{tier}_ma",
+    "body": "ma",
+    "archetype": "Netrunner",
+    "source": "Character.voodooboys_netrunner2_netrunner2_lexington_ma_rare",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_voodoo_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_voodooboys_shotgunner_011_{tier}_ma",
+    "body": "ma",
+    "archetype": "Shotgunner",
+    "source": "Character.voodooboys_grunt1coat_shotgun2_palica_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_voodoo_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_voodooboys_shotgunner_012_{tier}_ma",
+    "body": "ma",
+    "archetype": "Shotgunner",
+    "source": "Character.ep1_voodooboys_grunt1coat_shotgun2_palica_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__voodoo_ma.ent",
+    "kind": "vanilla"
+   }
+  ],
+  "Woman": [
+   {
+    "id": "gr_voodooboys_fastshotgunner_001_{tier}_wa",
+    "body": "wa",
+    "archetype": "FastShotgunner",
+    "source": "Character.ep1_voodooboys_grunt3coat_shotgun3_zhuo_wa_elite",
+    "template": "ep1\\characters\\entities\\gang\\gang__voodoo_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_voodooboys_genericranged_002_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericRanged",
+    "source": "Character.voodooboys_grunt1_ranged2_sidewinder_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_voodoo_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_voodooboys_genericranged_003_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericRanged",
+    "source": "Character.ep1_voodooboys_grunt1_ranged2_sidewinder_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__voodoo_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_voodooboys_genericranged_004_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericRanged",
+    "source": "Character.voodooboys_grunt1_ranged2_saratoga_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_voodoo_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_voodooboys_genericranged_005_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericRanged",
+    "source": "Character.ep1_voodooboys_grunt1_ranged2_saratoga_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__voodoo_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_voodooboys_genericranged_006_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericRanged",
+    "source": "Character.mws_gang_retaliation_enemies_voodoo_female",
+    "template": "ep1\\characters\\entities\\gang\\gang__voodoo_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_voodooboys_netrunner_007_{tier}_wa",
+    "body": "wa",
+    "archetype": "Netrunner",
+    "source": "Character.ep1_voodooboys_netrunner3_netrunner3_quasar_wa_elite",
+    "template": "ep1\\characters\\entities\\gang\\gang__voodoo_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_voodooboys_netrunner_008_{tier}_wa",
+    "body": "wa",
+    "archetype": "Netrunner",
+    "source": "Character.voodooboys_netrunner3_netrunner3_quasar_wa_elite",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_voodoo_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_voodooboys_shotgunner_009_{tier}_wa",
+    "body": "wa",
+    "archetype": "Shotgunner",
+    "source": "Character.voodooboys_grunt2coat_shotgun2_palica_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_voodoo_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_voodooboys_shotgunner_010_{tier}_wa",
+    "body": "wa",
+    "archetype": "Shotgunner",
+    "source": "Character.ep1_voodooboys_grunt2coat_shotgun2_palica_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__voodoo_wa.ent",
+    "kind": "vanilla"
+   }
+  ]
+ },
+ "Wraiths": {
+  "Man": [
+   {
+    "id": "gr_wraiths_fastmelee_001_{tier}_ma",
+    "body": "ma",
+    "archetype": "FastMelee",
+    "source": "Character.wraiths_prisoner_fmelee3_fists_ma_elite",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_wraith_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_wraiths_fastshotgunner_002_{tier}_ma",
+    "body": "ma",
+    "archetype": "FastShotgunner",
+    "source": "Character.wraiths_warrior3_shotgun3_palica_ma_elite",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_wraith_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_wraiths_fastshotgunner_003_{tier}_ma",
+    "body": "ma",
+    "archetype": "FastShotgunner",
+    "source": "Character.wraiths_operator3_shotgun2_crusher_ma_rare",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_wraith_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_wraiths_genericmelee_004_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericMelee",
+    "source": "Character.wraiths_grunt2_melee2_crowbar_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_wraith_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_wraiths_genericranged_005_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericRanged",
+    "source": "Character.wraiths_grunt2_ranged2_copperhead_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_wraith_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_wraiths_genericranged_006_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericRanged",
+    "source": "Character.wraiths_grunt1_ranged1_nova_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_wraith_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_wraiths_genericranged_007_{tier}_ma",
+    "body": "ma",
+    "archetype": "GenericRanged",
+    "source": "Character.wraiths_grunt2_ranged2_pulsar_ma",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_wraith_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_wraiths_heavymelee_001_{tier}_mb",
+    "body": "mb",
+    "archetype": "HeavyMelee",
+    "source": "Character.wraiths_strongarms_hmelee3_fists_mb_elite",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_wraith_mb.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_wraiths_heavyranged_002_{tier}_mb",
+    "body": "mb",
+    "archetype": "HeavyRanged",
+    "source": "Character.wraiths_strong_gunner3_hmg_mb_elite",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_wraith_mb.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_wraiths_sniper_008_{tier}_ma",
+    "body": "ma",
+    "archetype": "Sniper",
+    "source": "Character.wraiths_ghost2_sniper2_achilles_ma_rare",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_wraith_ma.ent",
+    "kind": "vanilla"
+   }
+  ],
+  "Woman": [
+   {
+    "id": "gr_wraiths_fastranged_001_{tier}_wa",
+    "body": "wa",
+    "archetype": "FastRanged",
+    "source": "Character.wraiths_warrior3_ranged3_quasar_wa_rare",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_wraith_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_wraiths_genericmelee_002_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericMelee",
+    "source": "Character.wraiths_grunt2_melee2_crowbar_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_wraith_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_wraiths_genericranged_003_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericRanged",
+    "source": "Character.wraiths_grunt2_ranged2_copperhead_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_wraith_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_wraiths_genericranged_004_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericRanged",
+    "source": "Character.wraiths_grunt1_ranged1_nova_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_wraith_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_wraiths_genericranged_005_{tier}_wa",
+    "body": "wa",
+    "archetype": "GenericRanged",
+    "source": "Character.wraiths_grunt2_ranged2_pulsar_wa",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_wraith_wa.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_wraiths_heavymelee_006_{tier}_wa",
+    "body": "wa",
+    "archetype": "HeavyMelee",
+    "source": "Character.wraiths_warrior3_melee3_hammer_wa_rare",
+    "template": "ep1\\characters\\entities\\gang\\gang__ep1_wraith_wa.ent",
+    "kind": "vanilla"
+   }
+  ]
+ }
+}

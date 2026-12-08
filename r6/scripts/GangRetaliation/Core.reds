@@ -6,6 +6,19 @@ public func GRLog(msg: String) {
     FTLog("[GangRetaliation] " + msg);
 }
 
+// 2026-12-04 roster step 2: ordinary members (escorts, stronghold guards, war fighters) come from the Lua side as
+// "record#appearance" (modules/roster.lua picks a usable promotion-1 look from RedFalcon's sheet); a plain
+// "record" still works and spawns with a random appearance.
+public func GRRecordOf(entry: String) -> String {
+    let i: Int32 = StrFindFirst(entry, "#");
+    return i < 0 ? entry : StrLeft(entry, i);
+}
+
+public func GRLookOf(entry: String) -> String {
+    let i: Int32 = StrFindFirst(entry, "#");
+    return i < 0 ? "" : StrMid(entry, i + 1);
+}
+
 // 2026-12-01 (user's own diagnosis after several misdiagnosed crashes near strongholds: "Opening the menu
 // or map or any overlay freezes the game. If done while loading the enemies in the stronghold i think it
 // crashes the script") - UI_SystemDef.IsInMenu is the real native "a menu/overlay is currently open" flag
@@ -45,7 +58,7 @@ public func GRDebugOnScreenCategoryEnabled(settings: ref<GRSettings>, category: 
 // whenever debugLog is off. Call the existing GRLog(msg) separately alongside this for the file write.
 public func GRPushDebugLine(gi: GameInstance, msg: String, category: String) {
     let settings: ref<GRSettings> = GRSettings.Get(gi);
-    if !IsDefined(settings) || !settings.debugOnScreen || !GRDebugOnScreenCategoryEnabled(settings, category) {
+    if !IsDefined(settings) || !(settings.debugOnScreen || settings.eventLog) || !GRDebugOnScreenCategoryEnabled(settings, category) {
         return;
     }
     let hud: ref<GRHud> = GRHud.Get(gi);
@@ -69,7 +82,7 @@ public func GRDebugLog(gi: GameInstance, msg: String, category: String) {
     if settings.debugLog {
         GRLog(msg);
     }
-    if settings.debugOnScreen && GRDebugOnScreenCategoryEnabled(settings, category) {
+    if (settings.debugOnScreen || settings.eventLog) && GRDebugOnScreenCategoryEnabled(settings, category) {
         let hud: ref<GRHud> = GRHud.Get(gi);
         if IsDefined(hud) {
             hud.PushDebugLine(msg);
@@ -103,7 +116,7 @@ public class GRSystem extends ScriptableSystem {
     // on-screen panel, called via getSystem("GangRetaliation.GRSystem"):PushDebugLine(msg) from init.lua.
     public func PushDebugLine(msg: String) {
         let settings: ref<GRSettings> = GRSettings.Get(this.GetGameInstance());
-        if !IsDefined(settings) || !settings.debugOnScreen || !settings.debugOnScreenCampaign {
+        if !IsDefined(settings) || !(settings.debugOnScreen || settings.eventLog) || !settings.debugOnScreenCampaign {
             return;
         }
         let hud: ref<GRHud> = GRHud.Get(this.GetGameInstance());

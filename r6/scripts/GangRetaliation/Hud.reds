@@ -523,7 +523,9 @@ public class GRHud extends ScriptableSystem {
             ArrayErase(this.m_debugLines, 0);
         }
         this.RefreshDebugRows();
-        this.m_debugBox.SetVisible(true);
+        // Lines also arrive for the Event Log file alone (init.lua observes this call); show only if the panel is on.
+        let settings: ref<GRSettings> = GRSettings.Get(this.GetGameInstance());
+        this.m_debugBox.SetVisible(IsDefined(settings) && settings.debugOnScreen);
     }
 
     // Shared between PushDebugLine (a new line arrived) and Update (the panel was just turned on and

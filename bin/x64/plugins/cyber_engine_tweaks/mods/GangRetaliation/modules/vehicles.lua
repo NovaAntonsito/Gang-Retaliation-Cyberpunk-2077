@@ -47,7 +47,9 @@ local Vehicles = {
     SixthStreet = generic,
 }
 
-Vehicles.chancePercent = 40
+Vehicles.chancePercent = 20
+-- Moving traffic within this many metres of V (on foot) forces a car ambush (2026-12-05).
+Vehicles.roadRadius = 30.0
 
 function Vehicles.pick(gang)
     local list = Vehicles[gang] or generic

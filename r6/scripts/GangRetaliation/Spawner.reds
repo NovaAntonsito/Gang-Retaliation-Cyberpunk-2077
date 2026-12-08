@@ -29,6 +29,12 @@ public class GRSpawner extends ScriptableSystem {
     // kept around so later code (netrunner detection) can check it without needing GetRecordID() on a
     // GameObject, which doesn't exist (confirmed the hard way earlier this session).
     private let m_previewRecords: array<String>;
+    // 2026-12-06 dev window "Test spawn" (RedFalcon: "one to choose enemy template and one to choose aggression level"):
+    // preview spawns waiting for a combat style (-1 = keep the record's own) and hostility, applied when they load.
+    private let m_devStyleIDs: array<EntityID>;
+    private let m_devStyles: array<Int32>;
+    private let m_devHostile: array<Bool>;
+    private let m_devLast: String;
 
     // Proof-of-concept only (2026-11-27): tests whether a self-spawned invisible anchor entity (templatePath,
     // not a TweakDB character record) can carry a runtime-attached workspot pose for one of our own spawned
@@ -219,9 +225,16 @@ public class GRSpawner extends ScriptableSystem {
 
     private let m_lastHitIds: array<Int32>;
     private let m_lastHitBy: array<String>;
+    // 2026-12-07: V's last "touch" on a Nemesis (any hit, or a status effect V applied, e.g. a non-damaging
+    // quickhack). Death credit: touched within VTouchWindow() s -> V. Bounty payout: touched at all this encounter.
+    private let m_vTouchIds: array<Int32>;
+    private let m_vTouchAt: array<Float>;
     private let m_deathCauses: array<String>;
 
     private let m_appearanceReports: array<String>;
+    // 2026-12-05: stronghold guards whose spawn report waits until the game has placed them (see CheckPlacement).
+    private let m_placeCheckIDs: array<EntityID>;
+    private let m_placeCheckAt: array<Float>;
 
     private let m_ambushActive: Bool;
     private let m_ambushStart: Float;
@@ -252,6 +265,14 @@ public class GRSpawner extends ScriptableSystem {
     // polled and cleared by Lua same tick-poll pattern as m_appearanceReports, so it can fire the
     // "evaded" message.
     private let m_vehicleEvadedIds: array<Int32>;
+    // 2026-12-07: message key per queued id ("GR-MsgEvaded" or "GR-MsgCalledOff"), parallel to m_vehicleEvadedIds.
+    private let m_vehicleEvadedKeys: array<String>;
+    // 2026-12-07 (RedFalcon: "if the ambush ends and they never see V, it should instead say '%s called off the
+    // ambush...' and no promotions"): every crew member natively aware of V (tracked + visible) at any point in the
+    // current ambush/chase. Cleared with m_ambushSawCombat at each encounter start.
+    private let m_sawVIds: array<EntityID>;
+    // 2026-12-07: crew that "called off" an ending (never saw V) - GRDetection.Promote skips them. Last 32 kept.
+    private let m_calledOffIds: array<EntityID>;
     // 2026-11-24: how long the chase vehicle has been continuously undefined (0.0 = currently defined).
     // Debounces EvadeVehicleChase() - a single undefined tick can be a transient streaming/occlusion
     // blip even while V is right next to the car, not the engine's real distance-culling unload; see the
@@ -290,6 +311,10 @@ public class GRSpawner extends ScriptableSystem {
     private let m_chaseSpotDirectFails: array<Int32>;
 
     private let m_leftIDs: array<EntityID>;
+    // 2026-12-05 guard crew (RedFalcon): spawned stronghold guards and their crew place ("<gang>:<place>"), kept
+    // apart from the spawn arrays so a guard is still matched after it becomes a leftover (chaser).
+    private let m_crewIDs: array<EntityID>;
+    private let m_crewTags: array<String>;
     private let m_leftNemesis: array<Int32>;
     private let m_leftSince: array<Float>;
     private let m_leftSent: array<Bool>;
@@ -347,6 +372,7 @@ public class GRSpawner extends ScriptableSystem {
     private let m_watch: array<ref<GRGuardWatch>>;
     private let m_wakeCounts: array<Int32>;
     private let m_wakeLogs: Int32;
+    private let m_guardLastSeenPos: Vector4;
 
     public static func Get(gi: GameInstance) -> ref<GRSpawner> {
         return GameInstance.GetScriptableSystemsContainer(gi).Get(n"GangRetaliation.GRSpawner") as GRSpawner;
@@ -554,8 +580,8 @@ public class GRSpawner extends ScriptableSystem {
     }
 
     // 2026-12-01 (RedFalcon): vehicle-ambush placement by zone, measured from V's facing. Front = within 70 deg of
-    // straight ahead, back = within 40 deg of straight behind (both 90-120 m: V is most likely moving along the line of
-    // traffic); sides = everything else (50-80 m). Front/back are tried first, then sides.
+    // straight ahead, back = within 40 deg of straight behind (V is most likely moving along the line of
+    // traffic); sides = everything else. All zones 50-80 m since 2026-12-05 (front/back were 90-120 m). Front/back are tried first, then sides.
     private func AmbushZone(forward: Vector4, toSpot: Vector4) -> Int32 {
         let angle: Float = Vector4.GetAngleBetween(forward, toSpot);
         if angle < 70.0 {
@@ -616,8 +642,10 @@ public class GRSpawner extends ScriptableSystem {
                 let own: Bool = vehicle.GetEntityID() == this.m_vehicleID || (EntityID.IsDefined(playerVehicleID) && vehicle.GetEntityID() == playerVehicleID);
                 let wantedPass: Bool = (pass == 0 && zone != 2) || (pass == 1 && zone == 2);
                 if wantedPass && !own {
-                    let minD: Float = zone == 2 ? 50.0 : 90.0;
-                    let maxD: Float = zone == 2 ? 80.0 : 120.0;
+                    // 2026-12-05 (RedFalcon): front/back 90-120 m -> 50-80 m, same as the sides; a car starting
+                    // 90-120 m out rarely caught a moving V before its 35 s drive ran out.
+                    let minD: Float = 50.0;
+                    let maxD: Float = 80.0;
                     let facing: Vector4 = this.AmbushFacing(forward, toSpot, zone);
                     // The traffic lane must run roughly along that axis (either direction), so the heading fits the road.
                     let laneAngle: Float = Vector4.GetAngleBetween(this.FlatForward(vehicle), facing);
@@ -667,7 +695,7 @@ public class GRSpawner extends ScriptableSystem {
         let frontBack: array<Float> = [0.0, 30.0, -30.0, 180.0, 160.0, -160.0, 60.0, -60.0];
         let sides: array<Float> = [90.0, -90.0, 115.0, -115.0];
         let nearD: array<Float> = [50.0, 65.0, 80.0];
-        let farD: array<Float> = [90.0, 105.0, 120.0];
+        let farD: array<Float> = [50.0, 65.0, 80.0];
         let passes: array<Int32> = [0, 1];
         this.m_ambushDirectTried = 0;
         for pass in passes {
@@ -729,6 +757,36 @@ public class GRSpawner extends ScriptableSystem {
             if !spatial.Overlap(box, query, rotation, n"Static", hitStatic) && !spatial.Overlap(box, query, rotation, n"Vehicle", hitVehicle) {
                 spawnPos = query;
                 return true;
+            }
+        }
+        return false;
+    }
+
+    // 2026-12-05 (RedFalcon): "if V is on a road on foot always spawn car". The native autodrive lane check
+    // (AutoDriveSystem.CheckCurrentLaneValidity, as Dark Future uses it) only works from inside a car - it
+    // said NotOnRoad on foot even in the middle of a freeway - so this uses traffic instead: V counts as near
+    // a road when a moving car (not V's own, not ours) is within `radius` m at about V's height. Parked cars
+    // don't count (parking lots, garages). An empty road reads as off-road.
+    public func IsPlayerNearRoad(radius: Float) -> Bool {
+        let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance());
+        let traffic: ref<GRTraffic> = GRTraffic.Get(this.GetGameInstance());
+        if !IsDefined(player) || !IsDefined(traffic) {
+            return false;
+        }
+        let playerPos: Vector4 = player.GetWorldPosition();
+        let playerVehicleID: EntityID;
+        let playerVehicle: wref<GameObject> = GetMountedVehicle(player);
+        if IsDefined(playerVehicle) {
+            playerVehicleID = playerVehicle.GetEntityID();
+        }
+        for vehicle in traffic.GetVehicles() {
+            if IsDefined(vehicle) && vehicle.GetEntityID() != this.m_vehicleID
+                && !(EntityID.IsDefined(playerVehicleID) && vehicle.GetEntityID() == playerVehicleID)
+                && AbsF(vehicle.GetCurrentSpeed()) > 1.0 {
+                let pos: Vector4 = vehicle.GetWorldPosition();
+                if Vector4.Distance2D(pos, playerPos) <= radius && AbsF(pos.Z - playerPos.Z) <= 6.0 {
+                    return true;
+                }
             }
         }
         return false;
@@ -849,11 +907,14 @@ public class GRSpawner extends ScriptableSystem {
         return EulerAngles.ToQuat(Vector4.ToRotation(player.GetWorldPosition() - from));
     }
 
-    private func SpawnAt(nemesisId: Int32, recordID: String, appearance: String, position: Vector4, orientation: Quaternion, line: String, speaker: String) -> Bool {
+    private func SpawnAt(nemesisId: Int32, entry: String, lookArg: String, position: Vector4, orientation: Quaternion, line: String, speaker: String) -> Bool {
         let des: ref<DynamicEntitySystem> = GameInstance.GetDynamicEntitySystem();
         if !IsDefined(des) || !des.IsReady() {
             return false;
         }
+        // "record#appearance" from the roster (ordinary members); a Nemesis passes its own appearance.
+        let recordID: String = GRRecordOf(entry);
+        let appearance: String = StrLen(lookArg) > 0 ? lookArg : GRLookOf(entry);
         let spec: ref<DynamicEntitySpec> = new DynamicEntitySpec();
         spec.recordID = TDBID.Create(recordID);
         spec.appearanceName = StrLen(appearance) > 0 ? StringToName(appearance) : n"random";
@@ -1029,7 +1090,40 @@ public class GRSpawner extends ScriptableSystem {
         }
     }
 
+    // Tags the entity SpawnPosted just made as a crew guard.
+    public func TagCrew(tag: String) {
+        let n: Int32 = ArraySize(this.m_entityIDs);
+        if n == 0 {
+            return;
+        }
+        ArrayPush(this.m_crewIDs, this.m_entityIDs[n - 1]);
+        ArrayPush(this.m_crewTags, tag);
+        if ArraySize(this.m_crewIDs) > 200 {
+            ArrayErase(this.m_crewIDs, 0);
+            ArrayErase(this.m_crewTags, 0);
+        }
+    }
+
+    // A crew guard is gone for good (dead / knocked out, or promoted to Nemesis): tell init.lua once so the place is
+    // refilled later. reason: "muerto" or "nemesis".
+    public func CrewLost(id: EntityID, reason: String) {
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_crewIDs) {
+            if this.m_crewIDs[i] == id {
+                let stronghold: ref<GRStronghold> = GRStronghold.Get(this.GetGameInstance());
+                if IsDefined(stronghold) {
+                    stronghold.AddEvent("crewlost:" + this.m_crewTags[i] + ":" + reason);
+                }
+                ArrayErase(this.m_crewIDs, i);
+                ArrayErase(this.m_crewTags, i);
+                return;
+            }
+            i += 1;
+        }
+    }
+
     public func MarkDead(id: EntityID) {
+        this.CrewLost(id, "muerto");
         let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(this.GetGameInstance(), id) as ScriptedPuppet;
         // 2026-11-29 (user: "killed people right in front of the others and they never even went on alert",
         // then confirmed the better fix: use the engine's own vision/hearing instead of hand-rolled checks)
@@ -1087,6 +1181,16 @@ public class GRSpawner extends ScriptableSystem {
             GRLog("Nemesis #" + IntToString(nemesisId) + ": muerte indirecta (" + cause + "), atribuida a V");
             cause = "v";
         }
+        let touchAge: Float = this.TakeVTouchAge(nemesisId);
+        if NotEquals(cause, "v") && touchAge >= 0.0 && touchAge <= GRSpawner.VTouchWindow() {
+            GRLog("Nemesis #" + IntToString(nemesisId) + ": V lo toco hace " + FloatToStringPrec(touchAge, 1) + " s (hackeo/golpe), atribuida a V");
+            cause = "v";
+        }
+        let bountyCause: String = cause;
+        if NotEquals(cause, "v") && touchAge >= 0.0 {
+            GRLog("Nemesis #" + IntToString(nemesisId) + ": V lo toco en este encuentro (hace " + FloatToStringPrec(touchAge, 1) + " s), el contrato cuenta como de V");
+            bountyCause = "v";
+        }
         if Equals(kind, "confirmed") && NotEquals(cause, "v") && !headRemoved {
             kind = "normal";
         }
@@ -1098,7 +1202,7 @@ public class GRSpawner extends ScriptableSystem {
         let strongholdRef: ref<GRStronghold> = GRStronghold.Get(this.GetGameInstance());
         ArrayPush(this.m_bountyIds, nemesisId);
         ArrayPush(this.m_bountyKinds, kind);
-        ArrayPush(this.m_bountyCauses, cause);
+        ArrayPush(this.m_bountyCauses, bountyCause);
         ArrayPush(this.m_bountyLairs, IsDefined(strongholdRef) && strongholdRef.SpawnedInLair(nemesisId));
         ArrayRemove(this.m_finisherIds, nemesisId);
         ArrayRemove(this.m_headRemovedIds, id);
@@ -1240,7 +1344,6 @@ public class GRSpawner extends ScriptableSystem {
         } else {
             let watch: ref<GRGuardWatch> = this.WatchOf(id);
             let player: ref<PlayerPuppet> = GetPlayer(gi);
-            let resetAgo: String = watch.lastPreEngageResetAt > 0.0 ? FloatToStringPrec(now - watch.lastPreEngageResetAt, 1) + "s" : "nunca";
             if k < 0 {
                 GRLog("Distraccion: el juego termina la investigacion de " + label + " (fuera del bucle de poses)");
                 return;
@@ -1251,7 +1354,7 @@ public class GRSpawner extends ScriptableSystem {
                 + FloatToStringPrec(now - inv.startedAt, 1) + "s, a " + FloatToStringPrec(Vector4.Distance2D(npc.GetWorldPosition(), inv.point), 1)
                 + "m del punto | llego=" + ToString(inv.arrived) + " estado=" + this.AIStateName(npc.GetHighLevelStateFromBlackboard())
                 + " actitud=" + (IsDefined(player) ? this.AttitudeName(GameObject.GetAttitudeBetween(npc, player)) : "?")
-                + " combate=" + ToString(NPCPuppet.IsInCombat(npc)) + " | ultimo reajuste a neutral hace " + resetAgo;
+                + " combate=" + ToString(NPCPuppet.IsInCombat(npc));
             GRLog(msg);
             GRPushDebugLine(gi, msg, "Stronghold");
         }
@@ -1530,7 +1633,37 @@ public class GRSpawner extends ScriptableSystem {
         return source;
     }
 
+    public static func VTouchWindow() -> Float {
+        return 10.0;
+    }
+
+    public func RecordVTouch(nemesisId: Int32) {
+        if nemesisId <= 0 {
+            return;
+        }
+        let i: Int32 = ArrayFindFirst(this.m_vTouchIds, nemesisId);
+        if i >= 0 {
+            this.m_vTouchAt[i] = this.Now();
+        } else {
+            ArrayPush(this.m_vTouchIds, nemesisId);
+            ArrayPush(this.m_vTouchAt, this.Now());
+        }
+    }
+
+    // Seconds since V last touched this Nemesis, or -1 if never this encounter. Consumes the entry.
+    private func TakeVTouchAge(nemesisId: Int32) -> Float {
+        let i: Int32 = ArrayFindFirst(this.m_vTouchIds, nemesisId);
+        if i < 0 {
+            return -1.0;
+        }
+        let age: Float = MaxF(0.0, this.Now() - this.m_vTouchAt[i]);
+        ArrayErase(this.m_vTouchIds, i);
+        ArrayErase(this.m_vTouchAt, i);
+        return age;
+    }
+
     public func RecordPlayerHit(nemesisId: Int32, finisher: Bool) {
+        this.RecordVTouch(nemesisId);
         this.RecordHitBy(nemesisId, "v");
         if finisher {
             if !ArrayContains(this.m_finisherIds, nemesisId) {
@@ -1653,6 +1786,29 @@ public class GRSpawner extends ScriptableSystem {
         return "";
     }
 
+    // 2026-12-07: the game's own "SAFE ZONE" (minimap "AREA: SAFE"; also PlayerStateMachine.Zones == Safe). Not the same as the
+    // NoCombat tag: many Safe zones still let V draw a weapon. Blocks ambushes (and their threat text), car chases
+    // and gang war events; strongholds ignore it (V goes there on purpose).
+    public static func IsInSafeZone(player: ref<PlayerPuppet>) -> Bool {
+        if !IsDefined(player) {
+            return false;
+        }
+        let bb: ref<IBlackboard> = player.GetPlayerStateMachineBlackboard();
+        if !IsDefined(bb) {
+            return false;
+        }
+        // The minimap's "AREA: SAFE" label reads SecurityZoneData (vanilla minimap.swift GetSecurityZoneBasedOnAreaData),
+        // not Zones: RedFalcon was ambushed under "AREA: SAFE" while Zones didn't say Safe. Same test as the minimap.
+        let data: Variant = bb.GetVariant(GetAllBlackboardDefs().PlayerStateMachine.SecurityZoneData);
+        if IsDefined(data) {
+            let area: SecurityAreaData = FromVariant<SecurityAreaData>(data);
+            if !area.shouldHideOnMinimap && Equals(area.securityAreaType, ESecurityAreaType.SAFE) {
+                return true;
+            }
+        }
+        return bb.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Zones) == EnumInt(gamePSMZones.Safe);
+    }
+
     public func GetAmbushBlocker() -> String {
         let blocker: String = this.GetSpawnBlocker();
         if StrLen(blocker) > 0 {
@@ -1664,6 +1820,9 @@ public class GRSpawner extends ScriptableSystem {
         }
         if StatusEffectSystem.ObjectHasStatusEffectWithTag(player, n"NoCombat") {
             return "no-combat zone";
+        }
+        if GRSpawner.IsInSafeZone(player) {
+            return "safe zone";
         }
         if this.IsInScene() {
             return "scene (no weapons)";
@@ -2159,6 +2318,7 @@ public class GRSpawner extends ScriptableSystem {
             return false;
         }
         this.m_ambushSawCombat = false;
+        ArrayClear(this.m_sawVIds);
         GRLog("Emboscada: Nemesis #" + IntToString(nemesisId));
         return true;
     }
@@ -2241,6 +2401,7 @@ public class GRSpawner extends ScriptableSystem {
         this.m_ambushStart = this.Now();
         this.m_ambushCalmSince = 0.0;
         this.m_ambushSawCombat = false;
+        ArrayClear(this.m_sawVIds);
         this.m_stuckChecked = true;
         GRDebugLog(this.GetGameInstance(), "Emboscada en vehiculo: Nemesis #" + IntToString(nemesisId) + " (" + vehicleRecord + ")", "Spawner");
         return true;
@@ -2429,6 +2590,9 @@ public class GRSpawner extends ScriptableSystem {
         if StatusEffectSystem.ObjectHasStatusEffectWithTag(player, n"NoCombat") {
             return "no-combat zone";
         }
+        if GRSpawner.IsInSafeZone(player) {
+            return "safe zone";
+        }
         if this.IsInScene() {
             return "scene (no weapons)";
         }
@@ -2542,6 +2706,7 @@ public class GRSpawner extends ScriptableSystem {
         this.m_footDrivePending = false;
         this.m_footDriveActive = false;
         this.m_ambushSawCombat = false;
+        ArrayClear(this.m_sawVIds);
         this.m_ambushCalmSince = 0.0;
         this.m_vehicleState = 1;
         this.m_vehicleStateTime = this.Now();
@@ -2567,6 +2732,7 @@ public class GRSpawner extends ScriptableSystem {
         this.m_ambushStart = this.Now();
         this.m_ambushCalmSince = 0.0;
         this.m_ambushSawCombat = false;
+        ArrayClear(this.m_sawVIds);
         this.m_stuckChecked = true;
         GRDebugLog(this.GetGameInstance(), "Persecucion en vehiculo: Nemesis #" + IntToString(nemesisId) + " (" + vehicleRecord + ")", "Spawner");
         return true;
@@ -3509,8 +3675,13 @@ public class GRSpawner extends ScriptableSystem {
     // once V stops seeing them" flow - at 600m away V is nowhere near seeing them anyway) and queues the
     // nemesis id so Lua's periodic poll can fire the "evaded" message with their name/gang.
     private func EvadeVehicleChase() {
-        if ArraySize(this.m_nemesisIDs) > 0 {
-            ArrayPush(this.m_vehicleEvadedIds, this.m_nemesisIDs[0]);
+        if ArraySize(this.m_nemesisIDs) > 0 && ArraySize(this.m_entityIDs) > 0 {
+            if this.NemesisSawV(this.m_entityIDs[0]) {
+                ArrayPush(this.m_vehicleEvadedIds, this.m_nemesisIDs[0]);
+                ArrayPush(this.m_vehicleEvadedKeys, "GR-MsgEvaded");
+            } else {
+                this.MarkCalledOff(this.m_entityIDs[0], this.m_nemesisIDs[0], "Persecucion evadida");
+            }
         }
         let des: ref<DynamicEntitySystem> = GameInstance.GetDynamicEntitySystem();
         for id in this.m_entityIDs {
@@ -3531,8 +3702,122 @@ public class GRSpawner extends ScriptableSystem {
         return this.m_vehicleEvadedIds[index];
     }
 
+    public func GetVehicleEvadedKey(index: Int32) -> String {
+        if index < ArraySize(this.m_vehicleEvadedKeys) {
+            return this.m_vehicleEvadedKeys[index];
+        }
+        return "GR-MsgEvaded";
+    }
+
     public func ClearVehicleEvadedIds() {
         ArrayClear(this.m_vehicleEvadedIds);
+        ArrayClear(this.m_vehicleEvadedKeys);
+    }
+
+    // 2026-12-07: true if this crew member was natively aware of V (tracked + visible) during the current encounter.
+    public func SawVThisEncounter(id: EntityID) -> Bool {
+        for seen in this.m_sawVIds {
+            if seen == id {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // 2026-12-07: a real hit with damage between V and a crew member, either direction (Traits.reds OnHit wrap),
+    // counts as having seen V.
+    public func RecordSawV(id: EntityID) {
+        if !this.m_ambushActive || this.m_strongholdMode || this.SawVThisEncounter(id) {
+            return;
+        }
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_entityIDs) {
+            if this.m_entityIDs[i] == id {
+                ArrayPush(this.m_sawVIds, id);
+                if i < ArraySize(this.m_nemesisIDs) && this.m_nemesisIDs[i] > 0 {
+                    GRDebugLog(this.GetGameInstance(), "Encuentro: Nemesis #" + IntToString(this.m_nemesisIDs[i]) + " vio a V (golpe)", "Spawner");
+                }
+                return;
+            }
+            i += 1;
+        }
+    }
+
+    // 2026-12-07: saw V this encounter, or the Detection candidate's sticky wasAware.
+    private func NemesisSawV(id: EntityID) -> Bool {
+        if this.SawVThisEncounter(id) {
+            return true;
+        }
+        let det: ref<GRDetection> = GRDetection.Get(this.GetGameInstance());
+        return IsDefined(det) && det.WasAwareOfV(id);
+    }
+
+    public func WasCalledOff(id: EntityID) -> Bool {
+        for c in this.m_calledOffIds {
+            if c == id {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Queues the "called off" message (no promotion, Lua skips the survival renown) for one living Nemesis.
+    private func MarkCalledOff(id: EntityID, nemesisId: Int32, reason: String) {
+        if this.WasCalledOff(id) {
+            return;
+        }
+        ArrayPush(this.m_calledOffIds, id);
+        if ArraySize(this.m_calledOffIds) > 32 {
+            ArrayErase(this.m_calledOffIds, 0);
+        }
+        let det: ref<GRDetection> = GRDetection.Get(this.GetGameInstance());
+        if IsDefined(det) {
+            det.CancelHiding(id);
+        }
+        ArrayPush(this.m_vehicleEvadedIds, nemesisId);
+        ArrayPush(this.m_vehicleEvadedKeys, "GR-MsgCalledOff");
+        GRDebugLog(this.GetGameInstance(), reason + ": Nemesis #" + IntToString(nemesisId) + " nunca vio a V, cancela la emboscada (sin promocion)", "Spawner");
+    }
+
+    // 2026-12-07 (RedFalcon: "apply it to all endings where they never see V"): every ambush/chase ending.
+    private func QueueCalledOff(reason: String) {
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_entityIDs) {
+            let id: EntityID = this.m_entityIDs[i];
+            if i < ArraySize(this.m_nemesisIDs) && this.m_nemesisIDs[i] > 0 && !this.NemesisSawV(id) {
+                // Still listed = alive (MarkDead zeroes the id). Also covers a Nemesis the game already unloaded:
+                // Lorna #444 (16:32:48 hide ending) got no ending at all because FindEntityByID found nothing.
+                let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(this.GetGameInstance(), id) as ScriptedPuppet;
+                if !IsDefined(npc) || !GRDetection.IsNeutralized(npc) {
+                    this.MarkCalledOff(id, this.m_nemesisIDs[i], reason);
+                }
+            }
+            i += 1;
+        }
+    }
+
+    private func TickSawV(player: ref<PlayerPuppet>) {
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_entityIDs) {
+            let id: EntityID = this.m_entityIDs[i];
+            if !this.SawVThisEncounter(id) {
+                let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(this.GetGameInstance(), id) as ScriptedPuppet;
+                let visible: Bool = IsDefined(npc) && !GRDetection.IsNeutralized(npc) && GRDetection.IsAwareOfPlayer(npc, player);
+                // 2026-12-07 (RedFalcon, "i'd go with 10m"): Lorna #444 chased V with tracked.visible never true. Her AI
+                // combat target can't be used - our own spawn/dismount/provoke CombatHit stim makes V everyone's target
+                // without being seen. So: within 10 m with a clear line of sight counts too (real hits: RecordSawV).
+                let close: Bool = !visible && IsDefined(npc) && !GRDetection.IsNeutralized(npc)
+                    && Vector4.Distance(npc.GetWorldPosition(), player.GetWorldPosition()) <= 10.0
+                    && this.HasLineOfSight(player, npc.GetWorldPosition());
+                if visible || close {
+                    ArrayPush(this.m_sawVIds, id);
+                    if i < ArraySize(this.m_nemesisIDs) && this.m_nemesisIDs[i] > 0 {
+                        GRDebugLog(this.GetGameInstance(), "Encuentro: Nemesis #" + IntToString(this.m_nemesisIDs[i]) + " vio a V (" + (visible ? "a la vista" : "a menos de 10 m") + ")", "Spawner");
+                    }
+                }
+            }
+            i += 1;
+        }
     }
 
     private func SetVehicleState(state: Int32, now: Float) {
@@ -3942,6 +4227,7 @@ public class GRSpawner extends ScriptableSystem {
         this.m_ambushActive = true;
         this.m_ambushStart = this.Now();
         this.m_ambushSawCombat = false;
+        ArrayClear(this.m_sawVIds);
         ArrayClear(this.m_watch);
         this.m_wakeLogs = 0;
     }
@@ -3990,6 +4276,13 @@ public class GRSpawner extends ScriptableSystem {
         return "ok";
     }
 
+    // The entity id of the most recent spawn (used by the stronghold's groundless-guard height check).
+    public func LastSpawnedID() -> EntityID {
+        let none: EntityID;
+        let n: Int32 = ArraySize(this.m_entityIDs);
+        return n > 0 ? this.m_entityIDs[n - 1] : none;
+    }
+
     public func SpawnPosted(nemesisId: Int32, recordID: String, appearance: String, pos: Vector4, center: Vector4, speaker: String) -> Bool {
         let out: Vector4 = pos - center;
         if Vector4.Length(out) < 0.5 {
@@ -4032,13 +4325,184 @@ public class GRSpawner extends ScriptableSystem {
         return z <= top + 0.1 && z >= bottom - 0.1;
     }
 
+    // 2026-12-06 (first in-game run: every snap-back logged "sin navmesh dentro"; one point 5 m inside the line at the
+    // guard's own height, 2 m search, missed on a two-level site). Tries points 5/10/15/20/25 m inside the line toward
+    // the center, at the guard's height and at the center's, 3 m search, then the guard's own post. First spot that is
+    // on the navmesh and out of V's sight wins; zero vector if none.
+    // 2026-12-06 (RedFalcon: "you'll want to give it similar wiggle room since he could be runningup a hill"): each point
+    // is also tried at the height on the straight slope between the guard and the center, probes start 3 m above the
+    // tried height, and any ground within 4 m of the range between the guard's and the center's heights is accepted.
+    private func LineSnapSpot(player: ref<PlayerPuppet>, npc: ref<ScriptedPuppet>, center: Vector4, lineDist: Float) -> Vector4 {
+        let nav: ref<NavigationSystem> = GameInstance.GetNavigationSystem(this.GetGameInstance());
+        let out: Vector4 = npc.GetWorldPosition() - center;
+        out.Z = 0.0;
+        let dir: Vector4 = Vector4.Normalize(out);
+        let npcZ: Float = npc.GetWorldPosition().Z;
+        let lowZ: Float = MinF(npcZ, center.Z) - 4.0;
+        let highZ: Float = MaxF(npcZ, center.Z) + 4.0;
+        let guardDist: Float = MaxF(Vector4.Length2D(out), 1.0);
+        // 2026-12-06 (RedFalcon: after a snap-back, Lieutenant #280 Ken Takahashi was nowhere to be seen; the log had him
+        // stuck 40-45 m from the center, "heading back to his post" without moving): a navmesh point can sit in a pocket
+        // he can't walk out of (under the road / inside a structure on this two-level site). A spot now also needs room
+        // around it (IsClearSpot) and a walkable path to his post (the center if his post isn't known).
+        let home: Vector4;
+        let k: Int32 = 0;
+        while k < ArraySize(this.m_workspotGuardIDs) {
+            if this.m_workspotGuardIDs[k] == npc.GetEntityID() {
+                home = this.m_workspotHomePos[k];
+            }
+            k += 1;
+        }
+        let target: Vector4 = Vector4.IsZero(home) ? center : home;
+        let inset: Float = 5.0;
+        while inset <= 25.0 && inset < lineDist {
+            let r: Float = lineDist - inset;
+            let heights: array<Float>;
+            ArrayPush(heights, center.Z + (npcZ - center.Z) * MinF(r / guardDist, 1.0));
+            ArrayPush(heights, npcZ);
+            ArrayPush(heights, center.Z);
+            for z in heights {
+                let raw: Vector4 = center + dir * r;
+                raw.Z = z + 3.0;
+                let spot: Vector4 = nav.GetNearestNavmeshPointBelowOnlyHumanNavmesh(raw, 3.0, 5);
+                if !Vector4.IsZero(spot) && spot.Z >= lowZ && spot.Z <= highZ && !this.IsSeenInCone(player, spot, 80.0)
+                    && this.IsClearSpot(spot) && this.IsConnected(spot, target) {
+                    return spot;
+                }
+            }
+            inset += 5.0;
+        }
+        if !Vector4.IsZero(home) && !this.IsSeenInCone(player, home, 80.0) {
+            return home;
+        }
+        return Vector4.EmptyVector();
+    }
+
+    // Highest Static / Terrain surface in the 60 m column around pos (30 m up, 30 m down); false if none.
+    private func TopSurface(pos: Vector4, out topZ: Float) -> Bool {
+        let spatial: ref<SpatialQueriesSystem> = GameInstance.GetSpatialQueriesSystem(this.GetGameInstance());
+        let from: Vector4 = pos + new Vector4(0.0, 0.0, 30.0, 0.0);
+        let to: Vector4 = pos + new Vector4(0.0, 0.0, -30.0, 0.0);
+        let found: Bool = false;
+        let hitStatic: TraceResult;
+        if spatial.SyncRaycastByCollisionGroup(from, to, n"Static", hitStatic, true, false) {
+            topZ = hitStatic.position.Z;
+            found = true;
+        }
+        let hitTerrain: TraceResult;
+        if spatial.SyncRaycastByCollisionGroup(from, to, n"Terrain", hitTerrain, true, false) && (!found || hitTerrain.position.Z > topZ) {
+            topZ = hitTerrain.position.Z;
+            found = true;
+        }
+        return found;
+    }
+
+    // 2026-12-06 (RedFalcon: a lieutenant was "floating in the void underground"; "the only ones teleporting are lieutenants
+    // and boses. so really we just need to monitor them"; "add rescue"). Every tick for a boss / lieutenant: no ground
+    // within 1 m above / 3 m below his feet counts as off the ground (under the map, or floating). Logged once when it
+    // starts ("fuera del suelo", with his height, the highest surface above/below him and the nearest navmesh) and when it
+    // ends. After 2 s off the ground, and only while V can't see him (3 m / 80 deg cone), he is moved with the AI teleport
+    // to the navmesh on the surface above him (or below, if floating), else to his post; retried every 3 s.
+    private func CheckLeaderFooting(npc: ref<ScriptedPuppet>, watch: ref<GRGuardWatch>, label: String, player: ref<PlayerPuppet>, distance: Float) {
+        let pos: Vector4 = npc.GetWorldPosition();
+        let groundZ: Float = 0.0;
+        if this.GroundBelow(pos, groundZ) {
+            if watch.offGroundSince > 0.0 {
+                watch.offGroundSince = 0.0;
+                GRLog("Guarida: " + label + " vuelve al suelo (Z=" + FloatToStringPrec(pos.Z, 1) + " suelo=" + FloatToStringPrec(groundZ, 1) + ")");
+            }
+            return;
+        }
+        let topZ: Float = 0.0;
+        let hasTop: Bool = this.TopSurface(pos, topZ);
+        let nav: ref<NavigationSystem> = GameInstance.GetNavigationSystem(this.GetGameInstance());
+        let raw: Vector4 = pos;
+        if hasTop && topZ > pos.Z + 1.0 {
+            raw.Z = topZ + 1.0;
+        } else {
+            raw.Z = pos.Z + 1.0;
+        }
+        let spot: Vector4 = nav.GetNearestNavmeshPointBelowOnlyHumanNavmesh(raw, 3.0, 10);
+        if watch.offGroundSince <= 0.0 {
+            watch.offGroundSince = this.Now();
+            GRLog("Guarida: " + label + " fuera del suelo: Z=" + FloatToStringPrec(pos.Z, 1)
+                + " superficie=" + (hasTop ? FloatToStringPrec(topZ, 1) + (topZ > pos.Z + 1.0 ? " (encima, bajo el mapa)" : " (debajo, flotando)") : "ninguna")
+                + " navmesh=" + (Vector4.IsZero(spot) ? "ninguno" : FloatToStringPrec(spot.Z, 1)) + " V a " + FloatToStringPrec(distance, 0) + " m");
+            return;
+        }
+        if this.Now() - watch.offGroundSince < 2.0 || this.Now() - watch.rescueAt < 3.0 {
+            return;
+        }
+        if distance < 3.0 || this.IsSeenInCone(player, pos, 80.0) {
+            return;
+        }
+        watch.rescueAt = this.Now();
+        let dest: Vector4 = spot;
+        let toPost: Bool = false;
+        if Vector4.IsZero(dest) || !this.IsClearSpot(dest) || this.IsSeenInCone(player, dest, 80.0) {
+            dest = Vector4.EmptyVector();
+            toPost = true;
+            let k: Int32 = 0;
+            while k < ArraySize(this.m_workspotGuardIDs) {
+                if this.m_workspotGuardIDs[k] == npc.GetEntityID() && !this.IsSeenInCone(player, this.m_workspotHomePos[k], 80.0) {
+                    dest = this.m_workspotHomePos[k];
+                }
+                k += 1;
+            }
+        }
+        if Vector4.IsZero(dest) {
+            GRLog("Guarida: " + label + " sigue fuera del suelo, sin sitio para rescatarlo que V no vea");
+            return;
+        }
+        let tp: ref<AITeleportCommand> = new AITeleportCommand();
+        tp.position = dest;
+        tp.rotation = npc.GetWorldYaw();
+        tp.doNavTest = false;
+        let tpNpc: ref<NPCPuppet> = npc as NPCPuppet;
+        if IsDefined(tpNpc) && IsDefined(tpNpc.GetAIControllerComponent()) {
+            tpNpc.GetAIControllerComponent().SendCommand(tp);
+        }
+        GRLog("Guarida: " + label + " rescate: fuera del suelo " + FloatToStringPrec(this.Now() - watch.offGroundSince, 0) + " s, se lo lleva a Z="
+            + FloatToStringPrec(dest.Z, 1) + (toPost ? " (su puesto)" : " (navmesh)"));
+    }
+
     public func IsPostSeen(player: ref<PlayerPuppet>, pos: Vector4) -> Bool {
+        return this.IsSeenInCone(player, pos, 60.0);
+    }
+
+    // Within maxAngle degrees of V's facing and a clear static line from V's eyes.
+    public func IsSeenInCone(player: ref<PlayerPuppet>, pos: Vector4, maxAngle: Float) -> Bool {
         let toPos: Vector4 = pos - player.GetWorldPosition();
         toPos.Z = 0.0;
-        if Vector4.GetAngleBetween(player.GetWorldForward(), toPos) > 60.0 {
+        if Vector4.GetAngleBetween(player.GetWorldForward(), toPos) > maxAngle {
             return false;
         }
         return this.HasLineOfSight(player, pos);
+    }
+
+    // 2026-12-06 (RedFalcon: Lieutenant Ken Takahashi #280 "got away" while still visibly running, logged unseen from
+    // 32 m): one ray to head height counted him hidden behind any rail or post, and V's body facing can differ from the
+    // camera. Used for fleers: within 60 deg of where the camera looks, and a clear static line to his head, chest or knees.
+    public func IsBodySeen(player: ref<PlayerPuppet>, pos: Vector4) -> Bool {
+        let toPos: Vector4 = pos - player.GetWorldPosition();
+        toPos.Z = 0.0;
+        let facing: Vector4 = GameInstance.GetCameraSystem(this.GetGameInstance()).GetActiveCameraForward();
+        facing.Z = 0.0;
+        if Vector4.IsZero(facing) {
+            facing = player.GetWorldForward();
+        }
+        if Vector4.GetAngleBetween(facing, toPos) > 60.0 {
+            return false;
+        }
+        let result: TraceResult;
+        let eyes: Vector4 = player.GetWorldPosition() + new Vector4(0.0, 0.0, 1.7, 0.0);
+        let heights: array<Float> = [1.6, 1.1, 0.5];
+        for h in heights {
+            if !GameInstance.GetSpatialQueriesSystem(this.GetGameInstance()).SyncRaycastByCollisionGroup(eyes, pos + new Vector4(0.0, 0.0, h, 0.0), n"Static", result, true, false) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private func WatchOf(id: EntityID) -> ref<GRGuardWatch> {
@@ -4077,6 +4541,39 @@ public class GRSpawner extends ScriptableSystem {
         return "NEUTRAL";
     }
 
+    // 2026-12-05 (RedFalcon): a guard's spawn report, from 5 s after it spawned, once its position is real
+    // (not exactly 0 or garbage). Retried every tick; after 30 s with no real position it logs that instead
+    // (two Scavengers guards at 15:19 never got one). Guards gone from the encounter are dropped.
+    private func CheckPlacement(player: ref<PlayerPuppet>) {
+        let now: Float = this.Now();
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_placeCheckIDs) {
+            let age: Float = now - this.m_placeCheckAt[i];
+            let finished: Bool = false;
+            let index: Int32 = this.IndexOf(this.m_placeCheckIDs[i]);
+            let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(this.GetGameInstance(), this.m_placeCheckIDs[i]) as ScriptedPuppet;
+            if index < 0 || !IsDefined(npc) {
+                finished = true;
+            } else if age >= 5.0 {
+                let pos: Vector4 = npc.GetWorldPosition();
+                if AbsF(pos.Z) > 0.01 && AbsF(pos.Z) < 100000.0 {
+                    GRLog("Guarida: " + this.GuardLabel(index, npc) + " colocado a los " + FloatToStringPrec(age, 0) + " s, V a "
+                        + FloatToStringPrec(Vector4.Distance(pos, player.GetWorldPosition()), 0) + " m | " + this.GuardStatus(npc, player, false));
+                    finished = true;
+                } else if age >= 30.0 {
+                    GRLog("Guarida: " + this.GuardLabel(index, npc) + " sin posicion valida 30 s despues de aparecer (Z " + FloatToStringPrec(pos.Z, 2) + ")");
+                    finished = true;
+                }
+            }
+            if finished {
+                ArrayErase(this.m_placeCheckIDs, i);
+                ArrayErase(this.m_placeCheckAt, i);
+            } else {
+                i += 1;
+            }
+        }
+    }
+
     private func GuardStatus(npc: ref<ScriptedPuppet>, player: ref<PlayerPuppet>, settled: Bool) -> String {
         let pos: Vector4 = npc.GetWorldPosition();
         let groundZ: Float = 0.0;
@@ -4111,6 +4608,63 @@ public class GRSpawner extends ScriptableSystem {
         return text;
     }
 
+    // 2026-12-05 (RedFalcon: "memory wipe instead of neutral"): calming down drops the fight with the game's own
+    // MemoryWipeExitCombat (clears the threat list and exits combat; attitude untouched, already used for fleers and
+    // encounter cleanup), so the guard stays Hostile and the game's stealth detection keeps working.
+    private func WipeGuardCombat(watch: ref<GRGuardWatch>, npc: ref<ScriptedPuppet>) {
+        StatusEffectHelper.ApplyStatusEffect(npc, t"BaseStatusEffect.MemoryWipeExitCombat");
+        watch.lastWipeAt = this.Now();
+    }
+
+    // 2026-12-06 (RedFalcon: "as im fighting i'm hearing the brain zap of memory erase"): MemoryWipeExitCombat plays a
+    // sound, and two rules re-applied it every second (a calming guard pulled back into the squad's fight, a fresh guard
+    // seeing V past his line), plus the "strays too far in the group fight" cut-loose. Those now only clear his threat
+    // list (silent, as the fleers' repeats do); the audible wipe stays for the one-off calm-down after losing V.
+    private func ClearGuardThreats(watch: ref<GRGuardWatch>, npc: ref<ScriptedPuppet>) {
+        let tracker: ref<TargetTrackerComponent> = npc.GetTargetTrackerComponent();
+        if IsDefined(tracker) {
+            tracker.ClearThreats();
+        }
+        watch.lastWipeAt = this.Now();
+    }
+
+    // 2026-12-05 (RedFalcon: "it keeps flickering in and out of combat when they are calming"; "yah that seems like a
+    // good compromise"): a calming guard, or a fresh one with V past the 50 m defense line, still saw V, so the game kept
+    // putting him back in combat and our once-a-second memory wipe took him out again - V's combat state flickered
+    // (and the wipe is audible). Now his senses are off while V is outside his zone, so the game can't re-detect V:
+    // - calming: off unless V is within 3 m of him or V is within 30 m of the center (the re-engage gate);
+    // - fresh: off while V is more than 50 m from the center.
+    // A few meters of hysteresis so V standing on a boundary doesn't toggle it every tick. A direct hit re-engages as
+    // before (hit event, not senses). Trade-off: meanwhile he doesn't react to noise or Distract from outside the zone.
+    private func UpdateGuardSenses(npc: ref<ScriptedPuppet>, watch: ref<GRGuardWatch>, label: String, distance: Float, centerDistance: Float) {
+        let wantOff: Bool = false;
+        let why: String = "";
+        if watch.holdingNeutral {
+            wantOff = distance > (watch.sensesOff ? 3.0 : 4.0) && centerDistance > (watch.sensesOff ? 30.0 : 33.0);
+            why = "se calma";
+        } else if !watch.engaged {
+            wantOff = centerDistance > (watch.sensesOff ? 50.0 : 55.0);
+            why = "V fuera de la linea de defensa";
+        }
+        if Equals(wantOff, watch.sensesOff) {
+            return;
+        }
+        let senses: ref<SenseComponent> = npc.GetSensesComponent();
+        if !IsDefined(senses) {
+            return;
+        }
+        watch.sensesOff = wantOff;
+        if wantOff {
+            senses.IgnoreLODChange(true);
+            senses.Toggle(false);
+            GRLog("Guarida: " + label + " sentidos apagados (" + why + ", V a " + FloatToStringPrec(centerDistance, 0) + " m del centro)");
+        } else {
+            senses.IgnoreLODChange(true);
+            senses.Toggle(true);
+            GRLog("Guarida: " + label + " sentidos encendidos (V vuelve a su zona, a " + FloatToStringPrec(centerDistance, 0) + " m del centro)");
+        }
+    }
+
     private func KeepSensesAwake(npc: ref<ScriptedPuppet>, player: ref<PlayerPuppet>) -> Bool {
         if ArraySize(this.m_wakeCounts) < 4 {
             this.m_wakeCounts = [0, 0, 0, 0];
@@ -4131,6 +4685,9 @@ public class GRSpawner extends ScriptableSystem {
             tracker.Toggle(true);
             this.m_wakeCounts[1] += 1;
         }
+        // 2026-12-05 (RedFalcon, option 2): on purpose. Guards are hostile-but-unaware, like vanilla gang hideouts, so
+        // the game's own stealth detection (and its detection meter) runs against V; they only fight once they see V,
+        // are hit, or a squadmate alerts them (TickGuards). This is what flipped them hostile 1-2 s after spawning.
         if IsDefined(npc.GetAttitudeAgent()) && IsDefined(player.GetAttitudeAgent())
             && NotEquals(GameObject.GetAttitudeBetween(npc, player), EAIAttitude.AIA_Hostile) {
             npc.GetAttitudeAgent().SetAttitudeTowards(player.GetAttitudeAgent(), EAIAttitude.AIA_Hostile);
@@ -4165,6 +4722,53 @@ public class GRSpawner extends ScriptableSystem {
         TargetTrackingExtension.InjectThreat(npc, player);
         StimBroadcasterComponent.SendStimDirectly(player, gamedataStimType.CombatHit, npc);
         return true;
+    }
+
+    // 2026-12-06 (RedFalcon: "bosses at cautious, lieutenants at defensive, soldiers at balanced, and the mooks at
+    // default"): a fixed combat style by Nemesis rank. Replaces the same day's "one step toward Cautious for bosses and
+    // lieutenants" and its floors (leaders stop at Defensive, melee/shotgun at Balanced): those came from Voodoo Boys
+    // fighters that wouldn't attack, which turned out to be a stuck Much Better AI state; tested afterwards with the dev
+    // Test spawn, melee and the Sandevistan shotgunner both fight at Defensive and Cautious ("cautious tries to keep him at
+    // more of a distance"). Styles: 0 Reckless, 1 Aggressive, 2 Balanced, 3 Defensive, 4 Cautious. Non-Nemesis guards keep
+    // their record's style. Returns "from -> to" for the log ("" for a non-Nemesis guard).
+    private func SetRankPreset(npc: ref<ScriptedPuppet>, nemesis: Bool, rank: Int32) -> String {
+        if !nemesis {
+            return "";
+        }
+        let to: Int32 = rank >= 3 ? 4 : rank == 2 ? 3 : 2;
+        let from: Int32 = this.PresetIndex(npc);
+        if from != to {
+            this.ApplyPreset(npc, to);
+        }
+        return this.PresetName(from) + " -> " + this.PresetName(this.PresetIndex(npc));
+    }
+
+    // 2026-12-05 (walls/floors): the game's tracked-visible flag AND a clear line from V to the guard (static geometry).
+    private func GuardSeesPlayer(npc: ref<ScriptedPuppet>, player: ref<PlayerPuppet>) -> Bool {
+        return GRDetection.IsAwareOfPlayer(npc, player) && this.HasLineOfSight(player, npc.GetWorldPosition());
+    }
+
+    // Squad alert without giving away V's position: a Distract stim from the nearest alerting teammate, pointing at
+    // the spot where the squad last saw V (same stim type devices use for Distract Enemies).
+    private func SendSquadInvestigate(npc: ref<ScriptedPuppet>, sources: array<ref<ScriptedPuppet>>, positions: array<Vector4>) {
+        let best: Int32 = -1;
+        let bestDist: Float = 0.0;
+        let k: Int32 = 0;
+        while k < ArraySize(sources) {
+            let d: Float = Vector4.Distance(npc.GetWorldPosition(), positions[k]);
+            if best < 0 || d < bestDist {
+                best = k;
+                bestDist = d;
+            }
+            k += 1;
+        }
+        if best < 0 {
+            return;
+        }
+        let data: stimInvestigateData;
+        ArrayPush(data.investigationSpots, this.m_guardLastSeenPos);
+        data.distrationPoint = this.m_guardLastSeenPos;
+        StimBroadcasterComponent.SendStimDirectly(sources[best], gamedataStimType.Distract, npc, data);
     }
 
     private func TickGuards(player: ref<PlayerPuppet>) {
@@ -4209,9 +4813,20 @@ public class GRSpawner extends ScriptableSystem {
         // single site-wide broadcast, 25m per hop was wider than intended) - reduced from 25.0 to 3.0,
         // matching NearbyGuardIsAware's own radius below so the cosmetic pose-break and the real hostility
         // cascade now agree on the same close-quarters-only reach.
-        let ALERT_RADIUS: Float = 3.0;
+        // 2026-12-05 (RedFalcon: "if the alert is raised and any other enemies are [2 m] away they go into full combat,
+        // anyone past that goes to tracking"): teammates within ENGAGE_RADIUS of the alerting guard fight (exact
+        // threat); those out to SEARCH_RADIUS go search where V was last seen and only fight if they spot V themselves.
+        let ENGAGE_RADIUS: Float = 2.0;
+        let SEARCH_RADIUS: Float = 30.0;
         let ALERT_DELAY: Float = 3.0;
         let alertPositions: array<Vector4>;
+        let alertSources: array<ref<ScriptedPuppet>>;
+        // 2026-12-05 (RedFalcon: "seems like they can see through walls and floors"): "sees V" now needs a clear
+        // line from V to the guard (GRSpawner.HasLineOfSight), not only the game's tracked-visible flag, which
+        // squad-mates share. squadSees = some guard outside the calm-down sees V right now; engaged guards keep
+        // the fight only while that holds (or they are hit), so hiding from all of them works.
+        let squadSees: Bool = false;
+        let anySees: Bool = false;
         let j: Int32 = 0;
         while j < ArraySize(this.m_entityIDs) {
             let watchId: EntityID = this.m_entityIDs[j];
@@ -4229,21 +4844,36 @@ public class GRSpawner extends ScriptableSystem {
                 // the whole roster with no distance limit at all. A guard that's merely watching isn't
                 // "alert" in the sense this cascade is supposed to model - only one that's still genuinely
                 // Hostile (hasn't itself calmed down) should count as a source.
-                let watchHostile: Bool = IsDefined(watchNpc.GetAttitudeAgent()) && IsDefined(player.GetAttitudeAgent())
-                    && Equals(GameObject.GetAttitudeBetween(watchNpc, player), EAIAttitude.AIA_Hostile);
-                let selfAware: Bool = watchHostile && (NPCPuppet.IsInCombat(watchNpc) || GRDetection.IsAwareOfPlayer(watchNpc, player));
+                // 2026-12-05 (calm-down by memory wipe): every guard is Hostile now (hostile-but-unaware), so attitude
+                // no longer marks "still in the fight". A source is a guard in combat, or one that sees V and isn't
+                // calming down.
+                let watchSees: Bool = this.GuardSeesPlayer(watchNpc, player);
+                if watchSees {
+                    anySees = true;
+                    if !watchGuard.holdingNeutral {
+                        squadSees = true;
+                    }
+                }
+                // 2026-12-06 (RedFalcon: "they saw V but werent fully alerted yet... in game it only counts once the red !
+                // appears"): seeing V while the detection meter is still filling doesn't alert the squad; only a guard in
+                // combat (the red "!") counts as a source.
+                let selfAware: Bool = watchSees && NPCPuppet.IsInCombat(watchNpc);
                 if selfAware {
                     if watchGuard.awareStart <= 0.0 {
                         watchGuard.awareStart = this.Now();
                     }
                     if this.Now() - watchGuard.awareStart >= ALERT_DELAY {
                         ArrayPush(alertPositions, watchNpc.GetWorldPosition());
+                        ArrayPush(alertSources, watchNpc);
                     }
                 } else {
                     watchGuard.awareStart = 0.0;
                 }
             }
             j += 1;
+        }
+        if anySees {
+            this.m_guardLastSeenPos = playerPos;
         }
         let i: Int32 = 0;
         while i < ArraySize(this.m_entityIDs) {
@@ -4289,19 +4919,36 @@ public class GRSpawner extends ScriptableSystem {
                 // guard's current hostility (if any) traces back to being notified, not to a direct hit or
                 // its own ScriptSight, so the de-escalation block below knows not to treat it as a real
                 // re-engagement.
-                if nearestAlert >= 0.0 && nearestAlert <= ALERT_RADIUS && !inCombat && !watch.squadAlerted
-                    && (!watch.holdingNeutral || distance <= CLOSE_CONTACT_DIST || centerDistance <= NEAR_HOME_DIST) {
+                // 2026-12-05 (RedFalcon, "they were still on me"): a guard not already in the fight isn't pulled in while V
+                // is past the 50 m defense line (same as DEESCALATE_DIST below).
+                if nearestAlert >= 0.0 && nearestAlert <= SEARCH_RADIUS && !inCombat && !watch.squadAlerted
+                    && (!watch.holdingNeutral || distance <= CLOSE_CONTACT_DIST || centerDistance <= NEAR_HOME_DIST)
+                    && (centerDistance <= 50.0 || (watch.engaged && !watch.holdingNeutral)) {
                     watch.squadAlerted = true;
                     watch.cascadeNotified = true;
                     if IsDefined(npc.GetAttitudeAgent()) && IsDefined(player.GetAttitudeAgent()) {
                         npc.GetAttitudeAgent().SetAttitudeTowards(player.GetAttitudeAgent(), EAIAttitude.AIA_Hostile);
                     }
-                    TargetTrackingExtension.InjectThreat(npc, player);
-                    StimBroadcasterComponent.SendStimDirectly(player, gamedataStimType.CombatHit, npc);
-                    GRLog("Guarida: " + this.GuardLabel(i, npc) + " alertado por el grupo (compañero a "
-                        + FloatToStringPrec(nearestAlert, 1) + " m) a " + FloatToStringPrec(distance, 1) + " m de V");
+                    if nearestAlert <= ENGAGE_RADIUS {
+                        TargetTrackingExtension.InjectThreat(npc, player);
+                        StimBroadcasterComponent.SendStimDirectly(player, gamedataStimType.CombatHit, npc);
+                        GRLog("Guarida: " + this.GuardLabel(i, npc) + " alertado por el grupo (compañero a "
+                            + FloatToStringPrec(nearestAlert, 1) + " m) a " + FloatToStringPrec(distance, 1) + " m de V, entra en combate");
+                    } else {
+                        // 2026-12-05 (walls/floors): no InjectThreat / CombatHit past ENGAGE_RADIUS (they hand over V's
+                        // exact position): sent to search where the squad last saw V; his own detection does the rest.
+                        this.SendSquadInvestigate(npc, alertSources, alertPositions);
+                        GRLog("Guarida: " + this.GuardLabel(i, npc) + " alertado por el grupo (compañero a "
+                            + FloatToStringPrec(nearestAlert, 1) + " m) a " + FloatToStringPrec(distance, 1) + " m de V, va a investigar donde lo vieron");
+                    }
                 }
-                if distance < 90.0 && !inCombat {
+                this.UpdateGuardSenses(npc, watch, this.GuardLabel(i, npc), distance, centerDistance);
+                if this.GetNemesisRank(id) >= 2 {
+                    this.CheckLeaderFooting(npc, watch, this.GuardLabel(i, npc), player, distance);
+                }
+                if watch.sensesOff {
+                    watch.blindTicks = 0;
+                } else if distance < 90.0 && !inCombat {
                     if this.KeepSensesAwake(npc, player) {
                         watch.blindTicks += 1;
                     } else {
@@ -4324,7 +4971,8 @@ public class GRSpawner extends ScriptableSystem {
                 // used throughout this session) - the clock only starts once hostility is first noticed
                 // (covers a guard that went hostile via ScriptSight/native combat, not just this loop's own
                 // squad-alert cascade) and only reverts after a sustained stretch with neither.
-                let aware: Bool = inCombat || GRDetection.IsAwareOfPlayer(npc, player);
+                let sees: Bool = this.GuardSeesPlayer(npc, player);
+                let aware: Bool = inCombat || sees;
                 let hostile: Bool = IsDefined(npc.GetAttitudeAgent()) && IsDefined(player.GetAttitudeAgent())
                     && Equals(GameObject.GetAttitudeBetween(npc, player), EAIAttitude.AIA_Hostile);
                 // 2026-11-30 (user's call: "they should start deescalating if V gets 100m away from them",
@@ -4368,10 +5016,15 @@ public class GRSpawner extends ScriptableSystem {
                 // real happens - the only action taken is at the moment of a state change (calming down, or
                 // snapping out of being held), not every tick in between.
                 let DEESCALATE_DIST: Float = 50.0;
-                let farAway: Bool = centerDistance > DEESCALATE_DIST;
                 if watch.holdingNeutral {
-                    let directHit: Bool = !scriptSightFired && tookHit;
-                    let sightReengage: Bool = scriptSightFired && (distance <= CLOSE_CONTACT_DIST || centerDistance <= NEAR_HOME_DIST);
+                    // 2026-12-05 (RedFalcon: memory wipe instead of Neutral): a calming guard stays Hostile, so the
+                    // game's own detection keeps running. Native detection now counts for re-engaging, with the same
+                    // proximity gate as ScriptSight (V within 3 m, or the guard's post area within 30 m of the center)
+                    // so a guard that still sees V running off doesn't bounce straight back into the fight.
+                    let gateOk: Bool = distance <= CLOSE_CONTACT_DIST || centerDistance <= NEAR_HOME_DIST;
+                    let directHit: Bool = tookHit;
+                    // 2026-12-06 (RedFalcon, red "!"): seeing V only counts once he is in combat, not while his meter fills.
+                    let sightReengage: Bool = (scriptSightFired || (sees && inCombat)) && gateOk;
                     if sightReengage || directHit {
                         watch.holdingNeutral = false;
                         watch.squadAlerted = true;
@@ -4379,71 +5032,77 @@ public class GRSpawner extends ScriptableSystem {
                         watch.personalPursuit = directHit;
                         watch.lastAwareAt = this.Now();
                         GRLog("Guarida: " + this.GuardLabel(i, npc) + " se reengancha ("
-                            + (directHit ? "golpe directo, personal" : "ScriptSight") + ")");
-                    } else if !hostile {
-                        // the cascade-driven fight (if any) has ended without this guard ever being
-                        // directly re-engaged - clear the marker so a future notify is judged fresh.
+                            + (directHit ? "golpe directo, personal" : scriptSightFired ? "ScriptSight" : "deteccion") + ")");
+                    } else if watch.cascadeNotified && distance > CLOSE_CONTACT_DIST && centerDistance > NEAR_HOME_DIST {
+                        // A squad-alerted calming guard dragged past both V (3 m) and its post area (30 m from the
+                        // center): cut it loose again and restart the calm-down.
+                        this.ClearGuardThreats(watch, npc);
                         watch.cascadeNotified = false;
-                    } else if !watch.cascadeNotified {
-                        // 2026-12-01 (bug caught by the user: calmed down, then kept chasing/attacking far
-                        // past the limit with no real hit involved) - hostile is true, but it's not a hit,
-                        // not ScriptSight, and not an active cascade notification either: this is just the
-                        // native AI's own lingering perception/pursuit re-asserting itself with nothing
-                        // legitimate behind it (the same drift Attempt 1's every-tick forcing was trying to
-                        // suppress, just now correctly scoped - a real hit or ScriptSight above would have
-                        // already taken the branch out of here, and an active cascade would be left alone
-                        // by this condition). Snap it back down so it can't drift into an uncontrolled
-                        // permanent chase.
-                        npc.GetAttitudeAgent().SetAttitudeTowards(player.GetAttitudeAgent(), EAIAttitude.AIA_Neutral);
-                    } else if distance > CLOSE_CONTACT_DIST && centerDistance > NEAR_HOME_DIST {
-                        // 2026-11-30 (bug: "they continue to chase me again" even after gating the cascade's
-                        // initial pull-in above) - that gate only checked proximity at the MOMENT cascade
-                        // first alerted a held guard. Once successfully pulled in (cascadeNotified=true,
-                        // hostile=true, still holdingNeutral=true), the guard just keeps fighting - nothing
-                        // in this branch ever re-checks distance again as long as it stays genuinely hostile
-                        // and cascadeNotified stays true, so it could still get dragged arbitrarily far (the
-                        // gamelog showed several cascade-pulled guards never logging another DIAG/calm line
-                        // at all before the 200m hard reset finally cut them loose). Re-applies the SAME
-                        // proximity rule continuously, not just at pull-in time: if a cascade-fighting held
-                        // guard drifts past both V (3m) and its own home (30m from center), cut it loose and
-                        // re-affirm the hold, same as calming down normally.
-                        npc.GetAttitudeAgent().SetAttitudeTowards(player.GetAttitudeAgent(), EAIAttitude.AIA_Neutral);
-                        watch.cascadeNotified = false;
-                        // 2026-11-30 (user: "let's add it on a 10s timer to make hiding feel more
-                        // important. So begin calmdown with 10s timer to allow them to look around a
-                        // little bit, and then head back after that") - don't force the move/relaxed-state
-                        // transition right here; just mark the moment calming started and let the post-
-                        // loop check below handle the actual look-around delay and the walk home.
                         watch.calmAt = this.Now();
                         watch.returnedHome = false;
                         GRLog("Guarida: " + this.GuardLabel(i, npc) + " se aleja demasiado durante el combate de grupo, empieza a calmarse (centro="
                             + FloatToStringPrec(centerDistance, 0) + "m V=" + FloatToStringPrec(distance, 0) + "m)");
+                    } else if inCombat && !watch.cascadeNotified && this.Now() - watch.lastWipeAt >= 1.0 {
+                        // The game put him back in combat without him seeing V inside the gate (V in view far from the
+                        // post, or combat shared by the squad): wipe again, at most once a second.
+                        this.ClearGuardThreats(watch, npc);
                     }
                 } else if !watch.engaged {
-                    // 2026-11-30 (follow-up, confirmed from gamelog.log - see GRGuardWatch.engaged): the
-                    // Neutral spawn alone wasn't enough, the faction's native hostility flipped every guard
-                    // Hostile within a second without any detection, which then sent the whole roster
-                    // through the calm-down path below (and a mass walk-home order 10s later). A guard that
-                    // has never genuinely engaged is handled here instead: real detection/hit/cascade
-                    // escalates it for the first time; a bare native Hostile flip is just undone.
-                    if aware || scriptSightFired || tookHit || watch.cascadeNotified {
+                    // A guard that has never genuinely engaged is handled here: real detection/hit/cascade escalates
+                    // it for the first time. Until then it is hostile-but-unaware (KeepSensesAwake sets Hostile so
+                    // the game's own stealth detection runs) and stays out of the calm-down path below.
+                    // 2026-12-05 (RedFalcon: "i want them to aggressive when they see or are affected by v"): the
+                    // reset back to Neutral that used to live here is gone. It was fighting our own KeepSensesAwake
+                    // (Hostile every second vs Neutral every 3 s), not the game.
+                    // 2026-12-05 (RedFalcon, "they were still on me"): fresh guards re-spotted V at 75-108 m from the
+                    // center right after a calm-down, engaged, and chasers far from home kept fighting. A sighting
+                    // while V is past the 50 m defense line doesn't start a fight: if the game put him in combat anyway,
+                    // wipe it (at most once a second). A direct hit always counts.
+                    let pastLine: Bool = centerDistance > DEESCALATE_DIST && !tookHit;
+                    if pastLine && (aware || scriptSightFired || watch.cascadeNotified) {
+                        watch.cascadeNotified = false;
+                        if inCombat && this.Now() - watch.lastWipeAt >= 1.0 {
+                            this.ClearGuardThreats(watch, npc);
+                            if !watch.farSightLogged {
+                                watch.farSightLogged = true;
+                                // 2026-12-06 (RedFalcon: "that means they saw me through an entire building"): this fires on
+                                // combat, not sight; the old text always said "ve a V". Now it says which one it was.
+                                GRLog("Guarida: " + this.GuardLabel(i, npc) + (sees ? " ve a V" : " en combate por el grupo del juego sin ver a V")
+                                    + " con V fuera de la linea de defensa (V a " + FloatToStringPrec(centerDistance, 0) + " m del centro): no entra en combate");
+                            }
+                        }
+                    } else if (inCombat && sees) || scriptSightFired || tookHit || watch.cascadeNotified {
+                        // 2026-12-06 (RedFalcon: "they saw V but werent fully alerted yet. Thats an important distinction.
+                        // in game it only counts once the red ! appears"): the first escalation used "sees V" (the game's
+                        // tracked-visible flag), which is already true while the detection meter is filling; a whole squad
+                        // logged "nota a V por primera vez" and then calmed 10 s later. Now only combat (the red "!"),
+                        // ScriptSight, a hit or the squad cascade count.
                         if !hostile && IsDefined(npc.GetAttitudeAgent()) && IsDefined(player.GetAttitudeAgent()) {
                             npc.GetAttitudeAgent().SetAttitudeTowards(player.GetAttitudeAgent(), EAIAttitude.AIA_Hostile);
                         }
                         watch.engaged = true;
+                        watch.farSightLogged = false;
+                        watch.gameCombatLogged = false;
                         watch.lastAwareAt = this.Now();
                         watch.squadAlerted = true;
                         watch.personalPursuit = tookHit;
+                        // 2026-12-06 (RedFalcon: "the definition of seeing vs alerting is that they got the red ! from directly
+                        // seeing V"): his own alert is combat while he sees V. Combat without seeing V (the game sharing the
+                        // squad's fight, or a noise) counts as alerted by the group: 30 s search.
+                        let ownAlert: Bool = (inCombat && sees) || scriptSightFired || tookHit;
+                        watch.cascadeJoin = !ownAlert;
                         GRLog("Guarida: " + this.GuardLabel(i, npc) + " nota a V por primera vez y se pone hostil ("
-                            + (tookHit ? "golpe directo" : scriptSightFired ? "ScriptSight" : watch.cascadeNotified ? "grupo" : "deteccion")
-                            + ", reajustes previos " + IntToString(watch.preEngageResets) + ")");
-                    } else if hostile && IsDefined(npc.GetAttitudeAgent()) && IsDefined(player.GetAttitudeAgent()) {
-                        npc.GetAttitudeAgent().SetAttitudeTowards(player.GetAttitudeAgent(), EAIAttitude.AIA_Neutral);
-                        watch.preEngageResets += 1;
-                        watch.lastPreEngageResetAt = this.Now();
-                        if watch.preEngageResets == 1 || watch.preEngageResets % 50 == 0 {
-                            GRLog("Guarida: " + this.GuardLabel(i, npc) + " hostil por defecto sin haber visto a V, se devuelve a neutral ("
-                                + IntToString(watch.preEngageResets) + ")");
+                            + (tookHit ? "golpe directo" : scriptSightFired ? "ScriptSight" : ownAlert ? "deteccion" : "grupo") + ")");
+                    } else if inCombat && this.Now() - watch.lastWipeAt >= 1.0 {
+                        // 2026-12-06 (RedFalcon: "i dont think the calm is working"): the whole squad calmed and walked home,
+                        // then the game's shared squad combat put every guard at his post back in combat at once (V 36 m from
+                        // the center, 43-46 m from them, nobody seeing him) and they all engaged. Not an alert by RedFalcon's
+                        // definition (red "!" from seeing V): clear it, at most once a second. Our squad alert above is the
+                        // only way the squad pulls him in.
+                        this.ClearGuardThreats(watch, npc);
+                        if !watch.gameCombatLogged {
+                            watch.gameCombatLogged = true;
+                            GRLog("Guarida: " + this.GuardLabel(i, npc) + " en combate por el grupo del juego sin ver a V: se le borra, sigue en su puesto");
                         }
                     }
                 } else {
@@ -4469,53 +5128,145 @@ public class GRSpawner extends ScriptableSystem {
                     // existing sightReengage/directHit re-engage pattern, so this guard doesn't
                     // immediately get redundantly "notified" by its own squad-cascade check later in the
                     // same tick.
-                    if !hostile && (aware || scriptSightFired || tookHit) {
-                        if IsDefined(npc.GetAttitudeAgent()) && IsDefined(player.GetAttitudeAgent()) {
-                            npc.GetAttitudeAgent().SetAttitudeTowards(player.GetAttitudeAgent(), EAIAttitude.AIA_Hostile);
-                        }
-                        watch.lastAwareAt = this.Now();
-                        watch.squadAlerted = true;
-                        watch.personalPursuit = tookHit;
-                        // (first-ever escalation now lives in the !watch.engaged branch above; this only
-                        // catches an already-engaged, not-held guard whose native hostility lapsed while it
-                        // can still see/was hit by V)
-                        GRLog("Guarida: " + this.GuardLabel(i, npc) + " vuelve a ponerse hostil ("
-                            + (tookHit ? "golpe directo" : scriptSightFired ? "ScriptSight" : "deteccion") + ")");
-                    }
+                    // 2026-12-05 (walls/floors): the "vuelve a ponerse hostil" re-hostile step is gone. It fired on the
+                    // game's combat / shared tracking with no line of sight, in batches of 7-8 guards while V hid upstairs.
+                    // Guards are kept Hostile by KeepSensesAwake anyway.
+                    // 2026-12-05 (RedFalcon: "remove the leash until they no longer see V. so if v wants to play with them
+                    // and lead them on a run, it is what it is. but once V hides, those guys walk back if within the limits
+                    // otherwise treat it like when V shoots them and it becomes a vendetta"; "cant we do both?"; "lets drop
+                    // that to 10 as well"). Replaces the distance leash (50 m from the center for home defenders, 50 m from V
+                    // for a shot guard, the 150 m hard cap): while a guard keeps contact with V (his own sight, ScriptSight, a
+                    // hit, or a squadmate seeing V) nothing calms him; past the reset distance (150 m from the center) the stronghold still resets
+                    // and he becomes a chaser (ReleaseStronghold). Once contact has been lost for 10 s:
+                    // - within the limits (guard within 50 m of the center, not shot): he calms down and walks home;
+                    // - shot (personalPursuit) or out past the limits: vendetta - he keeps hunting with his senses on, and
+                    //   gives up when V is more than 50 m from him or after 10 more seconds without contact, whichever first.
+                    //   Contact again ends the vendetta (back in the fight, no leash).
                     let usedPersonal: Bool = watch.personalPursuit;
-                    // 2026-12-01 (bug: "200m away and being chased") - personalPursuit's own "50m from V"
-                    // check can never fire if the guard is actually keeping pace while chasing (it'll stay
-                    // within 50m of V indefinitely), so a successful personal pursuit had no upper bound at
-                    // all - it could drag a guard arbitrarily far from its stronghold forever. HARD_CAP_DIST
-                    // overrides personalPursuit as a safety net: no matter how personal the grudge, once V
-                    // is this far from the site's own center, the guard calms down regardless of how close
-                    // it's currently staying to V.
-                    let HARD_CAP_DIST: Float = 150.0;
-                    let hardCapped: Bool = centerDistance > HARD_CAP_DIST;
-                    // 2026-12-01 (RedFalcon: "the chaser beyond 50m despawned when they shouldnt have" - all 20 guards
-                    // calmed at once the moment V was 53 m from the center, including one fighting right next to V).
-                    // The site-distance rule now only calms HOME DEFENDERS (guard itself within 50 m of the center).
-                    // A guard that has followed V out past 50 m keeps chasing: it still calms on losing V for 10 s
-                    // (below), and if V passes 100 m it's released as a chaser (GRSpawner.ReleaseStronghold).
                     let guardCenterDistance: Float = IsDefined(strongholdSys) ? Vector4.Distance2D(npc.GetWorldPosition(), strongholdSys.GetActivePos()) : 0.0;
                     let homeDefender: Bool = guardCenterDistance <= DEESCALATE_DIST;
-                    let thisGuardFarAway: Bool = hardCapped || (usedPersonal ? distance > DEESCALATE_DIST : (farAway && homeDefender));
-                    // Diagnostic (2026-12-01, user: "perhaps some diagnostics?") - unconditional, throttled
-                    // to once every 5s per guard, so a persistent/runaway chase like this leaves a clear
-                    // trail in gamelog.log (and the on-screen panel, Spawner category) without needing any
-                    // debug setting flipped first: shows exactly which distance rule is active and why it
-                    // isn't calming the guard down.
-                    if hostile && this.Now() - watch.lastDiagAt > 5.0 {
+                    // 2026-12-05 (RedFalcon, "what happened with this guard chase"): own contact only. Counting "a squadmate
+                    // sees V" kept the whole squad in the fight while one guard chased V 140 m out (ultimoConsciente=0s on
+                    // all of them, V 150 m away); the cascade still pulls guards in when a squadmate spots V.
+                    let contact: Bool = sees || scriptSightFired || tookHit || watch.lastAwareAt == 0.0;
+                    if contact {
+                        watch.lastAwareAt = this.Now();
+                        if sees || scriptSightFired || tookHit {
+                            watch.cascadeJoin = false;
+                        }
+                        if watch.vendettaAt > 0.0 {
+                            watch.vendettaAt = 0.0;
+                            GRLog("Guarida: " + this.GuardLabel(i, npc) + " vuelve a encontrar a V durante la venganza: sigue el combate");
+                        }
+                    }
+                    if this.Now() - watch.lastDiagAt > 5.0 {
                         watch.lastDiagAt = this.Now();
                         GRLog("Guarida DIAG: " + this.GuardLabel(i, npc) + " personal=" + (usedPersonal ? "si" : "no")
-                            + " centro=" + FloatToStringPrec(centerDistance, 0) + "m V=" + FloatToStringPrec(distance, 0) + "m"
-                            + " limiteDuro=" + (hardCapped ? "SI" : "no") + " enCombate(jugador)=" + (player.IsInCombat() ? "si" : "no")
+                            + " venganza=" + (watch.vendettaAt > 0.0 ? "si" : "no")
+                            + " centro=" + FloatToStringPrec(centerDistance, 0) + "m guardiaCentro=" + FloatToStringPrec(guardCenterDistance, 0)
+                            + "m V=" + FloatToStringPrec(distance, 0) + "m enCombate(jugador)=" + (player.IsInCombat() ? "si" : "no")
                             + " ultimoConsciente=" + FloatToStringPrec(watch.lastAwareAt > 0.0 ? this.Now() - watch.lastAwareAt : -1.0, 1) + "s");
                         GRPushDebugLine(gi, "DIAG " + this.GuardLabel(i, npc) + ": personal=" + (usedPersonal ? "si" : "no")
+                            + " venganza=" + (watch.vendettaAt > 0.0 ? "si" : "no")
                             + " centro=" + FloatToStringPrec(centerDistance, 0) + "m V=" + FloatToStringPrec(distance, 0) + "m", "Spawner");
                     }
-                    if hostile && (thisGuardFarAway || (watch.lastAwareAt > 0.0 && this.Now() - watch.lastAwareAt > 10.0)) {
-                        npc.GetAttitudeAgent().SetAttitudeTowards(player.GetAttitudeAgent(), EAIAttitude.AIA_Neutral);
+                    // 2026-12-05 (RedFalcon: "can we prevent the boss from passing the 30m line? seems like he would want to
+                    // avoid being murdered. also potentially keeps him around his soldiers"; "50 seems good for lieutenants").
+                    // The game's own restricted-movement area needs an area node placed in the world (AIAssignGuardAreaCommand
+                    // takes a NodeRef), so it can't be made for our sites. Instead: an engaged boss past 30 m from the
+                    // center (lieutenant: 50 m) is ordered back to a point 5 m inside his line, at most every 3 s; he fights
+                    // again from there. No vendetta for them (below).
+                    // 2026-12-06 (RedFalcon: the lieutenant "did seem to rubberband at the limit"; "if V looses sight of them
+                    // while they are outside their limits then rubberband them back. then at least its not a visual bounce";
+                    // "like 2s"): while V can see him past his line nothing is done; once V hasn't seen him for 2 s he is
+                    // teleported to the navmesh 5 m inside his line, if V can't see that spot either (else the old run-back
+                    // order, still out of V's sight).
+                    let rank: Int32 = this.GetNemesisRank(id);
+                    let lineDist: Float = rank == 3 ? 30.0 : (rank == 2 ? 50.0 : 0.0);
+                    if lineDist > 0.0 && IsDefined(strongholdSys) {
+                        if watch.lineSnapAt > 0.0 && this.Now() - watch.lineSnapAt >= 1.0 {
+                            watch.lineSnapAt = 0.0;
+                            GRLog("Guarida: " + this.GuardLabel(i, npc) + " 1 s despues de devolverlo: a " + FloatToStringPrec(guardCenterDistance, 0)
+                                + " m del centro (antes " + FloatToStringPrec(watch.lineSnapFrom, 0) + " m)");
+                        }
+                        if guardCenterDistance > lineDist + 2.0 {
+                            if !watch.lineLogged {
+                                watch.lineLogged = true;
+                                GRLog("Guarida: " + this.GuardLabel(i, npc) + " pasa su linea (" + FloatToStringPrec(lineDist, 0) + " m, esta a "
+                                    + FloatToStringPrec(guardCenterDistance, 0) + " m del centro): vuelve dentro cuando V lo pierda de vista 2 s");
+                            }
+                            // 2026-12-06: V 1 m from him still counted as "not seen" (outside the 60 deg cone in melee), and the
+                            // snap would happen in front of V. RedFalcon: "if he's outside the vision cone let's do 3 m like the
+                            // others. let's widen the cone to 80 degrees": within 3 m of V, or within 80 deg of V's facing with
+                            // a clear line, counts as seen.
+                            if distance < 3.0 || this.IsSeenInCone(player, npc.GetWorldPosition(), 80.0) {
+                                watch.lineUnseenAt = 0.0;
+                            } else if watch.lineUnseenAt <= 0.0 {
+                                watch.lineUnseenAt = this.Now();
+                            } else if this.Now() - watch.lineUnseenAt >= 2.0 {
+                                watch.lineUnseenAt = 0.0;
+                                let center: Vector4 = strongholdSys.GetActivePos();
+                                let out: Vector4 = npc.GetWorldPosition() - center;
+                                out.Z = 0.0;
+                                let back: Vector4 = center + Vector4.Normalize(out) * (lineDist - 5.0);
+                                let spot: Vector4 = this.LineSnapSpot(player, npc, center, lineDist);
+                                if !Vector4.IsZero(spot) {
+                                    // 2026-12-06: TeleportationFacility.Teleport logged "se lo devuelve dentro" but the guard stayed
+                                    // 80-90 m out (in combat it is ignored or undone); the AI's own teleport command goes through his
+                                    // behavior tree like the run-back order, which does work in combat.
+                                    let tp: ref<AITeleportCommand> = new AITeleportCommand();
+                                    tp.position = spot;
+                                    tp.rotation = npc.GetWorldYaw();
+                                    tp.doNavTest = false;
+                                    let tpNpc: ref<NPCPuppet> = npc as NPCPuppet;
+                                    if IsDefined(tpNpc) && IsDefined(tpNpc.GetAIControllerComponent()) {
+                                        tpNpc.GetAIControllerComponent().SendCommand(tp);
+                                    }
+                                    watch.lineSnapAt = this.Now();
+                                    watch.lineSnapFrom = guardCenterDistance;
+                                    GRLog("Guarida: " + this.GuardLabel(i, npc) + " fuera de su linea y sin que V lo vea 2 s (a "
+                                        + FloatToStringPrec(guardCenterDistance, 0) + " m del centro): se lo devuelve dentro");
+                                } else {
+                                    back.Z = npc.GetWorldPosition().Z;
+                                    GRMoveTo(npc as NPCPuppet, back, moveMovementType.Run, 2.0);
+                                    GRLog("Guarida: " + this.GuardLabel(i, npc) + " fuera de su linea y sin que V lo vea 2 s, "
+                                        + "sin sitio en navmesh dentro que V no vea: se le manda volver corriendo");
+                                }
+                            }
+                        } else {
+                            watch.lineUnseenAt = 0.0;
+                            if guardCenterDistance <= lineDist {
+                                watch.lineLogged = false;
+                            }
+                        }
+                    }
+                    // 2026-12-06 (RedFalcon: "if triggered by the cascade make it 30s but if triggered by stealth make it
+                    // 10s"): a guard pulled in by the squad alert who hasn't found V himself yet searches 30 s before
+                    // giving up (13 squad-alerted guards gave up 10 s after joining at 22-35 m from V); once he has seen
+                    // or been hit by V himself, 10 s.
+                    let searchFor: Float = watch.cascadeJoin ? 20.0 : 10.0; // 2026-12-06 RedFalcon: "30s is too long. let's reduce it to 20"
+                    let lostContact: Bool = watch.lastAwareAt > 0.0 && this.Now() - watch.lastAwareAt > searchFor;
+                    let calmWhy: String = "";
+                    if watch.vendettaAt > 0.0 {
+                        if distance > DEESCALATE_DIST {
+                            calmWhy = "fin de la venganza: V a " + FloatToStringPrec(distance, 0) + " m de el";
+                        } else if this.Now() - watch.vendettaAt > 10.0 {
+                            calmWhy = "fin de la venganza: 10 s mas sin encontrar a V";
+                        }
+                    } else if lostContact {
+                        if (usedPersonal || !homeDefender) && lineDist <= 0.0 {
+                            watch.vendettaAt = this.Now();
+                            GRLog("Guarida: " + this.GuardLabel(i, npc) + " pierde a V " + (usedPersonal ? "tras un golpe" : "lejos de la guarida (a "
+                                + FloatToStringPrec(guardCenterDistance, 0) + " m del centro)") + ": venganza, lo busca 10 s mas");
+                        } else {
+                            calmWhy = "perdio a V hace " + FloatToStringPrec(searchFor, 0) + " s" + (watch.cascadeJoin ? ", alertado por el grupo sin verlo" : "");
+                        }
+                    }
+                    if StrLen(calmWhy) > 0 {
+                        // 2026-12-05 (RedFalcon): drop the fight with the game's memory wipe and stay Hostile, instead of
+                        // going Neutral (which switched the game's own detection off).
+                        this.WipeGuardCombat(watch, npc);
+                        watch.cascadeJoin = false;
                         watch.squadAlerted = false;
                         watch.lastAwareAt = 0.0;
                         watch.holdingNeutral = true;
@@ -4536,12 +5287,8 @@ public class GRSpawner extends ScriptableSystem {
                         // above: mark the moment, don't force the walk-home/relaxed-state transition yet.
                         watch.calmAt = this.Now();
                         watch.returnedHome = false;
-                        GRLog("Guarida: " + this.GuardLabel(i, npc) + " empieza a calmarse ("
-                            + (hardCapped ? "V a " + FloatToStringPrec(centerDistance, 0) + " m del centro (limite duro)"
-                              : thisGuardFarAway ? "V a " + FloatToStringPrec(usedPersonal ? distance : centerDistance, 0) + " m"
-                              : "perdio a V hace 10 s") + ")");
-                    } else if aware || (hostile && watch.lastAwareAt == 0.0) {
-                        watch.lastAwareAt = this.Now();
+                        watch.vendettaAt = 0.0;
+                        GRLog("Guarida: " + this.GuardLabel(i, npc) + " empieza a calmarse (" + calmWhy + ")");
                     }
                 }
                 // 2026-11-30 (user: "let's add it on a 10s timer to make hiding feel more important...
@@ -4563,6 +5310,22 @@ public class GRSpawner extends ScriptableSystem {
                     // m_spawnPositions and re-send it every 5 s, a second copy of the same job.
                     this.HandHomeToPoseLoop(i, npc);
                     GRLog("Guarida: " + this.GuardLabel(i, npc) + " termina de investigar y vuelve a su puesto (sistema de poses)");
+                }
+                // 2026-12-05 (RedFalcon, "they were still on me"): he stays in the calming state (re-engage gate, wipes)
+                // until he is actually back - within 4 m of his post, posed, or 45 s after heading home. Becoming a
+                // fresh guard at the hand-off let chasers 100+ m out re-spot V and keep fighting.
+                if watch.holdingNeutral && watch.returnedHome
+                    && (Vector4.Distance(npc.GetWorldPosition(), this.m_spawnPositions[i]) <= 4.0
+                        || GameInstance.GetWorkspotSystem(gi).IsActorInWorkspot(npc)
+                        || this.Now() - watch.lastHomeMoveAt > 45.0) {
+                    watch.holdingNeutral = false;
+                    watch.engaged = false;
+                    watch.squadAlerted = false;
+                    watch.cascadeNotified = false;
+                    watch.personalPursuit = false;
+                    watch.farSightLogged = false;
+                    watch.lastAwareAt = 0.0;
+                    GRLog("Guarida: " + this.GuardLabel(i, npc) + " de vuelta en su puesto, vuelve a vigilar");
                 }
                 if !watch.nearLogged {
                     if distance < 40.0 {
@@ -4723,6 +5486,9 @@ public class GRSpawner extends ScriptableSystem {
             return;
         }
         let now: Float = this.Now();
+        if !this.m_strongholdMode {
+            this.TickSawV(player);
+        }
         if this.m_vehicleState >= 1 && this.m_vehicleState <= 3 {
             this.TickVehicle(player, now);
             return;
@@ -4738,6 +5504,7 @@ public class GRSpawner extends ScriptableSystem {
             return;
         }
         if this.m_strongholdMode {
+            this.CheckPlacement(player);
             this.TickGuards(player);
             return;
         }
@@ -4802,8 +5569,15 @@ public class GRSpawner extends ScriptableSystem {
         let i: Int32 = 0;
         while i < ArraySize(this.m_entityIDs) {
             let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(this.GetGameInstance(), this.m_entityIDs[i]) as ScriptedPuppet;
-            if IsDefined(npc) && this.m_nemesisIDs[i] > 0 {
-                det.QueueChasedOff(npc);
+            if this.m_nemesisIDs[i] > 0 && this.NemesisSawV(this.m_entityIDs[i]) {
+                // 2026-12-07 (RedFalcon): a Nemesis that never saw V gets "called off" from EndEncounter instead.
+                // Unloaded (V drove off; Omar #406, Lorna #444) used to get no ending at all.
+                if IsDefined(npc) {
+                    det.QueueChasedOff(npc);
+                } else {
+                    let lastPos: Vector4 = i < ArraySize(this.m_spawnPositions) ? this.m_spawnPositions[i] : GetPlayer(this.GetGameInstance()).GetWorldPosition();
+                    det.QueueChasedOffUnloaded(this.m_entityIDs[i], this.m_nemesisIDs[i], lastPos);
+                }
             }
             i += 1;
         }
@@ -4903,6 +5677,9 @@ public class GRSpawner extends ScriptableSystem {
 
     private func EndEncounter(reason: String) {
         this.CheckNeutralized();
+        if !this.m_strongholdMode && !this.m_raidMode {
+            this.QueueCalledOff(reason);
+        }
         let i: Int32 = 0;
         while i < ArraySize(this.m_entityIDs) {
             this.AddLeftover(this.m_entityIDs[i], this.m_nemesisIDs[i], this.m_speakers[i]);
@@ -5029,6 +5806,38 @@ public class GRSpawner extends ScriptableSystem {
         ArrayClear(this.m_pendingDelete);
     }
 
+    // 2026-12-05 (RedFalcon): deletes a stronghold guard the game never placed (GRStronghold.CheckGroundless), so
+    // its post can be filled again. Forgets it first, so the Deleted event and the crew-loss count ignore it.
+    public func RemoveUnplaced(id: EntityID) -> Bool {
+        let index: Int32 = this.IndexOf(id);
+        if index < 0 {
+            return false;
+        }
+        this.RemoveMappin(index);
+        if this.m_nemesisIDs[index] > 0 {
+            GRNotifyBossBar(GetPlayer(this.GetGameInstance()), null, true);
+        }
+        ArrayErase(this.m_entityIDs, index);
+        ArrayErase(this.m_spawnPositions, index);
+        ArrayErase(this.m_nemesisIDs, index);
+        ArrayErase(this.m_lines, index);
+        ArrayErase(this.m_speakers, index);
+        ArrayErase(this.m_mappins, index);
+        ArrayErase(this.m_hasMappin, index);
+        ArrayErase(this.m_sides, index);
+        let c: Int32 = 0;
+        while c < ArraySize(this.m_crewIDs) {
+            if this.m_crewIDs[c] == id {
+                ArrayErase(this.m_crewIDs, c);
+                ArrayErase(this.m_crewTags, c);
+            } else {
+                c += 1;
+            }
+        }
+        GameInstance.GetDynamicEntitySystem().DeleteEntity(id);
+        return true;
+    }
+
     public func Vanish(id: EntityID) {
         this.HideMarkers(id);
         GameInstance.GetDynamicEntitySystem().DeleteEntity(id);
@@ -5077,6 +5886,9 @@ public class GRSpawner extends ScriptableSystem {
     }
 
     private func RemoveLeftover(i: Int32) {
+        if this.m_leftNemesis[i] > 0 {
+            this.TakeVTouchAge(this.m_leftNemesis[i]);
+        }
         ArrayErase(this.m_leftIDs, i);
         ArrayErase(this.m_leftNemesis, i);
         ArrayErase(this.m_leftSince, i);
@@ -5283,8 +6095,9 @@ public class GRSpawner extends ScriptableSystem {
         }
         let rank: Int32 = this.RankOfSpeaker(this.m_speakers[index]);
         let id: StatsObjectID = Cast<StatsObjectID>(npc.GetEntityID());
-        let health: Float = rank == 3 ? settings.healthBoss : (rank == 2 ? settings.healthLieutenant : settings.healthSoldier);
-        if health > 1.0 {
+        // Extra over the rank's rarity record (roster step 3): 1 = the record's own health.
+        let health: Float = rank == 3 ? settings.rankHealthBoss : (rank == 2 ? settings.rankHealthLieutenant : settings.rankHealthSoldier);
+        if AbsF(health - 1.0) > 0.01 {
             stats.AddModifier(id, RPGManager.CreateStatModifier(gamedataStatType.Health, gameStatModifierType.Multiplier, health));
         }
         let level: String = "district";
@@ -5382,8 +6195,25 @@ public class GRSpawner extends ScriptableSystem {
                 // there) sets it Hostile on genuine detection. KeepSensesAwake stays - unrelated to
                 // attitude, just forces perception to start ticking immediately.
                 this.KeepSensesAwake(npc, player);
-                GRLog("Guarida: " + this.GuardLabel(index, npc) + " aparece con V a "
-                    + FloatToStringPrec(Vector4.Distance(npc.GetWorldPosition(), player.GetWorldPosition()), 0) + " m | " + this.GuardStatus(npc, player, false));
+                // 2026-12-06 (RedFalcon): combat style by Nemesis rank (see SetRankPreset); other guards keep their record's.
+                let styleLog: String = "";
+                let guardIndex: Int32 = this.IndexOf(event.GetEntityID());
+                let isNemesis: Bool = guardIndex >= 0 && guardIndex < ArraySize(this.m_nemesisIDs) && this.m_nemesisIDs[guardIndex] > 0;
+                let step: String = this.SetRankPreset(npc, isNemesis, this.GetNemesisRank(event.GetEntityID()));
+                if StrLen(step) > 0 {
+                    styleLog = " | combate " + step;
+                }
+                // 2026-12-05 (RedFalcon): at this moment the game hasn't placed the guard yet - its position reads
+                // Z=0, about 2,400 m from V, on every guard. Log only the state now; CheckPlacement logs the
+                // distance and height once the position is real.
+                let spawnStatus: String = this.GuardStatus(npc, player, false);
+                let stateAt: Int32 = StrFindFirst(spawnStatus, " | estado=");
+                if stateAt >= 0 {
+                    spawnStatus = StrRight(spawnStatus, StrLen(spawnStatus) - stateAt - 3);
+                }
+                GRLog("Guarida: " + this.GuardLabel(index, npc) + " aparece | " + spawnStatus + styleLog);
+                ArrayPush(this.m_placeCheckIDs, event.GetEntityID());
+                ArrayPush(this.m_placeCheckAt, this.Now());
                 if this.m_nemesisIDs[index] > 0 && !this.m_hasMappin[index] {
                     ArrayPush(this.m_appearanceReports, IntToString(this.m_nemesisIDs[index]) + ":" + NameToString(npc.GetCurrentAppearanceName()));
                 }
@@ -5415,6 +6245,7 @@ public class GRSpawner extends ScriptableSystem {
             if this.m_nemesisIDs[index] > 0 {
                 GRNotifyBossBar(GetPlayer(this.GetGameInstance()), null, true);
                 this.TakeLastHit(this.m_nemesisIDs[index]);
+                this.TakeVTouchAge(this.m_nemesisIDs[index]);
             }
             this.RemoveMappin(index);
             ArrayErase(this.m_entityIDs, index);
@@ -5435,16 +6266,103 @@ public class GRSpawner extends ScriptableSystem {
             if IsDefined(npc) && IsDefined(player) && IsDefined(npc.GetAttitudeAgent()) && IsDefined(player.GetAttitudeAgent()) {
                 npc.GetAttitudeAgent().SetAttitudeTowards(player.GetAttitudeAgent(), EAIAttitude.AIA_Friendly);
             }
+            let d: Int32 = 0;
+            while d < ArraySize(this.m_devStyleIDs) {
+                if Equals(this.m_devStyleIDs[d], event.GetEntityID()) {
+                    if IsDefined(npc) {
+                        let before: Int32 = this.PresetIndex(npc);
+                        if this.m_devStyles[d] >= 0 {
+                            this.ApplyPreset(npc, this.m_devStyles[d]);
+                        }
+                        if this.m_devHostile[d] && IsDefined(player) && IsDefined(npc.GetAttitudeAgent()) && IsDefined(player.GetAttitudeAgent()) {
+                            npc.GetAttitudeAgent().SetAttitudeTowards(player.GetAttitudeAgent(), EAIAttitude.AIA_Hostile);
+                        }
+                        this.m_devLast = TDBID.ToStringDEBUG(npc.GetRecordID()) + ": " + this.PresetName(before) + " -> " + this.PresetName(this.PresetIndex(npc))
+                            + (this.m_devHostile[d] ? ", hostile" : ", friendly");
+                        GRLog("Prueba dev: " + this.m_devLast);
+                    }
+                    ArrayErase(this.m_devStyleIDs, d);
+                    ArrayErase(this.m_devStyles, d);
+                    ArrayErase(this.m_devHostile, d);
+                } else {
+                    d += 1;
+                }
+            }
         }
     }
 
-    private func SpawnPreviewAt(des: ref<DynamicEntitySystem>, recordID: String, pos: Vector4, player: ref<PlayerPuppet>) -> Bool {
+    // Dev window "Test spawn": one enemy of a record (optionally "record#look") 8-12 m from V, given combat style
+    // (0 Reckless .. 4 Cautious, -1 = the record's own) and hostile or friendly once it loads. Tagged GRPreview, so
+    // "Despawn" (DespawnGuardPreview) removes it with the rest of the preview.
+    public func DevSpawnStyled(entry: String, style: Int32, hostile: Bool) -> String {
+        let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance());
+        let des: ref<DynamicEntitySystem> = GameInstance.GetDynamicEntitySystem();
+        if !IsDefined(player) || !IsDefined(des) || !des.IsReady() {
+            return "not ready";
+        }
+        let center: Vector4 = player.GetWorldPosition();
+        let angle: Float = RandRangeF(0.0, 2.0 * Pi());
+        let pos: Vector4 = this.PostSpot(center, angle, RandRangeF(8.0, 12.0));
+        if Vector4.IsZero(pos) {
+            pos = this.PostSpot(center, angle, 4.0);
+        }
+        if !this.SpawnPreviewAt(des, entry, pos, player) {
+            return "spawn failed (no spot or bad record)";
+        }
+        ArrayPush(this.m_devStyleIDs, this.m_previewIDs[ArraySize(this.m_previewIDs) - 1]);
+        ArrayPush(this.m_devStyles, style);
+        ArrayPush(this.m_devHostile, hostile);
+        this.m_devLast = "spawning " + GRRecordOf(entry) + "...";
+        return "spawned " + GRRecordOf(entry);
+    }
+
+    public func DevLastResult() -> String {
+        return this.m_devLast;
+    }
+
+    // Index of the NPC's combat style (0 Reckless .. 4 Cautious) read from its stat, -1 if none.
+    private func PresetIndex(npc: ref<ScriptedPuppet>) -> Int32 {
+        let stats: array<gamedataStatType> = [gamedataStatType.IsReckless, gamedataStatType.IsAggressive, gamedataStatType.IsBalanced, gamedataStatType.IsDefensive, gamedataStatType.IsCautious];
+        let statsSys: ref<StatsSystem> = GameInstance.GetStatsSystem(npc.GetGame());
+        let k: Int32 = 0;
+        while k < ArraySize(stats) {
+            if statsSys.GetStatValue(Cast<StatsObjectID>(npc.GetEntityID()), stats[k]) > 0.0 {
+                return k;
+            }
+            k += 1;
+        }
+        return -1;
+    }
+
+    private func PresetName(index: Int32) -> String {
+        let names: array<String> = ["temerario", "agresivo", "equilibrado", "defensivo", "cauteloso"];
+        return index >= 0 && index < 5 ? names[index] : "sin estilo";
+    }
+
+    // Same steps as the game's AISetCombatPresetTask: drop every preset ability, apply the new one, pick cover again.
+    private func ApplyPreset(npc: ref<ScriptedPuppet>, index: Int32) {
+        let ids: array<TweakDBID> = [t"Ability.IsReckless", t"Ability.IsAggressive", t"Ability.IsBalanced", t"Ability.IsDefensive", t"Ability.IsCautious"];
+        if index < 0 || index >= ArraySize(ids) {
+            return;
+        }
+        let k: Int32 = 0;
+        while k < ArraySize(ids) {
+            RPGManager.RemoveAbility(npc, TweakDBInterface.GetGameplayAbilityRecord(ids[k]));
+            k += 1;
+        }
+        RPGManager.ApplyAbility(npc, TweakDBInterface.GetGameplayAbilityRecord(ids[index]));
+        ScriptedPuppet.SendActionSignal(npc, n"InterruptCoverSelection", 0.50);
+    }
+
+    private func SpawnPreviewAt(des: ref<DynamicEntitySystem>, entry: String, pos: Vector4, player: ref<PlayerPuppet>) -> Bool {
         if Vector4.IsZero(pos) {
             return false;
         }
+        let recordID: String = GRRecordOf(entry);
+        let look: String = GRLookOf(entry);
         let spec: ref<DynamicEntitySpec> = new DynamicEntitySpec();
         spec.recordID = TDBID.Create(recordID);
-        spec.appearanceName = n"random";
+        spec.appearanceName = StrLen(look) > 0 ? StringToName(look) : n"random";
         spec.position = pos;
         spec.orientation = this.GetFacingPlayer(player, pos);
         spec.persistState = false;
@@ -5512,6 +6430,9 @@ public class GRSpawner extends ScriptableSystem {
         GameInstance.GetDynamicEntitySystem().DeleteTagged(n"GRPreview");
         ArrayClear(this.m_previewIDs);
         ArrayClear(this.m_previewRecords);
+        ArrayClear(this.m_devStyleIDs);
+        ArrayClear(this.m_devStyles);
+        ArrayClear(this.m_devHostile);
         GRLog("Vista previa de guardias: " + IntToString(removed) + " eliminados");
         return removed;
     }
@@ -5634,6 +6555,12 @@ public class GRSpawner extends ScriptableSystem {
     // Netrunners lean into tech instead of a weapon stance (user's call) - checked by record name, not
     // weapon type, since a netrunner's "weapon" is usually a quickhack/monowire, not something with its
     // own stand-around pose.
+    // 2026-12-04 (RedFalcon: "anyone techie should also be treated like a netrunner"): techies get the netrunner
+    // pose treatment. Roster records carry the role in their name (gr_<gang>_techie_...).
+    private func IsTechRecord(record: String) -> Bool {
+        return StrContains(record, "netrunner") || StrContains(record, "techie");
+    }
+
     private func WorkspotNetrunnerPoseCatalog() -> array<ResRef> {
         let paths: array<ResRef>;
         ArrayPush(paths, r"base/workspots/common/ground/generic__stand_ground_tablet__use__01.workspot");
@@ -5823,7 +6750,9 @@ public class GRSpawner extends ScriptableSystem {
         }
         if index == 0 {
             let leaderPoses: array<ResRef> = this.FilterPoseGenderForActor(this.WorkspotLeaderPoseCatalog(), actor);
-            this.SpawnPoseAnchor(index, actor, actorID, leaderPoses[RandRange(0, ArraySize(leaderPoses))]);
+            let leaderPick: Int32 = RandRange(0, ArraySize(leaderPoses));
+            this.LogPoseChoice(index, ArraySize(this.m_workspotGuardRecords) > 0 ? this.m_workspotGuardRecords[0] : "", "lider", leaderPick, ArraySize(leaderPoses));
+            this.SpawnPoseAnchor(index, actor, actorID, leaderPoses[leaderPick]);
             return;
         }
         let roll: Int32 = RandRange(0, 100);
@@ -5834,26 +6763,42 @@ public class GRSpawner extends ScriptableSystem {
             roll = 80; // couldn't start a patrol - fall back into the neutral band below
         } else if roll >= 90 {
             let sitKneelPoses: array<ResRef> = this.FilterPoseGenderForActor(this.WorkspotGuardSitKneelPoses(), actor);
-            this.SpawnPoseAnchor(index, actor, actorID, sitKneelPoses[RandRange(0, ArraySize(sitKneelPoses))]);
+            let skPick: Int32 = RandRange(0, ArraySize(sitKneelPoses));
+            this.LogPoseChoice(index, index < ArraySize(this.m_workspotGuardRecords) ? this.m_workspotGuardRecords[index] : "", "sentado/arrodillado", skPick, ArraySize(sitKneelPoses));
+            this.SpawnPoseAnchor(index, actor, actorID, sitKneelPoses[skPick]);
             return;
         }
         let record: String = index < ArraySize(this.m_workspotGuardRecords) ? this.m_workspotGuardRecords[index] : "";
         let pool: array<ResRef>;
-        if StrContains(record, "netrunner") {
+        let kind: String;
+        if this.IsTechRecord(record) {
             // 50/50 tech vs neutral (user's call, 2026-11-27, revised from always-tech) - a separate roll
             // from the weapon/neutral split above since netrunners don't go through that band at all.
-            pool = RandRange(0, 100) < 50 ? this.WorkspotNetrunnerPoseCatalog() : this.WorkspotGuardNeutralPoses();
+            if RandRange(0, 100) < 50 { pool = this.WorkspotNetrunnerPoseCatalog(); kind = "tech"; }
+            else { pool = this.WorkspotGuardNeutralPoses(); kind = "neutral"; }
         } else if roll < 70 {
             pool = this.WorkspotWeaponPoolFor(actor);
+            kind = "arma";
         } else if roll < 72 {
             // 2026-12-01 (RedFalcon: "a low chance for a regular enemy to do a netrunner pose. like 2% taken from the
             // regular pose percentage"): 2 of the 20 neutral points go to the tech/tablet catalog.
             pool = this.WorkspotNetrunnerPoseCatalog();
+            kind = "tech";
         } else {
             pool = this.WorkspotGuardNeutralPoses();
+            kind = "neutral";
         }
         pool = this.FilterPoseGenderForActor(pool, actor);
-        this.SpawnPoseAnchor(index, actor, actorID, pool[RandRange(0, ArraySize(pool))]);
+        let pick: Int32 = RandRange(0, ArraySize(pool));
+        this.LogPoseChoice(index, record, kind, pick, ArraySize(pool));
+        this.SpawnPoseAnchor(index, actor, actorID, pool[pick]);
+    }
+
+    // 2026-12-05 (RedFalcon): log which pose family each guard got, so the techie 50/50 tech/neutral split can be
+    // checked from the log. "tecnico" marks a netrunner/techie record (those roll 50/50 tech vs neutral).
+    private func LogPoseChoice(index: Int32, record: String, kind: String, pick: Int32, poolSize: Int32) {
+        GRDebugLog(this.GetGameInstance(), "Pose: guardia " + IntToString(index) + " " + record + " -> " + kind
+            + " (" + IntToString(pick + 1) + "/" + IntToString(poolSize) + ")" + (this.IsTechRecord(record) ? " [tecnico 50/50]" : ""), "Spawner");
     }
 
     // 2026-12-01 (RedFalcon: "the animals who are male_big were Tposing due to lack of appropriate poses"): the poses
@@ -5967,9 +6912,12 @@ public class GRSpawner extends ScriptableSystem {
         let none: array<ResRef>;
         let ownNeutral: array<ResRef> = massive ? this.WorkspotMassivePoses() : this.WorkspotBigNeutralPoses();
         let pool: array<ResRef>;
+        let kind: String;
+        let bigRecord: String = index < ArraySize(this.m_workspotGuardRecords) ? this.m_workspotGuardRecords[index] : "";
         let roll: Int32 = RandRange(0, 100);
         if index == 0 {
             pool = this.PoolForBody(this.WorkspotLeaderPoseCatalog(), ownNeutral);
+            kind = "lider";
         } else {
             if roll >= 95 {
                 if this.StartGuardPatrol(index, actor) {
@@ -5978,24 +6926,30 @@ public class GRSpawner extends ScriptableSystem {
                 roll = 80;
             }
             let record: String = index < ArraySize(this.m_workspotGuardRecords) ? this.m_workspotGuardRecords[index] : "";
-            let isNetrunner: Bool = StrContains(record, "netrunner");
+            let isNetrunner: Bool = this.IsTechRecord(record);
             if roll >= 90 {
                 pool = this.PoolForBody(this.WorkspotGuardSitKneelPoses(), massive ? none : this.WorkspotBigKneelPoses());
+                kind = "sentado/arrodillado";
             } else if (isNetrunner && RandRange(0, 100) < 50) || (!isNetrunner && roll >= 70 && roll < 72) {
                 let tablet: array<ResRef>;
                 if !massive {
                     ArrayPush(tablet, r"base/workspots/common/ground/big__stand_tablet__use__01.workspot");
                 }
                 pool = this.PoolForBody(this.WorkspotNetrunnerPoseCatalog(), tablet);
+                kind = "tech";
             } else if roll < 70 && !isNetrunner {
                 let weaponPool: array<ResRef> = this.WorkspotWeaponPoolFor(actor);
                 pool = this.PoolForBody(weaponPool, massive ? none : this.WorkspotBigWeaponPoses(actor));
+                kind = "arma";
             }
         }
         if ArraySize(pool) == 0 {
             pool = this.PoolForBody(this.WorkspotGuardNeutralPoses(), ownNeutral);
+            kind = "neutral";
         }
-        this.SpawnPoseAnchor(index, actor, actorID, pool[RandRange(0, ArraySize(pool))]);
+        let pick: Int32 = RandRange(0, ArraySize(pool));
+        this.LogPoseChoice(index, bigRecord, kind, pick, ArraySize(pool));
+        this.SpawnPoseAnchor(index, actor, actorID, pool[pick]);
     }
 
     // Simple out-and-back walk, not a shared/claimed route (unlike the pose anchors) - good enough for one
@@ -6696,12 +7650,17 @@ public class GRSpawner extends ScriptableSystem {
         // not-yet-posed guard in a single tick. Capped the same way FillPosts already staggers guard
         // SPAWNING itself - only a few new anchors created per tick, the rest wait for the next tick(s).
         let newPosesThisTick: Int32 = 0;
+        let poseDet: ref<GRDetection> = GRDetection.Get(this.GetGameInstance());
         let i: Int32 = ArraySize(this.m_workspotGuardIDs) - 1;
         while i >= 0 {
             let actorID: EntityID = this.m_workspotGuardIDs[i];
             let actor: ref<GameObject> = GameInstance.FindEntityByID(this.GetGameInstance(), actorID) as GameObject;
             let puppet: ref<ScriptedPuppet> = actor as ScriptedPuppet;
-            if !IsDefined(actor) || !IsDefined(puppet) || GRDetection.IsNeutralized(puppet) {
+            // 2026-12-06 (RedFalcon, Lieutenant Haruto Yamada #289 fleeing maimed): the pose loop took the fleer for a
+            // distracted guard and sent him walking back to his post 7 times, fighting the flee. A fleer leaves the
+            // pose loop for good (he escapes and is removed, or goes down).
+            if !IsDefined(actor) || !IsDefined(puppet) || GRDetection.IsNeutralized(puppet)
+                || (IsDefined(poseDet) && poseDet.IsRunningAway(actorID)) {
                 this.UnenrollWorkspotGuard(i);
             } else if !this.ParkWorkspotGuard(i, actor, player, now) {
             // 2026-11-30 (real in-game bug + crash, user: "i did distract enemies, and instead of going
@@ -6962,7 +7921,10 @@ public class GRSpawner extends ScriptableSystem {
                 // out over visibly more real time instead of bunching it into a couple seconds, which
                 // also reads as more natural in-game (guards settling back into place one at a time,
                 // not all at once).
-                if !posed && !patrolling && !this.m_workspotGaveUp[i] && newPosesThisTick < 1
+                // 2026-12-04 (RedFalcon: "super long at the start" - test half a second): up to 2 new poses per 1 s
+                // tick (was 1 tick + 2 s apart, so an 18-guard site took ~36 s); the first of a tick still waits
+                // 0.5 s after the last anchor. Was the crash guard (see newPosesThisTick above) - watch for crashes.
+                if !posed && !patrolling && !this.m_workspotGaveUp[i] && newPosesThisTick < 2
                     && now >= this.m_workspotDistractedUntil[i] && now >= this.m_workspotRetryAt[i] {
                     // 2026-11-30 (user: "it seems once they are triggered to investigate, either by the
                     // device or bait, they go to investigate, but since their native state seems to be
@@ -7022,7 +7984,7 @@ public class GRSpawner extends ScriptableSystem {
                         // hammering the same failing call forever.
                         let WORKSPOT_MAX_ATTEMPTS: Int32 = 10;
                         this.m_workspotPoseAttempts[i] += 1;
-                        if now - this.m_workspotLastAnchorAt < 2.0 || this.NoNewPosesNow() {
+                        if (newPosesThisTick == 0 && now - this.m_workspotLastAnchorAt < 0.5) || this.NoNewPosesNow() {
                             // Roster-wide spacing (see m_workspotLastAnchorAt): another guard got an anchor
                             // under 2s ago - wait, and don't count this as a spent attempt.
                             // 2026-12-01 (crash driving away: a re-pose anchor was created 3 s before the 100 m reset
@@ -7046,6 +8008,11 @@ public class GRSpawner extends ScriptableSystem {
                             this.AssignWorkspotActivity(i, actorID, actor);
                             this.m_workspotLastAnchorAt = now;
                             newPosesThisTick += 1;
+                            // 2026-12-05 (RedFalcon: "add the wait"): the anchor's PlayInDeviceSimple only runs on the next
+                            // tick, so 1 s later the guard read as not posed and got a second anchor + pose pick (log showed
+                            // every re-pose in pairs; the second anchor then reported "recargada con el actor ya posado").
+                            // Give the pose 3 s to start before this guard is checked again.
+                            this.m_workspotRetryAt[i] = MaxF(this.m_workspotRetryAt[i], now + 3.0);
                         }
                     }
                 }
@@ -7220,7 +8187,32 @@ public class GRGuardWatch {
     // 50m/timeout de-escalation until it's genuinely re-engaged. While true, TickGuards takes no repeated
     // action on it (no forced re-neutralizing every tick, which was the original flutter bug all over
     // again) - it only reacts once, at the moment holdingNeutral is first set or cleared.
+    // 2026-12-05: now means "calming down" - the guard stays Hostile (memory wipe, see WipeGuardCombat), the name is
+    // historical. Cleared when it re-engages or when the 10 s search ends and it heads home as a fresh guard.
     public let holdingNeutral: Bool;
+    public let lastWipeAt: Float;
+    // "ve a V fuera de la linea de defensa" logged once until the guard engages or is back at his post.
+    public let farSightLogged: Bool;
+    // 2026-12-05 (RedFalcon: "it keeps flickering in and out of combat when they are calming"): senses switched off on
+    // purpose while V is outside this guard's zone (see UpdateGuardSenses); KeepSensesAwake leaves him alone meanwhile.
+    public let sensesOff: Bool;
+    // 2026-12-05 (RedFalcon): when this guard's vendetta hunt started (0 = none). See TickGuards' engaged branch.
+    public let vendettaAt: Float;
+    // 2026-12-05 (RedFalcon): boss / lieutenant line - whether the crossing was logged; 2026-12-06: when V last stopped
+    // seeing him past his line (0 = seen or inside), he is sent back after 2 s of that.
+    public let lineUnseenAt: Float;
+    // 2026-12-06 (RedFalcon): engaged through the squad alert and hasn't seen / been hit by V himself since; he searches
+    // 30 s instead of 10 s before calming down.
+    public let cascadeJoin: Bool;
+    public let gameCombatLogged: Bool;
+    // 2026-12-06: when he was last sent back inside (0 = not pending) and how far out he was, for a check log 1 s later.
+    public let lineSnapAt: Float;
+    public let lineSnapFrom: Float;
+    // 2026-12-06: boss / lieutenant footing check - since when he has had no ground under him (0 = on the ground) and the
+    // last rescue teleport. See CheckLeaderFooting.
+    public let offGroundSince: Float;
+    public let rescueAt: Float;
+    public let lineLogged: Bool;
     // 2026-12-01 (user: "A notified guard should also fight, but only the direct attacked enemy should
     // lose its deescalate") - true while this guard's current Hostile attitude (if any) traces back to
     // being pulled in by the squad cascade rather than its own direct detection/hit. Lets it actually
@@ -7271,17 +8263,10 @@ public class GRGuardWatch {
     // shouldn't have its combat movement overridden) that reissues GRMoveTo if the guard still isn't near
     // its spawn position.
     public let lastHomeMoveAt: Float;
-    // 2026-11-30 (confirmed from gamelog.log: all 20 guards spawned actitud=NEUTRAL, then every one logged
-    // "empieza a calmarse" within a second with ultimoConsciente=-1s - i.e. Hostile without ever having
-    // detected V; the faction's own default hostility re-asserted itself natively). False until this guard
-    // has genuinely engaged for the first time (own detection, ScriptSight, a real hit, or the squad
-    // cascade). While false, any native flip to Hostile is quietly put back to Neutral - no calm-down, no
-    // look-around, no walk-home order - so a never-engaged guard stays a plain idle Neutral guard.
+    // False until this guard has genuinely engaged for the first time (own detection, ScriptSight, a real hit, or the
+    // squad cascade). While false the guard is hostile-but-unaware (see KeepSensesAwake): no calm-down, no
+    // look-around, no walk-home order.
     public let engaged: Bool;
-    public let preEngageResets: Int32;
-    // this.Now() of the last quiet Hostile->Neutral reset above - logged when a native Distract
-    // investigation ends, to see whether that reset is what's cutting investigations short.
-    public let lastPreEngageResetAt: Float;
 }
 
 // 2026-11-30 (Distract Enemies) - per-guard state for one native device investigation. See

@@ -26,7 +26,9 @@ public class GREnglish extends ModLocalizationPackage {
         this.Text("GR-SetHealthSoldier", "Soldier health");
         this.Text("GR-SetHealthLieutenant", "Lieutenant health");
         this.Text("GR-SetHealthBoss", "Boss health");
-        this.Text("GR-SetHealthDesc", "Health multiplier for Nemeses of this rank (1 = same as a regular ganger). Escorts are not affected. Applies the next time they show up.");
+        this.Text("GR-SetHealthSoldierDesc", "Soldiers already have +50% health over a regular ganger (1.5x). This is extra on top of that (1 = no extra). Escorts are not affected. Applies the next time they show up.");
+        this.Text("GR-SetHealthLieutenantDesc", "Lieutenants already have +200% health over a regular ganger (3x). This is extra on top of that (1 = no extra). Escorts are not affected. Applies the next time they show up.");
+        this.Text("GR-SetHealthBossDesc", "Bosses already have +350% health over a regular ganger (4.5x). This is extra on top of that (1 = no extra). Escorts are not affected. Applies the next time they show up.");
         this.Text("GR-SetLevelMatchV", "Level based on V");
         this.Text("GR-SetLevelMatchVDesc", "OFF: Nemeses have the level of the district, like any ganger (default). ON: they match V's level, plus the extra per rank below.");
         this.Text("GR-SetLevelPerRank", "Extra levels per rank");
@@ -54,7 +56,9 @@ public class GREnglish extends ModLocalizationPackage {
         this.Text("GR-SetRevealHiddenSites", "Reveal hidden strongholds/contracts");
         this.Text("GR-SetRevealHiddenSitesDesc", "Shows every gang's stronghold map pin (and a Lair bounty's zone pin) even before you've located it through normal intel. Independent of the debug log setting - for testing placement, not meant for normal play.");
         this.Text("GR-SetDebugOnScreen", "On-screen debug log");
-        this.Text("GR-SetDebugOnScreenDesc", "Shows debug messages in a scrolling panel while you play, so you don't need to wait for gamelog.log to flush. Independent of the debug log setting above - turn on either, both, or neither. Use the three checkboxes below to pick which categories actually show up.");
+        this.Text("GR-SetDebugOnScreenDesc", "Shows debug messages in a scrolling panel while you play, so you don't need to wait for gamelog.log to flush. Independent of the debug log setting above - turn on either, both, or neither. Use the checkboxes below to pick which categories actually show up.");
+        this.Text("GR-SetEventLog", "Gang Retaliation Event Log");
+        this.Text("GR-SetEventLogDesc", "Writes the same messages as the on-screen debug log to data/debug_onscreen.log in the mod's folder, saved line by line so nothing is lost on a crash. Works with the on-screen panel on or off, and uses the same category checkboxes.");
         this.Text("GR-SetDebugOnScreenDetection", "On-screen: Detection & Flee");
         this.Text("GR-SetDebugOnScreenDetectionDesc", "Combat, flee, hide, vanish, and disarm messages. Only shown when the on-screen debug log above is also on.");
         this.Text("GR-SetDebugOnScreenSpawner", "On-screen: Spawner & Despawn");
@@ -64,7 +68,7 @@ public class GREnglish extends ModLocalizationPackage {
         this.Text("GR-SetDebugOnScreenStronghold", "On-screen: Strongholds");
         this.Text("GR-SetDebugOnScreenStrongholdDesc", "Stronghold placement/scanning messages (location picks, moves, revalidation). These always write to gamelog.log regardless of the debug log setting - this only controls whether they also show on screen.");
         this.Text("GR-CatAbout", "About");
-        this.Text("GR-SetVersion", "Gang Retaliation v1.6.0");
+        this.Text("GR-SetVersion", "Gang Retaliation v1.6.1");
         this.Text("GR-SetVersionDesc", "Informational only. Toggling this has no effect.");
         this.Text("GR-CatHud", "HUD");
         this.Text("GR-SetNameplateScale", "Enemy health bar size");
@@ -109,7 +113,7 @@ public class GREnglish extends ModLocalizationPackage {
         // held their ground and defended it - separate wording from the generic ambush/raid "escaped").
         this.Text("GR-MsgEscapedStronghold", "%s successfully held you off and has been recognized with some new chrome. They'll be back to finish the job.");
         this.Text("GR-MsgEscapedStrongholdDismembered", "%s successfully held you off despite losing a limb and has been recognized with some new chrome. They plan on taking one of yours in return.");
-        this.Text("GR-MsgKnockedOut", "%s upgraded their chrome, vowing revenge.");
+        this.Text("GR-MsgKnockedOut", "%s staggered to their feet, vowing revenge.");
         this.Text("GR-MsgKnockedOutDismembered", "%s awoke with new chrome. They won't forget this.");
         this.Text("GR-MsgGangFull", "%s already has its maximum of Nemeses.");
         this.Text("GR-MsgAgainEscaped", "%s escaped you again. They are getting stronger.");
@@ -274,6 +278,7 @@ public class GREnglish extends ModLocalizationPackage {
         this.Text("GR-MsgFled", "%s ran away. They will come back for you.");
         this.Text("GR-MsgFledDismembered", "%s ran away, well, most of them did. Watch your back.");
         this.Text("GR-MsgEvaded", "%s was evaded, but they vow to get you next time.");
+        this.Text("GR-MsgCalledOff", "%s called off the ambush. Don't worry, they'll try again.");
 
         this.Text("GR-Gang-Maelstrom", "Maelstrom");
         this.Text("GR-Gang-TygerClaws", "Tyger Claw");
@@ -606,7 +611,9 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-SetHealthSoldier", "Vida de los Soldados");
         this.Text("GR-SetHealthLieutenant", "Vida de los Tenientes");
         this.Text("GR-SetHealthBoss", "Vida de los Jefes");
-        this.Text("GR-SetHealthDesc", "Multiplicador de vida de los Némesis de este rango (1 = igual que un pandillero común). No afecta a la escolta. Se aplica la próxima vez que aparezcan.");
+        this.Text("GR-SetHealthSoldierDesc", "Los Soldados ya tienen +50 % de vida sobre un pandillero común (1,5 veces). Esto es extra sobre eso (1 = nada extra). No afecta a la escolta. Se aplica la próxima vez que aparezcan.");
+        this.Text("GR-SetHealthLieutenantDesc", "Los Tenientes ya tienen +200 % de vida sobre un pandillero común (3 veces). Esto es extra sobre eso (1 = nada extra). No afecta a la escolta. Se aplica la próxima vez que aparezcan.");
+        this.Text("GR-SetHealthBossDesc", "Los Jefes ya tienen +350 % de vida sobre un pandillero común (4,5 veces). Esto es extra sobre eso (1 = nada extra). No afecta a la escolta. Se aplica la próxima vez que aparezcan.");
         this.Text("GR-SetLevelMatchV", "Nivel según V");
         this.Text("GR-SetLevelMatchVDesc", "NO: los Némesis tienen el nivel del distrito, como cualquier pandillero (por defecto). SÍ: tienen el nivel de V, más el extra por rango de abajo.");
         this.Text("GR-SetLevelPerRank", "Niveles extra por rango");
@@ -634,7 +641,9 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-SetRevealHiddenSites", "Revelar guaridas/contratos ocultos");
         this.Text("GR-SetRevealHiddenSitesDesc", "Muestra el pin de guarida de cada banda (y el pin de zona de un contrato de Jefe) aunque todavía no lo hayas localizado por inteligencia normal. Independiente del log de depuración - para pruebas de colocación, no pensado para partidas normales.");
         this.Text("GR-SetDebugOnScreen", "Log de depuración en pantalla");
-        this.Text("GR-SetDebugOnScreenDesc", "Muestra mensajes de depuración en un panel desplazable mientras juegas, sin esperar a que se vuelque gamelog.log. Es independiente del log de depuración de arriba: activa cualquiera de los dos, ambos, o ninguno. Usa las tres casillas de abajo para elegir que categorias se muestran.");
+        this.Text("GR-SetDebugOnScreenDesc", "Muestra mensajes de depuración en un panel desplazable mientras juegas, sin esperar a que se vuelque gamelog.log. Es independiente del log de depuración de arriba: activa cualquiera de los dos, ambos, o ninguno. Usa las casillas de abajo para elegir que categorias se muestran.");
+        this.Text("GR-SetEventLog", "Registro de eventos de Gang Retaliation");
+        this.Text("GR-SetEventLogDesc", "Escribe los mismos mensajes que el log de depuración en pantalla en data/debug_onscreen.log, en la carpeta del mod, guardados línea por línea para que no se pierda nada si el juego se cierra de golpe. Funciona con el panel en pantalla encendido o apagado, y usa las mismas casillas de categorías.");
         this.Text("GR-SetDebugOnScreenDetection", "En pantalla: Deteccion y huida");
         this.Text("GR-SetDebugOnScreenDetectionDesc", "Mensajes de combate, huida, escondite, desaparicion y desarme. Solo se muestra si el log de depuración en pantalla de arriba tambien esta activo.");
         this.Text("GR-SetDebugOnScreenSpawner", "En pantalla: Aparicion y desaparicion");
@@ -644,7 +653,7 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-SetDebugOnScreenStronghold", "En pantalla: Guaridas");
         this.Text("GR-SetDebugOnScreenStrongholdDesc", "Mensajes de colocacion/escaneo de guaridas (eleccion de ubicacion, mudanzas, revalidacion). Estos siempre se escriben en gamelog.log sin importar el log de depuración - esto solo controla si tambien se muestran en pantalla.");
         this.Text("GR-CatAbout", "Acerca de");
-        this.Text("GR-SetVersion", "Gang Retaliation v1.6.0");
+        this.Text("GR-SetVersion", "Gang Retaliation v1.6.1");
         this.Text("GR-SetVersionDesc", "Solo informativo. Activarlo o desactivarlo no hace nada.");
         this.Text("GR-CatHud", "HUD");
         this.Text("GR-SetNameplateScale", "Tamaño de la barra de vida enemiga");
@@ -687,7 +696,7 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-MsgEscapedDismembered", "%s se escabulló sin un poco de carne. Tus días están contados.");
         this.Text("GR-MsgEscapedStronghold", "%s te hizo retroceder y fue reconocido con cyberware nuevo. Volverá a terminar el trabajo.");
         this.Text("GR-MsgEscapedStrongholdDismembered", "%s te hizo retroceder pese a perder una extremidad y fue reconocido con cyberware nuevo. Planea quitarte una de las tuyas a cambio.");
-        this.Text("GR-MsgKnockedOut", "%s mejoró su cyberware, jurando venganza.");
+        this.Text("GR-MsgKnockedOut", "%s se levantó tambaleándose, jurando venganza.");
         this.Text("GR-MsgKnockedOutDismembered", "%s despertó con cyberware nuevo. No lo olvidará.");
         this.Text("GR-MsgGangFull", "%s ya tiene el máximo de Némesis.");
         this.Text("GR-MsgAgainEscaped", "%s se te ha vuelto a escapar. Cada vez es más fuerte.");
@@ -699,7 +708,7 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-MsgAgainFled", "%s ha vuelto a huir de ti. Volverá a por ti.");
         this.Text("GR-MsgAgainFledDismembered", "%s ha vuelto a huir de ti, herido. Volverá a por ti.");
         this.Text("GR-MsgAgainKnockedOut", "%s ha vuelto en sí otra vez, jurando venganza.");
-        this.Text("GR-MsgAgainKnockedOutDismembered", "%s ha vuelto en sí otra vez con chrome nuevo. No lo olvidará.");
+        this.Text("GR-MsgAgainKnockedOutDismembered", "%s ha vuelto en sí otra vez con cyberware nuevo. No lo olvidará.");
         this.Text("GR-MsgNemesisDead", "%s ha muerto... por ahora.");
         this.Text("GR-MsgNemesisDeadPolice", "Rumor: la NCPD ha abatido a %s.");
         this.Text("GR-MsgNemesisDeadGang", "Rumor: %s cayó a manos de %s.");
@@ -852,6 +861,7 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-MsgFled", "%s ha huido. Volverá a por ti.");
         this.Text("GR-MsgFledDismembered", "%s huyó, bueno, la mayor parte al menos. Cuídate las espaldas.");
         this.Text("GR-MsgEvaded", "%s fue esquivado, pero jura atraparte la próxima vez.");
+        this.Text("GR-MsgCalledOff", "%s canceló la emboscada. No te preocupes, lo volverá a intentar.");
 
         this.Text("GR-Gang-Maelstrom", "Maelstrom");
         this.Text("GR-Gang-TygerClaws", "Tyger Claw");

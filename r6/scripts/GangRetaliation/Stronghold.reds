@@ -40,6 +40,8 @@ public class GRStronghold extends ScriptableSystem {
     private let m_visitTries: Int32;
     private let m_siteMembers: array<Int32>;
     private let m_siteGuards: array<String>;
+    // 2026-12-05 guard crew (RedFalcon): crew place of each m_siteGuards entry ("3,7,..."), from init.lua.
+    private let m_siteCrew: array<String>;
     private let m_siteMappins: array<NewMappinID>;
     private let m_siteHasMappin: array<Bool>;
     private let m_siteMarks: array<ref<GRStrongholdMappinData>>;
@@ -50,6 +52,9 @@ public class GRStronghold extends ScriptableSystem {
     private let m_appearances: array<String>;
     private let m_speakers: array<String>;
     private let m_ranks: array<Int32>;
+    // 2026-12-04 (RedFalcon): every living Nemesis stays a member (bounty hunts look targets up here), but only the
+    // ones init.lua picks for the site (max 5) stand at the stronghold; the rest are Unpost()ed.
+    private let m_posted: array<Bool>;
 
     private let m_active: Bool;
     private let m_activeSite: Int32;
@@ -58,7 +63,11 @@ public class GRStronghold extends ScriptableSystem {
     // faster"): reset distance for the active stronghold. 100 m normally; 180 m when it was spawned from a vehicle at
     // up to 150 m (otherwise the 100 m reset would remove it the instant it spawned). Drops back to 100 m as soon as
     // V has been within 100 m of it, so parking 120 m out and walking in doesn't reset it, and chasers still work.
+    // 2026-12-05 (RedFalcon): with the 120 m spawn, 150 m normally (a 30 m buffer past the spawn line) and 200 m when
+    // spawned from further out, dropping to 150 m once V has been within 120 m.
     private let m_resetDistance: Float;
+    // true while the active stronghold was spawned with V in a vehicle (longer ground wait).
+    private let m_drivingSpawn: Bool;
     private let m_cleared: Bool;
 
     private let m_pending: array<ref<GRPendingPost>>;
@@ -68,6 +77,12 @@ public class GRStronghold extends ScriptableSystem {
     private let m_placed: Int32;
     private let m_failed: Int32;
     private let m_fillStats: array<Int32>;
+    // 2026-12-05 (RedFalcon): guards that spawned with no ground found under them, checked ~5 s later
+    // (Tick runs about once a second) to see whether they kept their height or fell through.
+    private let m_groundlessIDs: array<EntityID>;
+    private let m_groundlessZ: array<Float>;
+    private let m_groundlessTicks: array<Int32>;
+    private let m_groundlessPosts: array<ref<GRPendingPost>>;
 
     private let m_events: array<String>;
 
@@ -120,13 +135,20 @@ public class GRStronghold extends ScriptableSystem {
         }
     }
 
-    public static func SpawnDistance() -> Float { return 70.0; }
+    // 2026-12-05 (RedFalcon: "in more open areas they come out of nowhere"): 70 -> 120 m on foot; reset, far check
+    // and driving check moved out with it (see m_resetDistance).
+    public static func SpawnDistance() -> Float { return 120.0; }
     // 2026-12-01: while V is driving (see m_resetDistance).
-    public static func SpawnDistanceDriving() -> Float { return 150.0; }
-    public static func CheckDistanceDriving() -> Float { return 220.0; }
+    // 2026-12-05 (RedFalcon): 150 -> 120 m, same as on foot - at 136 m in a car 15 of 20 posts spawned without ground.
+    public static func SpawnDistanceDriving() -> Float { return 120.0; }
+    public static func CheckDistanceDriving() -> Float { return 250.0; }
     public static func ForcedDistance() -> Float { return 45.0; }
     public static func SightWait() -> Int32 { return 8; }
     public static func GroundWait() -> Int32 { return 10; }
+    // 2026-12-05 (RedFalcon): a stronghold spawned while V drives waits twice as long for ground (V keeps closing in).
+    public static func GroundWaitDriving() -> Int32 { return 20; }
+    // Largest downward move onto found ground (m); more than this is treated as a possible lower floor.
+    public static func MaxSnapDrop() -> Float { return 2.0; }
     // Raised 5 -> 20, 2026-11-27 (user: "a single enemy at a stronghold is silly") - confirmed in game via
     // gamelog.log: arriving at a Tyger Claws stronghold logged "posts 1/20 (navmesh loaded)" then "first
     // attempt, 1 appear, 19 still without a spot" - every post but the boss's own fixed center point gave
@@ -139,7 +161,11 @@ public class GRStronghold extends ScriptableSystem {
     // Revalidate()'s own separate retry budget (m_visitTries < SpotWait()) for the same reason - a slower
     // give-up there means more chances to find a well-navmeshed stronghold center before settling.
     public static func SpotWait() -> Int32 { return 20; }
-    public static func CheckDistance() -> Float { return 150.0; }
+    public static func WideRadius() -> Float { return 18.0; }
+    public static func HuntWideRadius() -> Float { return 6.0; }
+    public static func CheckDistance() -> Float { return 200.0; }
+    public static func ResetDistance() -> Float { return 150.0; }
+    public static func ResetDistanceFar() -> Float { return 200.0; }
     public static func MinPosts() -> Int32 { return 14; }
 
     private func OnDetach() {
@@ -190,6 +216,7 @@ public class GRStronghold extends ScriptableSystem {
         ArrayPush(this.m_siteChoiceLog, "");
         ArrayPush(this.m_siteMembers, 0);
         ArrayPush(this.m_siteGuards, "");
+        ArrayPush(this.m_siteCrew, "");
         ArrayPush(this.m_siteMappins, none);
         ArrayPush(this.m_siteHasMappin, false);
         ArrayPush(this.m_siteMarks, null);
@@ -268,10 +295,12 @@ public class GRStronghold extends ScriptableSystem {
         ArrayClear(this.m_appearances);
         ArrayClear(this.m_speakers);
         ArrayClear(this.m_ranks);
+        ArrayClear(this.m_posted);
         let i: Int32 = 0;
         while i < ArraySize(this.m_siteGangs) {
             this.m_siteMembers[i] = 0;
             this.m_siteGuards[i] = "";
+            this.m_siteCrew[i] = "";
             i += 1;
         }
     }
@@ -287,7 +316,16 @@ public class GRStronghold extends ScriptableSystem {
         ArrayPush(this.m_appearances, appearance);
         ArrayPush(this.m_speakers, speaker);
         ArrayPush(this.m_ranks, rank);
+        ArrayPush(this.m_posted, true);
         this.m_siteMembers[site] = this.m_siteMembers[site] + 1;
+    }
+
+    // A member who is not posted at the stronghold (still a member for bounty hunts).
+    public func Unpost(nemesisId: Int32) {
+        let i: Int32 = ArrayFindFirst(this.m_ids, nemesisId);
+        if i >= 0 {
+            this.m_posted[i] = false;
+        }
     }
 
     public func SetGuards(gang: String, records: String) {
@@ -295,6 +333,26 @@ public class GRStronghold extends ScriptableSystem {
         if site >= 0 {
             this.m_siteGuards[site] = records;
         }
+    }
+
+    // 2026-12-05 guard crew: the crew place of each guard in SetGuards' list, same order.
+    public func SetGuardCrew(gang: String, slots: String) {
+        let site: Int32 = this.FindSite(gang);
+        if site >= 0 {
+            this.m_siteCrew[site] = slots;
+        }
+    }
+
+    // GRSpawner reports a crew guard lost (dead or now a Nemesis): "crewlost:<gang>:<place>:<reason>" for init.lua.
+    public func AddEvent(ev: String) {
+        ArrayPush(this.m_events, ev);
+    }
+
+    private func CrewTag(site: Int32, crew: array<String>, i: Int32) -> String {
+        if i < ArraySize(crew) && StrLen(crew[i]) > 0 {
+            return this.m_siteGangs[site] + ":" + crew[i];
+        }
+        return "";
     }
 
     public func TakeEvent() -> String {
@@ -309,6 +367,34 @@ public class GRStronghold extends ScriptableSystem {
 
     public func IsMember(nemesisId: Int32) -> Bool {
         return ArrayFindFirst(this.m_ids, nemesisId) >= 0;
+    }
+
+    // 2026-12-05 (RedFalcon: intel shards too common at a stronghold): true when pos is within radius of any site.
+    public func IsNearAnySite(pos: Vector4, radius: Float) -> Bool {
+        this.EnsureSites();
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_sitePos) {
+            if !Vector4.IsZero(this.m_sitePos[i]) && Vector4.Distance2D(pos, this.m_sitePos[i]) <= radius {
+                return true;
+            }
+            i += 1;
+        }
+        return false;
+    }
+
+    // 2026-12-05 (RedFalcon: "they shouldnt drop shards near only their own stronghold"): same as
+    // IsNearAnySite, but only this gang's site counts.
+    public func IsNearGangSite(pos: Vector4, gang: String, radius: Float) -> Bool {
+        this.EnsureSites();
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_sitePos) {
+            if Equals(this.m_siteGangs[i], gang) && !Vector4.IsZero(this.m_sitePos[i])
+                && Vector4.Distance2D(pos, this.m_sitePos[i]) <= radius {
+                return true;
+            }
+            i += 1;
+        }
+        return false;
     }
 
     public func HasSite(gang: String) -> Bool {
@@ -1305,6 +1391,7 @@ public class GRStronghold extends ScriptableSystem {
                     return;
                 }
             }
+            this.CheckGroundless();
             if this.m_hunt > 0 {
                 if !this.m_populating && !this.m_cleared && spawner.CountStanding() == 0 {
                     this.m_cleared = true;
@@ -1347,8 +1434,8 @@ public class GRStronghold extends ScriptableSystem {
             // under native combat (kills still tracked), so running away stays risky - and the encounter slot is
             // freed, so an ambush can land on top of the chase.
             let fromCenter: Float = Vector4.Distance2D(player.GetWorldPosition(), this.m_activePos);
-            if fromCenter <= 100.0 || this.m_resetDistance < 100.0 {
-                this.m_resetDistance = 100.0;
+            if fromCenter <= GRStronghold.SpawnDistance() || this.m_resetDistance < GRStronghold.ResetDistance() {
+                this.m_resetDistance = GRStronghold.ResetDistance();
             }
             if fromCenter > this.m_resetDistance {
                 // Promotions first (they need the guards still in the world). Same day, RedFalcon: "remove the promotion
@@ -1420,12 +1507,13 @@ public class GRStronghold extends ScriptableSystem {
             }
             this.m_visitNear = true;
         }
-        this.m_resetDistance = distance > 100.0 ? 180.0 : 100.0;
+        this.m_resetDistance = distance > GRStronghold.SpawnDistance() ? GRStronghold.ResetDistanceFar() : GRStronghold.ResetDistance();
         if driving {
-            this.Log("Guarida: V en vehiculo a " + FloatToStringPrec(distance, 0) + " m, aparece desde mas lejos (se reinicia a "
-                + FloatToStringPrec(this.m_resetDistance, 0) + " m hasta que V se acerque a 100 m)");
+            this.Log("Guarida: V en vehiculo a " + FloatToStringPrec(distance, 0) + " m, espera de suelo " + IntToString(GRStronghold.GroundWaitDriving())
+                + " (se reinicia a " + FloatToStringPrec(this.m_resetDistance, 0) + " m)");
         }
         this.BeginPopulate(spawner, player, site);
+        this.m_drivingSpawn = driving;
     }
 
     // User request 2026-11-28: once a gang's stronghold is fully located (100% intel), if V never goes
@@ -1458,8 +1546,78 @@ public class GRStronghold extends ScriptableSystem {
         }
     }
 
+    // 2026-12-05 (RedFalcon): ~5 s after a guard spawned with no ground under it, compare its height with
+    // the spawn height. A drop over 1.5 m means it fell through a floor that hadn't loaded yet. A position
+    // that isn't valid yet (0 or garbage) is re-checked every second up to 30 s.
+    private func CheckGroundless() {
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_groundlessIDs) {
+            this.m_groundlessTicks[i] += 1;
+            let ticks: Int32 = this.m_groundlessTicks[i];
+            let finished: Bool = false;
+            if ticks >= 5 {
+                let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(this.GetGameInstance(), this.m_groundlessIDs[i]) as ScriptedPuppet;
+                if !IsDefined(npc) {
+                    finished = true;
+                } else {
+                    let z: Float = npc.GetWorldPosition().Z;
+                    let who: String = NameToString(npc.GetCurrentAppearanceName());
+                    // 2026-12-05: right after a save load the game hasn't placed the guard yet and its position
+                    // reads exactly 0 (or garbage like -1e27); seen at Maelstrom, where all 17 "fell" yet were
+                    // posing at their posts 5 s later. Such a reading means "not placed yet": check again, up to 30 s.
+                    let valid: Bool = AbsF(z) > 0.01 && AbsF(z) < 100000.0;
+                    if valid {
+                        let fell: Float = this.m_groundlessZ[i] - z;
+                        if fell > 1.5 {
+                            this.Log(this.ActiveLabel() + ": guardia sin suelo (" + who + ") CAYO " + FloatToStringPrec(fell, 2) + " m (Z "
+                                + FloatToStringPrec(this.m_groundlessZ[i], 2) + " -> " + FloatToStringPrec(z, 2) + ", a los " + IntToString(ticks) + " s)");
+                        } else {
+                            this.Log(this.ActiveLabel() + ": guardia sin suelo (" + who + ") sigue a su altura a los " + IntToString(ticks) + " s (cambio "
+                                + FloatToStringPrec(-fell, 2) + " m)");
+                        }
+                        finished = true;
+                    } else if ticks >= 30 {
+                        // 2026-12-05 (RedFalcon, option A): two Scavengers guards still read Z 0 after 30 s - the game
+                        // likely never placed them. Delete it and put its post back in the queue; FillPosts waits for
+                        // ground and for V to look away again. Once per post, so a post whose ground never loads
+                        // doesn't loop.
+                        let post: ref<GRPendingPost> = this.m_groundlessPosts[i];
+                        let spawner: ref<GRSpawner> = GRSpawner.Get(this.GetGameInstance());
+                        if IsDefined(post) && !post.respawned && IsDefined(spawner) && spawner.RemoveUnplaced(this.m_groundlessIDs[i]) {
+                            post.respawned = true;
+                            post.waited = 0;
+                            post.waitedGround = false;
+                            post.waitedSight = false;
+                            ArrayPush(this.m_pending, post);
+                            this.m_placed -= 1;
+                            this.m_populating = true;
+                            this.Log(this.ActiveLabel() + ": guardia sin suelo (" + who + ") sin posicion valida en 30 s (Z " + FloatToStringPrec(z, 2)
+                                + "): se borra y su puesto se vuelve a llenar");
+                        } else {
+                            this.Log(this.ActiveLabel() + ": guardia sin suelo (" + who + ") sin posicion valida en 30 s (Z " + FloatToStringPrec(z, 2)
+                                + ")" + (IsDefined(post) && post.respawned ? ", ya se habia repuesto una vez: se deja" : ""));
+                        }
+                        finished = true;
+                    }
+                }
+            }
+            if finished {
+                ArrayErase(this.m_groundlessIDs, i);
+                ArrayErase(this.m_groundlessZ, i);
+                ArrayErase(this.m_groundlessTicks, i);
+                ArrayErase(this.m_groundlessPosts, i);
+            } else {
+                i += 1;
+            }
+        }
+    }
+
     private func StopPopulating() {
         ArrayClear(this.m_pending);
+        ArrayClear(this.m_groundlessIDs);
+        ArrayClear(this.m_groundlessZ);
+        ArrayClear(this.m_groundlessTicks);
+        ArrayClear(this.m_groundlessPosts);
         this.m_populating = false;
         this.m_hunt = 0;
         ArrayClear(this.m_origins);
@@ -1611,11 +1769,17 @@ public class GRStronghold extends ScriptableSystem {
         // 2026-12-01 (RedFalcon: "let's spawn the bounty target 0-2 m from center"): was exactly on the point.
         leader.angle = RandRangeF(0.0, 2.0 * Pi());
         leader.radius = RandRangeF(0.0, 2.0);
+        leader.minRadius = 0.0;
+        leader.maxRadius = 2.0;
         ArrayPush(this.m_pending, leader);
         let guards: array<String>;
         let records: String = this.m_siteGuards[site];
         if StrLen(records) > 0 {
             guards = StrSplit(records, ",");
+        }
+        let crew: array<String>;
+        if StrLen(this.m_siteCrew[site]) > 0 {
+            crew = StrSplit(this.m_siteCrew[site], ",");
         }
         let escorts: Int32 = Min(RandRange(2, 4), ArraySize(guards));
         let start: Int32 = ArraySize(guards) > 0 ? RandRange(0, ArraySize(guards)) : 0;
@@ -1623,8 +1787,11 @@ public class GRStronghold extends ScriptableSystem {
         while k < escorts {
             let escort: ref<GRPendingPost> = new GRPendingPost();
             escort.record = guards[(start + k) % ArraySize(guards)];
+            escort.crew = this.CrewTag(site, crew, (start + k) % ArraySize(guards));
             escort.angle = 2.0 * Pi() * Cast<Float>(k) / Cast<Float>(Max(escorts, 1)) + RandRangeF(-0.3, 0.3);
             escort.radius = RandRangeF(3.0, 6.0);
+            escort.minRadius = 3.0;
+            escort.maxRadius = 6.0;
             ArrayPush(this.m_pending, escort);
             k += 1;
         }
@@ -1633,6 +1800,7 @@ public class GRStronghold extends ScriptableSystem {
         this.m_activeSite = site;
         this.m_activePos = center;
         this.m_hunt = nemesisId;
+        this.m_drivingSpawn = false;
         ArrayClear(this.m_origins);
         this.m_cleared = false;
         this.m_populating = true;
@@ -1640,14 +1808,19 @@ public class GRStronghold extends ScriptableSystem {
         this.m_fillTicks = 0;
         this.m_placed = 0;
         this.m_failed = 0;
-        this.m_fillStats = [0, 0, 0, 0, 0];
+        this.m_fillStats = [0, 0, 0, 0, 0, 0];
         this.Log(this.ActiveLabel() + ": V a " + IntToString(Cast<Int32>(Vector4.Distance2D(player.GetWorldPosition(), center))) + " m del punto de caza, Nemesis + "
             + IntToString(escorts) + " escoltas (centro ajustado " + FloatToStringPrec(Vector4.Distance2D(center, spot), 1) + " m)");
         this.FillPosts(spawner, player);
         return true;
     }
 
+    private func ActiveGroundWait() -> Int32 {
+        return this.m_drivingSpawn ? GRStronghold.GroundWaitDriving() : GRStronghold.GroundWait();
+    }
+
     private func BeginPopulate(spawner: ref<GRSpawner>, player: ref<PlayerPuppet>, site: Int32) {
+        this.m_drivingSpawn = false;
         let gang: String = this.m_siteGangs[site];
         ArrayClear(this.m_pending);
         ArrayClear(this.m_origins);
@@ -1655,7 +1828,7 @@ public class GRStronghold extends ScriptableSystem {
         let slot: Int32 = 0;
         let i: Int32 = 0;
         while i < ArraySize(this.m_ids) {
-            if this.m_memberSites[i] == site {
+            if this.m_memberSites[i] == site && this.m_posted[i] {
                 let member: ref<GRPendingPost> = new GRPendingPost();
                 member.nemesisId = this.m_ids[i];
                 member.record = this.m_records[i];
@@ -1671,12 +1844,16 @@ public class GRStronghold extends ScriptableSystem {
                 member.angle = Cast<Float>(slot) * 2.1 + RandRangeF(-0.3, 0.3);
                 let rank: Int32 = this.m_ranks[i];
                 if rank >= 3 {
-                    member.radius = RandRangeF(0.0, 6.0);
+                    member.minRadius = 0.0;
+                    member.maxRadius = 6.0;
                 } else if rank == 2 {
-                    member.radius = RandRangeF(6.0, 15.0);
+                    member.minRadius = 6.0;
+                    member.maxRadius = 15.0;
                 } else {
-                    member.radius = RandRangeF(6.0, 18.0);
+                    member.minRadius = 6.0;
+                    member.maxRadius = GRStronghold.WideRadius();
                 }
+                member.radius = RandRangeF(member.minRadius, member.maxRadius);
                 ArrayPush(this.m_pending, member);
                 slot += 1;
             }
@@ -1688,6 +1865,10 @@ public class GRStronghold extends ScriptableSystem {
             guards = StrSplit(records, ",");
         }
         let count: Int32 = ArraySize(guards);
+        let crew: array<String>;
+        if StrLen(this.m_siteCrew[site]) > 0 {
+            crew = StrSplit(this.m_siteCrew[site], ",");
+        }
         // Dropped the fixed inner/outer ring-and-slot formula, 2026-11-27 (user's call: "i'd rather use
         // the random ring now that we are trying to be a bit more realistic and they can move") - every
         // guard now gets a fully independent random angle/radius instead of a deterministic slot angle
@@ -1702,8 +1883,11 @@ public class GRStronghold extends ScriptableSystem {
         while i < count {
             let guard: ref<GRPendingPost> = new GRPendingPost();
             guard.record = guards[i];
+            guard.crew = this.CrewTag(site, crew, i);
             guard.angle = RandRangeF(0.0, 2.0 * Pi());
-            guard.radius = RandRangeF(6.0, 18.0);
+            guard.minRadius = 6.0;
+            guard.maxRadius = GRStronghold.WideRadius();
+            guard.radius = RandRangeF(guard.minRadius, guard.maxRadius);
             ArrayPush(this.m_pending, guard);
             i += 1;
         }
@@ -1720,7 +1904,7 @@ public class GRStronghold extends ScriptableSystem {
         this.m_fillTicks = 0;
         this.m_placed = 0;
         this.m_failed = 0;
-        this.m_fillStats = [0, 0, 0, 0, 0];
+        this.m_fillStats = [0, 0, 0, 0, 0, 0];
         this.Log("Guarida (" + gang + "): V a " + IntToString(Cast<Int32>(this.GetSiteDistance(site))) + " m, "
             + IntToString(ArraySize(this.m_pending)) + " puestos por ocupar");
         this.FillPosts(spawner, player);
@@ -1753,8 +1937,23 @@ public class GRStronghold extends ScriptableSystem {
                     post.waited = 1;
                 } else if post.waited >= GRStronghold.SpotWait() {
                     this.m_failed += 1;
+                    if post.nemesisId > 0 {
+                        this.Log(this.ActiveLabel() + ": Nemesis #" + IntToString(post.nemesisId) + " sin sitio, no aparece");
+                    }
                     done = true;
                 } else {
+                    // 2026-12-04 (RedFalcon): a blocked post used to retry the same angle/radius every second, so
+                    // a wall in the way stayed in the way for all 20 tries (cramped Tyger Claws garage: 10 of 20
+                    // placed). Every retry now rolls a new spot: inside the post's own band for the first half
+                    // of its tries, then anywhere 0-18 m from the center whatever the rank (a hunt spot widens to
+                    // 0-6 m instead, so the target and escorts stay a tight group).
+                    if post.waited >= GRStronghold.SpotWait() / 2 {
+                        post.widened = true;
+                        post.minRadius = 0.0;
+                        post.maxRadius = this.m_hunt > 0 ? GRStronghold.HuntWideRadius() : GRStronghold.WideRadius();
+                    }
+                    post.angle = RandRangeF(0.0, 2.0 * Pi());
+                    post.radius = RandRangeF(post.minRadius, post.maxRadius);
                     waitSpot += 1;
                 }
             }
@@ -1762,7 +1961,7 @@ public class GRStronghold extends ScriptableSystem {
                 let groundZ: Float = 0.0;
                 let ground: Bool = spawner.GroundBelow(post.pos, groundZ);
                 let seen: Bool = spawner.IsPostSeen(player, post.pos);
-                let groundOk: Bool = ground || post.waited > GRStronghold.GroundWait();
+                let groundOk: Bool = ground || post.waited > this.ActiveGroundWait();
                 let sightOk: Bool = !seen || Vector4.Distance(playerPos, post.pos) < GRStronghold.ForcedDistance() || post.waited > GRStronghold.SightWait();
                 if !groundOk {
                     post.waitedGround = true;
@@ -1773,13 +1972,26 @@ public class GRStronghold extends ScriptableSystem {
                 } else {
                     let spawnPos: Vector4 = post.pos;
                     let drop: Float = ground ? post.pos.Z - groundZ : 0.0;
-                    let snap: Bool = ground && drop > -0.4 && AbsF(drop) > 0.05;
+                    // 2026-12-05 (RedFalcon): never move a guard down more than MaxSnapDrop - the 3 m ray can
+                    // hit the floor below when the post's own floor hasn't loaded. Real navmesh gaps seen so far
+                    // stay under 1.4 m (Maelstrom ma_wat_nid_19).
+                    let snap: Bool = ground && drop > -0.4 && drop <= GRStronghold.MaxSnapDrop() && AbsF(drop) > 0.05;
+                    if ground && drop > GRStronghold.MaxSnapDrop() {
+                        this.Log(this.ActiveLabel() + ": suelo encontrado " + FloatToStringPrec(drop, 2) + " m por debajo del puesto (Z "
+                            + FloatToStringPrec(post.pos.Z, 2) + " -> " + FloatToStringPrec(groundZ, 2) + "), posible piso inferior: aparece a la altura del navmesh");
+                    }
                     if snap {
                         spawnPos.Z = groundZ;
                     }
                     if spawner.SpawnPosted(post.nemesisId, post.record, post.appearance, spawnPos, center, post.speaker) {
                         this.m_placed += 1;
                         spawnedNow += 1;
+                        if StrLen(post.crew) > 0 {
+                            spawner.TagCrew(post.crew);
+                        }
+                        if post.widened {
+                            this.m_fillStats[5] += 1;
+                        }
                         if post.nemesisId > 0 && this.m_hunt == 0 && !ArrayContains(this.m_origins, post.nemesisId) {
                             ArrayPush(this.m_origins, post.nemesisId);
                         }
@@ -1789,6 +2001,12 @@ public class GRStronghold extends ScriptableSystem {
                                 this.Log(this.ActiveLabel() + ": puesto con el navmesh a " + FloatToStringPrec(drop, 2) + " m del suelo real (Z "
                                     + FloatToStringPrec(post.pos.Z, 2) + " -> " + FloatToStringPrec(groundZ, 2) + "): aparece en el suelo");
                             }
+                        }
+                        if !ground || drop > GRStronghold.MaxSnapDrop() {
+                            ArrayPush(this.m_groundlessIDs, spawner.LastSpawnedID());
+                            ArrayPush(this.m_groundlessZ, spawnPos.Z);
+                            ArrayPush(this.m_groundlessTicks, 0);
+                            ArrayPush(this.m_groundlessPosts, post);
                         }
                         if post.waitedGround {
                             this.m_fillStats[0] += 1;
@@ -1803,7 +2021,7 @@ public class GRStronghold extends ScriptableSystem {
                             }
                         }
                         done = true;
-                    } else if post.waited > GRStronghold.GroundWait() {
+                    } else if post.waited > this.ActiveGroundWait() {
                         this.m_failed += 1;
                         done = true;
                     }
@@ -1843,7 +2061,7 @@ public class GRStronghold extends ScriptableSystem {
         this.Log(this.ActiveLabel() + ": " + IntToString(this.m_placed) + " en sus puestos, " + IntToString(this.m_failed) + " sin sitio, en "
             + IntToString(this.m_fillTicks) + " s | esperaron suelo " + IntToString(this.m_fillStats[0]) + " (" + IntToString(this.m_fillStats[1])
             + " aparecieron sin suelo) | esperaron a que V no mire " + IntToString(this.m_fillStats[2]) + " (" + IntToString(this.m_fillStats[3])
-            + " aparecieron a la vista) | bajados al suelo " + IntToString(this.m_fillStats[4]));
+            + " aparecieron a la vista) | bajados al suelo " + IntToString(this.m_fillStats[4]) + " | colocados con el rango ampliado " + IntToString(this.m_fillStats[5]));
     }
 
     // 2026-12-01 (RedFalcon: "stagger the enemies a meter apart when spawning? and then if not possible pick any
@@ -1940,13 +2158,20 @@ public class GRPendingPost {
     public let record: String;
     public let appearance: String;
     public let speaker: String;
+    // 2026-12-05 guard crew: "<gang>:<place>" for a crew guard, else empty.
+    public let crew: String;
     public let angle: Float;
     public let radius: Float;
+    public let minRadius: Float;
+    public let maxRadius: Float;
+    public let widened: Bool;
     public let pos: Vector4;
     public let hasPos: Bool;
     public let waited: Int32;
     public let waitedGround: Bool;
     public let waitedSight: Bool;
+    // 2026-12-05: set once the post's guard was deleted for never getting a position and the post re-queued.
+    public let respawned: Bool;
 }
 
 public class GRStrongholdMappinData extends MappinScriptData {
@@ -2351,6 +2576,8 @@ public class GRIntelSystem extends ScriptableSystem {
     private let m_shardIds: array<EntityID>;
     private let m_shardRanks: array<Int32>;
     private let m_shardNemesis: array<Int32>;
+    private let m_moneyIds: array<EntityID>;
+    private let m_moneyRanks: array<Int32>;
 
     public static func Get(gi: GameInstance) -> ref<GRIntelSystem> {
         return GameInstance.GetScriptableSystemsContainer(gi).Get(n"GangRetaliation.GRIntelSystem") as GRIntelSystem;
@@ -2664,6 +2891,16 @@ public class GRIntelSystem extends ScriptableSystem {
     // (ShardChancePercent) still applies to a plain, never-promoted gang member (rank == 0).
     // The shard goes through QueueShard so the Nemesis id and rank are remembered until it is looted.
     private func RollForShard(npc: ref<ScriptedPuppet>, gang: String, rank: Int32, onDeath: Bool) {
+        // 2026-12-05 (RedFalcon: "I'd like them not to spawn on bodies near a stronghold", then "cut those too" for
+        // Nemeses), then "they shouldnt drop shards near only their own stronghold": nobody within 100 m of
+        // their OWN gang's stronghold drops a shard. Near another gang's stronghold they drop as usual.
+        if this.NearOwnStronghold(npc.GetWorldPosition(), gang) {
+            GRLog("Intel: sin shard, cerca de su guarida (" + gang + ") " + TDBID.ToStringDEBUG(npc.GetRecordID()));
+            if rank > 0 {
+                this.QueueMoney(npc.GetEntityID(), rank);
+            }
+            return;
+        }
         if rank == 0 && RandRange(0, 100) >= this.ShardChancePercent() {
             GRLog("Intel: tirada de shard fallida (" + IntToString(this.ShardChancePercent()) + "%) " + TDBID.ToStringDEBUG(npc.GetRecordID()));
             return;
@@ -2695,11 +2932,59 @@ public class GRIntelSystem extends ScriptableSystem {
         this.RollForShard(npc, gang, rank, true);
     }
 
+    private func NearOwnStronghold(pos: Vector4, gang: String) -> Bool {
+        if StrLen(gang) == 0 {
+            return false;
+        }
+        let stronghold: ref<GRStronghold> = GRStronghold.Get(this.GetGameInstance());
+        return IsDefined(stronghold) && stronghold.IsNearGangSite(pos, gang, 100.0);
+    }
+
     public func OnNemesisDown(id: EntityID, nemesisId: Int32, rank: Int32) {
         if rank <= 0 || nemesisId <= 0 {
             return;
         }
+        let body: ref<ScriptedPuppet> = GameInstance.FindEntityByID(this.GetGameInstance(), id) as ScriptedPuppet;
+        if IsDefined(body) && this.NearOwnStronghold(body.GetWorldPosition(), GRDetection.GetGang(body)) {
+            GRLog("Intel: sin shard del Nemesis #" + IntToString(nemesisId) + ", cerca de su guarida (" + GRDetection.GetGang(body) + ")");
+            this.QueueMoney(id, rank);
+            return;
+        }
         this.QueueShard(id, nemesisId, rank, GRIntelCall.GiveShardOnDeath());
+    }
+
+    // 2026-12-05 (RedFalcon: "can we put money shards on the nemeses instead when within that limit?" -> "plain
+    // eddies"): a Nemesis downed within 100 m of a stronghold carries eddies instead of the intel shard. Soldier
+    // 500-1,000, lieutenant 1,500-2,500, boss 4,000-6,000 (a fraction of a bounty). Given after 0.5 s like the
+    // shard (GiveItem during the death event doesn't stick); once per body.
+    private func QueueMoney(id: EntityID, rank: Int32) {
+        if ArrayContains(this.m_moneyIds, id) {
+            return;
+        }
+        ArrayPush(this.m_moneyIds, id);
+        ArrayPush(this.m_moneyRanks, rank);
+        if ArraySize(this.m_moneyIds) > 50 {
+            ArrayErase(this.m_moneyIds, 0);
+            ArrayErase(this.m_moneyRanks, 0);
+        }
+        GRIntelCall.Send(this.GetGameInstance(), GRIntelCall.GiveMoney(), id, 0.5);
+    }
+
+    public func OnGiveMoneyDelayed(id: EntityID) {
+        let i: Int32 = ArrayFindFirst(this.m_moneyIds, id);
+        let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(this.GetGameInstance(), id) as ScriptedPuppet;
+        if i < 0 || !IsDefined(npc) {
+            return;
+        }
+        let rank: Int32 = this.m_moneyRanks[i];
+        let amount: Int32 = rank >= 3 ? RandRange(40, 61) * 100 : rank == 2 ? RandRange(15, 26) * 100 : RandRange(5, 11) * 100;
+        let given: Bool = GameInstance.GetTransactionSystem(this.GetGameInstance()).GiveItem(npc, MarketSystem.Money(), amount);
+        npc.EvaluateLootQualityEvent();
+        // 2026-12-06 (RedFalcon: a despawned Nemesis dropped its native loot but not the shard): the bag a body
+        // leaves when it's removed is built from loot cached at death; we add this 0.5 s later, so re-cache it.
+        npc.CacheLootForDropping();
+        GRLog("Intel: en vez del shard, €$" + IntToString(amount) + (given ? " dados" : " FALLO al dar") + " (" + GRIntelSystem.RankName(rank) + ", cerca de una guarida) "
+            + TDBID.ToStringDEBUG(npc.GetRecordID()));
     }
 
     private func QueueShard(id: EntityID, nemesisId: Int32, rank: Int32, kind: Int32) {
@@ -2782,6 +3067,9 @@ public class GRIntelSystem extends ScriptableSystem {
         }
         let given: Bool = ts.GiveItem(npc, id, 1);
         npc.EvaluateLootQualityEvent();
+        // 2026-12-06 (RedFalcon: a despawned Nemesis dropped its native loot but not the shard): the bag a body
+        // leaves when it's removed is built from loot cached at death; we add this 0.5 s later, so re-cache it.
+        npc.CacheLootForDropping();
         if !given {
             this.ForgetShard(npc.GetEntityID());
         }
@@ -2973,6 +3261,7 @@ public class GRIntelCall extends DelayCallback {
     public static func Tick() -> Int32 { return 1; }
     public static func GiveShard() -> Int32 { return 3; }
     public static func GiveShardOnDeath() -> Int32 { return 4; }
+    public static func GiveMoney() -> Int32 { return 5; }
 
     public static func Send(gi: GameInstance, kind: Int32, id: EntityID, delay: Float) {
         let call: ref<GRIntelCall> = new GRIntelCall();
@@ -2993,6 +3282,10 @@ public class GRIntelCall extends DelayCallback {
         }
         if this.kind == GRIntelCall.GiveShardOnDeath() {
             intel.OnGiveShardDelayed(this.entityID, true);
+            return;
+        }
+        if this.kind == GRIntelCall.GiveMoney() {
+            intel.OnGiveMoneyDelayed(this.entityID);
             return;
         }
         intel.OnTick();
