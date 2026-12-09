@@ -1647,6 +1647,9 @@ local function pushMenu()
     end
     table.sort(list, function(a, b)
         if a.gang ~= b.gang then return Names.gangLabel(a.gang) < Names.gangLabel(b.gang) end
+        local aDead, bDead = a.status == "dead", b.status == "dead"
+        if aDead ~= bDead then return bDead end
+        if aDead and (a.diedAt or 0) ~= (b.diedAt or 0) then return (a.diedAt or 0) < (b.diedAt or 0) end
         return (a.renown or 0) > (b.renown or 0)
     end)
 

@@ -71,7 +71,13 @@ private func GRUpdateNameplate(npc: ref<ScriptedPuppet>) {
         return;
     }
     let scale: Float = ClampF(settings.nameplateScale, 1.0, 2.0);
-    inkWidgetRef.SetScale(this.m_healthbarWidget, new Vector2(scale, scale));
+    let barWidget: wref<inkWidget> = inkWidgetRef.Get(this.m_healthbarWidget);
+    if IsDefined(barWidget) {
+        let current: Vector2 = barWidget.GetScale();
+        if scale > 1.001 || current.X > 1.001 {
+            barWidget.SetScale(new Vector2(scale, scale));
+        }
+    }
 
     let now: Float = EngineTime.ToFloat(GameInstance.GetSimTime(gi));
     if npc.GetEntityID() != this.m_grCheckedID || now - this.m_grCheckedAt > 0.5 {

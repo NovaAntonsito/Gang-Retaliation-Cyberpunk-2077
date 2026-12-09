@@ -5,6 +5,9 @@
 ### English
 
 #### Fixed
+- **Territory screen shows every district on non-English games.** Regions are placed in columns by their English name, so with another game language every region fell into the last column and the list ran off the screen. Unrecognized regions are now spread over the least-filled column.
+- **Fallen Nemeses are listed most recent first**, using the real time of death (it used to be sorted by renown before being reversed).
+- **The nameplate size option no longer touches the enemy health bar when set to 1.0**, so it can't override a bar another mod or the game settings turned off.
 - **The Bounty Board button no longer lands off-screen or on top of another mod's button in the Journal column.** It now picks the first free slot instead of a fixed spot above the highest visible button, and goes to the top slot when every other button is hidden.
 - **A fixed stronghold (Barghest, Voodoo Boys...) that you clear no longer keeps its marker on the map** when the gang has nowhere to move: its intel is reset.
 - **The bounty gig is taken down whenever no contract is accepted**, even if the mod lost track of having shown it, so it can no longer linger over another quest.
@@ -12,6 +15,9 @@
 ### Español
 
 #### Corregido
+- **La pantalla de Territorio muestra todos los distritos en juegos que no están en inglés.** Las regiones se ubicaban en columnas por su nombre en inglés, así que con otro idioma todas caían en la última columna y la lista se salía de la pantalla. Ahora las regiones no reconocidas se reparten en la columna menos llena.
+- **Los Nemesis caídos se listan del más reciente al más viejo**, según la hora real de la muerte (antes se ordenaban por fama y después se invertía).
+- **La opción de tamaño de la barra de nombre ya no toca la barra de vida enemiga cuando vale 1.0**, así no pisa una barra que otro mod o los ajustes del juego apagaron.
 - **El botón del Bounty Board ya no queda fuera de pantalla ni encima del botón de otro mod en la columna del Journal.** Ahora toma el primer hueco libre en vez de una posición fija sobre el botón visible más alto, y va al hueco superior cuando todos los demás botones están ocultos.
 - **Una guarida fija (Barghest, Voodoo Boys...) que limpiás ya no conserva su marca en el mapa** cuando la banda no tiene a dónde mudarse: se reinicia su inteligencia.
 - **El encargo del Bounty Board se baja siempre que no hay un contrato aceptado**, aunque el mod haya perdido la cuenta de haberlo mostrado, así que ya no puede quedar activo encima de otra misión.

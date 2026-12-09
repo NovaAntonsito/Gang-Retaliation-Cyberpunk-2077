@@ -2785,7 +2785,10 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
         if Equals(region, "Dogtown") {
             return 2;
         }
-        return 3;
+        if StrContains(region, "Badlands") {
+            return 3;
+        }
+        return -1;
     }
 
     private func FillTerritory() {
@@ -2883,9 +2886,29 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
             i += 1;
         }
         let columnRegionCount: array<Int32> = [0, 0, 0, 0];
+        let columnRows: array<Int32> = [0, 0, 0, 0];
         let r: Int32 = 0;
         while r < ArraySize(seen) {
             let colIndex: Int32 = this.TerritoryColumnFor(seen[r]);
+            let regionRows: Int32 = 2;
+            i = 0;
+            while i < count {
+                if Equals(regions[i], seen[r]) {
+                    regionRows += 1;
+                }
+                i += 1;
+            }
+            if colIndex < 0 {
+                colIndex = 0;
+                let probe: Int32 = 1;
+                while probe < 4 {
+                    if columnRows[probe] < columnRows[colIndex] {
+                        colIndex = probe;
+                    }
+                    probe += 1;
+                }
+            }
+            columnRows[colIndex] = columnRows[colIndex] + regionRows;
             let column: ref<inkVerticalPanel> = columns[colIndex];
             let stackIndex: Int32 = columnRegionCount[colIndex];
             columnRegionCount[colIndex] = stackIndex + 1;
