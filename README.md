@@ -17,11 +17,11 @@ confirmed in game yet. Untagged items are logging, tooling or internal changes.
   last 16 resolved knockout bodies (`m_downedBodyIds`); `MarkHeadRemoved` on one of them queues the Nemesis in
   `m_lateConfirmIds`, and `processDeaths` (init.lua) clears `returnDay`, sets `confirmed` and sends
   `GR-MsgNemesisConfirmed` ("For good this time").
-- **Compile error "can't coerce 'Void' into 'Bool'" (Nexus, LackOfCreativiT, 2026-12-08) [untested]:** the
+- **Compile error "can't coerce 'Void' into 'Bool'" (Nexus, LackOfCreativiT, 2026-12-08) [confirmed by reporter]:** the
   `VisionModeComponent.OnForceVisionApperance` wrap (Distract Enemies preview) did
   `let result: Bool = wrappedMethod(evt)`. On their setup that callback returns Void (another mod's wrapper or a
   different game build), so the whole script compile failed. It now calls `wrappedMethod(evt);` as a statement
-  and returns `false` (vanilla only does a bare `return;`). Compiles here; not confirmed on an affected setup.
+  and returns `false` (vanilla only does a bare `return;`). Reporter confirmed 1.6.2 loads.
 
 ### Dev window (CET)
 - **`GR.holdEvents` [untested]:** a flag on the table `init.lua` returns. While it's true, no ambush, car chase,
