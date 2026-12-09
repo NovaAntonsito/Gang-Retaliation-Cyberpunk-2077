@@ -3519,6 +3519,8 @@ public class GRBounties extends ScriptableSystem {
         if accepted < 0 {
             if this.m_gigShown > 0 || this.m_gigStep > 0 {
                 this.StopGig("ya no hay contrato aceptado (cobrado, fallido o vencido)");
+            } else if GRGigZone.IsQuestActive(journal) {
+                this.StopGig("el encargo seguia activo sin contrato aceptado");
             }
             this.m_gigNotify = false;
             this.m_gigDue = 0.0;

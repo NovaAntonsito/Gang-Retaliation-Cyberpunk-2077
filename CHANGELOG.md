@@ -1,5 +1,21 @@
 # Changelog - Gang Retaliation
 
+## [Unreleased]
+
+### English
+
+#### Fixed
+- **The Bounty Board button no longer lands off-screen or on top of another mod's button in the Journal column.** It now picks the first free slot instead of a fixed spot above the highest visible button, and goes to the top slot when every other button is hidden.
+- **A fixed stronghold (Barghest, Voodoo Boys...) that you clear no longer keeps its marker on the map** when the gang has nowhere to move: its intel is reset.
+- **The bounty gig is taken down whenever no contract is accepted**, even if the mod lost track of having shown it, so it can no longer linger over another quest.
+
+### Español
+
+#### Corregido
+- **El botón del Bounty Board ya no queda fuera de pantalla ni encima del botón de otro mod en la columna del Journal.** Ahora toma el primer hueco libre en vez de una posición fija sobre el botón visible más alto, y va al hueco superior cuando todos los demás botones están ocultos.
+- **Una guarida fija (Barghest, Voodoo Boys...) que limpiás ya no conserva su marca en el mapa** cuando la banda no tiene a dónde mudarse: se reinicia su inteligencia.
+- **El encargo del Bounty Board se baja siempre que no hay un contrato aceptado**, aunque el mod haya perdido la cuenta de haberlo mostrado, así que ya no puede quedar activo encima de otra misión.
+
 ## [1.6.1] - 2026-12-07
 
 ### English

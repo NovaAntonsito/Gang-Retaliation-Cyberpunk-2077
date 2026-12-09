@@ -5158,7 +5158,24 @@ private final func GRAddBountyButton() {
         }
         i += 1;
     }
-    let top: Float = highest - 170.0;
+    let top: Float = found ? highest - 170.0 : 0.0;
+    let taken: Bool = true;
+    let guard: Int32 = 0;
+    while taken && guard < 6 {
+        taken = false;
+        let k: Int32 = 0;
+        while k < count {
+            let other: wref<inkWidget> = container.GetWidgetByIndex(k);
+            if IsDefined(other) && NotEquals(other.GetName(), n"GangRetaliation_Bounty") && other.IsVisible() && AbsF(other.GetMargin().top - top) < 85.0 {
+                taken = true;
+            }
+            k += 1;
+        }
+        if taken {
+            top -= 170.0;
+        }
+        guard += 1;
+    }
     let data: ref<GRMenuData> = GRMenuData.Get(GetGameInstance());
     if !IsDefined(data) || data.ConsumeBountyLayoutLog() {
         GRLog("Menu: columna JOURNAL (margin.top):" + layout + " -> recompensas en top " + FloatToString(top) + " (arriba de todo)");

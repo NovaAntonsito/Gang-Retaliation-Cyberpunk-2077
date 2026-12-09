@@ -1415,7 +1415,10 @@ public class GRStronghold extends ScriptableSystem {
                         intel.ResetIntel(gang, "guarida tomada, la banda se muda");
                     }
                 } else {
-                    this.MarkLocated(gang, "guarida tomada");
+                    let takenIntel: ref<GRIntelSystem> = GRIntelSystem.Get(this.GetGameInstance());
+                    if IsDefined(takenIntel) {
+                        takenIntel.ResetIntel(gang, "guarida tomada, sin sitio nuevo: se quita la marca del mapa");
+                    }
                 }
             }
             // 2026-11-30 (user: "let's make it calculate promotions once V is 200m away. Basically that
