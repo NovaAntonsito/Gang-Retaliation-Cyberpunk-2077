@@ -16,6 +16,20 @@
 - **Una guarida fija (Barghest, Voodoo Boys...) que limpiás ya no conserva su marca en el mapa** cuando la banda no tiene a dónde mudarse: se reinicia su inteligencia.
 - **El encargo del Bounty Board se baja siempre que no hay un contrato aceptado**, aunque el mod haya perdido la cuenta de haberlo mostrado, así que ya no puede quedar activo encima de otra misión.
 
+## [1.6.2] - 2026-12-08
+
+### English
+
+#### Fixed
+- **Beheading a downed Nemesis now always kills them for good.** Decapitating a knocked-out Nemesis only counted if it happened within the corpse window (30 seconds by default) after they went down. An unconscious body stays on the ground much longer, so a later beheading was ignored and the Nemesis came back. Now it makes the death permanent ("For good this time") as long as the body is still there.
+- **Fixed a script compile error on some setups** ("Spawner.reds: can't coerce 'Void' into 'Bool'") that stopped every redscript mod from loading. The Distract Enemies hook on the scanner highlight no longer depends on what that game function returns, which another mod or a different game build can change. Thanks to LackOfCreativiT (Nexus) for the report.
+
+### Español
+
+#### Corregido
+- **Decapitar a un Némesis derribado ahora siempre lo mata para siempre.** Decapitar a un Némesis inconsciente solo contaba si pasaba dentro de la ventana de cadáver (30 segundos por defecto) después de que cayera. Un cuerpo inconsciente queda en el suelo mucho más tiempo, así que una decapitación posterior se ignoraba y el Némesis volvía. Ahora la muerte pasa a ser permanente ("Esta vez de verdad") mientras el cuerpo siga ahí.
+- **Corregido un error de compilación de scripts en algunas instalaciones** ("Spawner.reds: can't coerce 'Void' into 'Bool'") que impedía cargar todos los mods de redscript. El enganche de Distraer enemigos en el resaltado del escáner ya no depende de lo que devuelve esa función del juego, que otro mod o una versión distinta del juego pueden cambiar. Gracias a LackOfCreativiT (Nexus) por el aviso.
+
 ## [1.6.1] - 2026-12-07
 
 ### English

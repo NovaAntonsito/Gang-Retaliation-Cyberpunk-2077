@@ -10,6 +10,19 @@ build (rebuilt 2026-12-07, released on GitHub as v1.6.0).
 **Tags:** **[tested]** = confirmed in game by RedFalcon. **[untested]** = compiles and is deployed, but not
 confirmed in game yet. Untagged items are logging, tooling or internal changes.
 
+### 1.6.2 (released 2026-12-08)
+- **Beheading a downed Nemesis after the knockout locks in [tested]:** a knockout resolves after the corpse
+  window (`corpseRemovalSeconds`, 30 s), but an unconscious body stays on the ground much longer, so a later
+  beheading was ignored and the Nemesis came back (Gus Hart #296, 2026-12-07). `RemoveDeathAt` now keeps the
+  last 16 resolved knockout bodies (`m_downedBodyIds`); `MarkHeadRemoved` on one of them queues the Nemesis in
+  `m_lateConfirmIds`, and `processDeaths` (init.lua) clears `returnDay`, sets `confirmed` and sends
+  `GR-MsgNemesisConfirmed` ("For good this time").
+- **Compile error "can't coerce 'Void' into 'Bool'" (Nexus, LackOfCreativiT, 2026-12-08) [confirmed by reporter]:** the
+  `VisionModeComponent.OnForceVisionApperance` wrap (Distract Enemies preview) did
+  `let result: Bool = wrappedMethod(evt)`. On their setup that callback returns Void (another mod's wrapper or a
+  different game build), so the whole script compile failed. It now calls `wrappedMethod(evt);` as a statement
+  and returns `false` (vanilla only does a bare `return;`). Reporter confirmed 1.6.2 loads.
+
 ### Dev window (CET)
 - **`GR.holdEvents` [untested]:** a flag on the table `init.lua` returns. While it's true, no ambush, car chase,
   skirmish, raid, gig or external squad starts. Nothing in GR sets it: RedFalcon's GR Spawn Studio (a separate dev tool)
@@ -81,4 +94,4 @@ Source tree for our changes to NovaAntonsito's Gang Retaliation (Cyberpunk 2077)
   in sync. `CLAUDE.md` is a pointer for AI assistants.
 - `CHANGELOG.md` release notes. Built releases go in `../../Distribution/GangRetaliation/<version>/`.
 
-Current version: 1.6.1 (built 2026-12-07). Nova's original zips are kept in `Other/GangRetaliation_vendor_zips/`.
+Current version: 1.6.2. Nova's original zips are kept in `Other/GangRetaliation_vendor_zips/`.
