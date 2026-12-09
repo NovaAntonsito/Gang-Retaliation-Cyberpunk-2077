@@ -11,7 +11,7 @@ build (rebuilt 2026-12-07, released on GitHub as v1.6.0).
 confirmed in game yet. Untagged items are logging, tooling or internal changes.
 
 ### 1.6.2 (released 2026-12-08)
-- **Beheading a downed Nemesis after the knockout locks in [untested]:** a knockout resolves after the corpse
+- **Beheading a downed Nemesis after the knockout locks in [tested]:** a knockout resolves after the corpse
   window (`corpseRemovalSeconds`, 30 s), but an unconscious body stays on the ground much longer, so a later
   beheading was ignored and the Nemesis came back (Gus Hart #296, 2026-12-07). `RemoveDeathAt` now keeps the
   last 16 resolved knockout bodies (`m_downedBodyIds`); `MarkHeadRemoved` on one of them queues the Nemesis in
