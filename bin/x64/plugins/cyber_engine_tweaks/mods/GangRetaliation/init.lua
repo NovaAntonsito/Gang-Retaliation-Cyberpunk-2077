@@ -13,7 +13,7 @@ local RosterData = require("modules/rosterdata")
 
 -- Keep in sync with build/build_release.py's VERSION whenever it changes (that script's check_version()
 -- enforces this, along with CHANGELOG.md/README.md/Localization.reds's "Gang Retaliation vX.X.X" strings).
-local VERSION = "1.6.0"
+local VERSION = "1.6.2"
 
 local GR = {
     dev = true, -- GR_DEV_FLAG
@@ -454,6 +454,25 @@ end
 local function processDeaths()
     local spawner = getSpawner()
     if not spawner then return end
+    -- 2026-12-07: a knockout already locked in, then beheaded while still down (GRSpawner.MarkHeadRemoved).
+    local late = spawner:GetLateConfirmCount()
+    if late > 0 then
+        for i = 0, late - 1 do
+            local n = findNemesis(spawner:GetLateConfirm(i))
+            if n and n.status == "dead" and not n.confirmed then
+                n.returnDay = nil
+                n.confirmed = true
+                n.koDeath = false
+                debugLog(string.format("%s decapitado tras el derribo: no vuelve", labelOf(n)))
+                local key = "GR-MsgNemesisConfirmed"
+                notify(string.format(text(key, "%s is dead. For good this time."), labelOf(n)))
+                History.record(key, { n.gang }, { n.name }, { labelOf(n) })
+            end
+        end
+        spawner:ClearLateConfirms()
+        Store.dirty = true
+        Store.save()
+    end
     local count = spawner:GetDeathCount()
     if count == 0 then return end
 

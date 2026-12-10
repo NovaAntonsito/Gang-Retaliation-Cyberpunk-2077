@@ -1,5 +1,47 @@
 # Changelog - Gang Retaliation
 
+## [1.6.2] - 2026-12-08
+
+### English
+
+#### Fixed
+- **Beheading a downed Nemesis now always kills them for good.** Decapitating a knocked-out Nemesis only counted if it happened within the corpse window (30 seconds by default) after they went down. An unconscious body stays on the ground much longer, so a later beheading was ignored and the Nemesis came back. Now it makes the death permanent ("For good this time") as long as the body is still there.
+- **Fixed a script compile error on some setups** ("Spawner.reds: can't coerce 'Void' into 'Bool'") that stopped every redscript mod from loading. The Distract Enemies hook on the scanner highlight no longer depends on what that game function returns, which another mod or a different game build can change. Thanks to LackOfCreativiT (Nexus) for the report.
+
+### Español
+
+#### Corregido
+- **Decapitar a un Némesis derribado ahora siempre lo mata para siempre.** Decapitar a un Némesis inconsciente solo contaba si pasaba dentro de la ventana de cadáver (30 segundos por defecto) después de que cayera. Un cuerpo inconsciente queda en el suelo mucho más tiempo, así que una decapitación posterior se ignoraba y el Némesis volvía. Ahora la muerte pasa a ser permanente ("Esta vez de verdad") mientras el cuerpo siga ahí.
+- **Corregido un error de compilación de scripts en algunas instalaciones** ("Spawner.reds: can't coerce 'Void' into 'Bool'") que impedía cargar todos los mods de redscript. El enganche de Distraer enemigos en el resaltado del escáner ya no depende de lo que devuelve esa función del juego, que otro mod o una versión distinta del juego pueden cambiar. Gracias a LackOfCreativiT (Nexus) por el aviso.
+
+## [1.6.1] - 2026-12-07
+
+### English
+
+#### Changed
+- **A bounty lost because someone else took the target down is offered again the next day.** If the Nemesis is still alive, free and eligible, the same fixer re-offers the contract once (not for contracts that simply ran out of time).
+
+#### Fixed
+- **Bounty search zones no longer jump or vanish while you travel to them.** A zone that the path check called unreachable from far away (700 m or more, navmesh not loaded yet) was discarded and re-rolled to a new spot 1-2 km away. The reachability check now only runs once you are within 80 m, an unreachable verdict from afar keeps the zone, and the target is placed at a reachable point of the circle when the hunt starts. Thanks to Jameegi (Nexus) for the report.
+- **Upgrading a Boss weapon at the vanilla crafting bench (UPGRADES tab) now raises its quality and base stats**, like any iconic weapon, without touching its elemental damage. Elemental damage still scales only with the Arsenal tab levels. Boss weapons from older saves are normalized on load.
+- **A downed bounty target no longer reads "Murder X".** While the target of an accepted contract is knocked out but the contract is still open (for example a Boss contract downed outside the lair), the gig objective reads "Finish off the Lieutenant" (or Soldier/Boss) and goes back to normal if the contract resets.
+- **Killing a Nemesis in the same instant it goes down is credited to you** when no other actor's hit is on record.
+- **Knocking a Nemesis out with quickhacks now counts as your kill.** Memory Wipe + Reboot Optics + Sonic Shock (or any hack combo that drops the target without a weapon hit) used to log the Nemesis as "died under unknown circumstances": the bounty was not paid ("Someone else got there first") and a Boss gave no weapon. A knockout with no hit from the NCPD or another gang on record is now attributed to you; NCPD and gang kills are unchanged. Thanks to Aephiex (Nexus) for the report.
+- **Bounty contracts now close when the target dies to someone else.** If the NCPD, another gang or an accident killed the Nemesis of an offered or accepted contract, the contract stayed open (and the search zone and gig stayed up) until the deadline ran out. The roster is now checked every tick: the contract fails right away with "Someone else got there first", the zone and gig come down and the open-contract slot is freed. Thanks to jonj2 (Nexus) for the report.
+
+### Español
+
+#### Cambiado
+- **Un contrato perdido porque a otro le derribaron al objetivo se vuelve a ofrecer al día siguiente.** Si el Nemesis sigue vivo, libre y elegible, el mismo fixer lo ofrece una sola vez más (no aplica a los contratos que vencieron por plazo).
+
+#### Corregido
+- **Las zonas de búsqueda del Bounty ya no saltan ni desaparecen mientras viajás hacia ellas.** Una zona que el chequeo de camino daba por inalcanzable desde lejos (700 m o más, con el navmesh sin cargar) se descartaba y se sorteaba en otro punto a 1-2 km. Ahora el chequeo de alcance solo corre cuando estás a menos de 80 m, un veredicto de inalcanzable desde lejos conserva la zona, y el objetivo se ubica en un punto alcanzable del círculo cuando empieza la caza. Gracias a Jameegi (Nexus) por el reporte.
+- **Mejorar un arma de Jefe en la mesa de crafteo del juego (pestaña MEJORAS) ahora sube su calidad y sus estadísticas base**, como cualquier arma icónica, sin tocar su daño elemental. El daño elemental sigue subiendo solo con los niveles de la pestaña Arsenal. Las armas de Jefe de partidas viejas se normalizan al cargar.
+- **Un objetivo derribado ya no dice "Asesinar a X".** Mientras el objetivo de un contrato aceptado está inconsciente pero el contrato sigue abierto (por ejemplo un contrato de Jefe derribado fuera de la guarida), el objetivo del encargo dice "Remata al Teniente" (o Soldado/Jefe) y vuelve al texto normal si el contrato se reinicia.
+- **Matar a un Nemesis en el mismo instante en que cae se te acredita a ti** cuando no hay ningún golpe de otro actor registrado.
+- **Dejar inconsciente a un Nemesis con quickhacks ahora cuenta como tu baja.** Memory Wipe + Reboot Optics + Sonic Shock (o cualquier combo de hacks que lo derribe sin golpe de arma) registraba al Nemesis como "murió en circunstancias desconocidas": no se pagaba el contrato ("Alguien se te adelantó") y un Jefe no daba el arma. Ahora un derribo sin golpe registrado de la NCPD u otra banda se atribuye a V; las muertes de la NCPD y otras bandas siguen igual. Gracias a Aephiex (Nexus) por el reporte.
+- **Los contratos del Bounty Board ahora se cierran cuando al objetivo lo mata otro.** Si la NCPD, otra banda o un accidente mataba al Nemesis de un contrato ofrecido o aceptado, el contrato seguía abierto (con la zona de búsqueda y el gig activos) hasta que vencía el plazo. Ahora se revisa la lista en cada tick: el contrato falla en el acto con "Alguien se te adelantó", bajan la zona y el gig y se libera el cupo de contratos abiertos. Gracias a jonj2 (Nexus) por el reporte.
+
 ## [1.6.0] - 2026-12-07
 
 ### English

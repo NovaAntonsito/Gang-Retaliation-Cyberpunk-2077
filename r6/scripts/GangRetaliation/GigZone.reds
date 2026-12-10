@@ -649,6 +649,17 @@ public class GRGigZone extends ScriptableService {
         }
         return StrReplaceAll(localized, "{0}", name);
     }
+
+    public static func FillObjective(gi: GameInstance, text: String) -> String {
+        let bounties: ref<GRBounties> = GRBounties.Get(gi);
+        if IsDefined(bounties) && StrContains(GetLocalizedText(text), "{0}") {
+            let finish: String = bounties.GigFinishText();
+            if StrLen(finish) > 0 {
+                return finish;
+            }
+        }
+        return GRGigZone.Fill(gi, text);
+    }
 }
 
 // Pasos con demora de DevGigOn (activar y seguir) y de la opcion A de DevGigMove (reactivar el mappin cocinado).
@@ -688,7 +699,7 @@ public final func SetData(const objectiveTitle: script_ref<String>, isTracked: B
     wrappedMethod(objectiveTitle, isTracked, isOptional, currentCounter, totalCounter, objectiveEntry, isQuestType);
     let gi: GameInstance = GetGameInstance();
     if GRGigZone.IsGigObjective(gi, objectiveEntry) {
-        inkTextRef.SetText(this.m_objectiveTitle, GRGigZone.Fill(gi, inkTextRef.GetText(this.m_objectiveTitle)));
+        inkTextRef.SetText(this.m_objectiveTitle, GRGigZone.FillObjective(gi, inkTextRef.GetText(this.m_objectiveTitle)));
     }
 }
 
@@ -698,7 +709,7 @@ public final func Setup(objective: wref<JournalQuestObjective>, journalManager: 
     wrappedMethod(objective, journalManager, currentCounter, totalCounter, isTracked);
     let gi: GameInstance = GetGameInstance();
     if GRGigZone.IsGigObjective(gi, objective) {
-        inkTextRef.SetText(this.m_objectiveName, GRGigZone.Fill(gi, inkTextRef.GetText(this.m_objectiveName)));
+        inkTextRef.SetText(this.m_objectiveName, GRGigZone.FillObjective(gi, inkTextRef.GetText(this.m_objectiveName)));
     }
 }
 
@@ -721,7 +732,7 @@ protected cb func OnDataChanged(value: Variant) -> Bool {
     }
     let gi: GameInstance = GetGameInstance();
     if GRGigZone.IsGigObjective(gi, this.m_data.GetFirstObjective()) {
-        inkTextRef.SetText(this.m_description, GRGigZone.Fill(gi, inkTextRef.GetText(this.m_description)));
+        inkTextRef.SetText(this.m_description, GRGigZone.FillObjective(gi, inkTextRef.GetText(this.m_description)));
     }
     return result;
 }
@@ -735,7 +746,7 @@ private final func UpdateTrackedQuest() -> Void {
     }
     let gi: GameInstance = GetGameInstance();
     if GRGigZone.IsGigObjective(gi, this.m_trackedObjective) {
-        inkTextRef.SetText(this.m_objectiveName, GRGigZone.Fill(gi, inkTextRef.GetText(this.m_objectiveName)));
+        inkTextRef.SetText(this.m_objectiveName, GRGigZone.FillObjective(gi, inkTextRef.GetText(this.m_objectiveName)));
     }
 }
 
@@ -754,6 +765,6 @@ public func SetData(const data: script_ref<WorldMapTooltipData>, menu: ref<World
     }
     let parent: wref<JournalEntry> = journal.GetParentEntry(pin);
     if GRGigZone.IsGigObjective(gi, parent) {
-        inkTextRef.SetText(this.m_descText, GRGigZone.Fill(gi, inkTextRef.GetText(this.m_descText)));
+        inkTextRef.SetText(this.m_descText, GRGigZone.FillObjective(gi, inkTextRef.GetText(this.m_descText)));
     }
 }
