@@ -10,6 +10,36 @@ build (rebuilt 2026-12-07, released on GitHub as v1.6.0).
 **Tags:** **[tested]** = confirmed in game by RedFalcon. **[untested]** = compiles and is deployed, but not
 confirmed in game yet. Untagged items are logging, tooling or internal changes.
 
+### 1.6.3 (released 2026-12-10)
+- **Look sets in `roster_appearances.xlsx` (tooling):** the same appearance name can be a different person on a
+  second template (Phantom Liberty added `ep1\...\gang__scavenger_ma.ent` next to `gang__ep1_scavenger_ma.ent`,
+  reusing 16 grunt names; same for Scavenger women and Voodoo Boys). The sheet now has a `look_set` column (template
+  basename), a `review` column, 43 "second version" rows, and `LookSets` / `Fighters` sheets.
+  `build/build_look_data.py` skips "second version" rows for now because looks are still keyed by name; GR's look
+  data and look picking need to key by look set before those rows get levels. `rosterdata.lua` rebuilt: only change
+  is `gang__scavenger_mb__mq303__ganger_01` becoming usable (chrome 1, promotion 1, unique).
+  Later the same day: faces computed per template for the second-version rows, and a fix for 7 Voodoo woman looks
+  whose `skin` came from the other template (6 skins change in `rosterdata.lua`).
+- **Barghest pyramid guards for men and big men (2026-12-10, deployed, untested):** the Zembinsky street-story
+  guard templates `sts_ep1_06_kurtz_guard_hh_ma/_mb.ent` were missing from the roster (only `_wa` was in). New fighters
+  appended to `build/roster.csv` (no existing IDs move): `gr_barghest_fastranged_021_<tier>_ma`
+  (`sts_ep1_06_enemy_handgun_rare_suit_ma`) and `gr_barghest_heavymelee_007_<tier>_mb` (`sts_ep1_06_enemy_melee_mb_suit_elite`),
+  both with `quest: ''`. Their 5 looks are in the sheet without levels, so GR doesn't pick them yet. Also: the 36 q304
+  Kurtz soldier looks were checked in Studio and are duplicates of `gang__kurtz_army_ma` (marked do not use).
+- **Nemesis portraits hook + look history (2026-12-10) [tested]:** GR now has an inert extension point for the
+  optional portraits addon (`Working/GangRetaliationPortraits/`, its own archive + .reds, never in GR's zip):
+  `GRDetailExtension` (a ScriptableSystem the menu finds by name and calls on detail create/fill; needed because
+  redscript can't wrap another mod's classes), plus `GRMenuEntry` look fields and `GRMenuData.AddLook`.
+  `Looks.reconcile` now records past looks (`n.lookHistory`, `n.lookWhy`), cleared on death; GR itself never reads
+  them. Details in NOTES.md "2026-12-10 session".
+- **Lowering "Max Nemeses per gang" culls soldiers (2026-12-10) [tested]:** `Hierarchy.update` -> `cullExcess`
+  removes soldiers over the max (unrevealed first, then no open contract, lowest renown; never officers or a spawned
+  one), rumor `GR-MsgCulled` "Rumor: %s skipped town.", and new `GRBounties.DropTarget(id)` closes their contracts
+  with reason 4 ("The target skipped town"). Runs at once when the setting changes. Its first run trimmed gangs
+  that had drifted over the cap: returns ignored it, and recruits didn't count unrevealed knockouts. Both now use
+  `Hierarchy.countAlive`, and a return at the cap waits until a place opens. Notifications are one per gang
+  ("Rumor: %d soldiers of the %s skipped town.", `GR-MsgCulledMany`); History keeps a line per soldier.
+
 ### 1.6.2 (released 2026-12-08)
 - **Beheading a downed Nemesis after the knockout locks in [tested]:** a knockout resolves after the corpse
   window (`corpseRemovalSeconds`, 30 s), but an unconscious body stays on the ground much longer, so a later
@@ -94,4 +124,4 @@ Source tree for our changes to NovaAntonsito's Gang Retaliation (Cyberpunk 2077)
   in sync. `CLAUDE.md` is a pointer for AI assistants.
 - `CHANGELOG.md` release notes. Built releases go in `../../Distribution/GangRetaliation/<version>/`.
 
-Current version: 1.6.2. Nova's original zips are kept in `Other/GangRetaliation_vendor_zips/`.
+Current version: 1.6.3. Nova's original zips are kept in `Other/GangRetaliation_vendor_zips/`.

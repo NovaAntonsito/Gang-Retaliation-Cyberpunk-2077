@@ -13,7 +13,7 @@ local RosterData = require("modules/rosterdata")
 
 -- Keep in sync with build/build_release.py's VERSION whenever it changes (that script's check_version()
 -- enforces this, along with CHANGELOG.md/README.md/Localization.reds's "Gang Retaliation vX.X.X" strings).
-local VERSION = "1.6.2"
+local VERSION = "1.6.3"
 
 local GR = {
     dev = true, -- GR_DEV_FLAG
@@ -929,7 +929,7 @@ local function checkEncounter()
     end
 end
 
-local function hierarchyEvent(kind, a, b)
+local function hierarchyEvent(kind, a, b, extra)
     local gang = Names.gangLabel(a.gang)
     local nameA = Names.display(a, lang())
     local nameB = b and Names.display(b, lang()) or ""
@@ -995,6 +995,22 @@ local function hierarchyEvent(kind, a, b)
         local msg = string.format(text(key, "%s is back on the street."), nameA .. " (" .. gang .. ")")
         notify(msg)
         History.record(key, { a.gang }, { a.name }, { nameA .. " (" .. gang .. ")" })
+    elseif kind == "culled" then
+        -- 2026-12-10 (RedFalcon): a soldier culled because "Max Nemeses per gang" was lowered (Hierarchy cullExcess);
+        -- an open bounty contract on them closes as "The target skipped town". No rumor for one V doesn't know yet.
+        local bounties = getSystem("GangRetaliation.GRBounties")
+        if bounties then bounties:DropTarget(a.id) end
+        print(string.format("[GangRetaliation] Nemesis #%s (%s) retirado: supera el maximo por banda", tostring(a.id), tostring(a.gang)))
+        if not a.pendingReveal then
+            History.record("GR-MsgCulled", { a.gang }, { a.name }, { nameA .. " (" .. gang .. ")" })
+        end
+    elseif kind == "culledGang" then
+        -- the notification for a whole cull: by name for one soldier, a count for more
+        if (extra or 1) == 1 then
+            notify(string.format(text("GR-MsgCulled", "Rumor: %s skipped town."), nameA .. " (" .. gang .. ")"))
+        else
+            notify(string.format(text("GR-MsgCulledMany", "Rumor: %d soldiers of the %s skipped town."), extra, gang))
+        end
     elseif kind == "feudFailDead" then
         local key = "GR-MsgFeudFailDead"
         local msg = string.format(text(key, "Rumor: %s challenged %s and paid with their life."), nameB, nameA)
@@ -1538,6 +1554,10 @@ local function updateHierarchy(feudChance, policeChance)
         },
         random = math.random,
         isSpawned = function(id) return spawner:IsNemesisSpawned(id) end,
+        hasBounty = function(id)
+            local bounties = getSystem("GangRetaliation.GRBounties")
+            return bounties ~= nil and bounties:HasOpenBounty(id)
+        end,
         addNemesis = function(data) return Store.addNemesis(GR.campaignId, data) end,
         event = hierarchyEvent,
     }
@@ -1674,6 +1694,12 @@ local function pushMenu()
         sys:AddDetail(menuTraits(n), renownHint(n), text("GR-Origin-" .. (n.origin or "escaped"), n.origin or ""), cause)
         sys:AddStats(n.encounters or 1, escapes, n.ambushes or 0, n.gigs or 0)
         sys:AddIds(n.id, Traits.csv(n))
+        -- look + look history for the optional portrait addon (GR itself never reads these back)
+        local past = {}
+        for _, h in ipairs(n.lookHistory or {}) do
+            table.insert(past, (h.app or "") .. "|" .. (h.set or "") .. "|" .. (h.why or "first"))
+        end
+        sys:AddLook(n.appearance or "", Looks.templateOf(n), n.lookWhy or "first", table.concat(past, ";"))
     end
     for _, gang in ipairs(Hierarchy.knownGangs(campaign)) do
         sys:SetVacancy(gang, vacancyNote(campaign, gang, 3), vacancyNote(campaign, gang, 2))
@@ -1893,6 +1919,12 @@ local function update(delta)
     if (GR.warmup or 0) > 0 then
         GR.warmup = GR.warmup - delta
         return
+    end
+    -- 2026-12-10: "Max Nemeses per gang" changed -> run the hierarchy now, so a lowered max culls straight away
+    local maxSettings = getSettings()
+    if maxSettings and maxSettings.maxPerGang ~= GR.lastMaxPerGang then
+        if GR.lastMaxPerGang then GR.hierarchyNow = true end
+        GR.lastMaxPerGang = maxSettings.maxPerGang
     end
     if GR.hierarchyNow then
         GR.hierarchyNow = false

@@ -374,6 +374,22 @@
     "source": "Character.kurtz_soldier1_ranged2_rifle_ma",
     "template": "ep1\\quest\\main_quests\\q304\\characters\\q304_kurt_soldier_male.ent",
     "kind": "questlook"
+   },
+   {
+    "id": "gr_barghest_fastranged_021_{tier}_ma",
+    "body": "ma",
+    "archetype": "FastRanged",
+    "source": "Character.sts_ep1_06_enemy_handgun_rare_suit_ma",
+    "template": "ep1\\openworld\\street_stories\\sts_ep1_06_zembinsky\\characters\\sts_ep1_06_kurtz_guard_hh_ma.ent",
+    "kind": "vanilla"
+   },
+   {
+    "id": "gr_barghest_heavymelee_007_{tier}_mb",
+    "body": "mb",
+    "archetype": "HeavyMelee",
+    "source": "Character.sts_ep1_06_enemy_melee_mb_suit_elite",
+    "template": "ep1\\openworld\\street_stories\\sts_ep1_06_zembinsky\\characters\\sts_ep1_06_kurtz_guard_hh_mb.ent",
+    "kind": "vanilla"
    }
   ],
   "Woman": [

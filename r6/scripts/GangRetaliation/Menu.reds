@@ -22,6 +22,12 @@ public class GRMenuEntry {
     public let cause: String;
     public let id: Int32;
     public let traitKeys: String;
+    // Current look and its history, for the optional portrait addon (GangRetaliationPortraits). GR itself never
+    // reads these. lookHistory = "app|set|why;..." oldest first; why = first / chrome / promo.
+    public let appearance: String;
+    public let lookSet: String;
+    public let lookWhy: String;
+    public let lookHistory: String;
 }
 
 public class GRMenuData extends ScriptableSystem {
@@ -212,6 +218,18 @@ public class GRMenuData extends ScriptableSystem {
         entry.traitKeys = traitKeys;
     }
 
+    public func AddLook(appearance: String, lookSet: String, why: String, history: String) {
+        let last: Int32 = ArraySize(this.m_entries) - 1;
+        if last < 0 {
+            return;
+        }
+        let entry: ref<GRMenuEntry> = this.m_entries[last];
+        entry.appearance = appearance;
+        entry.lookSet = lookSet;
+        entry.lookWhy = why;
+        entry.lookHistory = history;
+    }
+
     public func SetVacancy(gangKey: String, boss: String, lieutenant: String) {
         ArrayPush(this.m_vacancyGangs, gangKey);
         ArrayPush(this.m_vacancyBoss, boss);
@@ -292,6 +310,16 @@ public class GRMenuData extends ScriptableSystem {
     }
 }
 
+// Extension point for optional addons (Gang Retaliation - Nemesis Portraits). GR calls these on the GANGS view's
+// detail panel; the base class does nothing. An addon subclasses it as a ScriptableSystem under the name
+// GRNemesisMenuController.DetailExtensionName() (redscript can't wrap our methods from another mod).
+public class GRDetailExtension extends ScriptableSystem {
+    public func OnDetailCreated(menu: ref<GRNemesisMenuController>, detail: ref<inkCanvas>, header: ref<inkVerticalPanel>,
+        divider: ref<inkRectangle>, host: ref<inkCanvas>, content: ref<inkVerticalPanel>, bountyIcon: ref<inkImage>) {}
+    // entry is null when nothing is selected; tab 0 Information, 1 History, 2 Gang History
+    public func OnDetailFilled(menu: ref<GRNemesisMenuController>, entry: ref<GRMenuEntry>, tab: Int32) {}
+}
+
 public class GRNemesisMenuController extends gameuiMenuGameController {
     private let m_data: ref<GRMenuData>;
     private let m_grDispatcher: wref<inkMenuEventDispatcher>;
@@ -304,6 +332,10 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
     private let m_detail: wref<inkCanvas>;
     private let m_detailHeader: wref<inkVerticalPanel>;
     private let m_detailContent: wref<inkVerticalPanel>;
+    // Exposed so the optional portrait addon can move them (GR itself never repositions these).
+    private let m_detailDivider: wref<inkRectangle>;
+    private let m_detailHost: wref<inkCanvas>;
+    private let m_detailExtension: wref<GRDetailExtension>;
     private let m_detailGrip: wref<inkRectangle>;
     private let m_detailDrag: wref<inkSliderController>;
     private let m_detailScroller: wref<inkScrollController>;
@@ -927,9 +959,11 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
         let dividerY: Float = 52.0 + topOffset + contentHeight + gap;
         let headerHeight: Float = dividerY + 2.0 + gap - 52.0 - topOffset;
         let divider: ref<inkRectangle> = this.NewRect(888.0, 2.0, this.Dim(), 1.0);
+        divider.SetName(n"gr_detail_divider");
         divider.SetAnchor(inkEAnchor.TopLeft);
         divider.SetMargin(new inkMargin(56.0, dividerY, 0.0, 0.0));
         divider.Reparent(detail);
+        this.m_detailDivider = divider;
         // host is wider than the 888px text column on purpose, reaching into the card's existing 56px
         // right inset - scroll reserves the rightmost 40px of that for the bar (same split
         // GangRetaliationHistory/History.reds's own working vertical bar uses), and every text widget
@@ -940,6 +974,8 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
         // (bar inside the same canvas the scroll area lives in) is what fixed it.
         let hostHeight: Float = 1520.0 - 52.0 - topOffset - headerHeight - 52.0;
         let host: ref<inkCanvas> = new inkCanvas();
+        host.SetName(n"gr_detail_host");
+        this.m_detailHost = host;
         host.SetAnchor(inkEAnchor.TopLeft);
         host.SetMargin(new inkMargin(56.0, 52.0 + topOffset + headerHeight, 0.0, 0.0));
         host.SetSize(new Vector2(928.0, hostHeight));
@@ -974,6 +1010,31 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
         content.SetHAlign(inkEHorizontalAlign.Fill);
         content.Reparent(scroll);
         this.m_detailContent = content;
+
+        if withTabs {
+            let player: ref<GameObject> = this.GetPlayerControlledObject();
+            if IsDefined(player) {
+                let ext: ref<GRDetailExtension> = GameInstance.GetScriptableSystemsContainer(player.GetGame())
+                    .Get(GRNemesisMenuController.DetailExtensionName()) as GRDetailExtension;
+                if IsDefined(ext) {
+                    this.m_detailExtension = ext;
+                    ext.OnDetailCreated(this, detail, header, divider, host, content, this.m_detailBountyIcon);
+                }
+            }
+        }
+    }
+
+    public static func DetailExtensionName() -> CName {
+        return n"GangRetaliationPortraits.GRPortraits";
+    }
+
+    // for GRDetailExtension addons: rebuild the detail panel / play the menu's click sound
+    public func RefreshDetailForExtension() {
+        this.RefreshDetailPanel();
+    }
+
+    public func PlayClickForExtension() {
+        this.PlaySound(n"Button", n"OnPress");
     }
 
     private func TierY(rank: Int32) -> Float {
@@ -1648,6 +1709,13 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
     }
 
     private func FillDetail(entry: ref<GRMenuEntry>) {
+        this.FillDetailTab(entry);
+        if IsDefined(this.m_detailExtension) {
+            this.m_detailExtension.OnDetailFilled(this, entry, this.m_detailTab);
+        }
+    }
+
+    private func FillDetailTab(entry: ref<GRMenuEntry>) {
         this.UpdateDetailDay();
         if !IsDefined(entry) {
             this.m_detailHeader.RemoveAllChildren();

@@ -1,5 +1,27 @@
 # Changelog - Gang Retaliation
 
+## [1.6.3] - 2026-12-10
+
+### English
+
+#### Changed
+- **Lowering "Max Nemeses per gang" now takes effect right away.** Before, a lower max only stopped new Nemeses from appearing and every gang kept its extra members. Now the extra soldiers leave: the ones you haven't met yet go first, then the lowest renown. A soldier you hold a bounty contract on goes last. Bosses and lieutenants never leave (the setting's minimum is 3). You get one rumor per gang ("Rumor: 4 soldiers of the Maelstrom skipped town."), History gets a line for each, and any contract on them closes with "The target skipped town".
+- **Nemeses now remember every look they have worn** (first look, chrome upgrades, promotions). The mod doesn't show this itself; the optional **Nemesis Portraits** addon uses it to page through a Nemesis's past looks.
+- **Support for the optional Nemesis Portraits addon** (separate download): a portrait of the Nemesis's current look in the NEMESIS menu, which can be expanded and paged through past looks. Gang Retaliation works exactly as before without it.
+
+#### Fixed
+- **Gangs could grow past "Max Nemeses per gang".** Nemeses coming back from the dead ignored the limit, and new recruits didn't count knocked-out Nemeses that hadn't been announced yet. A returning Nemesis now waits until their gang has room. **When you update, any gang already over the limit drops its extra soldiers the first time you load** (see above).
+
+### Español
+
+#### Cambiado
+- **Bajar "Máximo de Némesis por banda" ahora tiene efecto al instante.** Antes, un máximo más bajo solo impedía que aparecieran Némesis nuevos y cada banda conservaba sus miembros de más. Ahora los soldados de más se van: primero los que todavía no conociste, luego los de menor renombre. Un soldado sobre el que tenés un contrato de recompensa se va el último. Los jefes y tenientes nunca se van (el mínimo del ajuste es 3). Recibís un rumor por banda ("Rumor: 4 soldados de Maelstrom se fueron de la ciudad."), el Historial anota una línea por cada uno, y cualquier contrato sobre ellos se cierra con "El objetivo se fue de la ciudad".
+- **Los Némesis ahora recuerdan cada look que llevaron** (primer look, mejoras de cromo, ascensos). El mod no lo muestra por sí mismo; el addon opcional **Nemesis Portraits** lo usa para recorrer los looks anteriores de un Némesis.
+- **Soporte para el addon opcional Nemesis Portraits** (descarga aparte): un retrato del look actual del Némesis en el menú NEMESIS, que se puede ampliar y recorrer por looks anteriores. Gang Retaliation funciona exactamente igual sin él.
+
+#### Corregido
+- **Las bandas podían superar el "Máximo de Némesis por banda".** Los Némesis que volvían de la muerte ignoraban el límite, y los reclutas nuevos no contaban a los Némesis noqueados que todavía no se habían anunciado. Ahora un Némesis que vuelve espera a que su banda tenga lugar. **Al actualizar, toda banda que ya esté por encima del límite pierde sus soldados de más la primera vez que cargues** (ver arriba).
+
 ## [1.6.2] - 2026-12-08
 
 ### English
