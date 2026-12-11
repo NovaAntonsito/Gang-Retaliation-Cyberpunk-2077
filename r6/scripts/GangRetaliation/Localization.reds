@@ -68,7 +68,7 @@ public class GREnglish extends ModLocalizationPackage {
         this.Text("GR-SetDebugOnScreenStronghold", "On-screen: Strongholds");
         this.Text("GR-SetDebugOnScreenStrongholdDesc", "Stronghold placement/scanning messages (location picks, moves, revalidation). These always write to gamelog.log regardless of the debug log setting - this only controls whether they also show on screen.");
         this.Text("GR-CatAbout", "About");
-        this.Text("GR-SetVersion", "Gang Retaliation v1.6.2");
+        this.Text("GR-SetVersion", "Gang Retaliation v1.6.3");
         this.Text("GR-SetVersionDesc", "Informational only. Toggling this has no effect.");
         this.Text("GR-CatHud", "HUD");
         this.Text("GR-SetNameplateScale", "Enemy health bar size");
@@ -128,6 +128,8 @@ public class GREnglish extends ModLocalizationPackage {
         this.Text("GR-MsgAgainKnockedOutDismembered", "%s came to again with new chrome. They won't forget this.");
         this.Text("GR-MsgNemesisDead", "%s is dead... for now.");
         this.Text("GR-MsgNemesisDeadPolice", "Rumor: the NCPD took down %s.");
+        this.Text("GR-MsgCulled", "Rumor: %s skipped town.");
+        this.Text("GR-MsgCulledMany", "Rumor: %d soldiers of the %s skipped town.");
         this.Text("GR-MsgNemesisDeadGang", "Rumor: %s was taken down by the %s.");
         this.Text("GR-MsgNemesisDeadOther", "%s is dead. Nobody knows who did it.");
         this.Text("GR-MsgPoliceArrest", "Rumor: the NCPD arrested %s. They will be out in a few days.");
@@ -653,7 +655,7 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-SetDebugOnScreenStronghold", "En pantalla: Guaridas");
         this.Text("GR-SetDebugOnScreenStrongholdDesc", "Mensajes de colocacion/escaneo de guaridas (eleccion de ubicacion, mudanzas, revalidacion). Estos siempre se escriben en gamelog.log sin importar el log de depuración - esto solo controla si tambien se muestran en pantalla.");
         this.Text("GR-CatAbout", "Acerca de");
-        this.Text("GR-SetVersion", "Gang Retaliation v1.6.2");
+        this.Text("GR-SetVersion", "Gang Retaliation v1.6.3");
         this.Text("GR-SetVersionDesc", "Solo informativo. Activarlo o desactivarlo no hace nada.");
         this.Text("GR-CatHud", "HUD");
         this.Text("GR-SetNameplateScale", "Tamaño de la barra de vida enemiga");
@@ -711,6 +713,8 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-MsgAgainKnockedOutDismembered", "%s ha vuelto en sí otra vez con cyberware nuevo. No lo olvidará.");
         this.Text("GR-MsgNemesisDead", "%s ha muerto... por ahora.");
         this.Text("GR-MsgNemesisDeadPolice", "Rumor: la NCPD ha abatido a %s.");
+        this.Text("GR-MsgCulled", "Rumor: %s se fue de la ciudad.");
+        this.Text("GR-MsgCulledMany", "Rumor: %d soldados de %s se fueron de la ciudad.");
         this.Text("GR-MsgNemesisDeadGang", "Rumor: %s cayó a manos de %s.");
         this.Text("GR-MsgNemesisDeadOther", "%s ha muerto. Nadie sabe quién fue.");
         this.Text("GR-MsgPoliceArrest", "Rumor: la NCPD ha arrestado a %s. Saldrá en unos días.");

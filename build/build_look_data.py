@@ -97,6 +97,13 @@ def main():
             continue
         if gang not in fighters:
             fail(f"sheet gang {gang!r} is not in the roster")
+        # 2026-12-09: the sheet now has one row per look set + appearance (look_set column). A name that renders as a
+        # different person on a second template (e.g. Scavenger grunts on gang__scavenger_ma vs gang__ep1_scavenger_ma)
+        # gets a "second version" row. Looks are still keyed by name here, so skip those rows until the look data and
+        # GR's look picking learn about look sets.
+        if "review" in head and str(r[head["review"]] or "").startswith("second version"):
+            skipped["second_version"] = skipped.get("second_version", 0) + 1
+            continue
         notes = str(r[head["notes"]] or "").lower()
         chrome, promo = r[head["chrome_level"]], r[head["promotionlevel"]]
         body = BODY.get(r[head["body"]])

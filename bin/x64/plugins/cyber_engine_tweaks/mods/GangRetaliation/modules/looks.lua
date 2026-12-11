@@ -53,6 +53,24 @@ local function fighterIndex(gang, recordID)
     return nil
 end
 
+-- Look set (template file name without .ent) of a record: roster records by id, pre-roster ones by source. "" if
+-- unknown. Only used for the look history and the menu (portrait addon); nothing else reads it.
+local function templateFor(gang, recordID)
+    local list = (Data.fighters or {})[gang] or {}
+    local i = fighterIndex(gang, recordID)
+    local f = i and list[i]
+    if not f then
+        for _, g in ipairs(list) do
+            if g.source == recordID then f = g break end
+        end
+    end
+    return f and (string.gsub(f.template or "", "%.ent$", "")) or ""
+end
+
+function Looks.templateOf(n)
+    return templateFor(n.gang, n.recordID)
+end
+
 local function guessType(recordID)
     local r = string.lower(recordID or "")
     if r:find("netrunner", 1, true) or r:find("techie", 1, true) then return "hack" end
@@ -302,6 +320,7 @@ function Looks.reconcile(campaign, day, log, label)
             local before = state(n)
             local events, how = {}, nil
             local oldRecord, oldLook = n.recordID, n.appearance
+            local newWhy = nil -- why the look below was taken on (look history only)
 
             -- gender from the record body (game value only for a record without one)
             local g = Looks.genderOf(n.recordID)
@@ -319,6 +338,7 @@ function Looks.reconcile(campaign, day, log, label)
                     n.appearance = app
                     n.recordID = recordOf(n, fighter)
                     n.chrome = nil
+                    newWhy = "first"
                     table.insert(events, "look asignado")
                     how = why
                     g = Looks.genderOf(n.recordID)
@@ -363,8 +383,9 @@ function Looks.reconcile(campaign, day, log, label)
 
             -- helmets are for soldiers only: a lieutenant / boss still in one unmasks on this pass
             local curLook = usable(n.gang, n.appearance)
+            local unmask = false
             if n.promo == 2 and curLook and isHelmet(curLook.face) then
-                search_, changedLevels = true, true
+                search_, changedLevels, unmask = true, true, true
                 if #events == 0 then table.insert(events, "casco con promo 2") end
             end
             if search_ and changedLevels then
@@ -374,6 +395,7 @@ function Looks.reconcile(campaign, day, log, label)
                     if fighter then
                         n.appearance = app
                         n.recordID = recordOf(n, fighter)
+                        newWhy = (rankNow > rankWas or unmask) and "promo" or "chrome"
                         how = why
                     else
                         how = "se queda: ningun luchador puede llevar " .. app
@@ -396,11 +418,26 @@ function Looks.reconcile(campaign, day, log, label)
             g = Looks.genderOf(n.recordID)
             if g and n.gender ~= g then n.gender = g end
 
+            -- look history (never used by GR itself; the optional portrait addon shows it): the look being
+            -- replaced goes on the list with the reason it was taken on; the new look's reason is kept in lookWhy
+            if n.appearance ~= oldLook then
+                if oldLook and oldLook ~= "" and oldLook ~= "random" and oldLook ~= "None" then
+                    n.lookHistory = n.lookHistory or {}
+                    table.insert(n.lookHistory, { app = oldLook, set = templateFor(n.gang, oldRecord), why = n.lookWhy or "first" })
+                end
+                n.lookWhy = newWhy or "first"
+                changed = true
+            end
+
             if #events > 0 or n.recordID ~= oldRecord or n.appearance ~= oldLook then
                 changed = true
                 log(string.format("Nemesis: %s - %s | antes %s -> despues %s%s", label(n), table.concat(events, ", "),
                     before, state(n), how and (" | " .. how) or ""))
             end
+        elseif n.lookHistory then
+            -- dead: only the last seen look (n.appearance) is kept
+            n.lookHistory = nil
+            changed = true
         end
     end
     return changed

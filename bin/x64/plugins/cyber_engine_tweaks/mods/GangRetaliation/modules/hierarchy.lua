@@ -19,6 +19,17 @@ local function alive(n)
     return n.status ~= "dead" and not n.pendingReveal
 end
 
+-- Everyone the per-gang cap counts: every living Nemesis, unrevealed knockouts and jailed ones included (same as
+-- Store.countAlive). 2026-12-10: recruits and returns used Hierarchy.members (no unrevealed ones) or nothing at all,
+-- which let gangs drift over "Max Nemeses per gang".
+function Hierarchy.countAlive(campaign, gang)
+    local count = 0
+    for _, n in ipairs(campaign.nemeses) do
+        if n.gang == gang and n.status ~= "dead" then count = count + 1 end
+    end
+    return count
+end
+
 function Hierarchy.members(campaign, gang, rank)
     local list = {}
     for _, n in ipairs(campaign.nemeses) do
@@ -135,7 +146,7 @@ function Hierarchy.seed(campaign, ctx)
         for rank = 3, 2, -1 do
             local free = Hierarchy.cap[rank] - #Hierarchy.members(campaign, gang, rank)
             for _ = 1, free do
-                if #Hierarchy.members(campaign, gang) < ctx.settings.maxPerGang
+                if Hierarchy.countAlive(campaign, gang) < ctx.settings.maxPerGang
                     and recruit(campaign, gang, rank, ctx, "seeded") then
                     added = true
                 end
@@ -168,7 +179,7 @@ local function fillRanks(campaign, gang, ctx)
                 state.vacant[key] = nil
                 ctx.event("promoted", candidate, nil, reason)
             elseif not candidate and waited >= settings.vacancyDays and #below == 0
-                and #Hierarchy.members(campaign, gang) < settings.maxPerGang then
+                and Hierarchy.countAlive(campaign, gang) < settings.maxPerGang then
                 local n = recruit(campaign, gang, rank, ctx)
                 state.vacant[key] = nil
                 if n then ctx.event("recruited", n) end
@@ -306,14 +317,55 @@ end
 local function processReturns(campaign, ctx)
     local back = {}
     for _, n in ipairs(campaign.nemeses) do
+        -- 2026-12-10: a return waits while the gang is at "Max Nemeses per gang" (returnDay kept, so they come back
+        -- once a place opens) - returns used to ignore the cap and push gangs over it.
         if n.status == "dead" and n.returnDay and not n.confirmed and ctx.day >= n.returnDay
-            and not ctx.isSpawned(n.id) then
+            and not ctx.isSpawned(n.id)
+            and (not ctx.settings.maxPerGang or Hierarchy.countAlive(campaign, n.gang) < ctx.settings.maxPerGang) then
             Hierarchy.revive(campaign, n, ctx)
             table.insert(back, n)
             ctx.event("returned", n)
         end
     end
     return back
+end
+
+-- 2026-12-10 (RedFalcon): lowering "Max Nemeses per gang" mid-game left the extra Nemeses in place. Cull soldiers
+-- until the gang is back at the max (the setting's minimum is 3, so the boss + 2 lieutenants never need to go): ones
+-- V doesn't know yet first, then ones without an open bounty contract, then lowest renown. A Nemesis spawned right now
+-- is left for a later pass. Culled ones are removed from the roster; ctx.event("culled") posts the rumor and closes
+-- their contracts.
+local function cullExcess(campaign, gang, ctx)
+    local max = ctx.settings.maxPerGang
+    if not max or max < 3 then return end
+    local count = Hierarchy.countAlive(campaign, gang)
+    if count <= max then return end
+    local pool = {}
+    for _, n in ipairs(campaign.nemeses) do
+        if n.gang == gang and n.status ~= "dead" and (n.rank or 1) == Hierarchy.SOLDIER and not ctx.isSpawned(n.id) then
+            table.insert(pool, n)
+        end
+    end
+    local function key(n)
+        return (n.pendingReveal and 0 or 2) + ((ctx.hasBounty and ctx.hasBounty(n.id)) and 1 or 0)
+    end
+    table.sort(pool, function(a, b)
+        if key(a) ~= key(b) then return key(a) < key(b) end
+        return (a.renown or 0) < (b.renown or 0)
+    end)
+    local cull = {}
+    for i = 1, math.min(count - max, #pool) do cull[pool[i]] = true end
+    local known = {}
+    for i = #campaign.nemeses, 1, -1 do
+        local n = campaign.nemeses[i]
+        if cull[n] then
+            table.remove(campaign.nemeses, i)
+            ctx.event("culled", n)
+            if not n.pendingReveal then table.insert(known, n) end
+        end
+    end
+    -- one notification per gang (RedFalcon 2026-12-10), History keeps a line per soldier
+    if #known > 0 then ctx.event("culledGang", known[1], nil, #known) end
 end
 
 local function enforceCaps(campaign, gang, ctx)
@@ -330,6 +382,7 @@ function Hierarchy.update(campaign, ctx)
     processReturns(campaign, ctx)
     processReleases(campaign, ctx)
     for _, gang in ipairs(Hierarchy.knownGangs(campaign)) do
+        cullExcess(campaign, gang, ctx)
         enforceCaps(campaign, gang, ctx)
         fillRanks(campaign, gang, ctx)
         feud(campaign, gang, ctx)
