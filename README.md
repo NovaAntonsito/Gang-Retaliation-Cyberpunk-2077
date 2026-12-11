@@ -10,6 +10,11 @@ build (rebuilt 2026-12-07, released on GitHub as v1.6.0).
 **Tags:** **[tested]** = confirmed in game by RedFalcon. **[untested]** = compiles and is deployed, but not
 confirmed in game yet. Untagged items are logging, tooling or internal changes.
 
+### After 1.6.3 (unreleased)
+- **Nemeses only wear known looks (2026-12-10) [tested; officers only simulated]:** a Nemesis wearing something outside its gang's look sheet
+  (a world enemy dressed as a civilian, or a special look like Coach Fred) now gets a normal gang look at chrome 1 and
+  its rank's promotion level (soldier 1, lieutenant / boss 2). `knownLook` in `modules/looks.lua`.
+
 ### 1.6.3 (released 2026-12-10)
 - **Look sets in `roster_appearances.xlsx` (tooling):** the same appearance name can be a different person on a
   second template (Phantom Liberty added `ep1\...\gang__scavenger_ma.ent` next to `gang__ep1_scavenger_ma.ent`,

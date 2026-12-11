@@ -1,5 +1,17 @@
 # Changelog - Gang Retaliation
 
+## [Unreleased]
+
+### English
+
+#### Fixed
+- **Some Nemeses wore clothes that didn't belong to their gang** (a civilian's outfit, or a unique character's look) and could never change them. They now get a normal look from their gang.
+
+### Español
+
+#### Corregido
+- **Algunos Némesis llevaban ropa que no era de su banda** (la de un civil o la de un personaje único) y nunca podían cambiarla. Ahora reciben un look normal de su banda.
+
 ## [1.6.3] - 2026-12-10
 
 ### English
