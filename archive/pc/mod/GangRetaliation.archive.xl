@@ -16,4 +16,4 @@ localization:
 
 streaming:
   blocks:
-    - gangretaliation\gigll.streamingblock
+    - gangretaliation\gig\all.streamingblock

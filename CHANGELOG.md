@@ -5,6 +5,8 @@
 ### English
 
 #### Fixed
+- **A Nemesis stuck in a helmet at promo 2 no longer spams the log and the save.** When no free look existed, the "helmet at promo 2" check re-ran every second, logged the same line and marked the campaign dirty each time (39,000 lines in three days in one report). It now logs and saves only when the look really changes.
+- **Fixed a broken file path in `GangRetaliation.archive.xl`** (`gig\all.streamingblock` had an invisible control character), which made ArchiveXL report a patching error.
 - **Territory screen shows every district on non-English games.** Regions are placed in columns by their English name, so with another game language every region fell into the last column and the list ran off the screen. Unrecognized regions are now spread over the least-filled column.
 - **Fallen Nemeses are listed most recent first**, using the real time of death (it used to be sorted by renown before being reversed).
 - **The nameplate size option no longer touches the enemy health bar when set to 1.0**, so it can't override a bar another mod or the game settings turned off.
@@ -15,6 +17,8 @@
 ### Español
 
 #### Corregido
+- **Un Nemesis con casco en promo 2 ya no llena el log ni el guardado.** Cuando no había un look libre, el chequeo de "casco con promo 2" se repetía cada segundo, escribía la misma línea y marcaba la campaña como modificada (39.000 líneas en tres días en un reporte). Ahora solo registra y guarda cuando el look realmente cambia.
+- **Corregida una ruta rota en `GangRetaliation.archive.xl`** (`gig\all.streamingblock` tenía un carácter de control invisible), que hacía que ArchiveXL informara un error al parchear.
 - **La pantalla de Territorio muestra todos los distritos en juegos que no están en inglés.** Las regiones se ubicaban en columnas por su nombre en inglés, así que con otro idioma todas caían en la última columna y la lista se salía de la pantalla. Ahora las regiones no reconocidas se reparten en la columna menos llena.
 - **Los Nemesis caídos se listan del más reciente al más viejo**, según la hora real de la muerte (antes se ordenaban por fama y después se invertía).
 - **La opción de tamaño de la barra de nombre ya no toca la barra de vida enemiga cuando vale 1.0**, así no pisa una barra que otro mod o los ajustes del juego apagaron.
