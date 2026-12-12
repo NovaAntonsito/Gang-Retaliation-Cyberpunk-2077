@@ -192,6 +192,14 @@ public class GRSpawner extends ScriptableSystem {
     private let m_downedBodyIds: array<EntityID>;
     private let m_downedNemesisIds: array<Int32>;
     private let m_lateConfirmIds: array<Int32>;
+    // 2026-12-11 (RedFalcon, trunk arrests): the kind each downed body was resolved as ("knockout" or "normal"; normal
+    // deaths are now watched too, so a corpse put in a trunk later still becomes "for good"). A knocked-out body put in a
+    // trunk after its knockout was resolved queues the Nemesis here, for Lua to turn into an arrest (see OnBodyTrunked).
+    private let m_downedKinds: array<String>;
+    private let m_lateArrestIds: array<Int32>;
+    // Own spawns taken out of a trunk, deleted on a later tick once the unmount went through (3 s at most).
+    private let m_trunkDeleteIds: array<EntityID>;
+    private let m_trunkDeleteAt: array<Float>;
 
     private let m_lines: array<String>;
 
@@ -248,6 +256,8 @@ public class GRSpawner extends ScriptableSystem {
     private let m_ambushStart: Float;
     private let m_ambushSawCombat: Bool;
     private let m_ambushCalmSince: Float;
+    // 2026-12-11: last time the 5-minute cap sent the ambush's Nemeses walking away (older than m_ambushStart = not yet).
+    private let m_ambushWalkAwayAt: Float;
 
     private let m_provokeAmbush: Float;
     private let m_provokeAt: Float;
@@ -269,6 +279,10 @@ public class GRSpawner extends ScriptableSystem {
     // hostile and chasing/shooting from the moving car instead of the normal drive-up-then-dismount
     // ambush flow TickVehicle() otherwise runs.
     private let m_vehicleChaseMode: Bool;
+    private let m_vehicleOffRoad: Bool;
+    private let m_approachNearest: Float;
+    private let m_approachLastPos: Vector4;
+    private let m_approachStillSince: Float;
     // Nemesis ids evaded via the vehicle-chase "car no longer loaded" cutoff (EvadeVehicleChase()) -
     // polled and cleared by Lua same tick-poll pattern as m_appearanceReports, so it can fire the
     // "evaded" message.
@@ -337,6 +351,14 @@ public class GRSpawner extends ScriptableSystem {
     private let m_ambushSpotZone: Int32;
     // Last-tick "V is in a vehicle", for the remount edge trigger (TickCrewRemount).
     private let m_playerWasMounted: Bool;
+    // Car ambush crew back to the car (TickAmbushCarReturn): 0 idle, 1 boarding; last-tick "V far from the crew";
+    // boarding start; how far a crew member may be from the car and still be ordered in (RemountCrew, 10 m default).
+    private let m_carReturnState: Int32;
+    private let m_carReturnFar: Bool;
+    private let m_carReturnAt: Float;
+    // A re-drive after boarding again: V's combat flag doesn't get them out (V is always in combat with them by then).
+    private let m_carReturnDrive: Bool;
+    private let m_remountRange: Float;
     // Remount boarding order (RemountCrew / TickRemountDriver) and dead-driver re-order (TickDeadDriver).
     private let m_remountWaitIDs: array<EntityID>;
     private let m_remountDriver: Int32;
@@ -373,6 +395,8 @@ public class GRSpawner extends ScriptableSystem {
     private let m_pendingDelete: array<EntityID>;
     private let m_pendingDeleteAt: Float;
     private let m_leftChaseOver: array<Bool>;
+    // 2026-12-11 (RedFalcon): true while V carries this leftover's body (logged once per pickup, see TickLeftovers).
+    private let m_leftCarried: array<Bool>;
 
     private let m_machineLoggedId: Int32;
     private let m_machineLoggedAt: Float;
@@ -552,7 +576,9 @@ public class GRSpawner extends ScriptableSystem {
         return this.FindSpot(player, angle, distance, 120.0, 0.45, false);
     }
 
-    private func FindSpot(player: ref<PlayerPuppet>, angle: Float, distance: Float, maxOffset: Float, minScale: Float, hidden: Bool) -> Vector4 {
+    // looseHide (raids, 2026-12-11): hidden = V doesn't see it (PlayerSeesPos: outside his 50 deg view OR blocked), not
+    // the strict out-of-view-AND-blocked rule, which fails everywhere in open ground.
+    private func FindSpot(player: ref<PlayerPuppet>, angle: Float, distance: Float, maxOffset: Float, minScale: Float, hidden: Bool, opt looseHide: Bool) -> Vector4 {
         let offsets: array<Float> = [0.0, 15.0, -15.0, 30.0, -30.0, 45.0, -45.0, 60.0, -60.0, 80.0, -80.0, 120.0, -120.0];
         let scales: array<Float> = [1.0, 0.85, 0.7, 0.45];
         this.m_spotFails = [0, 0, 0, 0];
@@ -570,7 +596,7 @@ public class GRSpawner extends ScriptableSystem {
                                 if !this.IsClearSpot(pos) {
                                     this.m_spotFails[2] += 1;
                                 } else {
-                                    if hidden && !this.IsHiddenFromPlayer(player, pos) {
+                                    if hidden && (looseHide ? this.PlayerSeesPos(player, pos) : !this.IsHiddenFromPlayer(player, pos)) {
                                         this.m_spotFails[3] += 1;
                                     } else {
                                         this.m_spotFound = true;
@@ -797,7 +823,58 @@ public class GRSpawner extends ScriptableSystem {
                 }
             }
         }
+        // 2026-12-11 (RedFalcon: "let's get near a road create"; a Badlands ambush next to an empty road came on foot):
+        // no moving traffic -> a real car lane from the lane map (lanes.yaml) within `radius` m flat and 6 m of height.
+        if this.LoadCarLanes() {
+            let laneDist: Float = this.LaneDistance2D(playerPos, 6.0);
+            if laneDist >= 0.0 && laneDist <= radius {
+                GRDebugLog(this.GetGameInstance(), "Carretera: sin trafico, pero hay un carril a " + IntToString(Cast<Int32>(laneDist)) + " m de V", "Spawner");
+                return true;
+            }
+        }
         return false;
+    }
+
+    // Flat distance from p to the nearest car-lane segment whose closest point is within maxDZ of p's height, or -1.
+    private func LaneDistance2D(p: Vector4, maxDZ: Float) -> Float {
+        let bestD: Float = -1.0;
+        let n: Int32 = ArraySize(this.m_carLanes);
+        let i: Int32 = 0;
+        while i + 1 < n {
+            let count: Int32 = Cast<Int32>(this.m_carLanes[i + 1]);
+            let p0: Int32 = i + 2;
+            if count < 2 || p0 + count * 3 > n {
+                i = n;
+            } else {
+                let k: Int32 = 0;
+                while k < count - 1 {
+                    let o: Int32 = p0 + k * 3;
+                    let ax: Float = this.m_carLanes[o];
+                    let ay: Float = this.m_carLanes[o + 1];
+                    let bx: Float = this.m_carLanes[o + 3];
+                    let by: Float = this.m_carLanes[o + 4];
+                    // cheap reject: both ends over 150 m away on one axis
+                    if !(AbsF(ax - p.X) > 150.0 && AbsF(bx - p.X) > 150.0) && !(AbsF(ay - p.Y) > 150.0 && AbsF(by - p.Y) > 150.0) {
+                        let dx: Float = bx - ax;
+                        let dy: Float = by - ay;
+                        let len2: Float = dx * dx + dy * dy;
+                        let t: Float = len2 > 0.01 ? ClampF(((p.X - ax) * dx + (p.Y - ay) * dy) / len2, 0.0, 1.0) : 0.0;
+                        let cz: Float = this.m_carLanes[o + 2] + (this.m_carLanes[o + 5] - this.m_carLanes[o + 2]) * t;
+                        if AbsF(cz - p.Z) <= maxDZ {
+                            let cx: Float = ax + dx * t - p.X;
+                            let cy: Float = ay + dy * t - p.Y;
+                            let d: Float = SqrtF(cx * cx + cy * cy);
+                            if bestD < 0.0 || d < bestD {
+                                bestD = d;
+                            }
+                        }
+                    }
+                    k += 1;
+                }
+                i = p0 + count * 3;
+            }
+        }
+        return bestD;
     }
 
     // Badlands is wide open terrain with essentially no buildings to accidentally land a car on top
@@ -825,17 +902,81 @@ public class GRSpawner extends ScriptableSystem {
         return false;
     }
 
+    // 2026-12-11 (RedFalcon, Badlands lane test: "the car spawned floating in the air", 21 m from V): FindSpot could
+    // return 31 m out (scale 0.45) and HasOpenSpaceForCarAt then moved the car 10 m (toward V) at the query height
+    // (+1.2 m) with no ground check, so on a slope it hung in the air. Now: spots >= 56 m (scale 0.7), the first 3
+    // tries hidden from V, the shifted point dropped onto the real ground (Static/Terrain ray, within 6 m of the
+    // spot's height) and >= 45 m from V after the shift; up to 6 directions.
     private func FindOpenFieldVehicleSpot(player: ref<PlayerPuppet>, out spawnPos: Vector4, out spawnOri: Quaternion) -> Bool {
-        let pos: Vector4 = this.FindSpot(player, RandRangeF(0.0, 360.0), 70.0, 180.0, 0.45, false);
-        if !this.m_spotFound {
-            return false;
+        let playerPos: Vector4 = player.GetWorldPosition();
+        let tries: Int32 = 0;
+        let fails: array<Int32> = [0, 0, 0, 0, 0];
+        while tries < 8 {
+            let pos: Vector4 = this.FindSpot(player, RandRangeF(0.0, 360.0), 80.0, 180.0, 0.7, tries < 3);
+            if !this.m_spotFound {
+                fails[0] += 1;
+            } else {
+                let forward: Vector4 = pos - playerPos;
+                forward.Z = 0.0;
+                forward = Vector4.Normalize(forward) * -1.0;
+                let shifted: Vector4;
+                let groundZ: Float;
+                if !this.HasOpenSpaceForCarAt(pos, forward, shifted) {
+                    fails[1] += 1;
+                } else if !this.GroundNear(shifted, pos.Z, 6.0, groundZ) {
+                    fails[2] += 1;
+                } else if Vector4.Distance2D(shifted, playerPos) < 45.0 {
+                    fails[3] += 1;
+                } else if !this.IsFlatForCar(shifted, groundZ, forward) {
+                    fails[4] += 1;
+                } else {
+                    spawnPos = shifted;
+                    spawnPos.Z = groundZ + 0.3;
+                    spawnOri = Quaternion.BuildFromDirectionVector(forward);
+                    GRDebugLog(this.GetGameInstance(), "Vehiculo: campo abierto a " + IntToString(Cast<Int32>(Vector4.Distance2D(spawnPos, playerPos)))
+                        + " m de V (intento " + IntToString(tries + 1) + (tries < 3 ? ", oculto" : "") + ", suelo a " + FloatToStringPrec(groundZ - pos.Z, 1) + " m del punto)", "Spawner");
+                    return true;
+                }
+            }
+            tries += 1;
         }
-        let forward: Vector4 = Vector4.Normalize(player.GetWorldPosition() - pos);
-        if !this.HasOpenSpaceForCarAt(pos, forward, spawnPos) {
-            return false;
+        GRDebugLog(this.GetGameInstance(), "Vehiculo: campo abierto sin sitio en 8 intentos | sin punto " + IntToString(fails[0]) + ", sin hueco " + IntToString(fails[1])
+            + ", sin suelo " + IntToString(fails[2]) + ", muy cerca " + IntToString(fails[3]) + ", muy inclinado " + IntToString(fails[4]), "Spawner");
+        return false;
+    }
+
+    // 2026-12-11 (RedFalcon, Badlands: "the car yeeted down the hill and disappeared"): ground 2 m ahead / behind / to
+    // each side within ~22 deg of the centre (0.8 m rise over 2 m; was 0.55 / 15 deg, found nothing in 6 tries), so a car
+    // set on a hillside doesn't roll off.
+    private func IsFlatForCar(center: Vector4, centerZ: Float, forward: Vector4) -> Bool {
+        let side: Vector4 = Vector4.RotateAxis(forward, new Vector4(0.0, 0.0, 1.0, 0.0), Pi() / 2.0);
+        let probes: array<Vector4> = [forward * 2.0, forward * -2.0, side * 2.0, side * -2.0];
+        for offset in probes {
+            let z: Float;
+            if !this.GroundNear(center + offset, centerZ, 2.0, z) || AbsF(z - centerZ) > 0.8 {
+                return false;
+            }
         }
-        spawnOri = Quaternion.BuildFromDirectionVector(forward);
         return true;
+    }
+
+    // Highest ground (Static or Terrain) under xy within `range` m of refZ.
+    private func GroundNear(xy: Vector4, refZ: Float, range: Float, out groundZ: Float) -> Bool {
+        let spatial: ref<SpatialQueriesSystem> = GameInstance.GetSpatialQueriesSystem(this.GetGameInstance());
+        let from: Vector4 = new Vector4(xy.X, xy.Y, refZ + range, 1.0);
+        let to: Vector4 = new Vector4(xy.X, xy.Y, refZ - range, 1.0);
+        let found: Bool = false;
+        let hitStatic: TraceResult;
+        if spatial.SyncRaycastByCollisionGroup(from, to, n"Static", hitStatic, true, false) {
+            groundZ = hitStatic.position.Z;
+            found = true;
+        }
+        let hitTerrain: TraceResult;
+        if spatial.SyncRaycastByCollisionGroup(from, to, n"Terrain", hitTerrain, true, false) && (!found || hitTerrain.position.Z > groundZ) {
+            groundZ = hitTerrain.position.Z;
+            found = true;
+        }
+        return found;
     }
 
     // 2026-12-01 (RedFalcon: "can we also try to stagger the enemies a meter apart when spawning? and then if not
@@ -851,7 +992,10 @@ public class GRSpawner extends ScriptableSystem {
             let radius: Float = k < 4 ? RandRangeF(2.5, 5.0) : RandRangeF(1.5, 3.0);
             let raw: Vector4 = leader + new Vector4(CosF(angle) * radius, SinF(angle) * radius, 1.0, 0.0);
             let pos: Vector4 = nav.GetNearestNavmeshPointBelowOnlyHumanNavmesh(raw, 1.0, 5);
-            if !Vector4.IsZero(pos) && AbsF(pos.Z - leader.Z) <= 1.5 && this.IsClearSpot(pos) {
+            // 2026-12-11 (RedFalcon: an ambush escort spawned inside a building): an escort spot also needs open sky (no
+            // interior) and a short walk to the leader (not round through a door), like the leader's own FindSpot checks.
+            if !Vector4.IsZero(pos) && AbsF(pos.Z - leader.Z) <= 1.5 && this.IsClearSpot(pos) && this.IsOpenSky(pos)
+                && this.EscortCanReach(pos, leader) {
                 if this.IsSpaced(pos, this.m_spawnPositions) {
                     return pos;
                 }
@@ -862,6 +1006,16 @@ public class GRSpawner extends ScriptableSystem {
             k += 1;
         }
         return Vector4.IsZero(fallback) ? leader : fallback;
+    }
+
+    // A walkable path from an escort spot to its leader, at most 1.5x the straight distance + 3 m.
+    private func EscortCanReach(from: Vector4, leader: Vector4) -> Bool {
+        let path: ref<NavigationPath> = GameInstance.GetNavigationSystem(this.GetGameInstance()).CalculatePathOnlyHumanNavmesh(from, leader, NavGenAgentSize.Human, 1.0);
+        if !IsDefined(path) || ArraySize(path.path) < 2 {
+            return false;
+        }
+        let last: Vector4 = path.path[ArraySize(path.path) - 1];
+        return Vector4.Distance(last, leader) < 1.5 && path.CalculateLength() <= Vector4.Distance(from, leader) * 1.5 + 3.0;
     }
 
     // True if pos is at least 1 m from every position in taken.
@@ -1218,12 +1372,28 @@ public class GRSpawner extends ScriptableSystem {
     }
 
     public func MarkHeadRemoved(id: EntityID) {
+        this.MarkPermanentDeath(id, "decapitacion");
+    }
+
+    // 2026-12-11 (RedFalcon: "black wall kills... theres no saving them so potentially they should be treated like
+    // decapitations"): called from the NPCPuppet.OnDeath wrap (Detection.reds) when NPCPuppet.GRBlackwallMarker finds a
+    // Blackwall marker on a dying body. Only Nemeses (tracked, leftover, pending or downed) are marked.
+    public func MarkBlackwall(id: EntityID, marker: String) {
+        let known: Bool = this.GetNemesisId(id) > 0 || ArrayContains(this.m_deathEntityIDs, id) || ArrayContains(this.m_downedBodyIds, id);
+        if !known {
+            return;
+        }
+        GRDebugLog(this.GetGameInstance(), "Muerte por Blackwall: " + this.GetNemesisLabel(id) + " (" + marker + "): muerte definitiva, no vuelve", "Spawner");
+        this.MarkPermanentDeath(id, "Blackwall");
+    }
+
+    private func MarkPermanentDeath(id: EntityID, reason: String) {
         let pendingIndex: Int32 = ArraySize(this.m_deathEntityIDs) - 1;
         while pendingIndex >= 0 {
             if Equals(this.m_deathEntityIDs[pendingIndex], id) {
                 if NotEquals(this.m_deathKinds[pendingIndex], "confirmed") {
                     this.m_deathKinds[pendingIndex] = "confirmed";
-                    GRLog("Nemesis #" + IntToString(this.m_deaths[pendingIndex]) + ": decapitacion llegada tras la muerte, actualizada a confirmada (no vuelve)");
+                    GRLog("Nemesis #" + IntToString(this.m_deaths[pendingIndex]) + ": " + reason + " llegada tras la muerte, actualizada a confirmada (no vuelve)");
                 }
                 return;
             }
@@ -1233,17 +1403,16 @@ public class GRSpawner extends ScriptableSystem {
         while downedIndex >= 0 {
             if Equals(this.m_downedBodyIds[downedIndex], id) {
                 let nemesisId: Int32 = this.m_downedNemesisIds[downedIndex];
-                ArrayErase(this.m_downedBodyIds, downedIndex);
-                ArrayErase(this.m_downedNemesisIds, downedIndex);
+                this.ForgetDowned(downedIndex);
                 ArrayPush(this.m_lateConfirmIds, nemesisId);
-                GRLog("Nemesis #" + IntToString(nemesisId) + ": decapitado mientras seguia derribado, el derribo pasa a muerte confirmada (no vuelve)");
+                GRLog("Nemesis #" + IntToString(nemesisId) + ": " + reason + " mientras seguia derribado, el derribo pasa a muerte confirmada (no vuelve)");
                 return;
             }
             downedIndex -= 1;
         }
         if !ArrayContains(this.m_headRemovedIds, id) {
             ArrayPush(this.m_headRemovedIds, id);
-            GRLog("Decapitacion registrada (entidad en espera de muerte confirmada)");
+            GRLog(reason + " registrada (entidad en espera de muerte confirmada)");
         }
     }
 
@@ -1282,7 +1451,9 @@ public class GRSpawner extends ScriptableSystem {
     }
 
     private func DeathKind(nemesisId: Int32, npc: ref<ScriptedPuppet>) -> String {
-        if IsDefined(npc) && !npc.IsDead() && (ScriptedPuppet.IsUnconscious(npc) || ScriptedPuppet.IsDefeated(npc)) {
+        // 2026-12-11 (RedFalcon: "real knockout should only count"): the game's "defeated" state (downed at 0.1% by lethal
+        // damage) is a normal death, not a knockout; only a real knockout is (GRDetection.IsKnockedOut).
+        if IsDefined(npc) && GRDetection.IsKnockedOut(npc) {
             return "knockout";
         }
         if ArrayContains(this.m_finisherIds, nemesisId) {
@@ -2362,7 +2533,67 @@ public class GRSpawner extends ScriptableSystem {
         let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance());
         let pos: Vector4;
         let orientation: Quaternion;
-        if this.FindTrafficSpot(player, pos, orientation) {
+        // 2026-12-11 dev lane car test (GR dev window): spawn on a real car lane from lanes.yaml instead.
+        let laneTest: Bool = this.m_devLaneSpawn;
+        let offRoad: Bool = false;
+        if laneTest {
+            this.m_devLaneSpawn = false;
+            this.m_devDriveGang = this.m_devDrivePendingGang;
+            this.m_devDrivePendingGang = "";
+            let laneTarget: Vector4 = player.GetWorldPosition();
+            if StrLen(this.m_devDriveGang) > 0 {
+                let sh: ref<GRStronghold> = GRStronghold.Get(this.GetGameInstance());
+                this.m_devDriveDest = IsDefined(sh) ? sh.GetGangSitePosition(this.m_devDriveGang) : Vector4.EmptyVector();
+                if Vector4.IsZero(this.m_devDriveDest) {
+                    GRDebugLog(this.GetGameInstance(), "Prueba carril: " + this.m_devDriveGang + " no tiene guarida", "Spawner");
+                    this.m_devDriveGang = "";
+                    this.m_lastSpawnFailReason = "lane test: gang has no stronghold";
+                    return false;
+                }
+                laneTarget = this.m_devDriveDest;
+                // 2026-12-11 (RedFalcon: the car drove to Pacifica, then "drove off the road into a tree" heading for
+                // the off-road stronghold point): drive to the car-lane point nearest the stronghold instead, then
+                // the crew get out and walk the rest (TickDevDriveWalk).
+                this.m_devDriveHome = this.m_devDriveDest;
+                this.m_devDriveWalking = false;
+                this.m_devDriveWalkSent = false;
+                let snapped: Vector4;
+                let snapDist: Float = this.NearestLanePoint(this.m_devDriveHome, snapped);
+                if snapDist >= 0.0 && snapDist <= 400.0 {
+                    this.m_devDriveDest = snapped;
+                    GRDebugLog(this.GetGameInstance(), "Prueba conducir: destino = carril mas cercano, a " + IntToString(Cast<Int32>(snapDist)) + " m de la guarida", "Spawner");
+                } else {
+                    GRDebugLog(this.GetGameInstance(), "Prueba conducir: sin carril a menos de 400 m de la guarida, va directo", "Spawner");
+                }
+            }
+            // 2026-12-11: a 50-90 m ring with every spot in V's sight (12 of 12) failed; try 90-160 m next.
+            // 2026-12-11 (RedFalcon: "for the test can we just make it spawn in front of me ... like 10m"): the stronghold
+            // drive test spawns in view, in front of V ~10 m (5-30 m ring first; FindLaneSpot's devFront mode).
+            let devFront: Bool = StrLen(this.m_devDriveGang) > 0;
+            if !(devFront && this.FindLaneSpot(player, laneTarget, 5.0, 30.0, pos, orientation)) && !this.FindLaneSpot(player, laneTarget, 50.0, 90.0, pos, orientation) && !this.FindLaneSpot(player, laneTarget, 90.0, 160.0, pos, orientation) {
+                // 2026-12-11 (RedFalcon: "for badlands its likely there may not be roads. we can then fall back to the
+                // spawning logic for cars where it looks for a free spot in those areas"): the open-field spot search.
+                if this.IsInBadlands() && this.FindOpenFieldVehicleSpot(player, pos, orientation) {
+                    offRoad = true;
+                    GRDebugLog(this.GetGameInstance(), "Prueba carril: sin carril util en Badlands, campo abierto a "
+                        + IntToString(Cast<Int32>(Vector4.Distance(pos, player.GetWorldPosition()))) + " m", "Spawner");
+                } else {
+                    this.m_devDriveGang = "";
+                    this.m_lastSpawnFailReason = "lane test: no usable lane spot";
+                    return false;
+                }
+            }
+        }
+        // 2026-12-11 (RedFalcon: "but if it knows a road is nearby it should spawn on a road"): normal car ambushes try a
+        // real car lane first (lanes.yaml; same checks as the dev test: out of V's view, room for the car, walkable path
+        // to V), 50-90 m then 90-160 m; the old placement (traffic car / direct / Badlands open field) is the fallback.
+        let laneSpot: Bool = false;
+        if !laneTest && this.LoadCarLanes() {
+            let atV: Vector4 = player.GetWorldPosition();
+            laneSpot = this.FindLaneSpot(player, atV, 50.0, 90.0, pos, orientation) || this.FindLaneSpot(player, atV, 90.0, 160.0, pos, orientation);
+        }
+        if laneTest || laneSpot {
+        } else if this.FindTrafficSpot(player, pos, orientation) {
             GRLog("Vehiculo: junto a un auto del trafico a " + FloatToString(Vector4.Distance(pos, player.GetWorldPosition())) + " m (zona "
                 + this.AmbushZoneName(this.m_ambushSpotZone) + ")");
         } else if this.FindAmbushSpotDirect(player, pos, orientation) {
@@ -2370,6 +2601,7 @@ public class GRSpawner extends ScriptableSystem {
                 + this.AmbushZoneName(this.m_ambushSpotZone) + ", " + IntToString(this.m_ambushDirectTried) + " puntos probados)");
         } else {
             if this.IsInBadlands() && this.FindOpenFieldVehicleSpot(player, pos, orientation) {
+                offRoad = true;
                 GRLog("Vehiculo: sin auto del trafico util, campo abierto en Badlands a "
                     + FloatToString(Vector4.Distance(pos, player.GetWorldPosition())) + " m");
             } else {
@@ -2402,9 +2634,18 @@ public class GRSpawner extends ScriptableSystem {
             this.m_lastSpawnFailReason = "vehicle CreateEntity failed";
             return false;
         }
+        if laneTest {
+            this.m_devCarWatchUntil = this.Now() + 12.0;
+            this.m_devCarSpawn = pos;
+            this.m_devCarLastLog = 0.0;
+        }
 
         this.m_raidMode = false;
         this.m_vehicleChaseMode = false;
+        this.m_vehicleOffRoad = offRoad;
+        this.m_approachNearest = 9999.0;
+        this.m_approachLastPos = pos;
+        this.m_approachStillSince = 0.0;
         this.m_vehicleState = 1;
         this.m_vehicleStateTime = this.Now();
         this.SpawnAt(nemesisId, recordID, appearance, pos, spec.orientation, line, speaker);
@@ -2899,16 +3140,17 @@ public class GRSpawner extends ScriptableSystem {
         return true;
     }
 
-    private func RemountCrew(reason: String) {
+    private func RemountCrew(reason: String, opt range: Float) {
         if !IsDefined(this.GetVehicle()) {
             return;
         }
+        this.m_remountRange = range > 0.0 ? range : 10.0;
         let seats: array<CName>;
         let driver: Int32 = this.RemountSeats(seats);
         ArrayClear(this.m_remountWaitIDs);
         let i: Int32 = 0;
         while i < ArraySize(this.m_entityIDs) {
-            if i != driver && this.SendCrewMount(i, seats[i], 10.0) {
+            if i != driver && this.SendCrewMount(i, seats[i], this.m_remountRange) {
                 ArrayPush(this.m_remountWaitIDs, this.m_entityIDs[i]);
             }
             i += 1;
@@ -2929,9 +3171,9 @@ public class GRSpawner extends ScriptableSystem {
         this.m_remountPending = false;
         // RedFalcon: "if at least one passenger gets in the car the driver should run back" - the driver's range goes
         // from 10 m to 60 m once anyone is already in the car.
-        let range: Float = this.AnyCrewMounted() ? 60.0 : 10.0;
+        let range: Float = this.AnyCrewMounted() ? 60.0 : MaxF(10.0, this.m_remountRange);
         if this.m_remountDriver >= 0 && this.m_remountDriver < ArraySize(this.m_entityIDs) {
-            if range > 10.0 {
+            if this.AnyCrewMounted() {
                 this.OrderDriver(this.m_remountDriver, why);
             } else if this.SendCrewMount(this.m_remountDriver, this.m_remountDriverSlot, range) {
                 GRLog("Persecucion: el conductor sube (" + why + ")");
@@ -3299,6 +3541,20 @@ public class GRSpawner extends ScriptableSystem {
         return GameInstance.FindEntityByID(this.GetGameInstance(), this.m_vehicleID) as VehicleObject;
     }
 
+    // Drive-up ambush car straight at V across open ground (the chase order; the road drive order only follows roads).
+    private func SendApproachCommand(vehicle: ref<VehicleObject>, player: ref<PlayerPuppet>) {
+        let approach: ref<AIVehicleChaseCommand> = new AIVehicleChaseCommand();
+        approach.target = player;
+        approach.distanceMin = 8.0;
+        approach.distanceMax = 20.0;
+        approach.forcedStartSpeed = 10.0;
+        approach.ignoreChaseVehiclesLimit = true;
+        let approachEvt: ref<AICommandEvent> = new AICommandEvent();
+        approachEvt.command = approach;
+        vehicle.QueueEvent(approachEvt);
+        vehicle.GetAIComponent().SetInitCmd(approach);
+    }
+
     private func SendChaseCommand(vehicle: ref<VehicleObject>, player: ref<PlayerPuppet>) {
         let chase: ref<AIVehicleChaseCommand> = new AIVehicleChaseCommand();
         chase.target = player;
@@ -3343,12 +3599,23 @@ public class GRSpawner extends ScriptableSystem {
         }
         GRLog("Vehiculo: V subio a un vehiculo antes de que bajaran, la emboscada pasa a persecucion (estado " + IntToString(this.m_vehicleState) + ")");
         this.m_playerWasMounted = true;
-        this.RemountCrew("la emboscada pasa a persecucion");
+        this.RemountCrew("la emboscada pasa a persecucion", this.m_vehicleState == 4 ? 40.0 : 10.0);
     }
 
     private func TickVehicle(player: ref<PlayerPuppet>, now: Float) {
         let vehicle: ref<VehicleObject> = this.GetVehicle();
         let elapsed: Float = now - this.m_vehicleStateTime;
+        // 2026-12-11 (Badlands: lane / open-field test cars vanished 7-8 s after spawning): first 12 s of a lane test car.
+        if now < this.m_devCarWatchUntil && now - this.m_devCarLastLog >= 1.0 {
+            this.m_devCarLastLog = now;
+            if IsDefined(vehicle) {
+                let vp: Vector4 = vehicle.GetWorldPosition();
+                GRDebugLog(this.GetGameInstance(), "Prueba carril: auto a " + FloatToStringPrec(vp.Z - this.m_devCarSpawn.Z, 1) + " m de altura vs aparicion, movido "
+                    + IntToString(Cast<Int32>(Vector4.Distance2D(vp, this.m_devCarSpawn))) + " m, a " + IntToString(Cast<Int32>(Vector4.Distance2D(vp, player.GetWorldPosition()))) + " m de V", "Spawner");
+            } else {
+                GRDebugLog(this.GetGameInstance(), "Prueba carril: el auto NO existe (estado " + IntToString(this.m_vehicleState) + ")", "Spawner");
+            }
+        }
         // 2026-11-24: found by the user driving off after killing a chase-mode Nemesis mid-fight - nothing
         // else ever moves m_vehicleState out of the 1-3 range once chase mode stopped scripting its own
         // dismount (native AI handles getting in/out now, see above), so Tick()'s normal
@@ -3399,7 +3666,7 @@ public class GRSpawner extends ScriptableSystem {
         }
         // 2026-12-01 (RedFalcon: "on the vehicle ambush, if V ends up in a vehicle before they get out, it should turn
         // into a chase"). States 1-3 of a drive-up ambush = crew still in the car (StartVehicleFight moves to 4).
-        if !this.m_vehicleChaseMode && VehicleComponent.IsMountedToVehicle(this.GetGameInstance(), player) {
+        if !this.m_vehicleChaseMode && StrLen(this.m_devDriveGang) == 0 && VehicleComponent.IsMountedToVehicle(this.GetGameInstance(), player) {
             this.ConvertAmbushToChase(player, vehicle, now);
         }
         if this.m_vehicleState == 1 {
@@ -3446,9 +3713,35 @@ public class GRSpawner extends ScriptableSystem {
                 if IsDefined(vehicle) {
                     if this.m_vehicleChaseMode {
                         this.SendChaseCommand(vehicle, player);
+                    } else if this.m_vehicleOffRoad && StrLen(this.m_devDriveGang) == 0 {
+                        // 2026-12-11 (RedFalcon, Badlands: "the car spawn did not work this time"): from an open-field spot
+                        // the road-following drive order headed for the nearest road, away from V (69 -> 139 m in 10 s),
+                        // and the car unloaded. Chase cars follow V off-road fine, so the drive in uses the chase order;
+                        // it stays a normal ambush (crew out within 20 m of V, as below).
+                        this.SendApproachCommand(vehicle, player);
+                        GRDebugLog(this.GetGameInstance(), "Vehiculo: campo abierto, va directo hacia V (orden de persecucion, sin carretera)", "Spawner");
                     } else {
                         let drive: ref<AIVehicleDriveToPointAutonomousCommand> = new AIVehicleDriveToPointAutonomousCommand();
-                        drive.targetPosition = Vector4.Vector4To3(player.GetWorldPosition());
+                        let devHome: Bool = StrLen(this.m_devDriveGang) > 0;
+                        drive.targetPosition = Vector4.Vector4To3(devHome ? this.m_devDriveDest : player.GetWorldPosition());
+                        if devHome {
+                            // Gang crews are hostile to V by faction: seeing V, the driver's combat AI swerved at V.
+                            let crew: Int32 = 0;
+                            while crew < ArraySize(this.m_entityIDs) {
+                                let member: ref<ScriptedPuppet> = GameInstance.FindEntityByID(this.GetGameInstance(), this.m_entityIDs[crew]) as ScriptedPuppet;
+                                if IsDefined(member) && IsDefined(member.GetAttitudeAgent()) && IsDefined(player.GetAttitudeAgent()) {
+                                    member.GetAttitudeAgent().SetAttitudeTowards(player.GetAttitudeAgent(), EAIAttitude.AIA_Neutral);
+                                }
+                                crew += 1;
+                            }
+                            this.m_devDriveResent = 0;
+                            this.m_devDriveStart = now;
+                            this.m_devDriveLastLog = now;
+                            this.m_devDriveLastPos = vehicle.GetWorldPosition();
+                            this.m_devDriveStillSince = 0.0;
+                            GRDebugLog(this.GetGameInstance(), "Prueba conducir: hacia la guarida " + this.m_devDriveGang + " a "
+                                + IntToString(Cast<Int32>(Vector4.Distance2D(vehicle.GetWorldPosition(), this.m_devDriveDest))) + " m", "Spawner");
+                        }
                         drive.minimumDistanceToTarget = 10.0;
                         drive.maxSpeed = 40.0;
                         drive.minSpeed = 10.0;
@@ -3597,10 +3890,67 @@ public class GRSpawner extends ScriptableSystem {
                             }
                         }
                     } else {
-                        let close: Bool = IsDefined(vehicle) && Vector4.Distance(vehicle.GetWorldPosition(), player.GetWorldPosition()) < 20.0;
-                        if close || !IsDefined(vehicle) || elapsed > 35.0 || player.IsInCombat() {
-                            GRDebugLog(this.GetGameInstance(), "Vehiculo: se bajan (cerca=" + ToString(close) + ", " + FloatToString(elapsed) + " s)", "Spawner");
-                            this.m_vehicleDismountFar = !close;
+                        if StrLen(this.m_devDriveGang) > 0 {
+                            this.TickDevDriveHome(vehicle, player, now);
+                            return;
+                        }
+                        // 2026-12-11 (RedFalcon, #423 passed at 29 m: "so it should stop a little sooner"): the check runs
+                        // once a second, so the stop distance grows with speed: 20 m + 1.5 s of travel (~36 m at 11 m/s).
+                        // Capped at 35 m (#476, 20:56: the chase-order start at ~23 m/s gave 54 m, crew out 1 s in, ~50 m away).
+                        let stopAt: Float = IsDefined(vehicle) ? MinF(35.0, 20.0 + 1.5 * AbsF(vehicle.GetCurrentSpeed())) : 20.0;
+                        let close: Bool = IsDefined(vehicle) && Vector4.Distance(vehicle.GetWorldPosition(), player.GetWorldPosition()) < stopAt;
+                        // 2026-12-11 (RedFalcon, lane car #271: "went on the road ... but then just rolled past and
+                        // stopped"): closest pass was 21 m at ~11 m/s with a once-a-second check, then the road drive
+                        // stopped at the road point nearest V and the crew sat until the 35 s limit. Also get out when the
+                        // car passed V (came within 35 m, now 8+ m further than its closest) or stopped 2 s within 60 m.
+                        let passed: Bool = false;
+                        let stoppedNear: Bool = false;
+                        let stuckFar: Bool = false;
+                        let carDist: Float = -1.0;
+                        if IsDefined(vehicle) {
+                            let vpos: Vector4 = vehicle.GetWorldPosition();
+                            // Flat distance: 2026-12-11 (#493, "seems they still drove past") the road climbed a hill, 69 m flat
+                            // from V but over 70 m in 3D with 18 m of height, so the switch never fired.
+                            let vdist: Float = Vector4.Distance2D(vpos, player.GetWorldPosition());
+                            let badlands: Bool = this.IsInBadlands();
+                            // 2026-12-11 (RedFalcon: "i think it should allow offroad when close when in the badlands"): a
+                            // road-driving car within 90 m (flat) of V in the Badlands switches to the off-road approach.
+                            if !this.m_vehicleOffRoad && vdist < 90.0 && badlands {
+                                this.m_vehicleOffRoad = true;
+                                this.m_approachNearest = 9999.0;
+                                this.m_approachStillSince = 0.0;
+                                this.SendApproachCommand(vehicle, player);
+                                GRDebugLog(this.GetGameInstance(), "Vehiculo: Badlands, a " + IntToString(Cast<Int32>(vdist)) + " m de V deja la carretera y va directo (orden de persecucion)", "Spawner");
+                            }
+                            if vdist < this.m_approachNearest {
+                                this.m_approachNearest = vdist;
+                            }
+                            passed = this.m_approachNearest < 35.0 && vdist > this.m_approachNearest + 8.0;
+                            if Vector4.Distance2D(vpos, this.m_approachLastPos) < 0.5 {
+                                if this.m_approachStillSince <= 0.0 {
+                                    this.m_approachStillSince = now;
+                                }
+                            } else {
+                                this.m_approachStillSince = 0.0;
+                            }
+                            this.m_approachLastPos = vpos;
+                            // Badlands roads can end up far from V (#493 stopped 95 m out); the city keeps 60 m (red lights).
+                            stoppedNear = elapsed > 4.0 && vdist < (badlands ? 120.0 : 60.0) && this.m_approachStillSince > 0.0 && now - this.m_approachStillSince >= 2.0;
+                            // 2026-12-11 (RedFalcon, Gauge III #495 stuck 86 m out until the 35 s limit: "30s is a long time.
+                            // it should be quick"): a car that hasn't moved for 8 s gets the crew out at any distance.
+                            stuckFar = !stoppedNear && elapsed > 4.0 && this.m_approachStillSince > 0.0 && now - this.m_approachStillSince >= 8.0;
+                            carDist = vdist;
+                        }
+                        // 2026-12-11 (RedFalcon: "it looked like they tried to get in their car but stayed on foot"): on a re-drive
+                        // (TickAmbushCarReturn) V's combat flag got them out 1 s after boarding, 92-100 m from V.
+                        let combatOut: Bool = player.IsInCombat() && !this.m_carReturnDrive;
+                        if close || passed || stoppedNear || stuckFar || !IsDefined(vehicle) || elapsed > 35.0 || combatOut {
+                            GRDebugLog(this.GetGameInstance(), "Vehiculo: se bajan (cerca=" + ToString(close) + " a < " + IntToString(Cast<Int32>(stopAt)) + " m, " + FloatToString(elapsed) + " s"
+                                + (combatOut ? ", V en combate" : "") + (this.m_carReturnDrive ? ", tras volver al auto" : "")
+                                + (passed ? ", paso de largo (lo mas cerca " + IntToString(Cast<Int32>(this.m_approachNearest)) + " m)" : "")
+                                + (stoppedNear ? ", parado cerca de V" : "") + (stuckFar ? ", atascado 8 s" : "")
+                                + (carDist >= 0.0 ? ", auto a " + IntToString(Cast<Int32>(carDist)) + " m de V" : "") + ")", "Spawner");
+                            this.m_vehicleDismountFar = !close && !passed && !stoppedNear;
                             this.m_vehicleDismountFarSince = now;
                             this.StartVehicleFight(player, now);
                         }
@@ -3608,6 +3958,100 @@ public class GRSpawner extends ScriptableSystem {
                 }
             }
         }
+    }
+
+    // 2026-12-11 (RedFalcon: "if V gets far enough away, even on foot, car ambushes should get back in their car to
+    // give chase"; agreed: 60 m to trigger, 40 m to board). A drive-up car ambush after the crew got out (state 4): when
+    // V, on foot, goes from within 60 m to more than 60 m from the nearest crew member and someone saw V in the last 5 s,
+    // crew within 40 m of the car board (passengers first, then the driver; RemountCrew), the car drives to where V was
+    // last seen (Badlands off-road: straight at V) and the normal drive-up rules (state 3) get them out near V again.
+    // Unseen V -> they keep searching on foot. V in a vehicle -> the ambush becomes a chase (ConvertAmbushToChase).
+    // Returns true while boarding (the normal on-foot ambush tick is skipped then).
+    private func TickAmbushCarReturn(player: ref<PlayerPuppet>, now: Float) -> Bool {
+        let gi: GameInstance = this.GetGameInstance();
+        let vehicle: ref<VehicleObject> = this.GetVehicle();
+        if !IsDefined(vehicle) || vehicle.IsDestroyed() {
+            this.m_carReturnState = 0;
+            return false;
+        }
+        this.TickCrewSighting(player);
+        if VehicleComponent.IsMountedToVehicle(gi, player) {
+            this.m_carReturnState = 0;
+            this.ConvertAmbushToChase(player, vehicle, now);
+            return true;
+        }
+        if this.m_carReturnState == 1 {
+            this.TickRemountDriver();
+            if VehicleComponent.HasActiveDriverMounted(gi, this.m_vehicleID) {
+                this.m_carReturnState = 0;
+                this.m_approachNearest = 9999.0;
+                this.m_approachStillSince = 0.0;
+                this.m_approachLastPos = vehicle.GetWorldPosition();
+                if this.m_vehicleOffRoad {
+                    this.SendApproachCommand(vehicle, player);
+                } else {
+                    let drive: ref<AIVehicleDriveToPointAutonomousCommand> = new AIVehicleDriveToPointAutonomousCommand();
+                    drive.targetPosition = Vector4.Vector4To3(this.m_lastSeenPos);
+                    drive.minimumDistanceToTarget = 10.0;
+                    drive.maxSpeed = 40.0;
+                    drive.minSpeed = 10.0;
+                    drive.clearTrafficOnPath = true;
+                    drive.driveDownTheRoadIndefinitely = false;
+                    drive.needDriver = true;
+                    let evt: ref<AICommandEvent> = new AICommandEvent();
+                    evt.command = drive;
+                    vehicle.QueueEvent(evt);
+                    vehicle.GetAIComponent().SetInitCmd(drive);
+                }
+                GRDebugLog(gi, "Vehiculo: de vuelta al auto, conducen hacia donde vieron a V (a " + IntToString(Cast<Int32>(Vector4.Distance2D(vehicle.GetWorldPosition(), this.m_lastSeenPos)))
+                    + " m)" + (this.m_vehicleOffRoad ? ", campo abierto: directo a V" : ""), "Spawner");
+                this.m_carReturnDrive = true;
+                this.SetVehicleState(3, now);
+                return true;
+            }
+            if now - this.m_carReturnAt > 20.0 {
+                GRDebugLog(gi, "Vehiculo: nadie tomo el volante en 20 s, siguen a pie", "Spawner");
+                this.m_carReturnState = 0;
+                this.StartVehicleFight(player, now);
+                return false;
+            }
+            return true;
+        }
+        // Nearest living crew member to V, and whether anyone alive is within 40 m of the car.
+        let carPos: Vector4 = vehicle.GetWorldPosition();
+        let vPos: Vector4 = player.GetWorldPosition();
+        let nearest: Float = -1.0;
+        let nearCar: Int32 = 0;
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_entityIDs) {
+            let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(gi, this.m_entityIDs[i]) as ScriptedPuppet;
+            if IsDefined(npc) && !GRDetection.IsNeutralized(npc) {
+                let d: Float = Vector4.Distance2D(npc.GetWorldPosition(), vPos);
+                if nearest < 0.0 || d < nearest {
+                    nearest = d;
+                }
+                if Vector4.Distance(npc.GetWorldPosition(), carPos) <= 40.0 {
+                    nearCar += 1;
+                }
+            }
+            i += 1;
+        }
+        let far: Bool = nearest > 60.0;
+        if far && !this.m_carReturnFar {
+            if this.m_lastSeenAt > 0.0 && this.Now() - this.m_lastSeenAt <= 5.0 && nearCar > 0 {
+                this.RemountCrew("V a pie a " + IntToString(Cast<Int32>(nearest)) + " m del grupo, visto hace "
+                    + FloatToStringPrec(this.Now() - this.m_lastSeenAt, 1) + " s", 40.0);
+                this.m_carReturnState = 1;
+                this.m_carReturnAt = now;
+                GRDebugLog(gi, "Vehiculo: V a " + IntToString(Cast<Int32>(nearest)) + " m del grupo, " + IntToString(nearCar)
+                    + " vuelven al auto (a menos de 40 m)", "Spawner");
+            } else {
+                GRDebugLog(gi, "Vehiculo: V a " + IntToString(Cast<Int32>(nearest)) + " m del grupo, siguen a pie ("
+                    + (nearCar == 0 ? "nadie a menos de 40 m del auto" : "nadie vio a V en 5 s") + ")", "Spawner");
+            }
+        }
+        this.m_carReturnFar = far;
+        return this.m_carReturnState == 1;
     }
 
     // 2026-11-24, user's explicit design call ("I want it to stay open until I either drive the 300m from
@@ -3764,6 +4208,80 @@ public class GRSpawner extends ScriptableSystem {
     }
 
     // 2026-12-07: saw V this encounter, or the Detection candidate's sticky wasAware.
+    // 2026-12-11: every living, loaded Nemesis of this encounter walks 60 m away from V (5-minute cap, V watching).
+    private func SendNemesesAway(player: ref<PlayerPuppet>) {
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_entityIDs) {
+            if i < ArraySize(this.m_nemesisIDs) && this.m_nemesisIDs[i] > 0 {
+                let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(this.GetGameInstance(), this.m_entityIDs[i]) as ScriptedPuppet;
+                if IsDefined(npc) && !GRDetection.IsNeutralized(npc) && !this.SendHome(npc, player) {
+                    this.SendAway(npc, player);
+                }
+            }
+            i += 1;
+        }
+    }
+
+    // 2026-12-11 (RedFalcon: "would it be taxing to have him path to his stronghold?"; dev walk test the same day: a
+    // far walk order routes around obstacles but stops after ~150 m - re-sent every 8 s it keeps going). Walks him toward
+    // his gang's stronghold, neutral to V. False (caller falls back to SendAway) with no stronghold, or when home lies
+    // back past V (more than 90 deg off "away from V").
+    private func SendHome(npc: ref<ScriptedPuppet>, player: ref<PlayerPuppet>) -> Bool {
+        let puppet: ref<NPCPuppet> = npc as NPCPuppet;
+        let sh: ref<GRStronghold> = GRStronghold.Get(this.GetGameInstance());
+        if !IsDefined(puppet) || !IsDefined(sh) {
+            return false;
+        }
+        let home: Vector4 = sh.GetGangSitePosition(GRDetection.GetGang(npc));
+        if Vector4.IsZero(home) {
+            return false;
+        }
+        let toHome: Vector4 = home - npc.GetWorldPosition();
+        toHome.Z = 0.0;
+        let away: Vector4 = npc.GetWorldPosition() - player.GetWorldPosition();
+        away.Z = 0.0;
+        if Vector4.Length(toHome) < 5.0 || (Vector4.Length(away) > 0.5 && Vector4.GetAngleBetween(toHome, away) > 90.0) {
+            return false;
+        }
+        if IsDefined(npc.GetAttitudeAgent()) && IsDefined(player.GetAttitudeAgent())
+            && NotEquals(GameObject.GetAttitudeBetween(npc, player), EAIAttitude.AIA_Friendly) {
+            npc.GetAttitudeAgent().SetAttitudeTowards(player.GetAttitudeAgent(), EAIAttitude.AIA_Neutral);
+        }
+        GRMoveTo(puppet, home, moveMovementType.Walk, 3.0);
+        return true;
+    }
+
+    // 2026-12-11: V has eyes on (PlayerSeesPos: 50 deg cone + line of sight) a living, loaded Nemesis of this encounter.
+    private func PlayerSeesLivingNemesis(player: ref<PlayerPuppet>) -> Bool {
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_entityIDs) {
+            if i < ArraySize(this.m_nemesisIDs) && this.m_nemesisIDs[i] > 0 {
+                let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(this.GetGameInstance(), this.m_entityIDs[i]) as ScriptedPuppet;
+                if IsDefined(npc) && !GRDetection.IsNeutralized(npc) && this.PlayerSeesPos(player, npc.GetWorldPosition()) {
+                    return true;
+                }
+            }
+            i += 1;
+        }
+        return false;
+    }
+
+    // 2026-12-11: a living, loaded Nemesis of this encounter that hasn't seen V yet, within range of V.
+    private func UnawareNemesisNear(player: ref<PlayerPuppet>, range: Float) -> Bool {
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_entityIDs) {
+            if i < ArraySize(this.m_nemesisIDs) && this.m_nemesisIDs[i] > 0 && !this.NemesisSawV(this.m_entityIDs[i]) {
+                let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(this.GetGameInstance(), this.m_entityIDs[i]) as ScriptedPuppet;
+                if IsDefined(npc) && !GRDetection.IsNeutralized(npc)
+                    && Vector4.Distance(npc.GetWorldPosition(), player.GetWorldPosition()) <= range {
+                    return true;
+                }
+            }
+            i += 1;
+        }
+        return false;
+    }
+
     private func NemesisSawV(id: EntityID) -> Bool {
         if this.SawVThisEncounter(id) {
             return true;
@@ -3864,6 +4382,11 @@ public class GRSpawner extends ScriptableSystem {
         this.SetVehicleState(4, now);
         this.m_ambushStart = now;
         this.m_stuckChecked = false;
+        this.m_carReturnState = 0;
+        this.m_carReturnDrive = false;
+        // Counts as "already far": the car-return trigger needs V to come within 60 m of the crew first, so a crew that
+        // got out far away (stuck car, 35 s limit) walks in instead of re-boarding the same car straight away.
+        this.m_carReturnFar = true;
     }
 
     private func MakeHostile(index: Int32, npc: ref<ScriptedPuppet>, player: ref<PlayerPuppet>) {
@@ -4031,17 +4554,52 @@ public class GRSpawner extends ScriptableSystem {
             raiders = this.BarghestRaiders(policeRecords);
         }
         let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance());
-        let angles: array<Float> = [180.0, 135.0, -135.0, 100.0, -100.0];
+        // 2026-12-11 (RedFalcon: "i'm trying to trigger an ncpd raid and its not working" / "i am on a wide open area" /
+        // "yes do all 3"): the strict hidden rule (out of view AND a wall in the way) failed every spot in open ground,
+        // and only 5 directions at 55 m were tried. Now: loose hidden rule (V doesn't see it), behind/sides first then
+        // every 30 deg all round, at 55 m, then 40 m and 75 m (those at full distance only, to keep the search short),
+        // and the failure log says what failed.
+        let angles: array<Float> = [180.0, 135.0, -135.0, 100.0, -100.0, 150.0, -150.0, 120.0, -120.0, 90.0, -90.0, 60.0, -60.0, 30.0, -30.0, 0.0];
+        let dists: array<Float> = [55.0, 40.0, 75.0];
+        let fails: array<Int32> = [0, 0, 0, 0];
+        let pairClose: Int32 = 0;
+        let pairApart: Int32 = 0;
+        for dist in dists {
         for angle in angles {
-            let posA: Vector4 = this.FindSpot(player, angle - 10.0, 55.0, 15.0, 0.75, true);
+            let posA: Vector4 = this.FindSpot(player, angle - 10.0, dist, 15.0, dist == 55.0 ? 0.75 : 1.0, true, true);
+            let k: Int32 = 0;
+            while k < 4 {
+                fails[k] += this.m_spotFails[k];
+                k += 1;
+            }
             if !this.m_spotFound {
                 posA = Vector4.EmptyVector();
             }
-            let posB: Vector4 = this.FindSpot(player, angle + 10.0, 55.0, 15.0, 0.75, true);
-            if !this.m_spotFound {
-                posB = Vector4.EmptyVector();
+            let posB: Vector4 = Vector4.EmptyVector();
+            if !Vector4.IsZero(posA) {
+                posB = this.FindSpot(player, angle + 10.0, dist, 15.0, dist == 55.0 ? 0.75 : 1.0, true, true);
+                k = 0;
+                while k < 4 {
+                    fails[k] += this.m_spotFails[k];
+                    k += 1;
+                }
+                if !this.m_spotFound {
+                    posB = Vector4.EmptyVector();
+                }
             }
-            if !Vector4.IsZero(posA) && !Vector4.IsZero(posB) && Vector4.Distance(posA, posB) > 6.0 && this.IsConnected(posA, posB) {
+            let pairOk: Bool = false;
+            if !Vector4.IsZero(posA) && !Vector4.IsZero(posB) {
+                if Vector4.Distance(posA, posB) <= 6.0 {
+                    pairClose += 1;
+                } else {
+                    if this.IsConnected(posA, posB) {
+                        pairOk = true;
+                    } else {
+                        pairApart += 1;
+                    }
+                }
+            }
+            if pairOk {
                 this.m_raidMode = true;
                 this.m_raidHitGang = false;
                 this.m_raidHitPolice = false;
@@ -4073,8 +4631,11 @@ public class GRSpawner extends ScriptableSystem {
                 return true;
             }
         }
-        GRLog(label + ": sin sitio cerca de V");
-        this.m_lastSpawnFailReason = "no site near V (district: " + this.GetLeafDistrictKey() + ")";
+        }
+        let why: String = "not walkable to V " + IntToString(fails[0]) + ", no open sky " + IntToString(fails[1]) + ", crowded " + IntToString(fails[2])
+            + ", V sees it " + IntToString(fails[3]) + ", pair too close " + IntToString(pairClose) + ", pair not connected " + IntToString(pairApart);
+        GRLog(label + ": sin sitio cerca de V (" + why + ")");
+        this.m_lastSpawnFailReason = "no site near V (district: " + this.GetLeafDistrictKey() + "; " + why + ")";
         return false;
     }
 
@@ -4131,7 +4692,9 @@ public class GRSpawner extends ScriptableSystem {
         let count: Int32 = 0;
         let i: Int32 = 0;
         while i < ArraySize(this.m_entityIDs) {
-            if this.m_sides[i] == side {
+            // 2026-12-11 (RedFalcon: "is this true for raids too?" / "yes"): a fleer removed as escaped (Vanish ->
+            // m_confirmedDead) counted as alive (entity not found), so the raid ran its full 180 s.
+            if this.m_sides[i] == side && !ArrayContains(this.m_confirmedDead, this.m_entityIDs[i]) {
                 let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(this.GetGameInstance(), this.m_entityIDs[i]) as ScriptedPuppet;
                 if !IsDefined(npc) || !GRDetection.IsNeutralized(npc) {
                     count += 1;
@@ -5466,8 +6029,492 @@ public class GRSpawner extends ScriptableSystem {
         }
     }
 
+    // 2026-12-11 (RedFalcon, "let's do 1"): dev test - can an NPC on foot path all the way to a stronghold (hundreds of
+    // metres, past the loaded navmesh)? Orders the looked-at NPC to walk there (GRMoveTo, navigation on) and logs progress
+    // every 5 s until it arrives, stalls for 30 s, or unloads. GR Spawn Studio button "Test: walk target to <gang> stronghold".
+    private let m_devWalkId: EntityID;
+    private let m_devWalkDest: Vector4;
+    private let m_devWalkLastPos: Vector4;
+    private let m_devWalkStartDist: Float;
+    private let m_devWalkLastLog: Float;
+    private let m_devWalkStillSince: Float;
+    private let m_devWalkActive: Bool;
+
+    public func DevWalkHome(gang: String) -> String {
+        let gi: GameInstance = this.GetGameInstance();
+        let player: ref<PlayerPuppet> = GetPlayer(gi);
+        let sh: ref<GRStronghold> = GRStronghold.Get(gi);
+        if !IsDefined(player) || !IsDefined(sh) {
+            return "sin jugador/guarida";
+        }
+        let npc: ref<NPCPuppet> = GameInstance.GetTargetingSystem(gi).GetLookAtObject(player, false, false) as NPCPuppet;
+        if !IsDefined(npc) || npc.IsDead() {
+            return "mira a un NPC vivo";
+        }
+        let dest: Vector4 = sh.GetGangSitePosition(gang);
+        if Vector4.IsZero(dest) {
+            return gang + " no tiene guarida";
+        }
+        // 2026-12-11 (RedFalcon: "make the walking test be a scared fleer so we can test that too"): the target panics
+        // (the game's own flee reaction: panic animation and sounds), then after 3 s sprints home along the sidewalks
+        // (GRWalkRoutes, Sidewalks.reds), which logs "Ruta acera: Prueba huida: ...".
+        let routes: ref<GRWalkRoutes> = GRWalkRoutes.Get(gi);
+        if !IsDefined(routes) {
+            return "sin sistema de rutas";
+        }
+        if IsDefined(npc.GetAttitudeAgent()) && IsDefined(player.GetAttitudeAgent()) {
+            npc.GetAttitudeAgent().SetAttitudeTowards(player.GetAttitudeAgent(), EAIAttitude.AIA_Neutral);
+        }
+        let reactions: ref<ReactionManagerComponent> = npc.GetStimReactionComponent();
+        let panicked: Bool = IsDefined(reactions) && reactions.GRForceFlee(player);
+        routes.StartRoute(npc.GetEntityID(), dest, moveMovementType.Sprint, true, 3.0, "Prueba huida");
+        this.m_devWalkActive = false;
+        let msg: String = "Prueba huida a guarida " + gang + ": " + EntityID.ToDebugString(npc.GetEntityID()) + (panicked ? " entra en panico" : " (sin reaccion de panico)")
+            + " y corre por la acera, " + IntToString(Cast<Int32>(Vector4.Distance2D(npc.GetWorldPosition(), dest))) + " m en linea recta";
+        GRDebugLog(gi, msg, "Spawner");
+        return msg;
+    }
+
+    private func TickDevWalkHome() {
+        if !this.m_devWalkActive {
+            return;
+        }
+        let gi: GameInstance = this.GetGameInstance();
+        let now: Float = this.Now();
+        if now - this.m_devWalkLastLog < 5.0 {
+            return;
+        }
+        this.m_devWalkLastLog = now;
+        let npc: ref<NPCPuppet> = GameInstance.FindEntityByID(gi, this.m_devWalkId) as NPCPuppet;
+        let player: ref<PlayerPuppet> = GetPlayer(gi);
+        if !IsDefined(npc) {
+            this.m_devWalkActive = false;
+            GRDebugLog(gi, "Prueba caminar: el NPC se descargo (ultima posicion a " + IntToString(Cast<Int32>(Vector4.Distance2D(this.m_devWalkLastPos, this.m_devWalkDest)))
+                + " m de la guarida)", "Spawner");
+            return;
+        }
+        let pos: Vector4 = npc.GetWorldPosition();
+        let left: Float = Vector4.Distance2D(pos, this.m_devWalkDest);
+        let moved: Float = Vector4.Distance2D(pos, this.m_devWalkLastPos);
+        this.m_devWalkLastPos = pos;
+        let fromV: Int32 = IsDefined(player) ? Cast<Int32>(Vector4.Distance2D(pos, player.GetWorldPosition())) : -1;
+        if left <= 6.0 {
+            this.m_devWalkActive = false;
+            GRDebugLog(gi, "Prueba caminar: LLEGO a la guarida (" + IntToString(Cast<Int32>(this.m_devWalkStartDist)) + " m recorridos en linea recta)", "Spawner");
+            return;
+        }
+        if moved < 1.0 {
+            if this.m_devWalkStillSince == 0.0 {
+                this.m_devWalkStillSince = now;
+            }
+        } else {
+            this.m_devWalkStillSince = 0.0;
+        }
+        let still: Float = this.m_devWalkStillSince == 0.0 ? 0.0 : now - this.m_devWalkStillSince;
+        GRDebugLog(gi, "Prueba caminar: faltan " + IntToString(Cast<Int32>(left)) + " m, se movio " + FloatToStringPrec(moved, 1) + " m en 5 s, a "
+            + IntToString(fromV) + " m de V" + (still > 0.0 ? ", parado " + IntToString(Cast<Int32>(still)) + " s" : ""), "Spawner");
+        if still >= 30.0 {
+            this.m_devWalkActive = false;
+            GRDebugLog(gi, "Prueba caminar: SE RINDE, parado 30 s a " + IntToString(Cast<Int32>(left)) + " m de la guarida", "Spawner");
+        }
+    }
+
+    // 2026-12-11 (RedFalcon: "lets build a car spawn test then using the lane info"): dev test of the lane map
+    // (r6/tweaks/GangRetaliation/lanes.yaml, build/build_lanes.py). Car lanes, each stored in its direction of travel:
+    // flags, pointCount, then x, y, z per point. Loaded once, on the first test.
+    private let m_carLanes: array<Float>;
+    private let m_carLanesLoaded: Bool;
+    private let m_devLaneSpawn: Bool;
+    private let m_devCarWatchUntil: Float;
+    private let m_devCarSpawn: Vector4;
+    private let m_devCarLastLog: Float;
+    private let m_devDrivePendingGang: String;
+    private let m_devDriveGang: String;
+    private let m_devDriveDest: Vector4;
+    private let m_devDriveLastPos: Vector4;
+    private let m_devDriveLastLog: Float;
+    private let m_devDriveStillSince: Float;
+    private let m_devDriveStart: Float;
+    private let m_devDriveResent: Int32;
+    private let m_devDriveHome: Vector4;
+    private let m_devDriveWalking: Bool;
+    private let m_devDriveWalkSent: Bool;
+
+    // Closest point on any car lane to `target` (3D, so an overpass above doesn't win over the street below).
+    // Returns the distance, or -1 if there are no lanes.
+    private func NearestLanePoint(target: Vector4, out best: Vector4) -> Float {
+        let bestD: Float = -1.0;
+        let n: Int32 = ArraySize(this.m_carLanes);
+        let i: Int32 = 0;
+        while i + 1 < n {
+            let count: Int32 = Cast<Int32>(this.m_carLanes[i + 1]);
+            let p0: Int32 = i + 2;
+            if count < 2 || p0 + count * 3 > n {
+                i = n;
+            } else {
+                let k: Int32 = 0;
+                while k < count - 1 {
+                    let o: Int32 = p0 + k * 3;
+                    let a: Vector4 = new Vector4(this.m_carLanes[o], this.m_carLanes[o + 1], this.m_carLanes[o + 2], 1.0);
+                    let b: Vector4 = new Vector4(this.m_carLanes[o + 3], this.m_carLanes[o + 4], this.m_carLanes[o + 5], 1.0);
+                    let seg: Vector4 = b - a;
+                    let len2: Float = Vector4.Dot(seg, seg);
+                    let t: Float = len2 > 0.01 ? ClampF(Vector4.Dot(target - a, seg) / len2, 0.0, 1.0) : 0.0;
+                    let p: Vector4 = a + seg * t;
+                    let d: Float = Vector4.Distance(p, target);
+                    if bestD < 0.0 || d < bestD {
+                        bestD = d;
+                        best = p;
+                    }
+                    k += 1;
+                }
+                i = p0 + count * 3;
+            }
+        }
+        return bestD;
+    }
+
+    // Walk phase of the drive-home test: crew out at the lane point, walk to the stronghold; the Nemesis
+    // (slot 0) is tracked. Ends on arrival (6 m), 30 s without moving, or unload.
+    private func TickDevDriveWalk(player: ref<PlayerPuppet>, now: Float) {
+        let gi: GameInstance = this.GetGameInstance();
+        let lead: ref<NPCPuppet>;
+        if ArraySize(this.m_entityIDs) > 0 {
+            lead = GameInstance.FindEntityByID(gi, this.m_entityIDs[0]) as NPCPuppet;
+        }
+        if !IsDefined(lead) {
+            GRDebugLog(gi, "Prueba conducir: el Nemesis se descargo caminando (ultima posicion a " + IntToString(Cast<Int32>(Vector4.Distance2D(this.m_devDriveLastPos, this.m_devDriveHome))) + " m de la guarida)", "Spawner");
+            this.EndEncounter("Prueba conducir: descargado a pie");
+            return;
+        }
+        let pos: Vector4 = lead.GetWorldPosition();
+        let left: Float = Vector4.Distance2D(pos, this.m_devDriveHome);
+        if !this.m_devDriveWalkSent {
+            this.m_devDriveWalkSent = true;
+            this.SendDevDriveWalk();
+            this.m_devDriveLastPos = pos;
+            this.m_devDriveStillSince = 0.0;
+            this.m_devDriveResent = 0;
+            GRDebugLog(gi, "Prueba conducir: caminando a la guarida, faltan " + IntToString(Cast<Int32>(left)) + " m", "Spawner");
+            return;
+        }
+        let moved: Float = Vector4.Distance2D(pos, this.m_devDriveLastPos);
+        this.m_devDriveLastPos = pos;
+        if left <= 6.0 {
+            GRDebugLog(gi, "Prueba conducir: LLEGO a la guarida a pie en " + IntToString(Cast<Int32>(now - this.m_devDriveStart)) + " s en total", "Spawner");
+            this.EndEncounter("Prueba conducir: llego");
+            return;
+        }
+        if moved < 1.0 {
+            if this.m_devDriveStillSince == 0.0 {
+                this.m_devDriveStillSince = now;
+            }
+        } else {
+            this.m_devDriveStillSince = 0.0;
+        }
+        let still: Float = this.m_devDriveStillSince == 0.0 ? 0.0 : now - this.m_devDriveStillSince;
+        GRDebugLog(gi, "Prueba conducir: a pie, faltan " + IntToString(Cast<Int32>(left)) + " m, se movio " + FloatToStringPrec(moved, 1) + " m en 5 s, a "
+            + IntToString(Cast<Int32>(Vector4.Distance2D(pos, player.GetWorldPosition()))) + " m de V" + (still > 0.0 ? ", parado " + IntToString(Cast<Int32>(still)) + " s" : ""), "Spawner");
+        if still >= 45.0 {
+            GRDebugLog(gi, "Prueba conducir: SE RINDE a pie, parado 45 s a " + IntToString(Cast<Int32>(left)) + " m de la guarida", "Spawner");
+            this.EndEncounter("Prueba conducir: atascado a pie");
+        }
+    }
+
+    // 2026-12-11: along the sidewalks (GRWalkRoutes, Sidewalks.reds); it re-sends and skips stuck legs itself.
+    private func SendDevDriveWalk() {
+        let routes: ref<GRWalkRoutes> = GRWalkRoutes.Get(this.GetGameInstance());
+        let c: Int32 = 0;
+        while c < ArraySize(this.m_entityIDs) {
+            let member: ref<NPCPuppet> = GameInstance.FindEntityByID(this.GetGameInstance(), this.m_entityIDs[c]) as NPCPuppet;
+            if IsDefined(member) && !member.IsDead() {
+                if IsDefined(routes) {
+                    if c == 0 {
+                        routes.StartRoute(member.GetEntityID(), this.m_devDriveHome, moveMovementType.Walk, false, 0.0, "Prueba conducir (Nemesis)");
+                    } else {
+                        routes.FollowRoute(member.GetEntityID(), this.m_entityIDs[0], moveMovementType.Walk, "Prueba conducir (escolta)");
+                    }
+                } else {
+                    GRMoveTo(member, this.m_devDriveHome, moveMovementType.Walk, 3.0);
+                }
+            }
+            c += 1;
+        }
+    }
+
+    private func LoadCarLanes() -> Bool {
+        if this.m_carLanesLoaded {
+            return ArraySize(this.m_carLanes) > 0;
+        }
+        this.m_carLanesLoaded = true;
+        let blocks: Int32 = TweakDBInterface.GetInt(t"GRLanes.carBlocks", 0);
+        let b: Int32 = 0;
+        while b < blocks {
+            let part: array<Float> = TweakDBInterface.GetFloatArray(TDBID.Create("GRLanes.car_" + IntToString(b)));
+            for v in part {
+                ArrayPush(this.m_carLanes, v);
+            }
+            b += 1;
+        }
+        GRDebugLog(this.GetGameInstance(), "Carriles: " + IntToString(blocks) + " bloques, " + IntToString(ArraySize(this.m_carLanes)) + " valores cargados", "Spawner");
+        return ArraySize(this.m_carLanes) > 0;
+    }
+
+    // mode 0 = lane-spawned vehicle ambush (drives to V), 1 = lane-spawned car drives to `gang`'s stronghold, -1 = clear.
+    public func DevLaneCarTest(mode: Int32, gang: String) -> String {
+        if mode < 0 {
+            this.m_devLaneSpawn = false;
+            this.m_devDrivePendingGang = "";
+            return "";
+        }
+        if !this.LoadCarLanes() {
+            return "sin datos de carriles (falta lanes.yaml o TweakXL)";
+        }
+        this.m_devLaneSpawn = true;
+        this.m_devDrivePendingGang = mode == 1 ? gang : "";
+        return "ok";
+    }
+
+    // Every point (every 8 m along each segment) on a car lane 50-90 m from V, within 6 m of V's height. Tried best
+    // first by how well the lane's travel direction points at `target` (V, or the stronghold), so the car spawns
+    // in the lane flowing that way (one-way streets included). Checks: out of V's sight, room for a car, and for an
+    // ambush a walkable path back to V no longer than 2x the distance (first 12 only, it's the costly one).
+    private func FindLaneSpot(player: ref<PlayerPuppet>, target: Vector4, minD: Float, maxD: Float, out spawnPos: Vector4, out spawnOri: Quaternion) -> Bool {
+        let gi: GameInstance = this.GetGameInstance();
+        let playerPos: Vector4 = player.GetWorldPosition();
+        let toV: Bool = Vector4.Distance2D(target, playerPos) < 1.0;
+        // Stronghold drive test (target is not V): spawn in view, in front of V, nearest to 10 m first.
+        let devFront: Bool = !toV;
+        let fwd: Vector4 = player.GetWorldForward();
+        fwd.Z = 0.0;
+        let candPos: array<Vector4>;
+        let candDir: array<Vector4>;
+        let candAngle: array<Float>;
+        let candFlags: array<Int32>;
+        let n: Int32 = ArraySize(this.m_carLanes);
+        let i: Int32 = 0;
+        while i + 1 < n {
+            let flags: Int32 = Cast<Int32>(this.m_carLanes[i]);
+            let count: Int32 = Cast<Int32>(this.m_carLanes[i + 1]);
+            let p0: Int32 = i + 2;
+            if count < 2 || p0 + count * 3 > n {
+                i = n;
+            } else {
+                let k: Int32 = 0;
+                while k < count - 1 {
+                    let o: Int32 = p0 + k * 3;
+                    let a: Vector4 = new Vector4(this.m_carLanes[o], this.m_carLanes[o + 1], this.m_carLanes[o + 2], 1.0);
+                    let b: Vector4 = new Vector4(this.m_carLanes[o + 3], this.m_carLanes[o + 4], this.m_carLanes[o + 5], 1.0);
+                    // cheap reject: both ends far outside the ring (segments are short after thinning, < ~100 m)
+                    let da: Float = Vector4.Distance2D(a, playerPos);
+                    let db: Float = Vector4.Distance2D(b, playerPos);
+                    if (da < maxD + 110.0 || db < maxD + 110.0) && Vector4.Distance2D(a, b) > 0.5 {
+                        let seg: Vector4 = b - a;
+                        let dir: Vector4 = seg;
+                        dir.Z = 0.0;
+                        dir = Vector4.Normalize(dir);
+                        let steps: Int32 = Max(1, CeilF(Vector4.Distance2D(a, b) / 8.0));
+                        let s: Int32 = 0;
+                        while s < steps {
+                            let p: Vector4 = a + seg * (Cast<Float>(s) / Cast<Float>(steps));
+                            let d: Float = Vector4.Distance2D(p, playerPos);
+                            let toTarget: Vector4 = target - p;
+                            toTarget.Z = 0.0;
+                            let fromV: Vector4 = p - playerPos;
+                            fromV.Z = 0.0;
+                            // 2026-12-11 (RedFalcon: the stronghold car "swerved towards me and then crashed into a post"):
+                            // V was between the car and the stronghold. Driving off, the way to the target must not run
+                            // back past V (same 90 deg rule as SendHome).
+                            let pastV: Bool = !toV && Vector4.GetAngleBetween(toTarget, fromV) > 90.0;
+                            if d >= minD && d <= maxD && AbsF(p.Z - playerPos.Z) <= 6.0 && !pastV {
+                                ArrayPush(candPos, p);
+                                ArrayPush(candDir, dir);
+                                if devFront {
+                                    let front: Bool = Vector4.GetAngleBetween(fwd, fromV) <= 40.0;
+                                    ArrayPush(candAngle, (front ? 0.0 : 1000.0) + AbsF(d - 10.0));
+                                } else {
+                                    ArrayPush(candAngle, Vector4.GetAngleBetween(dir, toTarget));
+                                }
+                                ArrayPush(candFlags, flags);
+                            }
+                            s += 1;
+                        }
+                    }
+                    k += 1;
+                }
+                i = p0 + count * 3;
+            }
+        }
+        let total: Int32 = ArraySize(candPos);
+        let tried: array<Bool>;
+        ArrayResize(tried, total);
+        let spatial: ref<SpatialQueriesSystem> = GameInstance.GetSpatialQueriesSystem(gi);
+        let box: Vector4 = new Vector4(2.5, 4.0, 1.0, 0.0);
+        let seen: Int32 = 0;
+        let blocked: Int32 = 0;
+        let noPath: Int32 = 0;
+        let pathChecks: Int32 = 0;
+        let attempt: Int32 = 0;
+        while attempt < total && attempt < 80 {
+            let best: Int32 = -1;
+            let c: Int32 = 0;
+            while c < total {
+                if !tried[c] && (best < 0 || candAngle[c] < candAngle[best]) {
+                    best = c;
+                }
+                c += 1;
+            }
+            if best < 0 {
+                attempt = total;
+            } else {
+                tried[best] = true;
+                attempt += 1;
+                let p: Vector4 = candPos[best];
+                let eye: Vector4 = p;
+                eye.Z += 1.0;
+                let query: Vector4 = p;
+                query.Z += box.Z + 0.2;
+                let rotation: EulerAngles = Quaternion.ToEulerAngles(Quaternion.BuildFromDirectionVector(candDir[best]));
+                let hitStatic: TraceResult;
+                let hitVehicle: TraceResult;
+                // 2026-12-11 (RedFalcon: "can we adjust it to include the facing direction"): on an open street every lane
+                // point had a clear line to V, even straight behind V (12 of 12 "seen"). Now seen = within V's view
+                // (PlayerSeesPos: 50 deg cone + line of sight), as the ambush walk-off uses.
+                if !devFront && this.PlayerSeesPos(player, eye) {
+                    seen += 1;
+                } else if spatial.Overlap(box, query, rotation, n"Static", hitStatic) || spatial.Overlap(box, query, rotation, n"Vehicle", hitVehicle) {
+                    blocked += 1;
+                } else {
+                    let pathOk: Bool = true;
+                    if toV {
+                        if pathChecks >= 12 {
+                            pathOk = false;
+                        } else {
+                            pathChecks += 1;
+                            let path: ref<NavigationPath> = GameInstance.GetNavigationSystem(gi).CalculatePathOnlyHumanNavmesh(p, playerPos, NavGenAgentSize.Human, 5.0);
+                            let pathLength: Float = IsDefined(path) ? path.CalculateLength() : 0.0;
+                            pathOk = pathLength > 0.0 && pathLength <= 2.0 * Vector4.Distance2D(p, playerPos);
+                        }
+                    }
+                    if !pathOk {
+                        noPath += 1;
+                    } else {
+                        spawnPos = p;
+                        spawnPos.Z += 0.2;
+                        // 2026-12-11 (Badlands: the lane car vanished ~7 s after spawning): Badlands roads lie on the
+                        // terrain and the lane height can sit inside it. There only (RedFalcon: "in the badlands its not an
+                        // issue" - no overpasses; city lane cars spawned fine as they were): drop onto the real ground
+                        // (highest hit within 6 m) + 0.3 m.
+                        let laneGround: Float;
+                        if this.IsInBadlands() && this.GroundNear(p, p.Z, 6.0, laneGround) {
+                            spawnPos.Z = laneGround + 0.3;
+                        }
+                        spawnOri = Quaternion.BuildFromDirectionVector(candDir[best]);
+                        GRDebugLog(gi, "Carril: auto en carril (flags " + IntToString(candFlags[best]) + ") a " + IntToString(Cast<Int32>(Vector4.Distance2D(p, playerPos)))
+                            + " m de V, sentido a " + IntToString(Cast<Int32>(candAngle[best])) + " grados del objetivo | " + IntToString(total) + " puntos, a la vista "
+                            + IntToString(seen) + ", sin hueco " + IntToString(blocked) + ", sin camino " + IntToString(noPath)
+                            + ", suelo " + FloatToStringPrec(spawnPos.Z - 0.3 - p.Z, 2) + " m sobre el carril", "Spawner");
+                        return true;
+                    }
+                }
+            }
+        }
+        GRDebugLog(gi, "Carril: sin sitio | " + IntToString(total) + " puntos en el anillo " + IntToString(Cast<Int32>(minD)) + "-" + IntToString(Cast<Int32>(maxD)) + " m, probados " + IntToString(attempt) + ", a la vista "
+            + IntToString(seen) + ", sin hueco " + IntToString(blocked) + ", sin camino " + IntToString(noPath), "Spawner");
+        return false;
+    }
+
+    private func DevDriveGetOut(carPos: Vector4, now: Float, why: String) {
+        let gi: GameInstance = this.GetGameInstance();
+        let c: Int32 = 0;
+        while c < ArraySize(this.m_entityIDs) {
+            let member: ref<ScriptedPuppet> = GameInstance.FindEntityByID(gi, this.m_entityIDs[c]) as ScriptedPuppet;
+            if IsDefined(member) {
+                let unmount: ref<AIUnmountCommand> = new AIUnmountCommand();
+                unmount.mountData = this.MountData(c);
+                unmount.mountData.isInstant = false;
+                member.GetAIControllerComponent().SendCommand(unmount);
+            }
+            c += 1;
+        }
+        this.m_devDriveWalking = true;
+        this.m_devDriveWalkSent = false;
+        this.m_devDriveLastLog = now;
+        GRDebugLog(gi, "Prueba conducir: " + why + "; se bajan y caminan " + IntToString(Cast<Int32>(Vector4.Distance2D(carPos, this.m_devDriveHome))) + " m hasta la guarida", "Spawner");
+    }
+
+    // Drive-home test: progress every 5 s; ends on arrival (30 m), 30 s without moving, unload, or 15 min.
+    private func TickDevDriveHome(vehicle: ref<VehicleObject>, player: ref<PlayerPuppet>, now: Float) {
+        let gi: GameInstance = this.GetGameInstance();
+        // 2026-12-11 (RedFalcon: "they drove past the valentinos stronghold and just stopped"): arrival is checked every
+        // tick (it was every 5 s, up to ~70 m late at 50 km/h), and the crew always get out and walk unless the car is
+        // already within 8 m of the stronghold (the lane point was exactly 30 m out, which skipped the walk).
+        if !this.m_devDriveWalking && IsDefined(vehicle) && Vector4.Distance2D(vehicle.GetWorldPosition(), this.m_devDriveDest) <= 30.0 {
+            let carPos: Vector4 = vehicle.GetWorldPosition();
+            if Vector4.Distance2D(carPos, this.m_devDriveHome) > 8.0 {
+                this.DevDriveGetOut(carPos, now, "LLEGO al carril en " + IntToString(Cast<Int32>(now - this.m_devDriveStart)) + " s");
+                return;
+            }
+            GRDebugLog(gi, "Prueba conducir: LLEGO a la guarida en " + IntToString(Cast<Int32>(now - this.m_devDriveStart)) + " s", "Spawner");
+            this.EndEncounter("Prueba conducir: llego");
+            return;
+        }
+        if now - this.m_devDriveLastLog < 5.0 {
+            return;
+        }
+        this.m_devDriveLastLog = now;
+        if this.m_devDriveWalking {
+            this.TickDevDriveWalk(player, now);
+            return;
+        }
+        if !IsDefined(vehicle) {
+            GRDebugLog(gi, "Prueba conducir: el auto se descargo (ultima posicion a " + IntToString(Cast<Int32>(Vector4.Distance2D(this.m_devDriveLastPos, this.m_devDriveDest))) + " m de la guarida)", "Spawner");
+            this.EndEncounter("Prueba conducir: descargado");
+            return;
+        }
+        let pos: Vector4 = vehicle.GetWorldPosition();
+        let left: Float = Vector4.Distance2D(pos, this.m_devDriveDest);
+        let moved: Float = Vector4.Distance2D(pos, this.m_devDriveLastPos);
+        this.m_devDriveLastPos = pos;
+        if moved < 1.0 {
+            if this.m_devDriveStillSince == 0.0 {
+                this.m_devDriveStillSince = now;
+            }
+        } else {
+            this.m_devDriveStillSince = 0.0;
+        }
+        let still: Float = this.m_devDriveStillSince == 0.0 ? 0.0 : now - this.m_devDriveStillSince;
+        // After a crash the native drive can just sit there: re-send the order once at 10 s stuck.
+        if still >= 10.0 && this.m_devDriveResent == 0 {
+            this.m_devDriveResent += 1;
+            let again: ref<AIVehicleDriveToPointAutonomousCommand> = new AIVehicleDriveToPointAutonomousCommand();
+            again.targetPosition = Vector4.Vector4To3(this.m_devDriveDest);
+            again.minimumDistanceToTarget = 10.0;
+            again.maxSpeed = 40.0;
+            again.minSpeed = 10.0;
+            again.clearTrafficOnPath = true;
+            again.driveDownTheRoadIndefinitely = false;
+            again.needDriver = true;
+            let againEvt: ref<AICommandEvent> = new AICommandEvent();
+            againEvt.command = again;
+            vehicle.QueueEvent(againEvt);
+            GRDebugLog(gi, "Prueba conducir: atascado " + IntToString(Cast<Int32>(still)) + " s, se reenvia la orden de conducir (" + IntToString(this.m_devDriveResent) + ")", "Spawner");
+        }
+        GRDebugLog(gi, "Prueba conducir: faltan " + IntToString(Cast<Int32>(left)) + " m, " + IntToString(Cast<Int32>(moved / 5.0 * 3.6)) + " km/h, a "
+            + IntToString(Cast<Int32>(Vector4.Distance2D(pos, player.GetWorldPosition()))) + " m de V" + (still > 0.0 ? ", parado " + IntToString(Cast<Int32>(still)) + " s" : ""), "Spawner");
+        // 2026-12-11 (RedFalcon: "and if the spot is further than 30m? if it stops them then, just have them get out and walk
+        // also"): stopped 20 s anywhere (short of the lane point, crashed, jammed) -> out and walk home by sidewalk.
+        if still >= 20.0 {
+            this.DevDriveGetOut(pos, now, "el auto quedo parado 20 s a " + IntToString(Cast<Int32>(left)) + " m del carril destino");
+        } else if now - this.m_devDriveStart > 900.0 {
+            GRDebugLog(gi, "Prueba conducir: 15 min sin llegar, se termina (faltan " + IntToString(Cast<Int32>(left)) + " m)", "Spawner");
+            this.EndEncounter("Prueba conducir: limite");
+        }
+    }
+
     public func Tick() {
         let gi: GameInstance = this.GetGameInstance();
+        this.TickDevWalkHome();
         let twr: ref<GRTWRWatch> = GRTWRWatch.Get(gi);
         if IsDefined(twr) {
             twr.Tick();
@@ -5480,6 +6527,8 @@ public class GRSpawner extends ScriptableSystem {
         this.CheckTaunts();
         this.TickImmunity();
         this.TickBossBar();
+        this.TickCarriedDeaths();
+        this.TickTrunkDeletes();
         this.TickLeftovers();
         // 2026-12-01 (user's diagnosis: opening any menu/overlay freezes the game, and if that happens
         // mid-way through creating pose anchors/spawning guards, the resume crashes the script) - skip the
@@ -5523,6 +6572,11 @@ public class GRSpawner extends ScriptableSystem {
             this.TickVehicleChaseAfterDismount(player, now);
             return;
         }
+        if !this.m_vehicleChaseMode && this.m_vehicleState == 4 && StrLen(this.m_devDriveGang) == 0 && EntityID.IsDefined(this.m_vehicleID) {
+            if this.TickAmbushCarReturn(player, now) {
+                return;
+            }
+        }
         if this.m_strongholdMode {
             this.CheckPlacement(player);
             this.TickGuards(player);
@@ -5555,13 +6609,37 @@ public class GRSpawner extends ScriptableSystem {
         // Raised 180s -> 300s, 2026-11-27 (user's call): if V tucks away out of sight, Nemesis/escorts can
         // spend a while genuinely searching before giving up, and 180s was ending the encounter out from
         // under that search too early. Raid's own hard cap (TickRaid, above) is untouched - ambush only.
+        // 2026-12-11 (RedFalcon, "at the 5 minute mark it should be instant ending if eyesight is lost"): while V can
+        // see a living Nemesis of the ambush the cap waits; the first tick V can't, it ends. Doesn't read the combat flag.
+        let seesNemesis: Bool = this.PlayerSeesLivingNemesis(player);
         if now - this.m_ambushStart > 300.0 {
-            this.EndEncounter("Fin de emboscada (limite de tiempo)");
+            if !seesNemesis {
+                this.EndEncounter("Fin de emboscada (limite de tiempo)");
+                return;
+            }
+            // ("can we make it so that he walks away at that 5m to try to get out of sight" / "keep him going until line
+            // of sight is broken"): every 8 s, a fresh 60 m walk away from V (SendAway: neutral to V). V attacking him
+            // stops the re-sends (a fight again); the ending still comes the first tick V can't see him. No ProvokeIdle.
+            if !player.IsInCombat() && (this.m_ambushWalkAwayAt < this.m_ambushStart || now - this.m_ambushWalkAwayAt >= 8.0) {
+                if this.m_ambushWalkAwayAt < this.m_ambushStart {
+                    GRDebugLog(this.GetGameInstance(), "Emboscada: limite de tiempo con V mirando a un Nemesis, se aleja hasta perderse de vista", "Spawner");
+                }
+                this.m_ambushWalkAwayAt = now;
+                this.SendNemesesAway(player);
+            }
             return;
         }
         this.ProvokeIdle(player, now);
         if player.IsInCombat() {
             this.m_ambushSawCombat = true;
+            this.m_ambushCalmSince = 0.0;
+            return;
+        }
+        // 2026-12-11 (RedFalcon, "add 60m"): Arkady Bogdanov #416 was called off while still walking toward V (V had
+        // only fought his escort). A living Nemesis who hasn't seen V yet and is within 60 m is still coming: the calm
+        // clock waits for him. The 300 s hard cap above still ends it if V stays hidden.
+        // Same day ("any seeing of him should keep it open"): so does V seeing any living Nemesis of the ambush.
+        if seesNemesis || this.UnawareNemesisNear(player, 60.0) {
             this.m_ambushCalmSince = 0.0;
             return;
         }
@@ -5688,6 +6766,7 @@ public class GRSpawner extends ScriptableSystem {
         ArrayClear(this.m_leftNames);
         ArrayClear(this.m_leftChaser);
         ArrayClear(this.m_leftChaseOver);
+        ArrayClear(this.m_leftCarried);
         ArrayClear(this.m_deadNameIDs);
         ArrayClear(this.m_deadNameValues);
         des.DeleteTagged(n"GangRetaliation");
@@ -5702,7 +6781,22 @@ public class GRSpawner extends ScriptableSystem {
         }
         let i: Int32 = 0;
         while i < ArraySize(this.m_entityIDs) {
-            this.AddLeftover(this.m_entityIDs[i], this.m_nemesisIDs[i], this.m_speakers[i]);
+            // 2026-12-11 (RedFalcon, "when the call off happens make sure they despawn right away"): Arkady Bogdanov
+            // #416 got "called off" (V hid) while still walking toward V, and V knocked him out 15 s later. A
+            // called-off Nemesis is deleted on the spot instead of lingering as a leftover - unless V can see him
+            // ("i cant see them"): then he stays a leftover and TickLeftovers deletes him the moment V looks away.
+            let calledOffNpc: ref<GameObject> = GameInstance.FindEntityByID(this.GetGameInstance(), this.m_entityIDs[i]) as GameObject;
+            let calledOffPlayer: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance());
+            if this.m_nemesisIDs[i] > 0 && this.WasCalledOff(this.m_entityIDs[i])
+                && !(IsDefined(calledOffNpc) && IsDefined(calledOffPlayer)
+                    && Vector4.Distance(calledOffNpc.GetWorldPosition(), calledOffPlayer.GetWorldPosition()) <= 60.0
+                    && this.PlayerSeesPos(calledOffPlayer, calledOffNpc.GetWorldPosition())) {
+                // ("beyond the 60m instant despawn is fine"): seen or not, past 60 m he goes at once.
+                GRDebugLog(this.GetGameInstance(), "Cancelada: Nemesis #" + IntToString(this.m_nemesisIDs[i]) + " se despawnea al instante", "Spawner");
+                this.Vanish(this.m_entityIDs[i]);
+            } else {
+                this.AddLeftover(this.m_entityIDs[i], this.m_nemesisIDs[i], this.m_speakers[i]);
+            }
             i += 1;
         }
         if EntityID.IsDefined(this.m_vehicleID) {
@@ -5724,6 +6818,7 @@ public class GRSpawner extends ScriptableSystem {
         ArrayPush(this.m_leftNames, name);
         ArrayPush(this.m_leftChaser, false);
         ArrayPush(this.m_leftChaseOver, false);
+        ArrayPush(this.m_leftCarried, false);
     }
 
     public func IsChaser(id: EntityID) -> Bool {
@@ -5917,6 +7012,7 @@ public class GRSpawner extends ScriptableSystem {
         ArrayErase(this.m_leftNames, i);
         ArrayErase(this.m_leftChaser, i);
         ArrayErase(this.m_leftChaseOver, i);
+        ArrayErase(this.m_leftCarried, i);
     }
 
     private func PlayerSeesPos(player: ref<PlayerPuppet>, pos: Vector4) -> Bool {
@@ -5937,7 +7033,8 @@ public class GRSpawner extends ScriptableSystem {
             && NotEquals(GameObject.GetAttitudeBetween(npc, player), EAIAttitude.AIA_Friendly) {
             npc.GetAttitudeAgent().SetAttitudeTowards(player.GetAttitudeAgent(), EAIAttitude.AIA_Neutral);
         }
-        GRMoveTo(puppet, GRAwayFrom(npc, player, 60.0), moveMovementType.Walk, 2.0);
+        // 2026-12-11 (RedFalcon: "pick a spot far away the opposite direction if they have to pass me"): 150 m, was 60 m.
+        GRMoveTo(puppet, GRAwayFrom(npc, player, 150.0), moveMovementType.Walk, 2.0);
     }
 
     private func TickLeftovers() {
@@ -5961,6 +7058,18 @@ public class GRSpawner extends ScriptableSystem {
             if IsDefined(entity) {
                 let distance: Float = Vector4.Distance(entity.GetWorldPosition(), player.GetWorldPosition());
                 let seen: Bool = this.PlayerSeesPos(player, entity.GetWorldPosition());
+                // 2026-12-11 (RedFalcon): a body V is carrying is never removed (it counts as seen, so the unseen
+                // clock restarts when V puts it down). A carried body is mounted to V (vanilla carriedObject.swift);
+                // a body in a car trunk is mounted to the car instead, and is still removed as before.
+                let carried: Bool = this.IsCarriedByPlayer(id, player);
+                if NotEquals(carried, this.m_leftCarried[i]) {
+                    this.m_leftCarried[i] = carried;
+                    GRLog("Sobrante: " + EntityID.ToDebugString(id) + (this.m_leftNemesis[i] > 0 ? " (Nemesis #" + IntToString(this.m_leftNemesis[i]) + ")" : "")
+                        + (carried ? " lo carga V: no se borra mientras lo lleve" : " V lo suelta"));
+                }
+                if carried {
+                    seen = true;
+                }
                 if seen {
                     this.m_leftUnseen[i] = 0.0;
                 } else {
@@ -5995,6 +7104,11 @@ public class GRSpawner extends ScriptableSystem {
                             this.SendAway(npc, player);
                         }
                         remove = (!seen && (distance > 30.0 || age > 120.0)) || distance > 80.0 || age > 300.0;
+                        // 2026-12-11: a called-off Nemesis V could still see at the call-off goes the moment V looks away.
+                        if !remove && (!seen || distance > 60.0) && this.m_leftNemesis[i] > 0 && this.WasCalledOff(id) {
+                            remove = true;
+                            GRDebugLog(gi, "Cancelada: Nemesis #" + IntToString(this.m_leftNemesis[i]) + " se despawnea (V dejo de verlo)", "Spawner");
+                        }
                         // 2026-12-01: a fleeing leftover, or a hurt survivor walking off, is removed by GRDetection
                         // (unseen 5 s past 40 m, or past 200 m); only the 5 min unseen safety net applies here.
                         if IsDefined(det) && det.IsRunningAway(id) {
@@ -6023,6 +7137,8 @@ public class GRSpawner extends ScriptableSystem {
     }
 
     private func ResetEncounter() {
+        this.m_devDriveGang = "";
+        this.m_devDriveWalking = false;
         let deferDet: ref<GRDetection> = GRDetection.Get(this.GetGameInstance());
         if IsDefined(deferDet) {
             deferDet.ReleaseDeferred(false, false);
@@ -6082,6 +7198,10 @@ public class GRSpawner extends ScriptableSystem {
         this.m_vehicleStuckSince = 0.0;
         this.m_vehicleDismountFar = false;
         this.m_vehicleDismountFarSince = 0.0;
+        this.m_carReturnState = 0;
+        this.m_carReturnFar = false;
+        this.m_carReturnDrive = false;
+        this.m_lastSeenAt = 0.0;
         let none: EntityID;
         this.m_vehicleID = none;
     }
@@ -8139,12 +9259,13 @@ public class GRSpawner extends ScriptableSystem {
     }
 
     public func RemoveDeathAt(index: Int32) {
-        if index < ArraySize(this.m_deathKinds) && Equals(this.m_deathKinds[index], "knockout") && index < ArraySize(this.m_deathEntityIDs) {
+        if index < ArraySize(this.m_deathKinds) && index < ArraySize(this.m_deathEntityIDs)
+            && (Equals(this.m_deathKinds[index], "knockout") || Equals(this.m_deathKinds[index], "normal")) {
             ArrayPush(this.m_downedBodyIds, this.m_deathEntityIDs[index]);
             ArrayPush(this.m_downedNemesisIds, this.m_deaths[index]);
+            ArrayPush(this.m_downedKinds, this.m_deathKinds[index]);
             if ArraySize(this.m_downedBodyIds) > 16 {
-                ArrayErase(this.m_downedBodyIds, 0);
-                ArrayErase(this.m_downedNemesisIds, 0);
+                this.ForgetDowned(0);
             }
         }
         ArrayErase(this.m_deaths, index);
@@ -8164,6 +9285,159 @@ public class GRSpawner extends ScriptableSystem {
 
     public func ClearLateConfirms() {
         ArrayClear(this.m_lateConfirmIds);
+    }
+
+    // 2026-12-11: true while a knockout/death of this Nemesis waits to be settled (checkEncounter skips the survivor
+    // renown then - a knockout held while V carries the body used to count as surviving the encounter).
+    public func HasPendingDeath(nemesisId: Int32) -> Bool {
+        return ArrayContains(this.m_deaths, nemesisId);
+    }
+
+    public func GetLateArrestCount() -> Int32 {
+        return ArraySize(this.m_lateArrestIds);
+    }
+
+    public func GetLateArrest(index: Int32) -> Int32 {
+        return this.m_lateArrestIds[index];
+    }
+
+    public func ClearLateArrests() {
+        ArrayClear(this.m_lateArrestIds);
+    }
+
+    private func ForgetDowned(index: Int32) {
+        ArrayErase(this.m_downedBodyIds, index);
+        ArrayErase(this.m_downedNemesisIds, index);
+        if index < ArraySize(this.m_downedKinds) {
+            ArrayErase(this.m_downedKinds, index);
+        }
+    }
+
+    // A body V carries is mounted to V (vanilla carriedObject.swift); one in a car trunk is mounted to the car instead.
+    public func IsCarriedByPlayer(id: EntityID, player: ref<PlayerPuppet>) -> Bool {
+        if !IsDefined(player) || !EntityID.IsDefined(id) {
+            return false;
+        }
+        let info: MountingInfo = GameInstance.GetMountingFacility(this.GetGameInstance()).GetMountingInfoSingleWithIds(id);
+        return EntityID.IsDefined(info.parentId) && info.parentId == player.GetEntityID();
+    }
+
+    // 2026-12-11 (RedFalcon: "waiting: same as we discussed"): a Nemesis death waiting to be resolved is held while V
+    // carries the body - its clock restarts every tick, so the normal window only runs once V puts the body down.
+    private func TickCarriedDeaths() {
+        if ArraySize(this.m_deathEntityIDs) == 0 {
+            return;
+        }
+        let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance());
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_deathEntityIDs) && i < ArraySize(this.m_deathSince) {
+            if NotEquals(this.m_deathKinds[i], "confirmed") && NotEquals(this.m_deathKinds[i], "arrest")
+                && this.IsCarriedByPlayer(this.m_deathEntityIDs[i], player) {
+                this.m_deathSince[i] = this.Now();
+            }
+            i += 1;
+        }
+    }
+
+    // 2026-12-11 (RedFalcon: "as soon as placed in trunk, record and remove. it should apply to strongholds as well. Also
+    // Dead and put in trunk should count as for good"): called by the VehicleComponent trunk-close wrap (end of this file)
+    // with the body V just put in a trunk. A knocked-out Nemesis is arrested (Lua: Hierarchy.arrest), a dead one is dead
+    // for good; an ordinary gang member is just dead (GRDetection drops any knockout promotion). Returns true for our own
+    // spawns (ambush, raid, skirmish, stronghold guard), which the caller takes out of the trunk for deletion.
+    public func OnBodyTrunked(id: EntityID) -> Bool {
+        let gi: GameInstance = this.GetGameInstance();
+        let det: ref<GRDetection> = GRDetection.Get(gi);
+        if IsDefined(det) {
+            det.OnBodyTrunked(id);
+        }
+        let own: Bool = this.IsOwnSpawn(id);
+        // A Nemesis whose knockout/death the tick hasn't recorded yet gets recorded now.
+        let index: Int32 = this.IndexOf(id);
+        let left: Int32 = this.LeftoverIndex(id);
+        if (index >= 0 && this.m_nemesisIDs[index] > 0) || (left >= 0 && this.m_leftNemesis[left] > 0) {
+            this.MarkDead(id);
+        }
+        let label: String = EntityID.ToDebugString(id);
+        let i: Int32 = ArraySize(this.m_deathEntityIDs) - 1;
+        while i >= 0 {
+            if Equals(this.m_deathEntityIDs[i], id) {
+                let nemesisId: Int32 = this.m_deaths[i];
+                if Equals(this.m_deathKinds[i], "knockout") {
+                    this.m_deathKinds[i] = "arrest";
+                    GRDebugLog(this.GetGameInstance(), "Maletero: Nemesis #" + IntToString(nemesisId) + " noqueado y metido en el maletero: arrestado", "Spawner");
+                } else {
+                    if NotEquals(this.m_deathKinds[i], "confirmed") {
+                        this.m_deathKinds[i] = "confirmed";
+                    }
+                    GRDebugLog(this.GetGameInstance(), "Maletero: Nemesis #" + IntToString(nemesisId) + " muerto y metido en el maletero: muerto para siempre", "Spawner");
+                }
+                return own;
+            }
+            i -= 1;
+        }
+        let d: Int32 = ArraySize(this.m_downedBodyIds) - 1;
+        while d >= 0 {
+            if Equals(this.m_downedBodyIds[d], id) {
+                let downedId: Int32 = this.m_downedNemesisIds[d];
+                let downedKind: String = d < ArraySize(this.m_downedKinds) ? this.m_downedKinds[d] : "knockout";
+                this.ForgetDowned(d);
+                if Equals(downedKind, "knockout") {
+                    ArrayPush(this.m_lateArrestIds, downedId);
+                    GRDebugLog(this.GetGameInstance(), "Maletero: Nemesis #" + IntToString(downedId) + " (derribo ya resuelto) metido en el maletero: arrestado", "Spawner");
+                } else {
+                    ArrayPush(this.m_lateConfirmIds, downedId);
+                    GRDebugLog(this.GetGameInstance(), "Maletero: Nemesis #" + IntToString(downedId) + " (muerte ya resuelta) metido en el maletero: muerto para siempre", "Spawner");
+                }
+                return own;
+            }
+            d -= 1;
+        }
+        if own {
+            GRDebugLog(this.GetGameInstance(), "Maletero: " + label + " (pandillero comun, spawn propio) metido en el maletero: cuenta como muerto, se borra", "Spawner");
+        }
+        return own;
+    }
+
+    public func ScheduleTrunkDelete(id: EntityID) {
+        if !ArrayContains(this.m_trunkDeleteIds, id) {
+            ArrayPush(this.m_trunkDeleteIds, id);
+            ArrayPush(this.m_trunkDeleteAt, this.Now());
+        }
+    }
+
+    // Deletes the own spawns OnBodyTrunked took out of a trunk: once the body is no longer mounted (the unmount went
+    // through, so the car's trunk slot is free again), or after 3 s regardless.
+    private func TickTrunkDeletes() {
+        let i: Int32 = ArraySize(this.m_trunkDeleteIds) - 1;
+        if i < 0 {
+            return;
+        }
+        let facility: ref<IMountingFacility> = GameInstance.GetMountingFacility(this.GetGameInstance());
+        while i >= 0 {
+            let id: EntityID = this.m_trunkDeleteIds[i];
+            let waited: Float = this.Now() - this.m_trunkDeleteAt[i];
+            let mounted: Bool = facility.IsMountedToAnything(id);
+            if !mounted || waited >= 3.0 {
+                let left: Int32 = this.LeftoverIndex(id);
+                // TickLeftovers may already have removed it once it left the trunk.
+                if IsDefined(GameInstance.FindEntityByID(this.GetGameInstance(), id)) {
+                    GameInstance.GetDynamicEntitySystem().DeleteEntity(id);
+                }
+                if left >= 0 {
+                    this.RemoveLeftover(left);
+                }
+                // 2026-12-11 (RedFalcon: the Animals stronghold never fell after Wrecker #207 was arrested in a trunk):
+                // same trap as Vanish (2026-11-29). A knocked-out body gets no Dead event, so once deleted it was neither
+                // found nor confirmed dead, and AllNemesesNeutralized / CountStanding waited on it forever.
+                if !ArrayContains(this.m_confirmedDead, id) {
+                    ArrayPush(this.m_confirmedDead, id);
+                }
+                GRDebugLog(this.GetGameInstance(), "Maletero: " + EntityID.ToDebugString(id) + " borrado" + (mounted ? " (seguia montado tras 3 s)" : ""), "Spawner");
+                ArrayErase(this.m_trunkDeleteIds, i);
+                ArrayErase(this.m_trunkDeleteAt, i);
+            }
+            i -= 1;
+        }
     }
 
     public func DrainBountyDeaths(bounties: ref<GRBounties>) {
@@ -8414,6 +9688,51 @@ protected cb func OnQuickHackDistraction(evt: ref<QuickHackDistraction>) -> Bool
         if IsDefined(spawner) {
             spawner.OnDeviceDistractStarted(this);
         }
+    }
+    return result;
+}
+
+// 2026-12-11 (RedFalcon, trunk arrests): vanilla closes the trunk ~2 s after V dumps a body in it; by then the body is
+// mounted in the car's trunk_body slot. GRSpawner.OnBodyTrunked records it (arrest / dead for good / ordinary member
+// dead); our own spawns are then taken out of the trunk (vanilla's InstantUnmount + an unmount request, as
+// UnmountTrunkBody does) and deleted a moment later (GRSpawner.TickTrunkDeletes), which frees the trunk again.
+@wrapMethod(VehicleComponent)
+protected cb func OnVehicleDumpBodyCloseTrunkEvent(evt: ref<VehicleDumpBodyCloseTrunkEvent>) -> Bool {
+    let result: Bool = wrappedMethod(evt);
+    let vehicle: ref<VehicleObject> = this.GetVehicle();
+    if !IsDefined(vehicle) {
+        return result;
+    }
+    let gi: GameInstance = vehicle.GetGame();
+    let settings: ref<GRSettings> = GRSettings.Get(gi);
+    let spawner: ref<GRSpawner> = GRSpawner.Get(gi);
+    if !IsDefined(spawner) || (IsDefined(settings) && !settings.enabled) {
+        return result;
+    }
+    // Vanilla keeps the dumped body in m_trunkNpcBody (OnVehicleDumpBody); check it really sits in this car's trunk slot.
+    let trunkBody: wref<GameObject> = this.m_trunkNpcBody;
+    if !IsDefined(trunkBody) {
+        return result;
+    }
+    let slotID: MountingSlotId;
+    slotID.id = n"trunk_body";
+    let facility: ref<IMountingFacility> = GameInstance.GetMountingFacility(gi);
+    let info: MountingInfo = facility.GetMountingInfoSingleWithIds(trunkBody.GetEntityID(), vehicle.GetEntityID(), slotID);
+    if !EntityID.IsDefined(info.childId) || !Equals(info.parentId, vehicle.GetEntityID()) {
+        GRDebugLog(gi, "Maletero: cuerpo " + EntityID.ToDebugString(trunkBody.GetEntityID()) + " no aparece montado en el maletero, se ignora", "Spawner");
+        return result;
+    }
+    if spawner.OnBodyTrunked(info.childId) {
+        let body: ref<GameObject> = GameInstance.FindEntityByID(gi, info.childId) as GameObject;
+        if IsDefined(body) {
+            let instantUnmount: ref<AIEvent> = new AIEvent();
+            instantUnmount.name = n"InstantUnmount";
+            body.QueueEvent(instantUnmount);
+        }
+        let request: ref<UnmountingRequest> = new UnmountingRequest();
+        request.lowLevelMountingInfo = info;
+        facility.Unmount(request);
+        spawner.ScheduleTrunkDelete(info.childId);
     }
     return result;
 }

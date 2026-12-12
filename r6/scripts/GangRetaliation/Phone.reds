@@ -21,6 +21,115 @@ public class GRPhone extends ScriptableSystem {
     // ("contact/conversation/first"), so a full range recycles only its oldest message instead of wiping the thread.
     private persistent let m_lastSlotKeys: array<CName>;
     private persistent let m_lastSlots: array<Int32>;
+    // 2026-12-11 (RedFalcon: "is it possible for the bounty texts to open to the bounty its related to by pressing a
+    // key?" / "same with texts from nemeses"): what each thread's NEWEST text is about, by the conversation's journal
+    // hash (a thread shows all its texts in one window, so only the newest one matters).
+    // kind: 1-4 = bounty text (offer / accepted / paid / failed), LinkNemesis() = Nemesis text. day = the contract's offer day.
+    private persistent let m_linkThreads: array<Int32>;
+    private persistent let m_linkKinds: array<Int32>;
+    private persistent let m_linkIds: array<Int32>;
+    private persistent let m_linkDays: array<Int32>;
+
+    public static func LinkNemesis() -> Int32 {
+        return 10;
+    }
+
+    // kind 0 = this thread's newest text isn't about anyone.
+    public func SetLink(contactId: String, conversationId: String, kind: Int32, nemesisId: Int32, day: Int32) {
+        let journal: ref<JournalManager> = GameInstance.GetJournalManager(this.GetGameInstance());
+        let thread: wref<JournalEntry> = journal.GetEntryByString("contacts/" + contactId + "/" + conversationId, "gameJournalPhoneConversation");
+        if !IsDefined(thread) {
+            return;
+        }
+        let hash: Int32 = journal.GetEntryHash(thread);
+        let i: Int32 = ArrayFindFirst(this.m_linkThreads, hash);
+        if i >= 0 {
+            ArrayErase(this.m_linkThreads, i);
+            ArrayErase(this.m_linkKinds, i);
+            ArrayErase(this.m_linkIds, i);
+            ArrayErase(this.m_linkDays, i);
+        }
+        if kind > 0 && nemesisId > 0 {
+            ArrayPush(this.m_linkThreads, hash);
+            ArrayPush(this.m_linkKinds, kind);
+            ArrayPush(this.m_linkIds, nemesisId);
+            ArrayPush(this.m_linkDays, day);
+        }
+    }
+
+    // The conversation a message window shows: its journal entry is a conversation, a message or a contact (then
+    // only if that contact has a single open conversation).
+    private func ThreadOf(entry: wref<JournalEntry>) -> wref<JournalEntry> {
+        let none: wref<JournalEntry>;
+        let journal: ref<JournalManager> = GameInstance.GetJournalManager(this.GetGameInstance());
+        if IsDefined(entry as JournalPhoneConversation) {
+            return entry;
+        }
+        if IsDefined(entry as JournalPhoneMessage) {
+            return journal.GetParentEntry(entry);
+        }
+        if !IsDefined(entry as JournalContact) {
+            return none;
+        }
+        let filter: JournalRequestStateFilter;
+        filter.active = true;
+        let children: array<wref<JournalEntry>>;
+        journal.GetChildren(entry, filter, children);
+        let thread: wref<JournalEntry>;
+        for child in children {
+            if IsDefined(child as JournalPhoneConversation) {
+                if IsDefined(thread) {
+                    return none;
+                }
+                thread = child;
+            }
+        }
+        return thread;
+    }
+
+    // Index into the m_link arrays for what the message window shows, or -1: not one of ours, the mod is off, or its
+    // Nemesis is gone. (A bounty text always has something to open: the board keeps paid and failed contracts.)
+    private func LinkFor(entry: wref<JournalEntry>) -> Int32 {
+        let settings: ref<GRSettings> = GRSettings.Get(this.GetGameInstance());
+        if IsDefined(settings) && !settings.enabled {
+            return -1;
+        }
+        let thread: wref<JournalEntry> = this.ThreadOf(entry);
+        if !IsDefined(thread) {
+            return -1;
+        }
+        let i: Int32 = ArrayFindFirst(this.m_linkThreads, GameInstance.GetJournalManager(this.GetGameInstance()).GetEntryHash(thread));
+        if i < 0 || i >= ArraySize(this.m_linkKinds) || i >= ArraySize(this.m_linkIds) || i >= ArraySize(this.m_linkDays) {
+            return -1;
+        }
+        if this.m_linkKinds[i] == GRPhone.LinkNemesis() {
+            let bounties: ref<GRBounties> = GRBounties.Get(this.GetGameInstance());
+            if !IsDefined(bounties) || !IsDefined(bounties.FindEntry(this.m_linkIds[i])) {
+                return -1;
+            }
+        }
+        return i;
+    }
+
+    public func HasLink(entry: wref<JournalEntry>) -> Bool {
+        return this.LinkFor(entry) >= 0;
+    }
+
+    // Asks the menu to open on it. Returns the menu to open, or None.
+    public func RequestLink(entry: wref<JournalEntry>) -> CName {
+        let i: Int32 = this.LinkFor(entry);
+        let data: ref<GRMenuData> = GRMenuData.Get(this.GetGameInstance());
+        if i < 0 || !IsDefined(data) {
+            return n"None";
+        }
+        GRLog("SMS: se abre el menu desde un mensaje (tipo " + IntToString(this.m_linkKinds[i]) + ", #" + IntToString(this.m_linkIds[i]) + ", dia " + IntToString(this.m_linkDays[i]) + ")");
+        if this.m_linkKinds[i] == GRPhone.LinkNemesis() {
+            data.RequestNemesisFocus(this.m_linkIds[i]);
+            return n"gangretaliation_nemesis_menu";
+        }
+        data.RequestContractFocus(this.m_linkIds[i], this.m_linkDays[i], this.m_linkKinds[i]);
+        return n"gangretaliation_bounty_menu";
+    }
 
     private func RememberSender(entry: wref<JournalEntry>, signature: String) {
         if !IsDefined(entry) {
@@ -82,22 +191,22 @@ public class GRPhone extends ScriptableSystem {
     // the Nemesis's own gang contact (gr_gang_<gang>, built by build/build_gang_phones.py into
     // GangRetaliationGangPhones.archive), signed with just their name and nickname. If that contact isn't in the
     // journal (archive missing), they fall back to "Unknown number" with the old name + gang signature.
-    public func SendThreat(from: String, gang: String, fallbackText: String) -> Bool {
+    public func SendThreat(from: String, gang: String, fallbackText: String, opt nemesisId: Int32) -> Bool {
         let contact: String = this.GangContact(gang);
         if StrLen(contact) > 0 {
-            return this.SendJournalSms(contact, "gr_threats", 1, 12, from, "   - " + from, fallbackText);
+            return this.SendJournalSms(contact, "gr_threats", 1, 12, from, "   - " + from, fallbackText, nemesisId);
         }
-        return this.SendJournalSms("gr_unknown", "gr_threats", 1, 12, from, this.Signature(from, gang), fallbackText);
+        return this.SendJournalSms("gr_unknown", "gr_threats", 1, 12, from, this.Signature(from, gang), fallbackText, nemesisId);
     }
 
-    public func SendReturn(from: String, gang: String, fallbackText: String) -> Bool {
+    public func SendReturn(from: String, gang: String, fallbackText: String, opt nemesisId: Int32) -> Bool {
         let contact: String = this.GangContact(gang);
         if StrLen(contact) > 0 {
             // 2026-12-06 (RedFalcon: "gonna move to 5 return lines"): gang threads have return slots 13-17;
             // gr_unknown (Nova's journal, below) still has 13-15.
-            return this.SendJournalSms(contact, "gr_threats", 13, this.HasSlot(contact, "gr_threats", 17) ? 17 : 15, from, "   - " + from, fallbackText);
+            return this.SendJournalSms(contact, "gr_threats", 13, this.HasSlot(contact, "gr_threats", 17) ? 17 : 15, from, "   - " + from, fallbackText, nemesisId);
         }
-        return this.SendJournalSms("gr_unknown", "gr_threats", 13, 15, from, this.Signature(from, gang), fallbackText);
+        return this.SendJournalSms("gr_unknown", "gr_threats", 13, 15, from, this.Signature(from, gang), fallbackText, nemesisId);
     }
 
     // "gr_gang_maelstrom" etc. if that gang's contact exists in the journal, else "".
@@ -153,7 +262,7 @@ public class GRPhone extends ScriptableSystem {
         return "   - " + from + " (" + GRIntelSystem.GangLabel(gang) + ")";
     }
 
-    private func SendJournalSms(contactId: String, conversationId: String, first: Int32, last: Int32, from: String, signature: String, fallbackText: String) -> Bool {
+    private func SendJournalSms(contactId: String, conversationId: String, first: Int32, last: Int32, from: String, signature: String, fallbackText: String, opt nemesisId: Int32) -> Bool {
         let journal: ref<JournalManager> = GameInstance.GetJournalManager(this.GetGameInstance());
         let contact: String = "contacts/" + contactId;
         if !IsDefined(journal.GetEntryByString(contact, "gameJournalContact")) {
@@ -162,6 +271,7 @@ public class GRPhone extends ScriptableSystem {
         }
         let next: Int32 = this.NextSlot(contactId, conversationId, first, last);
         this.ActivateSlot(contactId, conversationId, next, true);
+        this.SetLink(contactId, conversationId, GRPhone.LinkNemesis(), nemesisId, 0);
         let path: String = contact + "/" + conversationId + "/sms_" + GRPhone.Pad(next);
         this.RememberSender(journal.GetEntryByString(path, "gameJournalPhoneMessage"), signature);
         GRLog("SMS al telefono: sms_" + GRPhone.Pad(next) + " (" + from + ")");
@@ -374,4 +484,45 @@ protected func OnJournalEntryUpdated(entry: wref<JournalEntry>, extraData: ref<I
         // 2026-12-01: GetText() is the localization key, not the text - resolve it first (sending key + signature made
         // the label show only the key's text, which is why the signature never appeared).
         inkTextRef.SetText(this.m_labelPathRef, GRPhone.BaseText(GetLocalizedText(message.GetText())) + "\n" + signature);    }
+}
+
+// The message window's own "open journal" key (vanilla: a text with a quest attached opens it in the journal), for our
+// texts: opens the Bounty Board / NEMESES menu on what the thread's newest text is about.
+@wrapMethod(PhoneMessagePopupGameController)
+private final func SetupData() -> Void {
+    wrappedMethod();
+    let phone: ref<GRPhone> = GRPhone.Get(this.m_player.GetGame());
+    if IsDefined(phone) && IsDefined(this.m_data) && phone.HasLink(this.m_data.journalEntry) {
+        inkWidgetRef.SetVisible(this.m_hintTrack, true);
+    }
+}
+
+@wrapMethod(PhoneMessagePopupGameController)
+private final func HandleCommonInputActions(actionName: CName) -> Bool {
+    if Equals(actionName, n"phone_open_journal") && IsDefined(this.m_data) {
+        let phone: ref<GRPhone> = GRPhone.Get(this.m_player.GetGame());
+        let menu: CName = IsDefined(phone) ? phone.RequestLink(this.m_data.journalEntry) : n"None";
+        if NotEquals(menu, n"None") {
+            this.QueueEvent(new KeepPhoneOpenWhenInHubMenuEvent());
+            let evt: ref<StartHubMenuEvent> = new StartHubMenuEvent();
+            evt.SetStartMenu(menu);
+            this.QueueBroadcastEvent(evt);
+            return true;
+        }
+    }
+    return wrappedMethod(actionName);
+}
+
+// The hub opens a start menu by looking its name up among the vanilla menus, which don't include ours.
+@wrapMethod(MenuHubLogicController)
+public final func SelectMenuExternally(menuName: CName, opt submenuName: CName, opt userData: ref<IScriptable>) -> Void {
+    let bounty: Bool = Equals(menuName, n"gangretaliation_bounty_menu");
+    if !bounty && NotEquals(menuName, n"gangretaliation_nemesis_menu") {
+        wrappedMethod(menuName, submenuName, userData);
+        return;
+    }
+    let evt: ref<OpenMenuRequest> = new OpenMenuRequest();
+    evt.m_eventData = bounty ? GRBountyMenuItem(GetGameInstance()) : GRNemesisMenuItem(GetGameInstance());
+    evt.m_isMainMenu = true;
+    this.QueueEvent(evt);
 }

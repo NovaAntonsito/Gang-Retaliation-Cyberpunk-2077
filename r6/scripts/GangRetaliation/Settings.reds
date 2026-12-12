@@ -18,6 +18,14 @@ public func GRRegisterSettingsListener(listener: ref<IScriptable>) {}
 @if(!ModuleExists("ModSettingsModule"))
 public func GRUnregisterSettingsListener(listener: ref<IScriptable>) {}
 
+// Where the NEMESES and BOUNTY BOARD buttons go in the main (hub) menu. Other mods put buttons in the same columns
+// (Hot Scenes adds one above JOURNAL on hover, after ours is placed, so it can't be detected).
+public enum GRMenuPlacement {
+    AboveJournal = 0,
+    UnderNemeses = 1,
+    BottomBar = 2
+}
+
 public class GRSettings extends ScriptableSystem {
     public static func Get(gi: GameInstance) -> ref<GRSettings> {
         return GameInstance.GetScriptableSystemsContainer(gi).Get(n"GangRetaliation.GRSettings") as GRSettings;
@@ -68,6 +76,16 @@ public class GRSettings extends ScriptableSystem {
     @runtimeProperty("ModSettings.displayName", "GR-SetBossBar")
     @runtimeProperty("ModSettings.description", "GR-SetBossBarDesc")
     public let bossBar: Bool = true;
+
+    @runtimeProperty("ModSettings.mod", "GR-ModName")
+    @runtimeProperty("ModSettings.category", "GR-CatGeneral")
+    @runtimeProperty("ModSettings.category.order", "10")
+    @runtimeProperty("ModSettings.displayName", "GR-SetMenuPlacement")
+    @runtimeProperty("ModSettings.description", "GR-SetMenuPlacementDesc")
+    @runtimeProperty("ModSettings.displayValues.AboveJournal", "GR-MenuPlaceJournal")
+    @runtimeProperty("ModSettings.displayValues.UnderNemeses", "GR-MenuPlaceNemeses")
+    @runtimeProperty("ModSettings.displayValues.BottomBar", "GR-MenuPlaceBottom")
+    public let menuPlacement: GRMenuPlacement = GRMenuPlacement.AboveJournal;
 
     @runtimeProperty("ModSettings.mod", "GR-ModName")
     @runtimeProperty("ModSettings.category", "GR-CatGeneral")

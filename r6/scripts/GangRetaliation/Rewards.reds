@@ -1907,6 +1907,16 @@ public class GRBounties extends ScriptableSystem {
             return false;
         }
         phone.ActivateSlot(contactId, GRBounties.SmsThread(), slot, contact == GRBounties.SmsFallbackContact());
+        // which contract this text is about: the target's newest one (same Nemesis can have had several)
+        let offerDay: Int32 = -1;
+        let j: Int32 = 0;
+        while j < ArraySize(this.m_ids) && j < ArraySize(this.m_offerDays) {
+            if this.m_ids[j] == nemesisId {
+                offerDay = this.m_offerDays[j];
+            }
+            j += 1;
+        }
+        phone.SetLink(contactId, GRBounties.SmsThread(), kind == GRBounties.SmsEggKind() ? 0 : kind, nemesisId, offerDay);
         GRLog("SMS fixer: " + GRBounties.FixerName(fixer) + " sms_" + GRPhone.Pad(slot) + " (" + GRBounties.SmsKindName(kind) + " #" + IntToString(nemesisId) + ") en contacts/" + contactId);
         return true;
     }

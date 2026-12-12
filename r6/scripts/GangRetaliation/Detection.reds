@@ -35,6 +35,16 @@ public class GRCandidate {
     // 2026-12-05 (RedFalcon: two cowering Animals kept V in combat; two CET memory wipes ended it): last time a
     // cowering fleer was memory-wiped.
     public let cowerWipeAt: Float;
+    // 2026-12-11 directed flee: after the panic seconds, a scripted sprint home (or to a stronghold escape point).
+    public let directed: Bool;
+    public let directedAt: Float;
+    public let fleeAtStronghold: Bool;
+    public let fleeTarget: Vector4;
+    public let fleeHow: String;
+    public let routeCombatSince: Float;
+    public let routeWiped: Bool;
+    public let routeCombatLogs: Int32;
+    public let routeAlertLogs: Int32;
     // Set once the first time a fleer's attitude is found flipped back to Hostile (log once).
     public let hostileFlipLogged: Bool;
     public let limbsMissing: Bool;
@@ -79,6 +89,9 @@ public class GRNemesisEvent {
     public let atStronghold: Bool;
     // Mirrors GRCandidate.chasedOff.
     public let chasedOff: Bool;
+    // 2026-12-11: the promoted body, so a knockout promotion can be undone if V puts that body in a trunk
+    // (Lua calls GRDetection.LinkPromotion with the new Nemesis id; see OnBodyTrunked).
+    public let entityID: EntityID;
 }
 
 public class GRDetection extends ScriptableSystem {
@@ -86,6 +99,13 @@ public class GRDetection extends ScriptableSystem {
     private let m_pending: array<ref<GRNemesisEvent>>;
 
     private let m_promoted: array<EntityID>;
+    // 2026-12-11 (RedFalcon: "ordinary gang members: treat them as dead. no promotions no jail"): bodies V put in a
+    // trunk are never promoted; a knockout promotion already made from one is queued in m_trunkedNemesisIds for Lua
+    // to take back off the roster. m_linkBodies/m_linkIds pair a knockout promotion's body with the Nemesis Lua made.
+    private let m_trunkedIds: array<EntityID>;
+    private let m_linkBodies: array<EntityID>;
+    private let m_linkIds: array<Int32>;
+    private let m_trunkedNemesisIds: array<Int32>;
 
     private let m_combatants: array<EntityID>;
 
@@ -138,6 +158,41 @@ public class GRDetection extends ScriptableSystem {
 
     public static func Get(gi: GameInstance) -> ref<GRDetection> {
         return GameInstance.GetScriptableSystemsContainer(gi).Get(n"GangRetaliation.GRDetection") as GRDetection;
+    }
+
+    // 2026-12-11 (RedFalcon: "i'd like it to be accurate"): vanilla OnPotentialDeath gives a non-lethal hit the Defeated
+    // state instead of Unconscious when the NPC has UnconsciousImmunity (and fist fights give DefeatedWithRecover). Those
+    // are knockouts too, so the NPCPuppet.OnPotentialDeath wrap below records them here, using the game's own
+    // non-lethal check (SearchForNonlethalFlag). Last 64 kept.
+    private let m_nonLethalDefeatIds: array<EntityID>;
+
+    public func RecordNonLethalDefeat(id: EntityID) {
+        if ArrayContains(this.m_nonLethalDefeatIds, id) {
+            return;
+        }
+        ArrayPush(this.m_nonLethalDefeatIds, id);
+        if ArraySize(this.m_nonLethalDefeatIds) > 64 {
+            ArrayErase(this.m_nonLethalDefeatIds, 0);
+        }
+    }
+
+    public func IsNonLethalDefeat(id: EntityID) -> Bool {
+        return ArrayContains(this.m_nonLethalDefeatIds, id);
+    }
+
+    // A real knockout: the Unconscious effect, or Defeated from a non-lethal hit. Defeated from lethal damage is a kill.
+    public static func IsKnockedOut(npc: ref<ScriptedPuppet>) -> Bool {
+        if !IsDefined(npc) || npc.IsDead() {
+            return false;
+        }
+        if ScriptedPuppet.IsUnconscious(npc) {
+            return true;
+        }
+        if !ScriptedPuppet.IsDefeated(npc) {
+            return false;
+        }
+        let det: ref<GRDetection> = GRDetection.Get(npc.GetGame());
+        return IsDefined(det) && det.IsNonLethalDefeat(npc.GetEntityID());
     }
 
     private func OnAttach() {
@@ -1162,6 +1217,135 @@ public class GRDetection extends ScriptableSystem {
         GRSpeech.Say(npc, loc.GetText("GR-Gang-" + gang), line, 5.0);
     }
 
+    private func DirectFlee(npc: ref<ScriptedPuppet>, candidate: ref<GRCandidate>, player: ref<PlayerPuppet>) {
+        let puppet: ref<NPCPuppet> = npc as NPCPuppet;
+        if !IsDefined(puppet) {
+            return;
+        }
+        let gi: GameInstance = this.GetGameInstance();
+        let first: Bool = !candidate.directed;
+        candidate.directed = true;
+        candidate.directedAt = this.Now();
+        // 2026-12-11 (RedFalcon: "can we just target the next stronghold not causing a cross by V?" / "any spot should
+        // count"): the target is picked once (the route is built once). Own stronghold if it isn't past V (never at a
+        // stronghold fight); else the nearest active stronghold of any gang that isn't past V (at a stronghold fight: at
+        // least 200 m off, so not the one being fought at); last resort a spot ~150 m away from V. The bare 150 m spot
+        // was the only target seen to make fleers jump there off-screen (twice, 22:50/22:57); home runs never did.
+        if first || Vector4.IsZero(candidate.fleeTarget) {
+            let spawner: ref<GRSpawner> = GRSpawner.Get(gi);
+            candidate.fleeAtStronghold = IsDefined(spawner) && spawner.IsStrongholdActive();
+            let sh: ref<GRStronghold> = GRStronghold.Get(gi);
+            let pos: Vector4 = npc.GetWorldPosition();
+            let away: Vector4 = pos - player.GetWorldPosition();
+            away.Z = 0.0;
+            let home: Vector4 = IsDefined(sh) ? sh.GetGangSitePosition(candidate.gang) : Vector4.EmptyVector();
+            let toHome: Vector4 = home - pos;
+            toHome.Z = 0.0;
+            candidate.fleeTarget = Vector4.EmptyVector();
+            // Same rule as the ambush walk-off (GRSpawner.SendHome): never run back past V to get home.
+            if !candidate.fleeAtStronghold && !Vector4.IsZero(home) && Vector4.Length(toHome) >= 5.0
+                && !(Vector4.Length(away) > 0.5 && Vector4.GetAngleBetween(toHome, away) > 90.0) {
+                candidate.fleeTarget = home;
+                candidate.fleeHow = "hacia su guarida";
+            } else {
+                let site: Int32 = IsDefined(sh) ? sh.NearestSiteNotPastV(pos, away, candidate.fleeAtStronghold ? 200.0 : 5.0) : -1;
+                if site >= 0 {
+                    candidate.fleeTarget = sh.GetSitePosAt(site);
+                    candidate.fleeHow = "hacia la guarida de " + sh.GetSiteGangAt(site) + " (la mas cercana sin pasar por V"
+                        + (candidate.fleeAtStronghold ? ", pelea en guarida" : Vector4.IsZero(home) ? ", sin guarida propia" : ", la suya detras de V") + ")";
+                } else {
+                    candidate.fleeTarget = GRAwayFrom(npc, player, 150.0);
+                    candidate.fleeHow = "lejos de V (ninguna guarida sin pasar por V)";
+                }
+            }
+        }
+        let target: Vector4 = candidate.fleeTarget;
+        let how: String = candidate.fleeHow + " a " + IntToString(Cast<Int32>(Vector4.Distance2D(npc.GetWorldPosition(), target))) + " m";
+        // 2026-12-11 (scared-run dev test, RedFalcon: "after the initial flee, he starts walking with his shoulders hunched,
+        // so i think fear is still assigned"): while the game's flee reaction runs it ignores move orders. So after the
+        // panic the reaction is ended once, and the run goes along the sidewalks (GRWalkRoutes, Sidewalks.reds), which
+        // re-sends and handles stalls itself. Without a route system, the old straight sprint order.
+        let routes: ref<GRWalkRoutes> = GRWalkRoutes.Get(gi);
+        if first {
+            let reactions: ref<ReactionManagerComponent> = puppet.GetStimReactionComponent();
+            if IsDefined(reactions) {
+                reactions.GRStopFlee();
+            }
+            NPCPuppet.ChangeHighLevelState(puppet, gamedataNPCHighLevelState.Relaxed);
+            // 2026-12-11 (RedFalcon: "can you make them not see or sense V?" / "then the trigger shouldnt happen"): a
+            // fleer following him back into combat came from him seeing / hearing V. Senses off for the run (same
+            // Toggle(false) the stronghold guards use outside their line) and no detection of V.
+            let senses: ref<SenseComponent> = puppet.GetSensesComponent();
+            if IsDefined(senses) {
+                senses.IgnoreLODChange(true);
+                senses.Toggle(false);
+                senses.SetDetectionMultiplier(player.GetEntityID(), 0.0);
+                senses.ResetDetection(player.GetEntityID());
+            }
+            if IsDefined(routes) {
+                routes.StartRoute(npc.GetEntityID(), target, moveMovementType.Sprint, false, 0.0, "Huida " + this.TagCandidate(candidate));
+            }
+            this.Debug("Huida dirigida: tras el panico corre " + how + (IsDefined(routes) ? " por la acera" : "") + " (" + this.TagCandidate(candidate) + ")");
+        }
+        if !IsDefined(routes) || !routes.IsWalking(npc.GetEntityID()) {
+            GRMoveTo(puppet, target, moveMovementType.Sprint, 2.0);
+        }
+    }
+
+    // 2026-12-11 (RedFalcon, skirmish Voodoo vs Animals: a Voodoo fleer at 3% stood frozen "saying shed get me" for 80+ s,
+    // ignoring every run order; the Animals fleer next to her only got going once apart): a stuck fleer is calmed down
+    // again - flee reaction ended, Relaxed, neutral both ways to V and to everything in her threat list (the other gang
+    // in a skirmish too), threats cleared. Returns her state before that, for the stall log: high-level state, combat,
+    // workspot, threat count, status effects.
+    public func ReCalmFleer(npc: ref<NPCPuppet>, player: ref<PlayerPuppet>) -> String {
+        if !IsDefined(npc) {
+            return "";
+        }
+        // Never "calm" (Relaxed) someone lying knocked out.
+        if GRDetection.IsNeutralized(npc) || StatusEffectSystem.ObjectHasStatusEffect(npc, t"BaseStatusEffect.Unconscious") {
+            return "fuera de combate, no se toca";
+        }
+        let gi: GameInstance = this.GetGameInstance();
+        let diag: String = "estado " + EnumValueToString("gamedataNPCHighLevelState", Cast<Int64>(EnumInt(npc.GetHighLevelStateFromBlackboard())))
+            + ", combate " + (NPCPuppet.IsInCombat(npc) ? "si" : "no")
+            + ", workspot " + (GameInstance.GetWorkspotSystem(gi).IsActorInWorkspot(npc) ? "si" : "no");
+        let agent: ref<AttitudeAgent> = npc.GetAttitudeAgent();
+        let tracker: ref<TargetTrackerComponent> = npc.GetTargetTrackerComponent();
+        let threatCount: Int32 = 0;
+        if IsDefined(tracker) {
+            let threats: array<TrackedLocation> = tracker.GetThreats(false);
+            threatCount = ArraySize(threats);
+            for t in threats {
+                let other: ref<GameObject> = t.entity as GameObject;
+                if IsDefined(other) && IsDefined(agent) && IsDefined(other.GetAttitudeAgent()) {
+                    agent.SetAttitudeTowards(other.GetAttitudeAgent(), EAIAttitude.AIA_Neutral);
+                    other.GetAttitudeAgent().SetAttitudeTowards(agent, EAIAttitude.AIA_Neutral);
+                }
+            }
+            tracker.ClearThreats();
+        }
+        diag += ", amenazas " + IntToString(threatCount);
+        let effects: array<ref<StatusEffect>> = StatusEffectHelper.GetAppliedEffects(npc);
+        let names: String = "";
+        let shown: Int32 = 0;
+        for e in effects {
+            if shown < 6 && IsDefined(e) && IsDefined(e.GetRecord()) {
+                names += (shown > 0 ? " " : "") + TDBID.ToStringDEBUG(e.GetRecord().GetID());
+                shown += 1;
+            }
+        }
+        diag += ", efectos " + IntToString(ArraySize(effects)) + (shown > 0 ? " (" + names + ")" : "");
+        if IsDefined(agent) && IsDefined(player) && IsDefined(player.GetAttitudeAgent()) {
+            agent.SetAttitudeTowards(player.GetAttitudeAgent(), EAIAttitude.AIA_Neutral);
+        }
+        let reactions: ref<ReactionManagerComponent> = npc.GetStimReactionComponent();
+        if IsDefined(reactions) {
+            reactions.GRStopFlee();
+        }
+        NPCPuppet.ChangeHighLevelState(npc, gamedataNPCHighLevelState.Relaxed);
+        return diag;
+    }
+
     public func UpdateFleeing() {
         // 2026-12-05 (RedFalcon, Maelstrom fleer 16:55): this runs from CET's real-time loop, which keeps going while
         // the game is paused. Paused, the fleer and V don't move, so every tick counted as "no progress" and 3 nudges
@@ -1220,7 +1404,60 @@ public class GRDetection extends ScriptableSystem {
                     // drops out of Fear, but we reassert Fear every tick, so a stalled native flee never got a refresh.
                     // Progress check instead: no new 1 m of distance in 4 s -> nudge. Odd nudges restart the native
                     // Flee reaction; even ones send a scripted sprint to a navmesh point 40 m away from V.
-                    if candidate.nativeFlee && IsDefined(player) {
+                    // 2026-12-11 (RedFalcon: "make them run in the direction of the stronghold instead of relying on built in
+                    // flee" / "except at stronghold, i guess we would pick a different spot" / "fear may still provide the
+                    // panic sounds"): the native flee only covers the first 4 s (panic: fear voice, Fear state kept below);
+                    // then a scripted sprint toward the gang's stronghold, renewed every 4 s (a far order stops after
+                    // ~150 m, dev walk test). At a stronghold fight: one escape point ~150 m away from V instead.
+                    if candidate.nativeFlee && IsDefined(player) && !candidate.cowering && elapsed >= 4.0 && this.Now() - candidate.directedAt >= 4.0 {
+                        this.DirectFlee(npc, candidate, player);
+                    }
+                    // 2026-12-11: a sidewalk run handles its own stalls (re-send, skip a leg, give up), so no nudges meanwhile.
+                    let fleeRoutes: ref<GRWalkRoutes> = GRWalkRoutes.Get(this.GetGameInstance());
+                    let onRoute: Bool = candidate.directed && IsDefined(fleeRoutes) && fleeRoutes.IsWalking(candidate.entityID);
+                    // 2026-12-11 (RedFalcon: "if i follow a fleer he keeps getting hostile for a bit before running again"):
+                    // the run home drops Fear (it blocks our move orders), and Fear was what kept him out of combat, so
+                    // with V close the game pulled him back into the fight. On a route: in combat -> clear his threats +
+                    // Relaxed every tick; still in combat after 3 s -> one memory wipe (as for cowering fleers; it plays
+                    // a sound, so it's the backup).
+                    if onRoute {
+                        let routePuppet: ref<NPCPuppet> = npc as NPCPuppet;
+                        if IsDefined(routePuppet) && NPCPuppet.IsInCombat(routePuppet) {
+                            if candidate.routeCombatSince <= 0.0 {
+                                candidate.routeCombatSince = this.Now();
+                            }
+                            // 2026-12-11 (RedFalcon: "there was still a delay", skirmish 23:10: two Animals and a Voodoo
+                            // fleer stood ~12 s flipping combat <-> Alerted every second until the fight around them
+                            // ended): clearing threats alone let rival-gang fleers re-acquire each other at once. Now the
+                            // full re-calm: neutral both ways with everyone in the threat list, and to V.
+                            this.ReCalmFleer(routePuppet, player);
+                            if !candidate.routeWiped && this.Now() - candidate.routeCombatSince >= 3.0 {
+                                candidate.routeWiped = true;
+                                StatusEffectHelper.ApplyStatusEffect(routePuppet, t"BaseStatusEffect.MemoryWipeExitCombat");
+                                this.Debug("Huida por acera: sigue en combate 3 s, se le borra la memoria (" + this.TagCandidate(candidate) + ")");
+                            } else if candidate.routeCombatLogs < 5 {
+                                candidate.routeCombatLogs += 1;
+                                this.Debug("Huida por acera: volvio a combate, se le limpian las amenazas (" + this.TagCandidate(candidate) + ")");
+                            }
+                        } else {
+                            // Alerted doesn't reset the 3 s combat clock: the flip combat <-> Alerted every tick kept
+                            // resetting it, so the memory-wipe backup never fired (2026-12-11 skirmish).
+                            if IsDefined(routePuppet) && !Equals(routePuppet.GetHighLevelStateFromBlackboard(), gamedataNPCHighLevelState.Alerted) {
+                                candidate.routeCombatSince = 0.0;
+                            }
+                            // 2026-12-11 (RedFalcon: "got a voodoo who started to flee and came back"): out of combat she
+                            // sat in Alerted, and the search walked her back to where she last saw V (13 m -> 0.6 m, 40 s,
+                            // route never advanced); our move order every 3 s lost to it. Alerted on a route -> calm again.
+                            if IsDefined(routePuppet) && Equals(routePuppet.GetHighLevelStateFromBlackboard(), gamedataNPCHighLevelState.Alerted) {
+                                let alertDiag: String = this.ReCalmFleer(routePuppet, player);
+                                if candidate.routeAlertLogs < 5 {
+                                    candidate.routeAlertLogs += 1;
+                                    this.Debug("Huida por acera: en alerta (buscando a V), se calma de nuevo (" + this.TagCandidate(candidate) + ") | antes: " + alertDiag);
+                                }
+                            }
+                        }
+                    }
+                    if candidate.nativeFlee && IsDefined(player) && !onRoute {
                         if run > candidate.stallRun + 1.0 || distance > candidate.stallDist + 1.0 {
                             candidate.stallRun = run;
                             candidate.stallDist = distance;
@@ -1279,7 +1516,12 @@ public class GRDetection extends ScriptableSystem {
                             candidate.stallStreak += 1;
                             let stalled: ref<NPCPuppet> = npc as NPCPuppet;
                             if IsDefined(stalled) {
-                                if candidate.stallKicks % 2 == 1 {
+                                if candidate.stallKicks % 2 == 1 && candidate.directed {
+                                    let stallDiag: String = this.ReCalmFleer(stalled, player);
+                                    this.DirectFlee(npc, candidate, player);
+                                    this.Debug("Huida atascada: 4 s sin avanzar, se calma de nuevo y se reenvia la carrera dirigida (empujon "
+                                        + IntToString(candidate.stallKicks) + ", " + this.TagCandidate(candidate) + ") | antes: " + stallDiag);
+                                } else if candidate.stallKicks % 2 == 1 {
                                     let stallReactions: ref<ReactionManagerComponent> = stalled.GetStimReactionComponent();
                                     if IsDefined(stallReactions) {
                                         stallReactions.GRForceFlee(player);
@@ -1299,8 +1541,10 @@ public class GRDetection extends ScriptableSystem {
                         // this is just a state flag (no fresh AIReactionData, no risk of the bounce-back
                         // behavior the pulse-gated reaction restart was guarding against), so it's safe
                         // to call constantly and is what actually prevents the ambient-wander fallback.
+                        // 2026-12-11: not once the directed run started - Fear keeps the game's flee in charge, which ignores
+                        // our run orders (scared-run dev test: hunched fear walk, never left leg 2).
                         let fleeingPuppet: ref<NPCPuppet> = npc as NPCPuppet;
-                        if IsDefined(fleeingPuppet) {
+                        if IsDefined(fleeingPuppet) && !candidate.directed {
                             NPCPuppet.ChangeHighLevelState(fleeingPuppet, gamedataNPCHighLevelState.Fear);
                         }
                         // 2026-12-05 (RedFalcon: cowering Animals "never changed hostility" and V re-entered combat after
@@ -1325,7 +1569,7 @@ public class GRDetection extends ScriptableSystem {
                             // back toward the player every few seconds. Only resume them if the high-level
                             // state has actually dropped out of Fear (i.e. the one-shot reaction already
                             // ran out and they are idling, the original freeze-mid-flee bug this is for).
-                            if !Equals(npc.GetHighLevelStateFromBlackboard(), gamedataNPCHighLevelState.Fear) {
+                            if !candidate.directed && !Equals(npc.GetHighLevelStateFromBlackboard(), gamedataNPCHighLevelState.Fear) {
                                 let puppet: ref<NPCPuppet> = npc as NPCPuppet;
                                 if IsDefined(puppet) && IsDefined(player) {
                                     let reactions: ref<ReactionManagerComponent> = puppet.GetStimReactionComponent();
@@ -1350,6 +1594,13 @@ public class GRDetection extends ScriptableSystem {
                             this.Debug("Huida completa: " + (outOfSight ? "5 s sin ser visto a mas de 40 m" : "a mas de 200 m de V") + ", se retira ("
                                 + (ownSpawn ? "spawn propio" : "NPC del juego, Dispose") + ", " + this.TagCandidate(candidate) + ")");
                             this.PromoteGone(candidate);
+                            // 2026-12-11 (RedFalcon: "trying to start another skirmish and it wont let me" / "just the
+                            // escaped fleers part"): a removed skirmish fleer counted as alive (entity not found), so
+                            // neither side was ever "down" and the skirmish waited out its 3 minutes.
+                            let fleeWar: ref<GRWar> = GRWar.Get(this.GetGameInstance());
+                            if IsDefined(fleeWar) && fleeWar.ForgetEscaped(candidate.entityID) {
+                                this.Debug("Escaramuza: el fugitivo deja de contar como vivo (" + this.TagCandidate(candidate) + ")");
+                            }
                             done = true;
                         }
                     }
@@ -1679,7 +1930,11 @@ public class GRDetection extends ScriptableSystem {
                 candidate.position = npc.GetWorldPosition();
                 candidate.limbsMissing = GRDetection.HasMissingLimb(npc);
                 candidate.wasAware = candidate.wasAware || GRDetection.IsAwareOfPlayer(npc, GetPlayer(this.GetGameInstance()));
-                let unconscious: Bool = ScriptedPuppet.IsDefeated(npc) || ScriptedPuppet.IsUnconscious(npc);
+                // 2026-12-11 (RedFalcon: "real knockout should only count"): only a real knockout (Unconscious effect, or
+                // Defeated from a non-lethal hit - see IsKnockedOut) counts. The game's "defeated" state (lethal damage
+                // leaving the NPC downed at 0.1%) counts as dead: no knockout promotion and no survivor promotion.
+                let unconscious: Bool = GRDetection.IsKnockedOut(npc);
+                let defeated: Bool = !unconscious && ScriptedPuppet.IsDefeated(npc);
 
                 let msg: String = "Fin de combate: ";
                 msg += this.TagCandidate(candidate);
@@ -1689,8 +1944,11 @@ public class GRDetection extends ScriptableSystem {
                 if candidate.fleeing {
                     msg += " (huyendo)";
                 }
+                if defeated {
+                    msg += " (derribado con arma letal: cuenta como muerto)";
+                }
                 if unconscious {
-                    msg += " (inconsciente)";
+                    msg += ScriptedPuppet.IsUnconscious(npc) ? " (inconsciente: efecto Unconscious)" : " (inconsciente: derribado por golpe no letal)";
                     if !candidate.wasAware {
                         msg += " (sigiloso, no vio a V)";
                     }
@@ -1724,6 +1982,8 @@ public class GRDetection extends ScriptableSystem {
                             this.Debug("Derribo sigiloso: no se registra (nunca vio a V, nemesisId=" + IntToString(candidate.nemesisId) + "): " + this.TagCandidate(candidate));
                         }
                     }
+                } else if defeated {
+                    // counted as dead (see above): nothing to promote
                 } else if !pacified && !candidate.fleeing && candidate.health > 0.0 && (candidate.health <= threshold || candidate.fled) {
                     // 2026-11-24: used to promote right here, regardless of whether V could still see
                     // them - "escaped"/"fled" has finality but the NPC (and their map marker) could be
@@ -1851,6 +2111,10 @@ public class GRDetection extends ScriptableSystem {
         if this.WasPromoted(candidate.entityID) {
             return;
         }
+        if ArrayContains(this.m_trunkedIds, candidate.entityID) {
+            this.Debug("Sin promocion: " + this.TagCandidate(candidate) + " esta en un maletero (cuenta como muerto)");
+            return;
+        }
         let calledOffSpawner: ref<GRSpawner> = GRSpawner.Get(this.GetGameInstance());
         if IsDefined(calledOffSpawner) && calledOffSpawner.WasCalledOff(candidate.entityID) {
             this.Debug("Sin promocion: " + this.TagCandidate(candidate) + " cancelo la emboscada (nunca vio a V)");
@@ -1876,6 +2140,7 @@ public class GRDetection extends ScriptableSystem {
         evt.limbsMissing = candidate.limbsMissing;
         evt.atStronghold = candidate.atStronghold;
         evt.chasedOff = candidate.chasedOff;
+        evt.entityID = candidate.entityID;
         if Equals(origin, "knockedout") {
             let spawner: ref<GRSpawner> = GRSpawner.Get(this.GetGameInstance());
             if IsDefined(spawner) {
@@ -1896,6 +2161,51 @@ public class GRDetection extends ScriptableSystem {
 
     public func ClearPending() {
         ArrayClear(this.m_pending);
+    }
+
+    // Lua (createNemesis): a knockout promotion made Nemesis `nemesisId` out of the body in `evt`.
+    public func LinkPromotion(evt: ref<GRNemesisEvent>, nemesisId: Int32) {
+        if !IsDefined(evt) || nemesisId <= 0 || !EntityID.IsDefined(evt.entityID) {
+            return;
+        }
+        ArrayPush(this.m_linkBodies, evt.entityID);
+        ArrayPush(this.m_linkIds, nemesisId);
+        if ArraySize(this.m_linkBodies) > 32 {
+            ArrayErase(this.m_linkBodies, 0);
+            ArrayErase(this.m_linkIds, 0);
+        }
+    }
+
+    // GRSpawner.OnBodyTrunked: V put this body in a trunk.
+    public func OnBodyTrunked(id: EntityID) {
+        if !ArrayContains(this.m_trunkedIds, id) {
+            ArrayPush(this.m_trunkedIds, id);
+            if ArraySize(this.m_trunkedIds) > 32 {
+                ArrayErase(this.m_trunkedIds, 0);
+            }
+        }
+        let i: Int32 = ArraySize(this.m_linkBodies) - 1;
+        while i >= 0 {
+            if Equals(this.m_linkBodies[i], id) {
+                ArrayPush(this.m_trunkedNemesisIds, this.m_linkIds[i]);
+                GRDebugLog(this.GetGameInstance(), "Maletero: el ascenso por derribo de " + EntityID.ToDebugString(id) + " (Nemesis #" + IntToString(this.m_linkIds[i]) + ") se anula: cuenta como muerto", "Detection");
+                ArrayErase(this.m_linkBodies, i);
+                ArrayErase(this.m_linkIds, i);
+            }
+            i -= 1;
+        }
+    }
+
+    public func GetTrunkedNemesisCount() -> Int32 {
+        return ArraySize(this.m_trunkedNemesisIds);
+    }
+
+    public func GetTrunkedNemesis(index: Int32) -> Int32 {
+        return this.m_trunkedNemesisIds[index];
+    }
+
+    public func ClearTrunkedNemeses() {
+        ArrayClear(this.m_trunkedNemesisIds);
     }
 
     public func GetDisposeCount() -> Int32 {
@@ -2241,6 +2551,15 @@ private final func DefeatTarget(stateContext: ref<StateContext>, scriptInterface
 
 @wrapMethod(NPCPuppet)
 protected cb func OnDeath(evt: ref<gameDeathEvent>) -> Bool {
+    // 2026-12-11: a Blackwall kill is permanent, like a decapitation (GRSpawner.MarkBlackwall). Checked before the
+    // vanilla handler so the body still carries its effects.
+    let blackwall: String = this.GRBlackwallMarker();
+    if StrLen(blackwall) > 0 {
+        let bwSpawner: ref<GRSpawner> = GRSpawner.Get(this.GetGame());
+        if IsDefined(bwSpawner) {
+            bwSpawner.MarkBlackwall(this.GetEntityID(), blackwall);
+        }
+    }
     let byPlayer: Bool = IsDefined(evt) && IsDefined(evt.instigator) && evt.instigator.IsPlayer();
     GRDetectionCall.Send(this.GetGame(), byPlayer ? GRDetectionCall.NPCDeathByV() : GRDetectionCall.NPCDeath(), this.GetEntityID());
     return wrappedMethod(evt);
@@ -2254,4 +2573,48 @@ protected cb func OnCombatStateChanged(newState: Int32) -> Bool {
         GRDetectionCall.Send(this.GetGame(), GRDetectionCall.CombatEnded(), this.GetEntityID());
     }
     return result;
+}
+
+// 2026-12-11: see GRDetection.RecordNonLethalDefeat. Runs after vanilla has applied Unconscious / Defeated.
+@wrapMethod(NPCPuppet)
+protected cb func OnPotentialDeath(evt: ref<gamePotentialDeathEvent>) -> Bool {
+    let result: Bool = wrappedMethod(evt);
+    if !this.IsDead() && !ScriptedPuppet.IsUnconscious(this) && ScriptedPuppet.IsDefeated(this) && this.SearchForNonlethalFlag() {
+        let det: ref<GRDetection> = GRDetection.Get(this.GetGame());
+        if IsDefined(det) {
+            det.RecordNonLethalDefeat(this.GetEntityID());
+        }
+    }
+    return result;
+}
+
+// 2026-12-11: which Blackwall marker (if any) is on this NPC. Vanilla picks the Blackwall brain-melt death animation from
+// a status effect tagged BlackwallBrainMeltDeathAnimation (aiDeathReactionTask); the Blackwall remote takedown marks its
+// target with BlackwallMark; Blackwall quickhacks are actions named "...BlackWall". The last two checks catch any applied
+// effect or the last hit's attack whose record name contains "blackwall". Empty = none.
+@addMethod(NPCPuppet)
+public final func GRBlackwallMarker() -> String {
+    if StatusEffectSystem.ObjectHasStatusEffectWithTag(this, n"BlackwallBrainMeltDeathAnimation") {
+        return "efecto de muerte Blackwall";
+    }
+    if StatusEffectSystem.ObjectHasStatusEffectWithTag(this, n"BlackwallMark") {
+        return "marca Blackwall";
+    }
+    for effect in StatusEffectHelper.GetAppliedEffects(this) {
+        let record: wref<StatusEffect_Record> = IsDefined(effect) ? effect.GetRecord() : null;
+        if IsDefined(record) {
+            let name: String = TDBID.ToStringDEBUG(record.GetID());
+            if StrContains(StrLower(name), "blackwall") {
+                return "efecto " + name;
+            }
+        }
+    }
+    let attack: ref<Attack_GameEffect_Record> = this.GetLastHitAttackRecord();
+    if IsDefined(attack) {
+        let attackName: String = TDBID.ToStringDEBUG(attack.GetID());
+        if StrContains(StrLower(attackName), "blackwall") {
+            return "ataque " + attackName;
+        }
+    }
+    return "";
 }

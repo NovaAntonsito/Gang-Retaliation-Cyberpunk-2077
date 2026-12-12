@@ -1,5 +1,57 @@
 # Changelog - Gang Retaliation
 
+## [1.6.4] - 2026-12-11
+
+### English
+
+#### Added
+- **"Menu button placement" setting.** If another mod's button overlaps ours in the main menu, you can now move the Bounty Board under Nemeses, or put both buttons beside Database.
+- **Texts now open what they're about.** While reading a text, press the game's "open journal" key: a fixer's text opens its contract on the Bounty Board, and a Nemesis's text opens them in the NEMESES menu. Works for texts you receive from this version on.
+
+- **Bodies in a car trunk.** Put a knocked-out Nemesis in a car's trunk and they're handed over to the NCPD: held for a few days, then back with a grudge. A dead Nemesis put in a trunk is dead for good, and an ordinary gang member in a trunk counts as dead and can't become a Nemesis. Works after ambushes, raids, skirmishes and at strongholds, and counts for Bounty Board contracts.
+
+- **Blackwall kills are permanent.** A Nemesis killed with Blackwall power (Blackwall quickhacks, the Blackwall takedown) is dead for good, like a beheading: no ripperdoc can bring them back.
+- **Knockout message.** Knocking out a Nemesis now says so ("…was knocked out cold. They're in for a doozy of a headache.") instead of the "dead… for now" message.
+- **Fleeing gang members run for home.** After a moment of panic they sprint toward their gang's stronghold, or, if home is behind you, toward the nearest gang stronghold that isn't. They take sidewalks and crosswalks where there are any. Follow one and they keep running instead of turning to fight. At a stronghold fight they break for the nearest other stronghold away from you.
+- **Car ambushes arrive by road.** The car now starts on a real road out of your sight, in a lane heading your way. Standing near a road counts even when there's no traffic on it, so you'll get more car ambushes there.
+- **Car ambush crews get back in their car.** If you break away on foot after they've got out, the ones near the car jump back in and drive to where they last saw you. Lose them first and they search on foot instead. Get in a vehicle and it becomes a car chase.
+- **Car ambushes in the Badlands.** Where there's no road nearby, the car starts on open ground and drives straight at you. A car on a road leaves it to come straight at you once it gets close.
+
+#### Fixed
+- **Some Nemeses wore clothes that didn't belong to their gang** (a civilian's outfit, or a unique character's look) and could never change them. They now get a normal look from their gang.
+- **An ambush escort could spawn inside a wall.** Escorts now spawn in the open, with a clear walk to their leader and on to you.
+- **Knocked-out gang members could vanish while V carried them** (after an ambush, raid or skirmish, once V looked away). A body V is carrying now stays until it's put down.
+- **NCPD raids failed to start in open areas.** Both sides had to spawn behind a wall from you, so wide-open ground never had a spot. Now any spot you can't see works, and more directions and distances are tried.
+- **Skirmishes and raids ran long after one side got away.** Fighters who escaped still counted as standing, so the encounter waited out its full 3 minutes and blocked new ones. It now winds down as soon as a side is dead, knocked out or gone.
+- **Enemies downed by lethal weapons counted as knocked out.** The game sometimes leaves an enemy lying on the ground at almost no health after lethal damage; that now counts as a kill. Only a real knockout (non-lethal weapons or takedowns) lets an enemy survive or become a Nemesis.
+- **Car ambush crews could get out far away, or not at all for a while.** A car could drive past you and stop down the road, with the crew sitting inside until a timer ran out. The crew now gets out within about 20-35 m of you (earlier the faster the car is going), as soon as the car drives past you or stops near you, or after a few seconds if the car gets stuck.
+- **A Nemesis whose ambush was called off could still be standing nearby.** An ambush is no longer called off while its Nemesis is still on the way or in sight, and a called-off Nemesis leaves as soon as you look away.
+
+### Español
+
+#### Añadido
+- **Ajuste "Ubicación de los botones del menú".** Si el botón de otro mod se superpone con los nuestros en el menú principal, ahora podés mover Bounty Board debajo de Némesis, o poner ambos botones junto a Base de datos.
+- **Los mensajes ahora abren aquello de lo que hablan.** Al leer un mensaje, pulsá la tecla de "abrir diario" del juego: el de un fixer abre su contrato en el Bounty Board, y el de un Némesis lo abre en el menú NEMESIS. Funciona con los mensajes que recibas desde esta versión.
+
+- **Cuerpos en el maletero.** Metés a un Némesis noqueado en el maletero de un coche y queda en manos de la NCPD: detenido unos días, y vuelve con rencor. Un Némesis muerto metido en un maletero queda muerto para siempre, y un pandillero común en un maletero cuenta como muerto y no puede volverse Némesis. Funciona tras emboscadas, redadas, escaramuzas y en guaridas, y cuenta para los contratos del Bounty Board.
+
+- **Las muertes por el Blackwall son definitivas.** Un Némesis muerto con poder del Blackwall (hackeos rápidos del Blackwall, el derribo del Blackwall) muere para siempre, como al decapitarlo: ningún matasanos puede traerlo de vuelta.
+- **Mensaje de noqueo.** Noquear a un Némesis ahora lo dice ("…quedó inconsciente. Le espera un dolor de cabeza de campeonato.") en vez del mensaje de "muerto… por ahora".
+- **Los pandilleros que huyen corren a casa.** Tras un momento de pánico corren hacia la guarida de su banda, o, si la casa queda detrás tuyo, hacia la guarida de banda más cercana que no lo esté. Van por aceras y cruces peatonales donde los haya. Si seguís a uno, sigue corriendo en vez de darse vuelta a pelear. En una pelea de guarida escapan hacia la otra guarida más cercana lejos de vos.
+- **Las emboscadas en coche llegan por la calle.** El coche ahora aparece en una calle real fuera de tu vista, en un carril que va hacia vos. Estar cerca de una calle cuenta aunque no haya tráfico, así que vas a tener más emboscadas en coche ahí.
+- **La banda de una emboscada en coche vuelve a subir.** Si te alejás a pie después de que se bajaron, los que están cerca del coche se suben de nuevo y van hasta donde te vieron por última vez. Si los perdés antes, te buscan a pie. Si subís a un vehículo, se vuelve una persecución en coche.
+- **Emboscadas en coche en las Badlands.** Donde no hay ninguna calle cerca, el coche aparece en campo abierto y viene directo hacia vos. Un coche que va por una calle la deja para venir directo hacia vos cuando ya está cerca.
+
+#### Corregido
+- **Algunos Némesis llevaban ropa que no era de su banda** (la de un civil o la de un personaje único) y nunca podían cambiarla. Ahora reciben un look normal de su banda.
+- **Un escolta de emboscada podía aparecer dentro de una pared.** Ahora los escoltas aparecen al aire libre, con camino directo hasta su líder y hasta vos.
+- **Los pandilleros noqueados podían desaparecer mientras V los cargaba** (tras una emboscada, redada o escaramuza, al dejar de mirarlos). Un cuerpo que V lleva cargado ahora se queda hasta que lo suelta.
+- **Las redadas de la NCPD no arrancaban en zonas abiertas.** Los dos bandos tenían que aparecer detrás de una pared respecto de vos, así que en terreno abierto nunca había sitio. Ahora sirve cualquier punto que no veas, y se prueban más direcciones y distancias.
+- **Las escaramuzas y redadas seguían mucho después de que un bando escapara.** Los que escapaban seguían contando como en pie, así que el encuentro esperaba sus 3 minutos completos y bloqueaba nuevos. Ahora termina en cuanto un bando está muerto, noqueado o se fue.
+- **Los enemigos derribados con armas letales contaban como noqueados.** A veces el juego deja a un enemigo tirado en el suelo casi sin vida tras daño letal; ahora eso cuenta como una muerte. Solo un noqueo real (armas no letales o derribos) deja que un enemigo sobreviva o se vuelva Némesis.
+- **La banda de una emboscada en coche podía bajarse lejos, o tardar en bajarse.** Un coche podía pasarte de largo y detenerse más adelante, con la banda adentro hasta que se acababa un temporizador. Ahora se bajan a unos 20-35 m de vos (más lejos cuanto más rápido va el coche), en cuanto el coche te pasa de largo o se detiene cerca tuyo, o a los pocos segundos si el coche se atasca.
+- **Un Némesis cuya emboscada se canceló podía seguir rondando cerca.** Una emboscada ya no se cancela mientras su Némesis sigue en camino o a la vista, y un Némesis cancelado se va en cuanto dejás de mirarlo.
+
 ## [1.6.3] - 2026-12-10
 
 ### English
