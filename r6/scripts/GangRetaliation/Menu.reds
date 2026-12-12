@@ -5203,18 +5203,21 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
         if evt.IsHandled() || this.m_fOpen {
             return false;
         }
+        // 2026-12-12 (RedFalcon: "can we get the controller's RT and LT buttons to move between gangs or fixers" / "due to
+        // the main menu, lb/rb will never work"): paging uses the game's option_switch_*_settings (LT/RT + A/D, as the
+        // gallery and crafting do) instead of option_switch_* (LB/RB + A/D; LB/RB are taken by the hub's tab switch).
         if this.m_bounty {
             if evt.IsAction(n"sort_list") {
                 this.SetBountyView((this.m_bView + 1) % 3);
                 evt.Handle();
                 return true;
             }
-            if evt.IsAction(n"option_switch_prev") {
+            if evt.IsAction(n"option_switch_prev_settings") {
                 this.BountyChangeFixer(-1);
                 evt.Handle();
                 return true;
             }
-            if evt.IsAction(n"option_switch_next") {
+            if evt.IsAction(n"option_switch_next_settings") {
                 this.BountyChangeFixer(1);
                 evt.Handle();
                 return true;
@@ -5232,12 +5235,12 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
             evt.Handle();
             return true;
         }
-        if evt.IsAction(n"option_switch_prev") {
+        if evt.IsAction(n"option_switch_prev_settings") {
             this.ChangePage(-1);
             evt.Handle();
             return true;
         }
-        if evt.IsAction(n"option_switch_next") {
+        if evt.IsAction(n"option_switch_next_settings") {
             this.ChangePage(1);
             evt.Handle();
             return true;
