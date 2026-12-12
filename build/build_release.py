@@ -10,6 +10,7 @@
    RELEASE_NOTES.md in the version folder is regenerated from CHANGELOG.md.
 Never touches the game folder. Warns (does not fail) if the installed scripts differ from this tree.
 """
+import os
 import re
 import shutil
 import subprocess
@@ -128,7 +129,8 @@ def main():
     if not files:
         fail("nothing to ship")
 
-    out = ROOT / "Distribution" / NAME / VERSION
+    # GR_OUT lets CI (GitHub Actions) write the package inside the workspace instead of next to the repo.
+    out = (Path(os.environ["GR_OUT"]) if os.environ.get("GR_OUT") else ROOT / "Distribution" / NAME / VERSION)
     stage = Path(tempfile.mkdtemp(prefix="grmod_release_"))
     zip_path = stage / ZIP_NAME
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as z:
