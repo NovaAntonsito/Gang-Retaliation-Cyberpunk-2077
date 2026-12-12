@@ -37,6 +37,11 @@ public class GREnglish extends ModLocalizationPackage {
 
         this.Text("GR-SetEnabled", "Enable mod");
         this.Text("GR-SetEnabledDesc", "Turns the Nemesis system on or off. Saved data is kept.");
+        this.Text("GR-SetMenuPlacement", "Menu button placement");
+        this.Text("GR-SetMenuPlacementDesc", "Where the Nemeses and Bounty Board buttons go in the main menu. Change it if another mod's button overlaps one of them. Takes effect the next time you open the menu.");
+        this.Text("GR-MenuPlaceJournal", "Bounty Board above Journal");
+        this.Text("GR-MenuPlaceNemeses", "Bounty Board under Nemeses");
+        this.Text("GR-MenuPlaceBottom", "Both beside Database");
         this.Text("GR-SetMaxPerGang", "Max Nemeses per gang");
         this.Text("GR-SetMaxPerGangDesc", "How many named enemies each gang hierarchy can hold.");
         this.Text("GR-SetIntelDropChance", "Intel shard drop chance (%)");
@@ -68,7 +73,7 @@ public class GREnglish extends ModLocalizationPackage {
         this.Text("GR-SetDebugOnScreenStronghold", "On-screen: Strongholds");
         this.Text("GR-SetDebugOnScreenStrongholdDesc", "Stronghold placement/scanning messages (location picks, moves, revalidation). These always write to gamelog.log regardless of the debug log setting - this only controls whether they also show on screen.");
         this.Text("GR-CatAbout", "About");
-        this.Text("GR-SetVersion", "Gang Retaliation v1.6.3");
+        this.Text("GR-SetVersion", "Gang Retaliation v1.6.4");
         this.Text("GR-SetVersionDesc", "Informational only. Toggling this has no effect.");
         this.Text("GR-CatHud", "HUD");
         this.Text("GR-SetNameplateScale", "Enemy health bar size");
@@ -127,12 +132,14 @@ public class GREnglish extends ModLocalizationPackage {
         this.Text("GR-MsgAgainKnockedOut", "%s came to again, vowing revenge.");
         this.Text("GR-MsgAgainKnockedOutDismembered", "%s came to again with new chrome. They won't forget this.");
         this.Text("GR-MsgNemesisDead", "%s is dead... for now.");
+        this.Text("GR-MsgNemesisKnockedOut", "%s was knocked out cold. They're in for a doozy of a headache.");
         this.Text("GR-MsgNemesisDeadPolice", "Rumor: the NCPD took down %s.");
         this.Text("GR-MsgCulled", "Rumor: %s skipped town.");
         this.Text("GR-MsgCulledMany", "Rumor: %d soldiers of the %s skipped town.");
         this.Text("GR-MsgNemesisDeadGang", "Rumor: %s was taken down by the %s.");
         this.Text("GR-MsgNemesisDeadOther", "%s is dead. Nobody knows who did it.");
         this.Text("GR-MsgPoliceArrest", "Rumor: the NCPD arrested %s. They will be out in a few days.");
+        this.Text("GR-MsgNemesisArrestedByV", "%s was handed over to the NCPD. They will be out in a few days.");
         this.Text("GR-MsgPoliceEscape", "Rumor: %s shot their way out of an NCPD raid.");
         this.Text("GR-MsgRaid", "The NCPD is raiding %s nearby!");
         this.Text("GR-MsgRaidBarghest", "Barghest is raiding %s nearby!");
@@ -624,6 +631,11 @@ public class GRSpanish extends ModLocalizationPackage {
 
         this.Text("GR-SetEnabled", "Activar mod");
         this.Text("GR-SetEnabledDesc", "Activa o desactiva el sistema Némesis. Los datos guardados se conservan.");
+        this.Text("GR-SetMenuPlacement", "Ubicación de los botones del menú");
+        this.Text("GR-SetMenuPlacementDesc", "Dónde van los botones de Némesis y Bounty Board en el menú principal. Cambialo si el botón de otro mod se superpone con alguno. Se aplica la próxima vez que abras el menú.");
+        this.Text("GR-MenuPlaceJournal", "Bounty Board sobre Diario");
+        this.Text("GR-MenuPlaceNemeses", "Bounty Board bajo Némesis");
+        this.Text("GR-MenuPlaceBottom", "Ambos junto a Base de datos");
         this.Text("GR-SetMaxPerGang", "Máximo de Némesis por banda");
         this.Text("GR-SetMaxPerGangDesc", "Cuántos enemigos con nombre puede tener la jerarquía de cada banda.");
         this.Text("GR-SetIntelDropChance", "Probabilidad de shard de intel (%)");
@@ -655,7 +667,7 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-SetDebugOnScreenStronghold", "En pantalla: Guaridas");
         this.Text("GR-SetDebugOnScreenStrongholdDesc", "Mensajes de colocacion/escaneo de guaridas (eleccion de ubicacion, mudanzas, revalidacion). Estos siempre se escriben en gamelog.log sin importar el log de depuración - esto solo controla si tambien se muestran en pantalla.");
         this.Text("GR-CatAbout", "Acerca de");
-        this.Text("GR-SetVersion", "Gang Retaliation v1.6.3");
+        this.Text("GR-SetVersion", "Gang Retaliation v1.6.4");
         this.Text("GR-SetVersionDesc", "Solo informativo. Activarlo o desactivarlo no hace nada.");
         this.Text("GR-CatHud", "HUD");
         this.Text("GR-SetNameplateScale", "Tamaño de la barra de vida enemiga");
@@ -712,12 +724,14 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-MsgAgainKnockedOut", "%s ha vuelto en sí otra vez, jurando venganza.");
         this.Text("GR-MsgAgainKnockedOutDismembered", "%s ha vuelto en sí otra vez con cyberware nuevo. No lo olvidará.");
         this.Text("GR-MsgNemesisDead", "%s ha muerto... por ahora.");
+        this.Text("GR-MsgNemesisKnockedOut", "%s quedó inconsciente. Le espera un dolor de cabeza de campeonato.");
         this.Text("GR-MsgNemesisDeadPolice", "Rumor: la NCPD ha abatido a %s.");
         this.Text("GR-MsgCulled", "Rumor: %s se fue de la ciudad.");
         this.Text("GR-MsgCulledMany", "Rumor: %d soldados de %s se fueron de la ciudad.");
         this.Text("GR-MsgNemesisDeadGang", "Rumor: %s cayó a manos de %s.");
         this.Text("GR-MsgNemesisDeadOther", "%s ha muerto. Nadie sabe quién fue.");
         this.Text("GR-MsgPoliceArrest", "Rumor: la NCPD ha arrestado a %s. Saldrá en unos días.");
+        this.Text("GR-MsgNemesisArrestedByV", "%s quedó en manos de la NCPD. Saldrá en unos días.");
         this.Text("GR-MsgPoliceEscape", "Rumor: %s escapó a tiros de una redada de la NCPD.");
         this.Text("GR-MsgRaid", "¡La NCPD está haciendo una redada contra %s aquí cerca!");
         this.Text("GR-MsgRaidBarghest", "¡Barghest está haciendo una redada contra %s aquí cerca!");

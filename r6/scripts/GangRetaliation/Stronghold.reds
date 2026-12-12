@@ -397,6 +397,39 @@ public class GRStronghold extends ScriptableSystem {
         return false;
     }
 
+    // 2026-12-11 (RedFalcon, fleers that ran to a bare spot 150 m away sometimes jumped there off-screen: "can we just target
+    // the next stronghold not causing a cross by V?" / "any spot should count ... active strongholds"): the nearest
+    // stronghold of ANY gang whose direction from pos doesn't run back past V (angle to `away` <= 90 deg), at least
+    // minDist away (skips the one being fought at). -1 = none.
+    public func NearestSiteNotPastV(pos: Vector4, away: Vector4, minDist: Float) -> Int32 {
+        this.EnsureSites();
+        let best: Int32 = -1;
+        let bestDist: Float = 0.0;
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_sitePos) {
+            let site: Vector4 = this.m_sitePos[i];
+            if !Vector4.IsZero(site) {
+                let to: Vector4 = site - pos;
+                to.Z = 0.0;
+                let d: Float = Vector4.Length(to);
+                if d >= minDist && (best < 0 || d < bestDist) && !(Vector4.Length(away) > 0.5 && Vector4.GetAngleBetween(to, away) > 90.0) {
+                    best = i;
+                    bestDist = d;
+                }
+            }
+            i += 1;
+        }
+        return best;
+    }
+
+    public func GetSitePosAt(site: Int32) -> Vector4 {
+        return this.IsValidSite(site) ? this.m_sitePos[site] : Vector4.EmptyVector();
+    }
+
+    public func GetSiteGangAt(site: Int32) -> String {
+        return this.IsValidSite(site) ? this.m_siteGangs[site] : "";
+    }
+
     public func HasSite(gang: String) -> Bool {
         return this.FindSite(gang) >= 0;
     }

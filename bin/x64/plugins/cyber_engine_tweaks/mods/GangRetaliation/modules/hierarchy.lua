@@ -291,6 +291,34 @@ function Hierarchy.resolveDeath(n, kind, ctx)
     return true
 end
 
+-- 2026-12-11 (RedFalcon: "held: same as default" / "return as: grudge like escaped, but only knocked out"): V put the
+-- knocked-out Nemesis in a car trunk (GRSpawner.OnBodyTrunked). Held like an NCPD arrest (2-5 days, released by
+-- processReleases with the usual message), and grows like an escape (escapes, renown +2, a new trait). A knockout
+-- already resolved ("dead... for now") is brought back first, a rank lower if the gang filled the slot meanwhile.
+function Hierarchy.arrest(campaign, n, ctx)
+    if n.status == "dead" then
+        n.status = "alive"
+        n.returnDay = nil
+        n.diedAt = nil
+        n.diedBy = nil
+        n.diedByGang = nil
+        n.deathDay = nil
+        n.koDeath = nil
+        local rank = n.rank or 1
+        while rank > 1 and #Hierarchy.members(campaign, n.gang, rank) - 1 >= Hierarchy.cap[rank] do
+            rank = rank - 1
+        end
+        n.rank = rank
+    end
+    n.jailedUntil = ctx.day + 2 + ctx.random() * 3
+    n.encounters = (n.encounters or 1) + 1
+    n.escapes = (n.escapes or 0) + 1
+    n.escapedDay = ctx.day
+    Hierarchy.addRenown(n, 2)
+    Traits.ensure(n)
+    Traits.grow(n)
+end
+
 function Hierarchy.revive(campaign, n, ctx)
     n.status = "alive"
     n.returnDay = nil

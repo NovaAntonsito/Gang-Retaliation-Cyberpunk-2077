@@ -204,6 +204,27 @@ public class GRWar extends ScriptableSystem {
         return false;
     }
 
+    // 2026-12-11: an escaped (removed) skirmish fleer leaves the list, so Alive() stops counting them and a side made only
+    // of dead, knocked-out and escaped fighters is "down" (the 30 s end starts). Last one gone -> skirmish over.
+    public func ForgetEscaped(id: EntityID) -> Bool {
+        if !this.m_active {
+            return false;
+        }
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_entityIDs) {
+            if this.m_entityIDs[i] == id {
+                ArrayErase(this.m_entityIDs, i);
+                ArrayErase(this.m_sides, i);
+                if ArraySize(this.m_entityIDs) == 0 {
+                    this.m_active = false;
+                }
+                return true;
+            }
+            i += 1;
+        }
+        return false;
+    }
+
     public func GetBlocker() -> String {
         let gi: GameInstance = this.GetGameInstance();
         let player: ref<PlayerPuppet> = GetPlayer(gi);

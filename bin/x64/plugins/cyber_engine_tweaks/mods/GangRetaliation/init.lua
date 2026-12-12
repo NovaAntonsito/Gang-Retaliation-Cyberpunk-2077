@@ -13,7 +13,7 @@ local RosterData = require("modules/rosterdata")
 
 -- Keep in sync with build/build_release.py's VERSION whenever it changes (that script's check_version()
 -- enforces this, along with CHANGELOG.md/README.md/Localization.reds's "Gang Retaliation vX.X.X" strings).
-local VERSION = "1.6.3"
+local VERSION = "1.6.4"
 
 local GR = {
     dev = true, -- GR_DEV_FLAG
@@ -315,6 +315,11 @@ local function createNemesis(evt)
     Traits.ensure(nemesis)
     if evt.limbsMissing then Looks.addChrome(nemesis, "miembro perdido") end
     Store.save()
+    -- 2026-12-11: lets GRDetection take this promotion back if V puts the body in a trunk (see processDeaths).
+    if evt.origin == "knockedout" then
+        local det = getDetection()
+        if det then det:LinkPromotion(evt, nemesis.id) end
+    end
 
     local label = Names.display(nemesis, lang()) .. " (" .. Names.gangLabel(gang) .. ")"
     if evt.origin == "fled" or evt.origin == "fleddismembered" then
@@ -451,9 +456,51 @@ local function deathResolutionDelaySeconds()
     return settings and settings.corpseRemovalSeconds or 30.0
 end
 
+-- 2026-12-11 (RedFalcon, trunk arrests): V put a knocked-out Nemesis in a car trunk (GRSpawner.OnBodyTrunked).
+local function arrestByV(n)
+    Hierarchy.arrest(Store.ensureCampaign(GR.campaignId), n, { day = gameDay(), random = math.random })
+    debugLog(string.format("%s metido en un maletero: arrestado hasta el dia %.1f", labelOf(n), n.jailedUntil))
+    local key = "GR-MsgNemesisArrestedByV"
+    notify(string.format(text(key, "%s was handed over to the NCPD. They will be out in a few days."), labelOf(n)))
+    History.record(key, { n.gang }, { n.name }, { labelOf(n) })
+    Store.dirty = true
+end
+
 local function processDeaths()
     local spawner = getSpawner()
     if not spawner then return end
+    -- 2026-12-11: a knockout already resolved, then put in a trunk -> arrested after all.
+    local lateArrests = spawner:GetLateArrestCount()
+    if lateArrests > 0 then
+        for i = 0, lateArrests - 1 do
+            local n = findNemesis(spawner:GetLateArrest(i))
+            if n and n.status == "dead" and n.koDeath and not n.confirmed then arrestByV(n) end
+        end
+        spawner:ClearLateArrests()
+        Store.save()
+    end
+    -- 2026-12-11 (RedFalcon: "ordinary gang members: treat them as dead. no promotions"): a gang member promoted for
+    -- being knocked out, then put in a trunk, is taken back off the roster (only a brand-new one from that knockout).
+    local det = getDetection()
+    if det then
+        local trunked = det:GetTrunkedNemesisCount()
+        if trunked > 0 then
+            for i = 0, trunked - 1 do
+                local id = det:GetTrunkedNemesis(i)
+                local nemeses = Store.campaign(GR.campaignId).nemeses
+                for j = #nemeses, 1, -1 do
+                    local n = nemeses[j]
+                    if n.id == id and n.origin == "knockedout" and (n.encounters or 1) <= 1 and n.status ~= "dead" then
+                        debugLog(string.format("%s (ascendido por derribo) metido en un maletero: se anula el ascenso", labelOf(n)))
+                        table.remove(nemeses, j)
+                    end
+                end
+            end
+            det:ClearTrunkedNemeses()
+            Store.dirty = true
+            Store.save()
+        end
+    end
     -- 2026-12-07: a knockout already locked in, then beheaded while still down (GRSpawner.MarkHeadRemoved).
     local late = spawner:GetLateConfirmCount()
     if late > 0 then
@@ -479,7 +526,13 @@ local function processDeaths()
     local delay = deathResolutionDelaySeconds()
     local dirty = false
     for i = count - 1, 0, -1 do
-        if spawner:GetDeathAge(i) >= delay or spawner:GetDeathKind(i) == "confirmed" then
+        local pendingKind = spawner:GetDeathKind(i)
+        if pendingKind == "arrest" then
+            local n = findNemesis(spawner:GetDeath(i))
+            if n and n.status ~= "dead" then arrestByV(n) end
+            spawner:RemoveDeathAt(i)
+            dirty = true
+        elseif spawner:GetDeathAge(i) >= delay or pendingKind == "confirmed" then
             local n = findNemesis(spawner:GetDeath(i))
             if n and n.status ~= "dead" then
                 local kind = spawner:GetDeathKind(i)
@@ -515,6 +568,12 @@ local function processDeaths()
                 elseif n.diedBy == "other" then
                     local key = "GR-MsgNemesisDeadOther"
                     local msg = string.format(text(key, "%s is dead. Nobody knows who did it."), labelOf(n))
+                    notify(msg)
+                    History.record(key, { n.gang }, { n.name }, { labelOf(n) })
+                elseif kind == "knockout" then
+                    -- 2026-12-11 (RedFalcon's wording): a knockout used to show the plain "dead... for now" text.
+                    local key = "GR-MsgNemesisKnockedOut"
+                    local msg = string.format(text(key, "%s was knocked out cold. They're in for a doozy of a headache."), labelOf(n))
                     notify(msg)
                     History.record(key, { n.gang }, { n.name }, { labelOf(n) })
                 elseif kind == "confirmed" then
@@ -568,6 +627,10 @@ local function launchAmbush(n, forceVehicle)
     local vehicleFailReason = (vehicle and not started) and tostring(spawner:GetLastSpawnFailReason()) or nil
     if started then
         print(string.format("[GangRetaliation] Transporte #%d (%s): vehiculo %s", n.id, n.gang, vehicle))
+    elseif vehicleFailReason and vehicleFailReason:find("^lane test") then
+        -- 2026-12-11 (RedFalcon: "they keep spawning without cars"): a dev lane-car test that finds no lane spot just fails.
+        debugLog(string.format("Emboscada: #%d prueba de carril sin sitio, no se genera (%s)", n.id, vehicleFailReason))
+        return "spawn failed: " .. vehicleFailReason
     else
         if not spawner:StartAmbush(n.id, n.recordID, n.appearance or "", escorts, line, speaker) then
             local reason = tostring(spawner:GetLastSpawnFailReason())
@@ -632,7 +695,7 @@ local function tryAmbush(force, warnSeconds, forceVehicle)
 
     local delay = warnSeconds or settings.ambushSmsSeconds or 0
     local phone = getSystem("GangRetaliation.GRPhone")
-    if delay <= 0 or not phone or not phone:SendThreat(Names.display(n, lang()), n.gang, text(Ambush.smsKey(n), "...")) then
+    if delay <= 0 or not phone or not phone:SendThreat(Names.display(n, lang()), n.gang, text(Ambush.smsKey(n), "..."), n.id) then
         return launchAmbush(n, forceVehicle)
     end
     local now = spawner:GetTime()
@@ -921,7 +984,9 @@ local function checkEncounter()
     if spawner:IsNemesisSpawned(GR.encounterId) then return end
     local n = findNemesis(GR.encounterId)
     GR.encounterId = nil
-    if n and n.status ~= "dead" then
+    -- 2026-12-11: not for a Nemesis whose knockout/death is still being settled (e.g. held while V carries the body).
+    -- 2026-12-11 (Jorge Rivera #382): nor for one V just handed to the NCPD (trunk arrest already gave its own renown).
+    if n and n.status ~= "dead" and not n.jailedUntil and not spawner:HasPendingDeath(n.id) then
         Hierarchy.addRenown(n, 1)
         n.survived = (n.survived or 0) + 1
         Store.dirty = true
@@ -953,7 +1018,7 @@ local function hierarchyEvent(kind, a, b, extra)
         end
         local phone = getSystem("GangRetaliation.GRPhone")
         if phone then
-            phone:SendReturn(nameA, a.gang, text("GR-SmsReturn-" .. math.random(3), "..."))
+            phone:SendReturn(nameA, a.gang, text("GR-SmsReturn-" .. math.random(3), "..."), a.id)
         end
     elseif kind == "recruited" then
         local key = "GR-MsgRecruited"
@@ -1916,6 +1981,13 @@ local function update(delta)
         History.onCampaignTick(GR.campaignId)
     end
     if GR.campaignId == 0 then return end
+    -- 2026-12-11: sidewalk routes (Sidewalks.reds) hand over legs 4x a second; the call returns at once when idle.
+    GR.routeTimer = (GR.routeTimer or 0) + delta
+    if GR.routeTimer >= 0.25 then
+        GR.routeTimer = 0
+        local routes = getSystem("GangRetaliation.GRWalkRoutes")
+        if routes then prof("WalkRoutes:Tick", function() routes:Tick() end) end
+    end
     if (GR.warmup or 0) > 0 then
         GR.warmup = GR.warmup - delta
         return
@@ -2874,6 +2946,24 @@ registerForEvent("onDraw", function()
                 end
                 ImGui.SameLine()
                 if ImGui.Button("Stronghold: respawn") then shSys:Respawn() end
+                local walkSpawner = getSpawner()
+                if walkSpawner and ImGui.Button(string.format("Test: scared target runs to %s stronghold##shwalk", shGang)) then
+                    GR.lastAction = walkSpawner:DevWalkHome(shGang)
+                end
+                -- 2026-12-11: lane map tests (lanes.yaml). The next debug vehicle ambush spawns on a real car lane.
+                local function laneCarTest(mode)
+                    local r = walkSpawner:DevLaneCarTest(mode, shGang)
+                    if r ~= "ok" then GR.lastAction = r return end
+                    -- 2026-12-11 (RedFalcon thought it changed the running ambush): it starts its own, so clear any first.
+                    walkSpawner:DespawnAll()
+                    local ok, result = pcall(tryAmbush, true, 0, true)
+                    walkSpawner:DevLaneCarTest(-1, "")
+                    GR.lastAction = "lane car: " .. tostring(result)
+                    debugLog("Prueba carril: " .. GR.lastAction)
+                end
+                if walkSpawner and ImGui.Button("Test: spawn lane car ambush -> V##lanecar") then laneCarTest(0) end
+                if walkSpawner then ImGui.SameLine() end
+                if walkSpawner and ImGui.Button(string.format("Test: spawn lane car -> %s stronghold##lanehome", shGang)) then laneCarTest(1) end
             end
             if ImGui.Button(GR.fly.on and "Fly: ON (click to land)" or "Fly (noclip)") then pcall(toggleFly) end
             ImGui.SameLine()
