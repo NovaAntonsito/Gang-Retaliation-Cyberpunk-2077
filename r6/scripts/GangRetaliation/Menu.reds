@@ -22,6 +22,12 @@ public class GRMenuEntry {
     public let cause: String;
     public let id: Int32;
     public let traitKeys: String;
+    // Current look and its history, for the optional portrait addon (GangRetaliationPortraits). GR itself never
+    // reads these. lookHistory = "app|set|why;..." oldest first; why = first / chrome / promo.
+    public let appearance: String;
+    public let lookSet: String;
+    public let lookWhy: String;
+    public let lookHistory: String;
 }
 
 public class GRMenuData extends ScriptableSystem {
@@ -48,6 +54,43 @@ public class GRMenuData extends ScriptableSystem {
     private let m_pendingBountyFocus: Int32;
     private let m_bountyMode: Bool;
     private let m_bountyLayoutLogged: Bool;
+    // set when a phone text opens the menu (Phone.reds): the Nemesis or contract to open on, 0 = none
+    private let m_focusNemesis: Int32;
+    private let m_focusContract: Int32;
+    private let m_focusDay: Int32;
+    private let m_focusKind: Int32;
+
+    public func RequestNemesisFocus(nemesisId: Int32) {
+        this.m_focusNemesis = nemesisId;
+        this.m_focusContract = 0;
+    }
+
+    public func RequestContractFocus(nemesisId: Int32, day: Int32, kind: Int32) {
+        this.m_focusNemesis = 0;
+        this.m_focusContract = nemesisId;
+        this.m_focusDay = day;
+        this.m_focusKind = kind;
+    }
+
+    public func ConsumeNemesisFocus() -> Int32 {
+        let id: Int32 = this.m_focusNemesis;
+        this.m_focusNemesis = 0;
+        return id;
+    }
+
+    public func ConsumeContractFocus() -> Int32 {
+        let id: Int32 = this.m_focusContract;
+        this.m_focusContract = 0;
+        return id;
+    }
+
+    public func GetFocusDay() -> Int32 {
+        return this.m_focusDay;
+    }
+
+    public func GetFocusKind() -> Int32 {
+        return this.m_focusKind;
+    }
 
     public static func Get(gi: GameInstance) -> ref<GRMenuData> {
         return GameInstance.GetScriptableSystemsContainer(gi).Get(n"GangRetaliation.GRMenuData") as GRMenuData;
@@ -212,6 +255,18 @@ public class GRMenuData extends ScriptableSystem {
         entry.traitKeys = traitKeys;
     }
 
+    public func AddLook(appearance: String, lookSet: String, why: String, history: String) {
+        let last: Int32 = ArraySize(this.m_entries) - 1;
+        if last < 0 {
+            return;
+        }
+        let entry: ref<GRMenuEntry> = this.m_entries[last];
+        entry.appearance = appearance;
+        entry.lookSet = lookSet;
+        entry.lookWhy = why;
+        entry.lookHistory = history;
+    }
+
     public func SetVacancy(gangKey: String, boss: String, lieutenant: String) {
         ArrayPush(this.m_vacancyGangs, gangKey);
         ArrayPush(this.m_vacancyBoss, boss);
@@ -292,6 +347,16 @@ public class GRMenuData extends ScriptableSystem {
     }
 }
 
+// Extension point for optional addons (Gang Retaliation - Nemesis Portraits). GR calls these on the GANGS view's
+// detail panel; the base class does nothing. An addon subclasses it as a ScriptableSystem under the name
+// GRNemesisMenuController.DetailExtensionName() (redscript can't wrap our methods from another mod).
+public class GRDetailExtension extends ScriptableSystem {
+    public func OnDetailCreated(menu: ref<GRNemesisMenuController>, detail: ref<inkCanvas>, header: ref<inkVerticalPanel>,
+        divider: ref<inkRectangle>, host: ref<inkCanvas>, content: ref<inkVerticalPanel>, bountyIcon: ref<inkImage>) {}
+    // entry is null when nothing is selected; tab 0 Information, 1 History, 2 Gang History
+    public func OnDetailFilled(menu: ref<GRNemesisMenuController>, entry: ref<GRMenuEntry>, tab: Int32) {}
+}
+
 public class GRNemesisMenuController extends gameuiMenuGameController {
     private let m_data: ref<GRMenuData>;
     private let m_grDispatcher: wref<inkMenuEventDispatcher>;
@@ -304,6 +369,10 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
     private let m_detail: wref<inkCanvas>;
     private let m_detailHeader: wref<inkVerticalPanel>;
     private let m_detailContent: wref<inkVerticalPanel>;
+    // Exposed so the optional portrait addon can move them (GR itself never repositions these).
+    private let m_detailDivider: wref<inkRectangle>;
+    private let m_detailHost: wref<inkCanvas>;
+    private let m_detailExtension: wref<GRDetailExtension>;
     private let m_detailGrip: wref<inkRectangle>;
     private let m_detailDrag: wref<inkSliderController>;
     private let m_detailScroller: wref<inkScrollController>;
@@ -499,6 +568,7 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
             this.m_view = pending;
             GRLog("Menu: vista pedida por API consumida -> " + IntToString(pending) + " (0 bandas, 1 territorio, 2 arsenal)");
         }
+        this.FocusNemesis();
         let root: ref<inkCompoundWidget> = this.GetRootCompoundWidget();
 
         this.CreateBackground(root);
@@ -522,6 +592,49 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
         this.Refresh();
         super.OnInitialize();
         this.BringToFront();
+    }
+
+    // Opened from a Nemesis's text: GANGS view, on their gang, with them selected.
+    private func FocusNemesis() {
+        let id: Int32 = IsDefined(this.m_data) ? this.m_data.ConsumeNemesisFocus() : 0;
+        if id <= 0 {
+            return;
+        }
+        let gangs: array<String> = this.m_data.GetGangs();
+        for entry in this.m_data.GetEntries() {
+            if entry.id == id {
+                let i: Int32 = 0;
+                while i < ArraySize(gangs) {
+                    if Equals(gangs[i], entry.gangKey) {
+                        this.m_view = 0;
+                        this.m_page = i;
+                        this.m_selName = entry.name;
+                    }
+                    i += 1;
+                }
+                return;
+            }
+        }
+    }
+
+    // Opened from a bounty text: the view its contract is in now (open / paid / failed), with it selected. If the
+    // board no longer keeps that contract (it drops the oldest closed ones), just the view the text was about.
+    private func FocusContract() {
+        let id: Int32 = IsDefined(this.m_data) ? this.m_data.ConsumeContractFocus() : 0;
+        if id <= 0 {
+            return;
+        }
+        let kind: Int32 = this.m_data.GetFocusKind();
+        this.m_bView = kind == 3 ? 1 : (kind == 4 ? 2 : 0);
+        if !IsDefined(this.m_bounties) {
+            return;
+        }
+        for c in this.m_bounties.GetContracts() {
+            if c.nemesisId == id && c.offerDay == this.m_data.GetFocusDay() {
+                this.m_bSel = c.index;
+                this.m_bView = GRBounties.IsOpenState(c.state) ? 0 : c.state;
+            }
+        }
     }
 
     private func CreateHints(root: ref<inkCompoundWidget>) {
@@ -927,9 +1040,11 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
         let dividerY: Float = 52.0 + topOffset + contentHeight + gap;
         let headerHeight: Float = dividerY + 2.0 + gap - 52.0 - topOffset;
         let divider: ref<inkRectangle> = this.NewRect(888.0, 2.0, this.Dim(), 1.0);
+        divider.SetName(n"gr_detail_divider");
         divider.SetAnchor(inkEAnchor.TopLeft);
         divider.SetMargin(new inkMargin(56.0, dividerY, 0.0, 0.0));
         divider.Reparent(detail);
+        this.m_detailDivider = divider;
         // host is wider than the 888px text column on purpose, reaching into the card's existing 56px
         // right inset - scroll reserves the rightmost 40px of that for the bar (same split
         // GangRetaliationHistory/History.reds's own working vertical bar uses), and every text widget
@@ -940,6 +1055,8 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
         // (bar inside the same canvas the scroll area lives in) is what fixed it.
         let hostHeight: Float = 1520.0 - 52.0 - topOffset - headerHeight - 52.0;
         let host: ref<inkCanvas> = new inkCanvas();
+        host.SetName(n"gr_detail_host");
+        this.m_detailHost = host;
         host.SetAnchor(inkEAnchor.TopLeft);
         host.SetMargin(new inkMargin(56.0, 52.0 + topOffset + headerHeight, 0.0, 0.0));
         host.SetSize(new Vector2(928.0, hostHeight));
@@ -974,6 +1091,31 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
         content.SetHAlign(inkEHorizontalAlign.Fill);
         content.Reparent(scroll);
         this.m_detailContent = content;
+
+        if withTabs {
+            let player: ref<GameObject> = this.GetPlayerControlledObject();
+            if IsDefined(player) {
+                let ext: ref<GRDetailExtension> = GameInstance.GetScriptableSystemsContainer(player.GetGame())
+                    .Get(GRNemesisMenuController.DetailExtensionName()) as GRDetailExtension;
+                if IsDefined(ext) {
+                    this.m_detailExtension = ext;
+                    ext.OnDetailCreated(this, detail, header, divider, host, content, this.m_detailBountyIcon);
+                }
+            }
+        }
+    }
+
+    public static func DetailExtensionName() -> CName {
+        return n"GangRetaliationPortraits.GRPortraits";
+    }
+
+    // for GRDetailExtension addons: rebuild the detail panel / play the menu's click sound
+    public func RefreshDetailForExtension() {
+        this.RefreshDetailPanel();
+    }
+
+    public func PlayClickForExtension() {
+        this.PlaySound(n"Button", n"OnPress");
     }
 
     private func TierY(rank: Int32) -> Float {
@@ -1648,6 +1790,13 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
     }
 
     private func FillDetail(entry: ref<GRMenuEntry>) {
+        this.FillDetailTab(entry);
+        if IsDefined(this.m_detailExtension) {
+            this.m_detailExtension.OnDetailFilled(this, entry, this.m_detailTab);
+        }
+    }
+
+    private func FillDetailTab(entry: ref<GRMenuEntry>) {
         this.UpdateDetailDay();
         if !IsDefined(entry) {
             this.m_detailHeader.RemoveAllChildren();
@@ -4276,6 +4425,7 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
         this.CreateBountyViewSwitch(root);
         this.CreateHints(root);
         this.RegisterToGlobalInputCallback(n"OnPostOnRelease", this, n"OnGRGlobalInput");
+        this.FocusContract();
         this.FillBounty();
         GRLog("Menu: tablero de recompensas abierto (" + IntToString(ArraySize(this.m_bContracts)) + " contratos)");
 
@@ -5076,18 +5226,21 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
         if evt.IsHandled() || this.m_fOpen {
             return false;
         }
+        // 2026-12-12 (RedFalcon: "can we get the controller's RT and LT buttons to move between gangs or fixers" / "due to
+        // the main menu, lb/rb will never work"): paging uses the game's option_switch_*_settings (LT/RT + A/D, as the
+        // gallery and crafting do) instead of option_switch_* (LB/RB + A/D; LB/RB are taken by the hub's tab switch).
         if this.m_bounty {
             if evt.IsAction(n"sort_list") {
                 this.SetBountyView((this.m_bView + 1) % 3);
                 evt.Handle();
                 return true;
             }
-            if evt.IsAction(n"option_switch_prev") {
+            if evt.IsAction(n"option_switch_prev_settings") {
                 this.BountyChangeFixer(-1);
                 evt.Handle();
                 return true;
             }
-            if evt.IsAction(n"option_switch_next") {
+            if evt.IsAction(n"option_switch_next_settings") {
                 this.BountyChangeFixer(1);
                 evt.Handle();
                 return true;
@@ -5105,12 +5258,12 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
             evt.Handle();
             return true;
         }
-        if evt.IsAction(n"option_switch_prev") {
+        if evt.IsAction(n"option_switch_prev_settings") {
             this.ChangePage(-1);
             evt.Handle();
             return true;
         }
-        if evt.IsAction(n"option_switch_next") {
+        if evt.IsAction(n"option_switch_next_settings") {
             this.ChangePage(1);
             evt.Handle();
             return true;
@@ -5148,17 +5301,153 @@ class GRInsertNemesisMenu extends ScriptableService {
 @wrapMethod(MenuHubLogicController)
 protected cb func OnInitialize() -> Bool {
     let result: Bool = wrappedMethod();
-    this.GRAddNemesisButton();
-    this.GRAddBountyButton();
+    let settings: ref<GRSettings> = GRSettings.Get(GetGameInstance());
+    if IsDefined(settings) && !settings.enabled {
+        return result;
+    }
+    let placement: GRMenuPlacement = IsDefined(settings) ? settings.menuPlacement : GRMenuPlacement.AboveJournal;
+    if Equals(placement, GRMenuPlacement.BottomBar) && this.GRAddBottomButtons() {
+        return result;
+    }
+    this.GRAddNemesisButton(Equals(placement, GRMenuPlacement.UnderNemeses));
+    if NotEquals(placement, GRMenuPlacement.UnderNemeses) {
+        this.GRAddBountyButton();
+    }
     return result;
+}
+
+@addField(MenuHubLogicController)
+private let m_grBountyPopup: wref<inkWidget>;
+
+@addField(MenuHubLogicController)
+private let m_grNemesisHovered: Bool;
+
+@addField(MenuHubLogicController)
+private let m_grBountyHovered: Bool;
+
+// "Both beside Database": NEMESES to the left of the bottom-right DATABASE button, BOUNTY BOARD above it while
+// hovered. Vanilla (new_hub.inkwidget, 3840x2160): mainMenu/codexContainer/codexButton is anchored bottom right, its
+// top edge 504 above the bottom, right margin 150, about 800 x 125. False if that container isn't there.
+@addMethod(MenuHubLogicController)
+private final func GRAddBottomButtons() -> Bool {
+    let container: ref<inkCompoundWidget> = this.GetRootCompoundWidget().GetWidgetByPathName(n"mainMenu/codexContainer") as inkCompoundWidget;
+    if !IsDefined(container) {
+        GRLog("Menu: no se encontro el contenedor de BASE DE DATOS, se usa la ubicacion de siempre");
+        return false;
+    }
+    let height: Float = 125.0;
+    let step: Float = height + 20.0;
+    let panel: ref<inkCanvas> = new inkCanvas();
+    panel.SetName(n"GangRetaliation_Bottom");
+    panel.SetAnchor(inkEAnchor.BottomRight);
+    panel.SetAnchorPoint(new Vector2(1.0, 0.0));
+    panel.SetSize(new Vector2(620.0, step + height));
+    panel.SetMargin(new inkMargin(0.0, 0.0, 1010.0, 504.0 + step));
+    panel.Reparent(container);
+
+    let bounty: ref<inkWidget> = this.SpawnFromLocal(panel, n"menu_button");
+    bounty.SetName(n"GangRetaliation_Bounty");
+    this.GRShortenButton(bounty, height);
+    (bounty.GetController() as MenuItemController).Init(GRBountyMenuItem(GetGameInstance()));
+    bounty.SetVisible(false);
+    bounty.RegisterToCallback(n"OnHoverOver", this, n"OnGRBountyHover");
+    bounty.RegisterToCallback(n"OnHoverOut", this, n"OnGRBountyOut");
+    this.m_grBountyPopup = bounty;
+
+    let nemesis: ref<inkWidget> = this.SpawnFromLocal(panel, n"menu_button");
+    nemesis.SetName(n"GangRetaliation_Nemesis");
+    nemesis.SetMargin(new inkMargin(0.0, step, 0.0, 0.0));
+    this.GRShortenButton(nemesis, height);
+    (nemesis.GetController() as MenuItemController).Init(GRNemesisMenuItem(GetGameInstance()));
+    nemesis.RegisterToCallback(n"OnHoverOver", this, n"OnGRNemesisHover");
+    nemesis.RegisterToCallback(n"OnHoverOut", this, n"OnGRNemesisOut");
+    return true;
+}
+
+// menu_button is 160 tall, the bottom row's buttons are shorter
+@addMethod(MenuHubLogicController)
+private final func GRShortenButton(button: ref<inkWidget>, height: Float) {
+    let root: ref<inkCompoundWidget> = button as inkCompoundWidget;
+    if !IsDefined(root) {
+        return;
+    }
+    root.SetSize(new Vector2(600.0, height));
+    let names: array<CName> = [
+        n"inkFlexWidget4/container_bk/background_leftFrame", n"inkFlexWidget4/container_bk/background_leftfg",
+        n"inkFlexWidget4/container_bk/frame", n"inkFlexWidget4/container_bk/background_leftBg",
+        n"inkFlexWidget4/container_bk/background", n"inkFlexWidget4/minSize"
+    ];
+    let i: Int32 = 0;
+    while i < ArraySize(names) {
+        let w: wref<inkWidget> = root.GetWidgetByPathName(names[i]);
+        if IsDefined(w) {
+            w.SetHeight(height);
+        }
+        i += 1;
+    }
+    let label: wref<inkWidget> = root.GetWidgetByPathName(n"inkFlexWidget4/container/txtValue");
+    if IsDefined(label) {
+        label.SetHeight(height - 5.0);
+    }
+    // the small print under the icon has no room; DATABASE doesn't show it either
+    let fluff: wref<inkWidget> = root.GetWidgetByPathName(n"inkFlexWidget4/fluffText");
+    if IsDefined(fluff) {
+        fluff.SetVisible(false);
+    }
+}
+
+// The popup shows while either button is hovered, plus a moment after, long enough to cross the gap between them.
+// (Not tied to the panel they sit in: moving from the panel onto a button inside it also counts as leaving the panel.)
+@addMethod(MenuHubLogicController)
+protected cb func OnGRNemesisHover(evt: ref<inkPointerEvent>) -> Bool {
+    this.m_grNemesisHovered = true;
+    if IsDefined(this.m_grBountyPopup) {
+        this.m_grBountyPopup.SetVisible(true);
+    }
+}
+
+@addMethod(MenuHubLogicController)
+protected cb func OnGRNemesisOut(evt: ref<inkPointerEvent>) -> Bool {
+    this.m_grNemesisHovered = false;
+    this.GRHideBountySoon();
+}
+
+@addMethod(MenuHubLogicController)
+protected cb func OnGRBountyHover(evt: ref<inkPointerEvent>) -> Bool {
+    this.m_grBountyHovered = true;
+}
+
+@addMethod(MenuHubLogicController)
+protected cb func OnGRBountyOut(evt: ref<inkPointerEvent>) -> Bool {
+    this.m_grBountyHovered = false;
+    this.GRHideBountySoon();
+}
+
+// the animation changes nothing, it is only the timer (game-time delays don't run properly in the menu)
+@addMethod(MenuHubLogicController)
+private final func GRHideBountySoon() {
+    if !IsDefined(this.m_grBountyPopup) {
+        return;
+    }
+    let wait: ref<inkAnimTransparency> = new inkAnimTransparency();
+    wait.SetStartTransparency(1.0);
+    wait.SetEndTransparency(1.0);
+    wait.SetDuration(0.35);
+    let def: ref<inkAnimDef> = new inkAnimDef();
+    def.AddInterpolator(wait);
+    let proxy: ref<inkAnimProxy> = this.m_grBountyPopup.PlayAnimation(def);
+    proxy.RegisterToCallback(inkanimEventType.OnFinish, this, n"OnGRBottomWaitDone");
+}
+
+@addMethod(MenuHubLogicController)
+protected cb func OnGRBottomWaitDone(proxy: ref<inkAnimProxy>) -> Bool {
+    if IsDefined(this.m_grBountyPopup) && !this.m_grNemesisHovered && !this.m_grBountyHovered {
+        this.m_grBountyPopup.SetVisible(false);
+    }
 }
 
 @addMethod(MenuHubLogicController)
 private final func GRAddBountyButton() {
-    let settings: ref<GRSettings> = GRSettings.Get(GetGameInstance());
-    if IsDefined(settings) && !settings.enabled {
-        return;
-    }
     let container: ref<inkCompoundWidget> = this.GetRootCompoundWidget().GetWidgetByPathName(n"mainMenu/buttonsContainer/panel_journal") as inkCompoundWidget;
     if !IsDefined(container) {
         GRLog("Menu: no se encontro la columna JOURNAL del menu principal");
@@ -5231,11 +5520,7 @@ protected cb func OnOpenMenu(menuName: CName, opt userData: ref<IScriptable>) ->
 }
 
 @addMethod(MenuHubLogicController)
-private final func GRAddNemesisButton() {
-    let settings: ref<GRSettings> = GRSettings.Get(GetGameInstance());
-    if IsDefined(settings) && !settings.enabled {
-        return;
-    }
+private final func GRAddNemesisButton(withBounty: Bool) {
     let container: ref<inkCompoundWidget> = this.GetRootCompoundWidget().GetWidgetByPathName(n"mainMenu/buttonsContainer/panel_character") as inkCompoundWidget;
     if !IsDefined(container) {
         GRLog("Menu: no se encontro el panel del menu principal");
@@ -5254,6 +5539,17 @@ private final func GRAddNemesisButton() {
 
     let controller: ref<MenuItemController> = button.GetController() as MenuItemController;
     controller.Init(GRNemesisMenuItem(GetGameInstance()));
+
+    if withBounty {
+        let bounty: ref<inkWidget> = this.SpawnFromLocal(container, n"menu_button");
+        bounty.SetName(n"GangRetaliation_Bounty");
+        bounty.SetMargin(new inkMargin(0.0, top + 170.0, 0.0, 0.0));
+        (bounty.GetController() as MenuItemController).Init(GRBountyMenuItem(GetGameInstance()));
+        // the column hides when the cursor leaves this panel (vanilla 505 x 800)
+        if top + 340.0 > container.GetHeight() {
+            container.SetHeight(top + 340.0);
+        }
+    }
 }
 
 public func GRNemesisMenuItem(gi: GameInstance) -> MenuData {

@@ -1907,6 +1907,16 @@ public class GRBounties extends ScriptableSystem {
             return false;
         }
         phone.ActivateSlot(contactId, GRBounties.SmsThread(), slot, contact == GRBounties.SmsFallbackContact());
+        // which contract this text is about: the target's newest one (same Nemesis can have had several)
+        let offerDay: Int32 = -1;
+        let j: Int32 = 0;
+        while j < ArraySize(this.m_ids) && j < ArraySize(this.m_offerDays) {
+            if this.m_ids[j] == nemesisId {
+                offerDay = this.m_offerDays[j];
+            }
+            j += 1;
+        }
+        phone.SetLink(contactId, GRBounties.SmsThread(), kind == GRBounties.SmsEggKind() ? 0 : kind, nemesisId, offerDay);
         GRLog("SMS fixer: " + GRBounties.FixerName(fixer) + " sms_" + GRPhone.Pad(slot) + " (" + GRBounties.SmsKindName(kind) + " #" + IntToString(nemesisId) + ") en contacts/" + contactId);
         return true;
     }
@@ -2173,6 +2183,36 @@ public class GRBounties extends ScriptableSystem {
     // Public analog of OpenIndex for the Nemesis/GANGS screen's bounty badge (Menu.reds AddCard/FillDetailInfo).
     public func HasOpenBounty(nemesisId: Int32) -> Bool {
         return this.OpenIndex(nemesisId) >= 0;
+    }
+
+    // 2026-12-10 (RedFalcon): a Nemesis culled by a lowered "Max Nemeses per gang" (init.lua, "culled" event): every
+    // open contract (offered or accepted) on them fails with reason 4, "The target skipped town" (same as
+    // CheckTargetsOnLoad), and no re-offer is left queued. Called before the roster drops them, so NameOf still works.
+    public func DropTarget(nemesisId: Int32) {
+        let today: Int32 = this.Today();
+        let failed: Int32 = 0;
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_ids) && i < ArraySize(this.m_states) {
+            if this.m_ids[i] == nemesisId && GRBounties.IsOpenState(this.m_states[i]) {
+                GRLog("Bounty: el objetivo #" + IntToString(nemesisId) + " se retira (maximo por banda), se cierra");
+                this.Fail(i, 4, today);
+                failed += 1;
+            }
+            i += 1;
+        }
+        let k: Int32 = ArraySize(this.m_reIds) - 1;
+        while k >= 0 {
+            if this.m_reIds[k] == nemesisId {
+                ArrayErase(this.m_reIds, k);
+                if k < ArraySize(this.m_reDays) {
+                    ArrayErase(this.m_reDays, k);
+                }
+            }
+            k -= 1;
+        }
+        if failed > 0 {
+            this.RefreshZones();
+        }
     }
 
     // 2026-12-04 (RedFalcon): an ACCEPTED hunt contract (state 0, not the boss-in-his-lair kind) sends V to the target's

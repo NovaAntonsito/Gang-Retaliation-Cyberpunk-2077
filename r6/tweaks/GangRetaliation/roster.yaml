@@ -5777,3 +5777,53 @@ Character.gr_scavengers_heavyranged_005_b_mb:
 Character.gr_scavengers_heavyranged_005_w_mb:
   $base: Character.gr_scavengers_heavyranged_005_n_mb
   rarity: NPCRarity.Weak
+
+# Barghest Man FastRanged (vanilla) - Preset_Grit_Krausser;Preset_Nova_Military;Preset_Omaha_Krausser;Preset_Quasar_Military;Pre
+Character.gr_barghest_fastranged_021_n_ma:
+  $base: Character.sts_ep1_06_enemy_handgun_rare_suit_ma
+  entityTemplatePath: 'ep1\openworld\street_stories\sts_ep1_06_zembinsky\characters\sts_ep1_06_kurtz_guard_hh_ma.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Lvl3, Ranger, Fast ]
+  quest: ''
+Character.gr_barghest_fastranged_021_r_ma:
+  $base: Character.gr_barghest_fastranged_021_n_ma
+  rarity: NPCRarity.Rare
+Character.gr_barghest_fastranged_021_e_ma:
+  $base: Character.gr_barghest_fastranged_021_n_ma
+  rarity: NPCRarity.Elite
+Character.gr_barghest_fastranged_021_b_ma:
+  $base: Character.gr_barghest_fastranged_021_n_ma
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
+Character.gr_barghest_fastranged_021_w_ma:
+  $base: Character.gr_barghest_fastranged_021_n_ma
+  rarity: NPCRarity.Weak
+
+# Barghest Man HeavyMelee (vanilla) - 
+Character.gr_barghest_heavymelee_007_n_mb:
+  $base: Character.sts_ep1_06_enemy_melee_mb_suit_elite
+  entityTemplatePath: 'ep1\openworld\street_stories\sts_ep1_06_zembinsky\characters\sts_ep1_06_kurtz_guard_hh_mb.ent'
+  rarity: NPCRarity.Normal
+  visualTags: [ Big, Lvl3, Strong ]
+  quest: ''
+Character.gr_barghest_heavymelee_007_r_mb:
+  $base: Character.gr_barghest_heavymelee_007_n_mb
+  rarity: NPCRarity.Rare
+Character.gr_barghest_heavymelee_007_e_mb:
+  $base: Character.gr_barghest_heavymelee_007_n_mb
+  rarity: NPCRarity.Elite
+Character.gr_barghest_heavymelee_007_b_mb:
+  $base: Character.gr_barghest_heavymelee_007_n_mb
+  rarity: NPCRarity.Elite
+  statModifiers:
+    - !append GangRetaliation.BossHealth
+    - !append GangRetaliation.BossAccuracy
+    - !append GangRetaliation.BossHackingResistance
+    - !append GangRetaliation.BossStamina
+Character.gr_barghest_heavymelee_007_w_mb:
+  $base: Character.gr_barghest_heavymelee_007_n_mb
+  rarity: NPCRarity.Weak
