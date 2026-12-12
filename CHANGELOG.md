@@ -1,6 +1,6 @@
 # Changelog - Gang Retaliation
 
-## [Unreleased]
+## [1.6.6] - 2026-12-12
 
 ### English
 
