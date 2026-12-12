@@ -62,7 +62,13 @@
  "Character.sixthstreet_prepers3_grenadier2_nova_ma_rare": {
   "lootDrop": "Loot.SixthStreetShotgunMenaceT2"
  },
+ "Character.sts_ep1_06_enemy_handgun_rare_suit_ma": {
+  "quest": "''"
+ },
  "Character.sts_ep1_06_enemy_handgun_rare_suit_wa": {
+  "quest": "''"
+ },
+ "Character.sts_ep1_06_enemy_melee_mb_suit_elite": {
   "quest": "''"
  },
  "Character.tyger_claws_martial_hmelee2_StrongArms_ma": {

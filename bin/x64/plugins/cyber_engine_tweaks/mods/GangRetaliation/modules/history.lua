@@ -47,6 +47,7 @@ end
 History.KIND = {
     ["GR-MsgNemesisDead"] = "DEATH",
     ["GR-MsgNemesisConfirmed"] = "DEATH",
+    ["GR-MsgNemesisKnockedOut"] = "DEATH",
     ["GR-MsgNemesisDeadOther"] = "DEATH",
     ["GR-MsgNemesisDeadPolice"] = "DEATH",
     ["GR-MsgNemesisDeadGang"] = "DEATH",
@@ -80,6 +81,7 @@ History.KIND = {
     ["GR-MsgReturnedKnockedOut"] = "RETURNED",
     ["GR-MsgReleased"] = "RELEASED",
     ["GR-MsgPoliceArrest"] = "ARREST",
+    ["GR-MsgNemesisArrestedByV"] = "ARREST",
     ["GR-MsgPoliceEscape"] = "RAID",
     ["GR-MsgRaid"] = "RAID",
     ["GR-MsgRaidBarghest"] = "RAID",

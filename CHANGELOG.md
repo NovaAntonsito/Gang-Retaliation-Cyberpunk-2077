@@ -1,5 +1,139 @@
 # Changelog - Gang Retaliation
 
+## [1.6.5] - 2026-12-12
+
+### English
+
+#### Changed
+- **LT/RT now page through gangs and fixers on a controller** (NEMESES and the Bounty Board). LB/RB never worked there, since the main menu uses them to switch tabs. A/D still work on keyboard.
+
+#### Fixed
+- **A "brain zap" sound played when an encounter ended,** even for enemies already dead or knocked out. Only enemies still fighting you get it now.
+
+### Español
+
+#### Cambiado
+- **LT/RT ahora pasan entre bandas y fixers con mando** (NEMESIS y el Bounty Board). LB/RB nunca funcionaron ahí, porque el menú principal los usa para cambiar de pestaña. A/D siguen funcionando con teclado.
+
+#### Corregido
+- **Sonaba un "zumbido cerebral" al terminar un encuentro,** incluso por enemigos ya muertos o noqueados. Ahora solo lo reciben los enemigos que siguen peleando con vos.
+
+## [1.6.4] - 2026-12-11
+
+### English
+
+#### Added
+- **"Menu button placement" setting.** If another mod's button overlaps ours in the main menu, you can now move the Bounty Board under Nemeses, or put both buttons beside Database.
+- **Texts now open what they're about.** While reading a text, press the game's "open journal" key: a fixer's text opens its contract on the Bounty Board, and a Nemesis's text opens them in the NEMESES menu. Works for texts you receive from this version on.
+
+- **Bodies in a car trunk.** Put a knocked-out Nemesis in a car's trunk and they're handed over to the NCPD: held for a few days, then back with a grudge. A dead Nemesis put in a trunk is dead for good, and an ordinary gang member in a trunk counts as dead and can't become a Nemesis. Works after ambushes, raids, skirmishes and at strongholds, and counts for Bounty Board contracts.
+
+- **Blackwall kills are permanent.** A Nemesis killed with Blackwall power (Blackwall quickhacks, the Blackwall takedown) is dead for good, like a beheading: no ripperdoc can bring them back.
+- **Knockout message.** Knocking out a Nemesis now says so ("…was knocked out cold. They're in for a doozy of a headache.") instead of the "dead… for now" message.
+- **Fleeing gang members run for home.** After a moment of panic they sprint toward their gang's stronghold, or, if home is behind you, toward the nearest gang stronghold that isn't. They take sidewalks and crosswalks where there are any. Follow one and they keep running instead of turning to fight. At a stronghold fight they break for the nearest other stronghold away from you.
+- **Car ambushes arrive by road.** The car now starts on a real road out of your sight, in a lane heading your way. Standing near a road counts even when there's no traffic on it, so you'll get more car ambushes there.
+- **Car ambush crews get back in their car.** If you break away on foot after they've got out, the ones near the car jump back in and drive to where they last saw you. Lose them first and they search on foot instead. Get in a vehicle and it becomes a car chase.
+- **Car ambushes in the Badlands.** Where there's no road nearby, the car starts on open ground and drives straight at you. A car on a road leaves it to come straight at you once it gets close.
+
+#### Fixed
+- **Some Nemeses wore clothes that didn't belong to their gang** (a civilian's outfit, or a unique character's look) and could never change them. They now get a normal look from their gang.
+- **An ambush escort could spawn inside a wall.** Escorts now spawn in the open, with a clear walk to their leader and on to you.
+- **Knocked-out gang members could vanish while V carried them** (after an ambush, raid or skirmish, once V looked away). A body V is carrying now stays until it's put down.
+- **NCPD raids failed to start in open areas.** Both sides had to spawn behind a wall from you, so wide-open ground never had a spot. Now any spot you can't see works, and more directions and distances are tried.
+- **Skirmishes and raids ran long after one side got away.** Fighters who escaped still counted as standing, so the encounter waited out its full 3 minutes and blocked new ones. It now winds down as soon as a side is dead, knocked out or gone.
+- **Enemies downed by lethal weapons counted as knocked out.** The game sometimes leaves an enemy lying on the ground at almost no health after lethal damage; that now counts as a kill. Only a real knockout (non-lethal weapons or takedowns) lets an enemy survive or become a Nemesis.
+- **Car ambush crews could get out far away, or not at all for a while.** A car could drive past you and stop down the road, with the crew sitting inside until a timer ran out. The crew now gets out within about 20-35 m of you (earlier the faster the car is going), as soon as the car drives past you or stops near you, or after a few seconds if the car gets stuck.
+- **A Nemesis whose ambush was called off could still be standing nearby.** An ambush is no longer called off while its Nemesis is still on the way or in sight, and a called-off Nemesis leaves as soon as you look away.
+
+### Español
+
+#### Añadido
+- **Ajuste "Ubicación de los botones del menú".** Si el botón de otro mod se superpone con los nuestros en el menú principal, ahora podés mover Bounty Board debajo de Némesis, o poner ambos botones junto a Base de datos.
+- **Los mensajes ahora abren aquello de lo que hablan.** Al leer un mensaje, pulsá la tecla de "abrir diario" del juego: el de un fixer abre su contrato en el Bounty Board, y el de un Némesis lo abre en el menú NEMESIS. Funciona con los mensajes que recibas desde esta versión.
+
+- **Cuerpos en el maletero.** Metés a un Némesis noqueado en el maletero de un coche y queda en manos de la NCPD: detenido unos días, y vuelve con rencor. Un Némesis muerto metido en un maletero queda muerto para siempre, y un pandillero común en un maletero cuenta como muerto y no puede volverse Némesis. Funciona tras emboscadas, redadas, escaramuzas y en guaridas, y cuenta para los contratos del Bounty Board.
+
+- **Las muertes por el Blackwall son definitivas.** Un Némesis muerto con poder del Blackwall (hackeos rápidos del Blackwall, el derribo del Blackwall) muere para siempre, como al decapitarlo: ningún matasanos puede traerlo de vuelta.
+- **Mensaje de noqueo.** Noquear a un Némesis ahora lo dice ("…quedó inconsciente. Le espera un dolor de cabeza de campeonato.") en vez del mensaje de "muerto… por ahora".
+- **Los pandilleros que huyen corren a casa.** Tras un momento de pánico corren hacia la guarida de su banda, o, si la casa queda detrás tuyo, hacia la guarida de banda más cercana que no lo esté. Van por aceras y cruces peatonales donde los haya. Si seguís a uno, sigue corriendo en vez de darse vuelta a pelear. En una pelea de guarida escapan hacia la otra guarida más cercana lejos de vos.
+- **Las emboscadas en coche llegan por la calle.** El coche ahora aparece en una calle real fuera de tu vista, en un carril que va hacia vos. Estar cerca de una calle cuenta aunque no haya tráfico, así que vas a tener más emboscadas en coche ahí.
+- **La banda de una emboscada en coche vuelve a subir.** Si te alejás a pie después de que se bajaron, los que están cerca del coche se suben de nuevo y van hasta donde te vieron por última vez. Si los perdés antes, te buscan a pie. Si subís a un vehículo, se vuelve una persecución en coche.
+- **Emboscadas en coche en las Badlands.** Donde no hay ninguna calle cerca, el coche aparece en campo abierto y viene directo hacia vos. Un coche que va por una calle la deja para venir directo hacia vos cuando ya está cerca.
+
+#### Corregido
+- **Algunos Némesis llevaban ropa que no era de su banda** (la de un civil o la de un personaje único) y nunca podían cambiarla. Ahora reciben un look normal de su banda.
+- **Un escolta de emboscada podía aparecer dentro de una pared.** Ahora los escoltas aparecen al aire libre, con camino directo hasta su líder y hasta vos.
+- **Los pandilleros noqueados podían desaparecer mientras V los cargaba** (tras una emboscada, redada o escaramuza, al dejar de mirarlos). Un cuerpo que V lleva cargado ahora se queda hasta que lo suelta.
+- **Las redadas de la NCPD no arrancaban en zonas abiertas.** Los dos bandos tenían que aparecer detrás de una pared respecto de vos, así que en terreno abierto nunca había sitio. Ahora sirve cualquier punto que no veas, y se prueban más direcciones y distancias.
+- **Las escaramuzas y redadas seguían mucho después de que un bando escapara.** Los que escapaban seguían contando como en pie, así que el encuentro esperaba sus 3 minutos completos y bloqueaba nuevos. Ahora termina en cuanto un bando está muerto, noqueado o se fue.
+- **Los enemigos derribados con armas letales contaban como noqueados.** A veces el juego deja a un enemigo tirado en el suelo casi sin vida tras daño letal; ahora eso cuenta como una muerte. Solo un noqueo real (armas no letales o derribos) deja que un enemigo sobreviva o se vuelva Némesis.
+- **La banda de una emboscada en coche podía bajarse lejos, o tardar en bajarse.** Un coche podía pasarte de largo y detenerse más adelante, con la banda adentro hasta que se acababa un temporizador. Ahora se bajan a unos 20-35 m de vos (más lejos cuanto más rápido va el coche), en cuanto el coche te pasa de largo o se detiene cerca tuyo, o a los pocos segundos si el coche se atasca.
+- **Un Némesis cuya emboscada se canceló podía seguir rondando cerca.** Una emboscada ya no se cancela mientras su Némesis sigue en camino o a la vista, y un Némesis cancelado se va en cuanto dejás de mirarlo.
+
+## [1.6.3] - 2026-12-10
+
+### English
+
+#### Changed
+- **Lowering "Max Nemeses per gang" now takes effect right away.** Before, a lower max only stopped new Nemeses from appearing and every gang kept its extra members. Now the extra soldiers leave: the ones you haven't met yet go first, then the lowest renown. A soldier you hold a bounty contract on goes last. Bosses and lieutenants never leave (the setting's minimum is 3). You get one rumor per gang ("Rumor: 4 soldiers of the Maelstrom skipped town."), History gets a line for each, and any contract on them closes with "The target skipped town".
+- **Nemeses now remember every look they have worn** (first look, chrome upgrades, promotions). The mod doesn't show this itself; the optional **Nemesis Portraits** addon uses it to page through a Nemesis's past looks.
+- **Support for the optional Nemesis Portraits addon** (separate download): a portrait of the Nemesis's current look in the NEMESIS menu, which can be expanded and paged through past looks. Gang Retaliation works exactly as before without it.
+
+#### Fixed
+- **Gangs could grow past "Max Nemeses per gang".** Nemeses coming back from the dead ignored the limit, and new recruits didn't count knocked-out Nemeses that hadn't been announced yet. A returning Nemesis now waits until their gang has room. **When you update, any gang already over the limit drops its extra soldiers the first time you load** (see above).
+
+### Español
+
+#### Cambiado
+- **Bajar "Máximo de Némesis por banda" ahora tiene efecto al instante.** Antes, un máximo más bajo solo impedía que aparecieran Némesis nuevos y cada banda conservaba sus miembros de más. Ahora los soldados de más se van: primero los que todavía no conociste, luego los de menor renombre. Un soldado sobre el que tenés un contrato de recompensa se va el último. Los jefes y tenientes nunca se van (el mínimo del ajuste es 3). Recibís un rumor por banda ("Rumor: 4 soldados de Maelstrom se fueron de la ciudad."), el Historial anota una línea por cada uno, y cualquier contrato sobre ellos se cierra con "El objetivo se fue de la ciudad".
+- **Los Némesis ahora recuerdan cada look que llevaron** (primer look, mejoras de cromo, ascensos). El mod no lo muestra por sí mismo; el addon opcional **Nemesis Portraits** lo usa para recorrer los looks anteriores de un Némesis.
+- **Soporte para el addon opcional Nemesis Portraits** (descarga aparte): un retrato del look actual del Némesis en el menú NEMESIS, que se puede ampliar y recorrer por looks anteriores. Gang Retaliation funciona exactamente igual sin él.
+
+#### Corregido
+- **Las bandas podían superar el "Máximo de Némesis por banda".** Los Némesis que volvían de la muerte ignoraban el límite, y los reclutas nuevos no contaban a los Némesis noqueados que todavía no se habían anunciado. Ahora un Némesis que vuelve espera a que su banda tenga lugar. **Al actualizar, toda banda que ya esté por encima del límite pierde sus soldados de más la primera vez que cargues** (ver arriba).
+
+## [1.6.2] - 2026-12-08
+
+### English
+
+#### Fixed
+- **Beheading a downed Nemesis now always kills them for good.** Decapitating a knocked-out Nemesis only counted if it happened within the corpse window (30 seconds by default) after they went down. An unconscious body stays on the ground much longer, so a later beheading was ignored and the Nemesis came back. Now it makes the death permanent ("For good this time") as long as the body is still there.
+- **Fixed a script compile error on some setups** ("Spawner.reds: can't coerce 'Void' into 'Bool'") that stopped every redscript mod from loading. The Distract Enemies hook on the scanner highlight no longer depends on what that game function returns, which another mod or a different game build can change. Thanks to LackOfCreativiT (Nexus) for the report.
+
+### Español
+
+#### Corregido
+- **Decapitar a un Némesis derribado ahora siempre lo mata para siempre.** Decapitar a un Némesis inconsciente solo contaba si pasaba dentro de la ventana de cadáver (30 segundos por defecto) después de que cayera. Un cuerpo inconsciente queda en el suelo mucho más tiempo, así que una decapitación posterior se ignoraba y el Némesis volvía. Ahora la muerte pasa a ser permanente ("Esta vez de verdad") mientras el cuerpo siga ahí.
+- **Corregido un error de compilación de scripts en algunas instalaciones** ("Spawner.reds: can't coerce 'Void' into 'Bool'") que impedía cargar todos los mods de redscript. El enganche de Distraer enemigos en el resaltado del escáner ya no depende de lo que devuelve esa función del juego, que otro mod o una versión distinta del juego pueden cambiar. Gracias a LackOfCreativiT (Nexus) por el aviso.
+
+## [1.6.1] - 2026-12-07
+
+### English
+
+#### Changed
+- **A bounty lost because someone else took the target down is offered again the next day.** If the Nemesis is still alive, free and eligible, the same fixer re-offers the contract once (not for contracts that simply ran out of time).
+
+#### Fixed
+- **Bounty search zones no longer jump or vanish while you travel to them.** A zone that the path check called unreachable from far away (700 m or more, navmesh not loaded yet) was discarded and re-rolled to a new spot 1-2 km away. The reachability check now only runs once you are within 80 m, an unreachable verdict from afar keeps the zone, and the target is placed at a reachable point of the circle when the hunt starts. Thanks to Jameegi (Nexus) for the report.
+- **Upgrading a Boss weapon at the vanilla crafting bench (UPGRADES tab) now raises its quality and base stats**, like any iconic weapon, without touching its elemental damage. Elemental damage still scales only with the Arsenal tab levels. Boss weapons from older saves are normalized on load.
+- **A downed bounty target no longer reads "Murder X".** While the target of an accepted contract is knocked out but the contract is still open (for example a Boss contract downed outside the lair), the gig objective reads "Finish off the Lieutenant" (or Soldier/Boss) and goes back to normal if the contract resets.
+- **Killing a Nemesis in the same instant it goes down is credited to you** when no other actor's hit is on record.
+- **Knocking a Nemesis out with quickhacks now counts as your kill.** Memory Wipe + Reboot Optics + Sonic Shock (or any hack combo that drops the target without a weapon hit) used to log the Nemesis as "died under unknown circumstances": the bounty was not paid ("Someone else got there first") and a Boss gave no weapon. A knockout with no hit from the NCPD or another gang on record is now attributed to you; NCPD and gang kills are unchanged. Thanks to Aephiex (Nexus) for the report.
+- **Bounty contracts now close when the target dies to someone else.** If the NCPD, another gang or an accident killed the Nemesis of an offered or accepted contract, the contract stayed open (and the search zone and gig stayed up) until the deadline ran out. The roster is now checked every tick: the contract fails right away with "Someone else got there first", the zone and gig come down and the open-contract slot is freed. Thanks to jonj2 (Nexus) for the report.
+
+### Español
+
+#### Cambiado
+- **Un contrato perdido porque a otro le derribaron al objetivo se vuelve a ofrecer al día siguiente.** Si el Nemesis sigue vivo, libre y elegible, el mismo fixer lo ofrece una sola vez más (no aplica a los contratos que vencieron por plazo).
+
+#### Corregido
+- **Las zonas de búsqueda del Bounty ya no saltan ni desaparecen mientras viajás hacia ellas.** Una zona que el chequeo de camino daba por inalcanzable desde lejos (700 m o más, con el navmesh sin cargar) se descartaba y se sorteaba en otro punto a 1-2 km. Ahora el chequeo de alcance solo corre cuando estás a menos de 80 m, un veredicto de inalcanzable desde lejos conserva la zona, y el objetivo se ubica en un punto alcanzable del círculo cuando empieza la caza. Gracias a Jameegi (Nexus) por el reporte.
+- **Mejorar un arma de Jefe en la mesa de crafteo del juego (pestaña MEJORAS) ahora sube su calidad y sus estadísticas base**, como cualquier arma icónica, sin tocar su daño elemental. El daño elemental sigue subiendo solo con los niveles de la pestaña Arsenal. Las armas de Jefe de partidas viejas se normalizan al cargar.
+- **Un objetivo derribado ya no dice "Asesinar a X".** Mientras el objetivo de un contrato aceptado está inconsciente pero el contrato sigue abierto (por ejemplo un contrato de Jefe derribado fuera de la guarida), el objetivo del encargo dice "Remata al Teniente" (o Soldado/Jefe) y vuelve al texto normal si el contrato se reinicia.
+- **Matar a un Nemesis en el mismo instante en que cae se te acredita a ti** cuando no hay ningún golpe de otro actor registrado.
+- **Dejar inconsciente a un Nemesis con quickhacks ahora cuenta como tu baja.** Memory Wipe + Reboot Optics + Sonic Shock (o cualquier combo de hacks que lo derribe sin golpe de arma) registraba al Nemesis como "murió en circunstancias desconocidas": no se pagaba el contrato ("Alguien se te adelantó") y un Jefe no daba el arma. Ahora un derribo sin golpe registrado de la NCPD u otra banda se atribuye a V; las muertes de la NCPD y otras bandas siguen igual. Gracias a Aephiex (Nexus) por el reporte.
+- **Los contratos del Bounty Board ahora se cierran cuando al objetivo lo mata otro.** Si la NCPD, otra banda o un accidente mataba al Nemesis de un contrato ofrecido o aceptado, el contrato seguía abierto (con la zona de búsqueda y el gig activos) hasta que vencía el plazo. Ahora se revisa la lista en cada tick: el contrato falla en el acto con "Alguien se te adelantó", bajan la zona y el gig y se libera el cupo de contratos abiertos. Gracias a jonj2 (Nexus) por el reporte.
+
 ## [1.6.0] - 2026-12-07
 
 ### English

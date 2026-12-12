@@ -53,6 +53,24 @@ local function fighterIndex(gang, recordID)
     return nil
 end
 
+-- Look set (template file name without .ent) of a record: roster records by id, pre-roster ones by source. "" if
+-- unknown. Only used for the look history and the menu (portrait addon); nothing else reads it.
+local function templateFor(gang, recordID)
+    local list = (Data.fighters or {})[gang] or {}
+    local i = fighterIndex(gang, recordID)
+    local f = i and list[i]
+    if not f then
+        for _, g in ipairs(list) do
+            if g.source == recordID then f = g break end
+        end
+    end
+    return f and (string.gsub(f.template or "", "%.ent$", "")) or ""
+end
+
+function Looks.templateOf(n)
+    return templateFor(n.gang, n.recordID)
+end
+
 local function guessType(recordID)
     local r = string.lower(recordID or "")
     if r:find("netrunner", 1, true) or r:find("techie", 1, true) then return "hack" end
@@ -276,6 +294,43 @@ local function backfill(n, used)
     return nil
 end
 
+-- A look outside the gang's sheet (a world enemy dressed as a civilian, a special look marked "do not use"...):
+-- RedFalcon 2026-12-10: a Nemesis only ever wears a known look, and an unknown one counts as chrome 1 + the
+-- promotion of its rank (1 = soldier, 2 = lieutenant / boss). Returns a look at that level (never a helmet) and a
+-- fighter for it: same body, unused before in use, same fighter type preferred. An officer whose gang has no
+-- chrome 1 + promotion 2 look takes the lowest-chrome promotion 2 one, else chrome 1 + promotion 1.
+local function knownLook(n, used)
+    local looks, fighters = (Data.looks or {})[n.gang], (Data.fighters or {})[n.gang]
+    if not looks or not fighters then return nil end
+    -- the record name often has no body here (quest / minor-activity enemies), the look name usually does
+    local body = bodyOf(n.recordID) or string.match(n.appearance or "", "_([mw][ab])_")
+    local bodies = n.gender == "Female" and { "wa", "wb" } or { "ma", "mb" }
+    if body then table.insert(bodies, 1, body) end
+    local want = guessType(n.recordID)
+    local levels = { { 1, 1 } }
+    if promoOf(n.rank) == 2 then levels = { { 1, 2 }, { 2, 2 }, { 3, 2 }, { 1, 1 } } end
+    for _, b in ipairs(bodies) do
+        for _, level in ipairs(levels) do
+            for _, allowUsed in ipairs({ false, true }) do
+                local typed, any = {}, {}
+                for app, l in pairs(looks) do
+                    if l.body == b and l.chrome == level[1] and l.promo == level[2] and not isHelmet(l.face)
+                        and #l.fighters > 0 and (allowUsed or not used[app]) then
+                        table.insert(any, app)
+                        if canWearType(l, n.gang, want) then table.insert(typed, app) end
+                    end
+                end
+                local app = pickRandom(#typed > 0 and typed or any)
+                if app then
+                    return app, fighterFor(n, app), string.format("look fuera de la hoja -> cromo %d + promo %d%s",
+                        level[1], level[2], allowUsed and ", ya en uso" or "")
+                end
+            end
+        end
+    end
+    return nil
+end
+
 -- ---------------------------------------------------------------- events
 
 -- Queues a chrome gain (limb loss, died and returned); applied by the next reconcile pass.
@@ -302,6 +357,7 @@ function Looks.reconcile(campaign, day, log, label)
             local before = state(n)
             local events, how = {}, nil
             local oldRecord, oldLook = n.recordID, n.appearance
+            local newWhy = nil -- why the look below was taken on (look history only)
 
             -- gender from the record body (game value only for a record without one)
             local g = Looks.genderOf(n.recordID)
@@ -319,7 +375,25 @@ function Looks.reconcile(campaign, day, log, label)
                     n.appearance = app
                     n.recordID = recordOf(n, fighter)
                     n.chrome = nil
+                    newWhy = "first"
                     table.insert(events, "look asignado")
+                    how = why
+                    g = Looks.genderOf(n.recordID)
+                    if g then n.gender = g end
+                end
+            end
+
+            -- wearing a look that isn't in the sheet: swap it for a known one, counted as chrome 1 + the
+            -- promotion of its rank. A queued chrome gain is then added by the steps below.
+            local unknownLook = false
+            if hasLook(n) and not usable(n.gang, n.appearance) then
+                local app, fighter, why = knownLook(n, used)
+                if app and fighter then
+                    n.appearance = app
+                    n.recordID = recordOf(n, fighter)
+                    n.chrome, n.promo, n.lookRank = 1, promoOf(n.rank), n.rank or 1
+                    newWhy, unknownLook = "first", true
+                    table.insert(events, "look desconocido")
                     how = why
                     g = Looks.genderOf(n.recordID)
                     if g then n.gender = g end
@@ -363,8 +437,9 @@ function Looks.reconcile(campaign, day, log, label)
 
             -- helmets are for soldiers only: a lieutenant / boss still in one unmasks on this pass
             local curLook = usable(n.gang, n.appearance)
+            local unmask = false
             if n.promo == 2 and curLook and isHelmet(curLook.face) then
-                search_, changedLevels = true, true
+                search_, changedLevels, unmask = true, true, true
                 if #events == 0 then table.insert(events, "casco con promo 2") end
             end
             if search_ and changedLevels then
@@ -374,6 +449,7 @@ function Looks.reconcile(campaign, day, log, label)
                     if fighter then
                         n.appearance = app
                         n.recordID = recordOf(n, fighter)
+                        newWhy = unknownLook and "first" or (rankNow > rankWas or unmask) and "promo" or "chrome"
                         how = why
                     else
                         how = "se queda: ningun luchador puede llevar " .. app
@@ -396,11 +472,27 @@ function Looks.reconcile(campaign, day, log, label)
             g = Looks.genderOf(n.recordID)
             if g and n.gender ~= g then n.gender = g end
 
+            -- look history (never used by GR itself; the optional portrait addon shows it): the look being
+            -- replaced goes on the list with the reason it was taken on; the new look's reason is kept in lookWhy
+            if n.appearance ~= oldLook then
+                -- (an unknown look isn't kept: it was never really theirs, and it has no portrait)
+                if not unknownLook and oldLook and oldLook ~= "" and oldLook ~= "random" and oldLook ~= "None" then
+                    n.lookHistory = n.lookHistory or {}
+                    table.insert(n.lookHistory, { app = oldLook, set = templateFor(n.gang, oldRecord), why = n.lookWhy or "first" })
+                end
+                n.lookWhy = newWhy or "first"
+                changed = true
+            end
+
             if #events > 0 or n.recordID ~= oldRecord or n.appearance ~= oldLook then
                 changed = true
                 log(string.format("Nemesis: %s - %s | antes %s -> despues %s%s", label(n), table.concat(events, ", "),
                     before, state(n), how and (" | " .. how) or ""))
             end
+        elseif n.lookHistory then
+            -- dead: only the last seen look (n.appearance) is kept
+            n.lookHistory = nil
+            changed = true
         end
     end
     return changed
