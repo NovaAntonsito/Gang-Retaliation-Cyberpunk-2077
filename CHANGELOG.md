@@ -1,5 +1,23 @@
 # Changelog - Gang Retaliation
 
+## [1.6.5] - 2026-12-12
+
+### English
+
+#### Changed
+- **LT/RT now page through gangs and fixers on a controller** (NEMESES and the Bounty Board). LB/RB never worked there, since the main menu uses them to switch tabs. A/D still work on keyboard.
+
+#### Fixed
+- **A "brain zap" sound played when an encounter ended,** even for enemies already dead or knocked out. Only enemies still fighting you get it now.
+
+### Español
+
+#### Cambiado
+- **LT/RT ahora pasan entre bandas y fixers con mando** (NEMESIS y el Bounty Board). LB/RB nunca funcionaron ahí, porque el menú principal los usa para cambiar de pestaña. A/D siguen funcionando con teclado.
+
+#### Corregido
+- **Sonaba un "zumbido cerebral" al terminar un encuentro,** incluso por enemigos ya muertos o noqueados. Ahora solo lo reciben los enemigos que siguen peleando con vos.
+
 ## [1.6.4] - 2026-12-11
 
 ### English

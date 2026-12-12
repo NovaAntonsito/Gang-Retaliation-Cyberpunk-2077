@@ -6829,6 +6829,12 @@ public class GRSpawner extends ScriptableSystem {
     // True while this NPC is still fighting V, judged from the GAME's own state: in combat OR hostile toward V.
     // (2026-12-01: was "in combat AND hostile" plus our own holdingNeutral flag at the reset - a guard our calm-down
     // had set Neutral on paper while native combat AI kept fighting V was wrongly removed instead of kept chasing.)
+    // 2026-12-12: who gets the (audible) MemoryWipeExitCombat on removal: alive, not downed, actually in combat.
+    private func NeedsCombatWipe(npc: ref<ScriptedPuppet>) -> Bool {
+        let puppet: ref<NPCPuppet> = npc as NPCPuppet;
+        return IsDefined(puppet) && !GRDetection.IsNeutralized(puppet) && NPCPuppet.IsInCombat(puppet);
+    }
+
     private func IsFightingPlayer(npc: ref<NPCPuppet>, player: ref<PlayerPuppet>) -> Bool {
         if !IsDefined(npc) || !IsDefined(player) || GRDetection.IsNeutralized(npc) {
             return false;
@@ -6893,7 +6899,8 @@ public class GRSpawner extends ScriptableSystem {
                 GRLog("Guarida: " + this.GuardLabel(i, npc) + " sigue peleando con V: queda suelto como perseguidor");
             } else {
                 // Wipe combat first so a removed fighter doesn't leave V's own combat flag stuck (see ResetEncounter).
-                if IsDefined(npc) && this.IsFightingPlayer(npc, player) {
+                // 2026-12-12: in combat only (hostile-but-unaware guards were wiped too, each with the zap sound).
+                if IsDefined(npc) && this.NeedsCombatWipe(npc) {
                     StatusEffectHelper.ApplyStatusEffect(npc, t"BaseStatusEffect.MemoryWipeExitCombat");
                 }
                 // Step 2 happens 1 s later (TickPendingDeletes), never in the same tick the poses are stopped.
@@ -7167,7 +7174,10 @@ public class GRSpawner extends ScriptableSystem {
         while i < ArraySize(this.m_entityIDs) {
             let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(this.GetGameInstance(), this.m_entityIDs[i]) as ScriptedPuppet;
             // 2026-12-01: never wipe a released chaser out of combat - it's meant to keep fighting.
-            if IsDefined(npc) && !this.IsChaser(this.m_entityIDs[i]) {
+            // 2026-12-12 (RedFalcon: "I've heard it even when the enemies are downed" / "it'll remove a lot of annoying
+            // buzz sounds"): the wipe plays its brain-zap sound, and it ran on everyone incl. bodies. Only a living,
+            // conscious fighter still in combat can hold V's combat flag, so only those are wiped.
+            if IsDefined(npc) && !this.IsChaser(this.m_entityIDs[i]) && this.NeedsCombatWipe(npc) {
                 StatusEffectHelper.ApplyStatusEffect(npc, t"BaseStatusEffect.MemoryWipeExitCombat");
             }
             i += 1;
