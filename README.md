@@ -156,4 +156,4 @@ Source tree for our changes to NovaAntonsito's Gang Retaliation (Cyberpunk 2077)
   in sync. `CLAUDE.md` is a pointer for AI assistants.
 - `CHANGELOG.md` release notes. Built releases go in `../../Distribution/GangRetaliation/<version>/`.
 
-Current version: 1.6.5. Nova's original zips are kept in `Other/GangRetaliation_vendor_zips/`.
+Current version: 1.6.6. Nova's original zips are kept in `Other/GangRetaliation_vendor_zips/`.
