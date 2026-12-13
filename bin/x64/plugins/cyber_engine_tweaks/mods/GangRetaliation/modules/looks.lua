@@ -467,6 +467,8 @@ function Looks.reconcile(campaign, day, log, label)
                         n.recordID = recordOf(n, fighter)
                         newWhy = unknownLook and "first" or (rankNow > rankWas or unmask) and "promo" or "chrome"
                         how = why
+                        -- only worth a log line (and a save) when the look really changed; with no free look the helmet stays
+                        if unmask and app ~= oldLook and #events == 0 then table.insert(events, "casco con promo 2") end
                     else
                         how = "se queda: ningun luchador puede llevar " .. app
                     end

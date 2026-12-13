@@ -1,6 +1,6 @@
 # Changelog - Gang Retaliation
 
-## [1.6.6] - unreleased
+## [1.6.8] - 2026-12-13
 
 ### English
 
@@ -19,8 +19,6 @@
 #### Fixed
 - **A hunt's search area could jump somewhere else after loading a save.** A saved area now stays where it was.
 - **A hunt's wanted poster could vanish from the big map after loading a save.**
-- **A promoted Nemesis stuck in a helmet kept re-checking their look every second,** filling the log and re-saving the campaign over and over. They now take a face look up to one chrome level higher when none fits their own, and a failed check is only retried when something changes. Thanks to Desterac for the report.
-- **The bounty map marker never loaded since 1.5.x** because of a broken file path in `GangRetaliation.archive.xl` (ArchiveXL logged "gigll.streamingblock failed to load"). Also from Desterac's report.
 
 ### Español
 
@@ -39,8 +37,44 @@
 #### Corregido
 - **La zona de búsqueda de una cacería podía saltar a otro lugar al cargar una partida.** Una zona guardada ahora se queda donde estaba.
 - **El cartel de una cacería podía desaparecer del mapa grande al cargar una partida.**
-- **Un Némesis ascendido que seguía con casco revisaba su look cada segundo,** llenando el log y guardando la campaña una y otra vez. Ahora toma un look con cara de hasta un nivel de cromo más si no hay ninguno del suyo, y una revisión fallida solo se repite cuando algo cambia. Gracias a Desterac por el reporte.
-- **El marcador de recompensas en el mapa no cargaba desde la 1.5.x** por una ruta de archivo rota en `GangRetaliation.archive.xl` (ArchiveXL registraba "gigll.streamingblock failed to load"). También del reporte de Desterac.
+
+## [1.6.7] - 2026-12-13
+
+### English
+
+#### Changed
+- No gameplay changes. Release pipeline test: the tagged release is now also uploaded to Nexus Mods automatically.
+
+### Español
+
+#### Cambiado
+- Sin cambios de juego. Prueba del sistema de releases: el release con tag ahora también se sube a Nexus Mods automáticamente.
+
+## [1.6.6] - 2026-12-12
+
+### English
+
+#### Fixed
+- **A Nemesis stuck in a helmet at promo 2 no longer spams the log and the save.** When no free look existed, the "helmet at promo 2" check re-ran every second, logged the same line and marked the campaign dirty each time (39,000 lines in three days in one report). It now logs and saves only when the look really changes.
+- **Fixed a broken file path in `GangRetaliation.archive.xl`** (`gig\all.streamingblock` had an invisible control character), which made ArchiveXL report a patching error.
+- **Territory screen shows every district on non-English games.** Regions are placed in columns by their English name, so with another game language every region fell into the last column and the list ran off the screen. Unrecognized regions are now spread over the least-filled column.
+- **Fallen Nemeses are listed most recent first**, using the real time of death (it used to be sorted by renown before being reversed).
+- **The nameplate size option no longer touches the enemy health bar when set to 1.0**, so it can't override a bar another mod or the game settings turned off.
+- **The Bounty Board button no longer lands off-screen or on top of another mod's button in the Journal column.** It now picks the first free slot instead of a fixed spot above the highest visible button, and goes to the top slot when every other button is hidden.
+- **A fixed stronghold (Barghest, Voodoo Boys...) that you clear no longer keeps its marker on the map** when the gang has nowhere to move: its intel is reset.
+- **The bounty gig is taken down whenever no contract is accepted**, even if the mod lost track of having shown it, so it can no longer linger over another quest.
+
+### Español
+
+#### Corregido
+- **Un Nemesis con casco en promo 2 ya no llena el log ni el guardado.** Cuando no había un look libre, el chequeo de "casco con promo 2" se repetía cada segundo, escribía la misma línea y marcaba la campaña como modificada (39.000 líneas en tres días en un reporte). Ahora solo registra y guarda cuando el look realmente cambia.
+- **Corregida una ruta rota en `GangRetaliation.archive.xl`** (`gig\all.streamingblock` tenía un carácter de control invisible), que hacía que ArchiveXL informara un error al parchear.
+- **La pantalla de Territorio muestra todos los distritos en juegos que no están en inglés.** Las regiones se ubicaban en columnas por su nombre en inglés, así que con otro idioma todas caían en la última columna y la lista se salía de la pantalla. Ahora las regiones no reconocidas se reparten en la columna menos llena.
+- **Los Nemesis caídos se listan del más reciente al más viejo**, según la hora real de la muerte (antes se ordenaban por fama y después se invertía).
+- **La opción de tamaño de la barra de nombre ya no toca la barra de vida enemiga cuando vale 1.0**, así no pisa una barra que otro mod o los ajustes del juego apagaron.
+- **El botón del Bounty Board ya no queda fuera de pantalla ni encima del botón de otro mod en la columna del Journal.** Ahora toma el primer hueco libre en vez de una posición fija sobre el botón visible más alto, y va al hueco superior cuando todos los demás botones están ocultos.
+- **Una guarida fija (Barghest, Voodoo Boys...) que limpiás ya no conserva su marca en el mapa** cuando la banda no tiene a dónde mudarse: se reinicia su inteligencia.
+- **El encargo del Bounty Board se baja siempre que no hay un contrato aceptado**, aunque el mod haya perdido la cuenta de haberlo mostrado, así que ya no puede quedar activo encima de otra misión.
 
 ## [1.6.5] - 2026-12-12
 

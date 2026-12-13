@@ -13,7 +13,7 @@ local RosterData = require("modules/rosterdata")
 
 -- Keep in sync with build/build_release.py's VERSION whenever it changes (that script's check_version()
 -- enforces this, along with CHANGELOG.md/README.md/Localization.reds's "Gang Retaliation vX.X.X" strings).
-local VERSION = "1.6.6"
+local VERSION = "1.6.8"
 
 local GR = {
     dev = true, -- GR_DEV_FLAG
@@ -1732,6 +1732,9 @@ local function pushMenu()
     end
     table.sort(list, function(a, b)
         if a.gang ~= b.gang then return Names.gangLabel(a.gang) < Names.gangLabel(b.gang) end
+        local aDead, bDead = a.status == "dead", b.status == "dead"
+        if aDead ~= bDead then return bDead end
+        if aDead and (a.diedAt or 0) ~= (b.diedAt or 0) then return (a.diedAt or 0) < (b.diedAt or 0) end
         return (a.renown or 0) > (b.renown or 0)
     end)
 

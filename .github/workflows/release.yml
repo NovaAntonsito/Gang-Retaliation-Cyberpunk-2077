@@ -1,0 +1,77 @@
+name: Release
+
+# Push a tag like v1.6.3 and this builds the zip and publishes the GitHub release.
+# Nexus upload stays manual: the job attaches the Nexus-ready notes as an artifact.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      NEXUS_KEY: ${{ secrets.NEXUSMODS_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Tag must match VERSION in build_release.py
+        run: |
+          VERSION=$(python -I -c "import re;print(re.search(r'^VERSION = \"([^\"]+)\"',open('build/build_release.py',encoding='utf-8').read(),re.M).group(1))")
+          if [ "${GITHUB_REF_NAME}" != "v${VERSION}" ]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match VERSION ${VERSION}"; exit 1
+          fi
+          echo "VERSION=${VERSION}" >> "$GITHUB_ENV"
+
+      - name: Build package
+        # --skip-checks: the redscript pre-flight needs the game files, so compile locally first (compile.sh).
+        # The version consistency checks (CHANGELOG, README, init.lua, Localization) still run.
+        run: python -I build/build_release.py --skip-checks
+        env:
+          GR_OUT: ${{ github.workspace }}/dist
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Gang Retaliation v${{ env.VERSION }}
+          body_path: dist/RELEASE_NOTES.md
+          files: dist/Gang Retaliation V${{ env.VERSION }}.zip
+          fail_on_unmatched_files: true
+
+      - name: Read release notes
+        id: notes
+        run: |
+          {
+            echo 'text<<GR_NOTES_EOF'
+            cat dist/RELEASE_NOTES.md
+            echo 'GR_NOTES_EOF'
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Upload to Nexus Mods
+        # Needs the NEXUSMODS_API_KEY repository secret; skipped when it is missing.
+        if: ${{ env.NEXUS_KEY != '' }}
+        uses: Nexus-Mods/upload-action@v1.0.0-beta.11
+        with:
+          api_key: ${{ secrets.NEXUSMODS_API_KEY }}
+          mod_id: 36235
+          file_id: 8251872
+          filename: dist/Gang Retaliation V${{ env.VERSION }}.zip
+          version: ${{ env.VERSION }}
+          display_name: Gang Retaliation V${{ env.VERSION }}
+          description: Gang Retaliation ${{ env.VERSION }}
+          category: main
+          archive_existing_version: true
+          update_mod_version: true
+          changelog: ${{ steps.notes.outputs.text }}
+
+      - name: Keep notes for the Nexus upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexus-notes-${{ env.VERSION }}
+          path: dist/RELEASE_NOTES.md
