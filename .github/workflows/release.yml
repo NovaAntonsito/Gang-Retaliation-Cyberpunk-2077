@@ -44,22 +44,12 @@ jobs:
           files: dist/Gang Retaliation V${{ env.VERSION }}.zip
           fail_on_unmatched_files: true
 
-      - name: Read release notes
-        id: notes
-        run: |
-          {
-            echo 'text<<GR_NOTES_EOF'
-            cat dist/RELEASE_NOTES.md
-            echo 'GR_NOTES_EOF'
-          } >> "$GITHUB_OUTPUT"
-
       - name: Upload to Nexus Mods
         # Needs the NEXUSMODS_API_KEY repository secret; skipped when it is missing.
         if: ${{ env.NEXUS_KEY != '' }}
         uses: Nexus-Mods/upload-action@v1.0.0-beta.11
         with:
           api_key: ${{ secrets.NEXUSMODS_API_KEY }}
-          mod_id: 36235
           file_id: 8251872
           filename: dist/Gang Retaliation V${{ env.VERSION }}.zip
           version: ${{ env.VERSION }}
@@ -68,7 +58,6 @@ jobs:
           category: main
           archive_existing_version: true
           update_mod_version: true
-          changelog: ${{ steps.notes.outputs.text }}
 
       - name: Keep notes for the Nexus upload
         uses: actions/upload-artifact@v4
