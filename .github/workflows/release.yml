@@ -59,7 +59,7 @@ jobs:
         uses: Nexus-Mods/upload-action@v1.0.0-beta.11
         with:
           api_key: ${{ secrets.NEXUSMODS_API_KEY }}
-          mod_id: 36235
+          mod_id: 14315126033803  # Nexus v3 uid = (game 3333 << 32) | mod 36235
           file_id: 8251872
           filename: dist/Gang Retaliation V${{ env.VERSION }}.zip
           version: ${{ env.VERSION }}
