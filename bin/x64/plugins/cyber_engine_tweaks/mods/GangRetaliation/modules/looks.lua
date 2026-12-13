@@ -178,13 +178,17 @@ local function faceSearchBelow(n, cur, chrome, promo, used)
 end
 
 -- A helmet reaching promotion 2 takes its face off (RedFalcon 2026-12-04): unique promotion-2 look first, then a
--- numbered face; each at its chrome, else lower chrome (3 -> 2 -> 1); same body; unused before in use; same fighter
--- type preferred.
+-- numbered face; each at its chrome, else lower chrome (3 -> 2 -> 1), else one chrome level higher (RedFalcon
+-- 2026-12-12: some gangs have no promotion-2 face at low chrome, e.g. Tyger Claws women at chrome 1); same body;
+-- unused before in use; same fighter type preferred.
 local function unmaskSearch(n, cur, chrome, used)
     local want = typeOf(n)
+    local levels = {}
+    for c = chrome, 1, -1 do table.insert(levels, c) end
+    if chrome < 3 then table.insert(levels, chrome + 1) end
     for _, allowUsed in ipairs({ false, true }) do
         for _, uniq in ipairs({ true, false }) do
-            for c = chrome, 1, -1 do
+            for _, c in ipairs(levels) do
                 local typed, any = {}, {}
                 for app, l in pairs(Data.looks[n.gang]) do
                     if l.body == cur.body and l.promo == 2 and l.chrome == c and not isHelmet(l.face)
@@ -438,11 +442,23 @@ function Looks.reconcile(campaign, day, log, label)
             -- helmets are for soldiers only: a lieutenant / boss still in one unmasks on this pass
             local curLook = usable(n.gang, n.appearance)
             local unmask = false
+            -- a failed unmask is remembered (look, chrome, promotion, gang look count) and only retried when one
+            -- of those changes; it used to retry, log and mark the save dirty on every pass (Nexus bug 1191633)
+            local unmaskKey
             if n.promo == 2 and curLook and isHelmet(curLook.face) then
-                search_, changedLevels, unmask = true, true, true
-                if #events == 0 then table.insert(events, "casco con promo 2") end
+                local count = 0
+                for _ in pairs(Data.looks[n.gang] or {}) do count = count + 1 end
+                unmaskKey = string.format("%s|%d|%d|%d", tostring(n.appearance), n.chrome or 0, n.promo or 0, count)
+                if n.unmaskFailed ~= unmaskKey then
+                    search_, changedLevels, unmask = true, true, true
+                    if #events == 0 then table.insert(events, "casco con promo 2") end
+                end
+            elseif n.unmaskFailed then
+                n.unmaskFailed = nil
+                changed = true
             end
             if search_ and changedLevels then
+                local appBefore = n.appearance
                 local app, why = search(n, n.chrome, n.promo, gain > 0, used)
                 if app then
                     local fighter = fighterFor(n, app)
@@ -456,6 +472,10 @@ function Looks.reconcile(campaign, day, log, label)
                     end
                 else
                     how = why
+                end
+                if unmask then
+                    -- still in the helmet: remember it; unmasked: forget any older failure
+                    n.unmaskFailed = (n.appearance == appBefore and unmaskKey) or nil
                 end
             end
 

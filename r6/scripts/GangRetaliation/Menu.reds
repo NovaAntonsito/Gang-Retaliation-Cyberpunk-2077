@@ -457,6 +457,11 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
     private let m_bFrames: array<wref<inkImage>>;
     private let m_bFixerNames: array<String>;
     private let m_bHint: Bool;
+    private let m_bAbProgress: wref<inkRectangle>;
+    private let m_bAbLabel: wref<inkText>;
+    private let m_bAbWidth: Float;
+    private let m_bAbHoldSeen: Bool;
+    private let m_bAbConfirm: Bool;
 
     private func Red() -> HDRColor {
         return new HDRColor(1.1761, 0.3809, 0.3476, 1.0);
@@ -4977,6 +4982,9 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
         if c.state == 3 {
             this.AddBountyAcceptButton(panel, width);
         }
+        if c.state == 0 {
+            this.AddBountyAbandonButton(panel, width);
+        }
         this.UpdateBountyHint(c.state == 3);
 
         this.AddSection(panel, this.T("GR-BountyContract"), 28.0);
@@ -5112,6 +5120,99 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
         this.BringToFront();
         this.PlaySound(n"Button", n"OnPress");
         return true;
+    }
+
+    // Abandon button on an accepted contract (RedFalcon 2026-12-12): hold to abandon, like the Arsenal fuse button. If the hold
+    // event never arrives, a click arms it and a second click abandons (same fallback as the fuse button).
+    private func AddBountyAbandonButton(panel: ref<inkCompoundWidget>, width: Float) {
+        this.m_bAbHoldSeen = false;
+        this.m_bAbConfirm = false;
+        this.m_bAbWidth = width;
+        let button: ref<inkCanvas> = new inkCanvas();
+        button.SetName(n"gr_babandon");
+        button.SetSize(new Vector2(width, 96.0));
+        button.SetMargin(new inkMargin(0.0, 20.0, 0.0, 0.0));
+        button.SetInteractive(true);
+        button.RegisterToCallback(n"OnRelease", this, n"OnGRBountyAbandonClick");
+        button.RegisterToCallback(n"OnHold", this, n"OnGRBountyAbandonHold");
+        button.RegisterToCallback(n"OnHoverOut", this, n"OnGRBountyAbandonHoverOut");
+        button.Reparent(panel);
+        this.AddFill(button, this.Dark(), 0.9);
+        let progress: ref<inkRectangle> = this.NewRect(0.0, 96.0, this.Red(), 0.25);
+        progress.SetAnchor(inkEAnchor.TopLeft);
+        progress.Reparent(button);
+        this.m_bAbProgress = progress;
+        let border: ref<GRBorder> = new GRBorder();
+        border.SetAnchor(inkEAnchor.Fill);
+        border.SetThickness(3.0);
+        border.SetTintColor(this.Red());
+        border.Reparent(button);
+        let title: ref<inkText> = this.PlaceText(button, this.Up(this.T("GR-BountyAbandonHold")), 44, this.Red(), n"Bold", 32.0, 22.0);
+        title.SetAnchorPoint(new Vector2(0.0, 0.0));
+        this.m_bAbLabel = title;
+    }
+
+    private func SetAbandonProgress(progress: Float) {
+        if IsDefined(this.m_bAbProgress) {
+            this.m_bAbProgress.SetSize(new Vector2(this.m_bAbWidth * MinF(1.0, MaxF(0.0, progress)), 96.0));
+        }
+    }
+
+    private func AbandonSelectedBounty() -> Bool {
+        let c: ref<GRBounty> = this.ContractAt(this.m_bSel);
+        if !IsDefined(c) || c.state != 0 || !IsDefined(this.m_bounties) {
+            return false;
+        }
+        let result: String = this.m_bounties.AbandonAt(c.index, c.nemesisId);
+        GRLog("Menu: abandonar contrato -> " + result);
+        this.m_bAbConfirm = false;
+        this.FillBounty();
+        this.BringToFront();
+        this.PlaySound(n"Button", n"OnPress");
+        return true;
+    }
+
+    protected cb func OnGRBountyAbandonHold(evt: ref<inkPointerEvent>) -> Bool {
+        if !this.m_bounty || !evt.IsAction(n"craft_item") {
+            return false;
+        }
+        let progress: Float = evt.GetHoldProgress();
+        if progress > 0.0 {
+            this.m_bAbHoldSeen = true;
+            if this.m_bAbConfirm && IsDefined(this.m_bAbLabel) {
+                this.m_bAbConfirm = false;
+                this.m_bAbLabel.SetText(this.Up(this.T("GR-BountyAbandonHold")));
+            }
+        }
+        this.SetAbandonProgress(progress);
+        if progress >= 1.0 {
+            this.SetAbandonProgress(0.0);
+            this.AbandonSelectedBounty();
+        }
+        return true;
+    }
+
+    protected cb func OnGRBountyAbandonHoverOut(evt: ref<inkPointerEvent>) -> Bool {
+        this.SetAbandonProgress(0.0);
+    }
+
+    protected cb func OnGRBountyAbandonClick(evt: ref<inkPointerEvent>) -> Bool {
+        if !evt.IsAction(n"click") || !this.m_bounty {
+            return false;
+        }
+        this.SetAbandonProgress(0.0);
+        if this.m_bAbHoldSeen {
+            return true;
+        }
+        if !this.m_bAbConfirm {
+            this.m_bAbConfirm = true;
+            if IsDefined(this.m_bAbLabel) {
+                this.m_bAbLabel.SetText(this.Up(this.T("GR-BountyAbandonConfirm")));
+            }
+            this.PlaySound(n"Button", n"OnPress");
+            return true;
+        }
+        return this.AbandonSelectedBounty();
     }
 
     protected cb func OnGRBountyAcceptClick(evt: ref<inkPointerEvent>) -> Bool {

@@ -617,6 +617,12 @@ public class GRGigZone extends ScriptableService {
         if !IsDefined(journal) {
             return false;
         }
+        // The per-contract bounty quests (BountyQuests.reds) are ours too: their pin sits on the hunt zone / the Nemesis,
+        // so counting them blocked the hunt spawn (and ambushes) within 150 m.
+        let part: Int32;
+        if GRBountyQuest.SlotOf(journal, entry, part) > 0 {
+            return true;
+        }
         let mine: wref<JournalEntry> = journal.GetEntryByString(GRGigZone.ObjectivePath(), "gameJournalQuestObjective");
         if !IsDefined(mine) {
             return false;
@@ -631,6 +637,10 @@ public class GRGigZone extends ScriptableService {
         let journal: ref<JournalManager> = GameInstance.GetJournalManager(gi);
         if !IsDefined(journal) {
             return false;
+        }
+        let part: Int32;
+        if GRBountyQuest.SlotOf(journal, entry, part) > 0 && part == 0 {
+            return true;
         }
         let mine: wref<JournalEntry> = journal.GetEntryByString(GRGigZone.QuestPath(), "gameJournalQuest");
         if !IsDefined(mine) {
@@ -653,9 +663,9 @@ public class GRGigZone extends ScriptableService {
     public static func FillObjective(gi: GameInstance, text: String) -> String {
         let bounties: ref<GRBounties> = GRBounties.Get(gi);
         if IsDefined(bounties) && StrContains(GetLocalizedText(text), "{0}") {
-            let finish: String = bounties.GigFinishText();
-            if StrLen(finish) > 0 {
-                return finish;
+            let replaced: String = bounties.GigObjectiveText();
+            if StrLen(replaced) > 0 {
+                return replaced;
             }
         }
         return GRGigZone.Fill(gi, text);
@@ -691,39 +701,57 @@ public class GRGigZoneStep extends DelayCallback {
     }
 }
 
-// ---- Wrappers de UI: reemplazan {0} por el nombre del Nemesis (patron del mod Drug Dealer) ----
+// ---- Wrappers de UI: textos de las misiones de recompensa (BountyQuests.reds): {0} = nombre del objetivo, pasos por ranura ----
+// Patron del mod Drug Dealer. JournalQuest.GetTitle es nativo, asi que el titulo ("Recompensa: {0}") se corrige en cada
+// pantalla que lo dibuja: tracker del HUD, lista y detalle del diario, mapa (seguido y globo) y cartel grande. El aviso
+// chico de "mision nueva" no se alcanza (arma el texto adentro de una funcion) y muestra el titulo del archive: "Recompensa".
 
-// Tracker del HUD (objetivo en pantalla).
+// Tracker del HUD: objetivo.
 @wrapMethod(QuestTrackerObjectiveLogicController)
 public final func SetData(const objectiveTitle: script_ref<String>, isTracked: Bool, isOptional: Bool, currentCounter: Int32, totalCounter: Int32, objectiveEntry: wref<JournalQuestObjective>, isQuestType: Bool) {
     wrappedMethod(objectiveTitle, isTracked, isOptional, currentCounter, totalCounter, objectiveEntry, isQuestType);
+    inkTextRef.SetText(this.m_objectiveTitle, GRBountyQuest.Fill(GetGameInstance(), objectiveEntry, inkTextRef.GetText(this.m_objectiveTitle)));
+}
+
+// Tracker del HUD: titulo de la mision seguida.
+@wrapMethod(QuestTrackerGameController)
+private final func UpdateTrackerData() -> Void {
+    wrappedMethod();
     let gi: GameInstance = GetGameInstance();
-    if GRGigZone.IsGigObjective(gi, objectiveEntry) {
-        inkTextRef.SetText(this.m_objectiveTitle, GRGigZone.FillObjective(gi, inkTextRef.GetText(this.m_objectiveTitle)));
+    let journal: ref<JournalManager> = GameInstance.GetJournalManager(gi);
+    let tracked: wref<JournalEntry> = IsDefined(journal) ? journal.GetTrackedEntry() : null;
+    if !IsDefined(tracked) {
+        return;
+    }
+    let phase: wref<JournalEntry> = journal.GetParentEntry(tracked);
+    let quest: wref<JournalEntry> = IsDefined(phase) ? journal.GetParentEntry(phase) : null;
+    if IsDefined(quest) {
+        inkTextRef.SetText(this.m_QuestTitle, GRBountyQuest.Fill(gi, quest, inkTextRef.GetText(this.m_QuestTitle)));
     }
 }
 
-// Detalle de la quest en el diario (objetivos).
+// Detalle de la quest en el diario: objetivos.
 @wrapMethod(QuestDetailsObjectiveController)
 public final func Setup(objective: wref<JournalQuestObjective>, journalManager: wref<JournalManager>, currentCounter: Int32, totalCounter: Int32, opt isTracked: Bool) {
     wrappedMethod(objective, journalManager, currentCounter, totalCounter, isTracked);
-    let gi: GameInstance = GetGameInstance();
-    if GRGigZone.IsGigObjective(gi, objective) {
-        inkTextRef.SetText(this.m_objectiveName, GRGigZone.FillObjective(gi, inkTextRef.GetText(this.m_objectiveName)));
-    }
+    inkTextRef.SetText(this.m_objectiveName, GRBountyQuest.Fill(GetGameInstance(), objective, inkTextRef.GetText(this.m_objectiveName)));
 }
 
-// Detalle de la quest en el diario (descripcion).
+// Detalle de la quest en el diario: titulo.
+@wrapMethod(QuestDetailsPanelController)
+public final func Setup(questData: wref<JournalQuest>, journalManager: wref<JournalManager>, phoneSystem: wref<PhoneSystem>, mappinSystem: wref<MappinSystem>, uiSystem: wref<UISystem>, game: GameInstance, opt skipAnimation: Bool) -> Void {
+    wrappedMethod(questData, journalManager, phoneSystem, mappinSystem, uiSystem, game, skipAnimation);
+    inkTextRef.SetText(this.m_questTitle, GRBountyQuest.Fill(GetGameInstance(), questData, inkTextRef.GetText(this.m_questTitle)));
+}
+
+// Detalle de la quest en el diario: descripcion.
 @wrapMethod(QuestDetailsPanelController)
 private final func PopulateObjectives() -> Void {
     wrappedMethod();
-    let gi: GameInstance = GetGameInstance();
-    if GRGigZone.IsGigQuest(gi, this.m_currentQuestData) {
-        inkTextRef.SetText(this.m_questDescription, GRGigZone.Fill(gi, inkTextRef.GetText(this.m_questDescription)));
-    }
+    inkTextRef.SetText(this.m_questDescription, GRBountyQuest.Fill(GetGameInstance(), this.m_currentQuestData, inkTextRef.GetText(this.m_questDescription), true));
 }
 
-// Lista de quests del diario (la linea de abajo del titulo es el primer objetivo).
+// Lista de quests del diario: titulo y primer objetivo (la linea de abajo).
 @wrapMethod(SimpleQuestListItemController)
 protected cb func OnDataChanged(value: Variant) -> Bool {
     let result: Bool = wrappedMethod(value);
@@ -731,13 +759,12 @@ protected cb func OnDataChanged(value: Variant) -> Bool {
         return result;
     }
     let gi: GameInstance = GetGameInstance();
-    if GRGigZone.IsGigObjective(gi, this.m_data.GetFirstObjective()) {
-        inkTextRef.SetText(this.m_description, GRGigZone.FillObjective(gi, inkTextRef.GetText(this.m_description)));
-    }
+    inkTextRef.SetText(this.m_title, GRBountyQuest.Fill(gi, this.m_data.m_questData, inkTextRef.GetText(this.m_title)));
+    inkTextRef.SetText(this.m_description, GRBountyQuest.Fill(gi, this.m_data.GetFirstObjective(), inkTextRef.GetText(this.m_description)));
     return result;
 }
 
-// Mapa: objetivo seguido.
+// Mapa: mision y objetivo seguidos.
 @wrapMethod(WorldMapMenuGameController)
 private final func UpdateTrackedQuest() -> Void {
     wrappedMethod();
@@ -745,12 +772,13 @@ private final func UpdateTrackedQuest() -> Void {
         return;
     }
     let gi: GameInstance = GetGameInstance();
-    if GRGigZone.IsGigObjective(gi, this.m_trackedObjective) {
-        inkTextRef.SetText(this.m_objectiveName, GRGigZone.FillObjective(gi, inkTextRef.GetText(this.m_objectiveName)));
+    inkTextRef.SetText(this.m_objectiveName, GRBountyQuest.Fill(gi, this.m_trackedObjective, inkTextRef.GetText(this.m_objectiveName)));
+    if IsDefined(this.m_trackedQuest) {
+        inkTextRef.SetText(this.m_questName, GRBountyQuest.Fill(gi, this.m_trackedQuest, inkTextRef.GetText(this.m_questName)));
     }
 }
 
-// Mapa: globo al pasar el cursor sobre el mappin.
+// Mapa: globo al pasar el cursor sobre el mappin (titulo = mision, texto = objetivo).
 @wrapMethod(WorldMapTooltipController)
 public func SetData(const data: script_ref<WorldMapTooltipData>, menu: ref<WorldMapMenuGameController>) {
     wrappedMethod(data, menu);
@@ -763,8 +791,115 @@ public func SetData(const data: script_ref<WorldMapTooltipData>, menu: ref<World
     if !IsDefined(journal) {
         return;
     }
-    let parent: wref<JournalEntry> = journal.GetParentEntry(pin);
-    if GRGigZone.IsGigObjective(gi, parent) {
-        inkTextRef.SetText(this.m_descText, GRGigZone.FillObjective(gi, inkTextRef.GetText(this.m_descText)));
+    let objective: wref<JournalEntry> = journal.GetParentEntry(pin);
+    if !IsDefined(objective) {
+        return;
     }
+    inkTextRef.SetText(this.m_descText, GRBountyQuest.Fill(gi, objective, inkTextRef.GetText(this.m_descText)));
+    let phase: wref<JournalEntry> = journal.GetParentEntry(objective);
+    let quest: wref<JournalEntry> = IsDefined(phase) ? journal.GetParentEntry(phase) : null;
+    if IsDefined(quest) {
+        inkTextRef.SetText(this.m_titleText, GRBountyQuest.Fill(gi, quest, inkTextRef.GetText(this.m_titleText)));
+    }
+}
+
+// Cartel grande de mision nueva / completada.
+@wrapMethod(QuestUpdateGameController)
+private final func Setup() -> Void {
+    wrappedMethod();
+    if IsDefined(this.m_data) && IsDefined(this.m_data.data) {
+        inkTextRef.SetText(this.m_label, GRBountyQuest.Fill(GetGameInstance(), this.m_data.data, inkTextRef.GetText(this.m_label)));
+    }
+}
+
+// "NEW JOB" / "JOB COMPLETED" / "JOB FAILED" popup: its text is the quest's raw title, read straight from the journal, so it
+// showed "BOUNTY" (RedFalcon 2026-12-12: "Bounty: <nemesis name>"). The notification controllers' SetNotificationData can't be
+// wrapped (scc rejects the signature), so for our quests the queue builds the same popup vanilla does, with our title.
+@wrapMethod(JournalNotificationQueue)
+private final func PushQuestNotification(questEntry: wref<JournalQuest>, state: gameJournalEntryState) -> Void {
+    let gi: GameInstance = GetGameInstance();
+    let raw: String = IsDefined(questEntry) ? questEntry.GetTitle(this.m_journalMgr) : "";
+    let text: String = IsDefined(questEntry) ? GRBountyQuest.Fill(gi, questEntry, raw) : raw;
+    if Equals(text, raw) {
+        wrappedMethod(questEntry, state);
+        return;
+    }
+    let notificationData: gameuiGenericNotificationData;
+    let userData: ref<QuestUpdateNotificationViewData> = new QuestUpdateNotificationViewData();
+    userData.entryHash = this.m_journalMgr.GetEntryHash(questEntry);
+    userData.questEntryId = questEntry.GetId();
+    userData.text = text;
+    userData.canBeMerged = false;
+    switch state {
+        case gameJournalEntryState.Active:
+            let questAction: ref<TrackQuestNotificationAction> = new TrackQuestNotificationAction();
+            questAction.m_questEntry = questEntry;
+            questAction.m_journalMgr = this.m_journalMgr;
+            userData.title = "UI-Notifications-NewQuest";
+            userData.action = questAction;
+            userData.soundEvent = n"QuestNewPopup";
+            userData.soundAction = n"OnOpen";
+            userData.animation = n"notification_new_quest_added";
+            notificationData.time = this.m_showDuration;
+            notificationData.widgetLibraryItemName = n"notification_new_quest_added";
+            break;
+        case gameJournalEntryState.Succeeded:
+            userData.title = "UI-Notifications-QuestCompleted";
+            userData.soundEvent = n"QuestSuccessPopup";
+            userData.soundAction = n"OnOpen";
+            userData.animation = n"notification_quest_completed";
+            userData.dontRemoveOnRequest = true;
+            notificationData.time = 12.0;
+            notificationData.widgetLibraryItemName = n"notification_quest_completed";
+            break;
+        case gameJournalEntryState.Failed:
+            userData.title = "LocKey#27566";
+            userData.soundEvent = n"QuestFailedPopup";
+            userData.soundAction = n"OnOpen";
+            userData.animation = n"notification_quest_failed";
+            userData.dontRemoveOnRequest = true;
+            notificationData.time = this.m_showDuration;
+            notificationData.widgetLibraryItemName = n"notification_quest_failed";
+            break;
+        default:
+            return;
+    }
+    notificationData.notificationData = userData;
+    this.AddNewNotificationData(notificationData);
+}
+
+// "JOB UPDATED" popup (Find -> Eliminate): same raw title, same fix.
+@wrapMethod(JournalNotificationQueue)
+private final func PushObjectiveQuestNotification(entry: wref<JournalEntry>) -> Void {
+    let gi: GameInstance = GetGameInstance();
+    let quest: wref<JournalQuest>;
+    let current: wref<JournalEntry> = entry;
+    while !IsDefined(quest) && IsDefined(current) {
+        current = this.m_journalMgr.GetParentEntry(current);
+        quest = current as JournalQuest;
+    }
+    let raw: String = IsDefined(quest) ? quest.GetTitle(this.m_journalMgr) : "";
+    let text: String = IsDefined(quest) ? GRBountyQuest.Fill(gi, quest, raw) : raw;
+    if Equals(text, raw) {
+        wrappedMethod(entry);
+        return;
+    }
+    let notificationData: gameuiGenericNotificationData;
+    let userData: ref<QuestUpdateNotificationViewData> = new QuestUpdateNotificationViewData();
+    userData.questEntryId = quest.GetId();
+    userData.entryHash = this.m_journalMgr.GetEntryHash(quest);
+    userData.text = text;
+    userData.title = "UI-Notifications-QuestUpdated";
+    userData.soundEvent = n"QuestUpdatePopup";
+    userData.soundAction = n"OnOpen";
+    userData.animation = n"notification_quest_updated";
+    userData.canBeMerged = true;
+    let questAction: ref<TrackQuestNotificationAction> = new TrackQuestNotificationAction();
+    questAction.m_questEntry = quest;
+    questAction.m_journalMgr = this.m_journalMgr;
+    userData.action = questAction;
+    notificationData.time = this.m_showDuration;
+    notificationData.widgetLibraryItemName = n"notification_quest_updated";
+    notificationData.notificationData = userData;
+    this.AddNewNotificationData(notificationData);
 }

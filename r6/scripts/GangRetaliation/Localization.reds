@@ -73,7 +73,7 @@ public class GREnglish extends ModLocalizationPackage {
         this.Text("GR-SetDebugOnScreenStronghold", "On-screen: Strongholds");
         this.Text("GR-SetDebugOnScreenStrongholdDesc", "Stronghold placement/scanning messages (location picks, moves, revalidation). These always write to gamelog.log regardless of the debug log setting - this only controls whether they also show on screen.");
         this.Text("GR-CatAbout", "About");
-        this.Text("GR-SetVersion", "Gang Retaliation v1.6.5");
+        this.Text("GR-SetVersion", "Gang Retaliation v1.6.6");
         this.Text("GR-SetVersionDesc", "Informational only. Toggling this has no effect.");
         this.Text("GR-CatHud", "HUD");
         this.Text("GR-SetNameplateScale", "Enemy health bar size");
@@ -112,6 +112,11 @@ public class GREnglish extends ModLocalizationPackage {
         this.Text("GR-RankLieutenant", "Lieutenant");
         this.Text("GR-RankBoss", "Boss");
         this.Text("GR-GigFinish", "Finish off the {rank}");
+        this.Text("GR-GigKill", "Eliminate {0}");
+        this.Text("GR-BountyLocate", "Locate the {gang} stronghold");
+        this.Text("GR-BountyQuestTitle", "Bounty: {0}");
+        this.Text("GR-BountyDescHunt", "{fixer} has put a price on {0}'s head. Locate them somewhere in the marked area on your map. Once found, eliminate them.");
+        this.Text("GR-BountyDescBoss", "{fixer} has put a price on {0}'s head. They are the boss of the {gang}. You will need to locate their stronghold and take them down. The approximate location has been noted on your map.");
         this.Text("GR-MsgEscaped", "%s got away wounded. They will remember you.");
         this.Text("GR-MsgEscapedDismembered", "%s slipped away missing some meat. Your days are numbered.");
         // 2026-11-30 (user's call: a mook left standing at their own stronghold isn't "escaping" V, they
@@ -381,6 +386,7 @@ public class GREnglish extends ModLocalizationPackage {
         this.Text("GR-BountyReason-2", "Someone else got there first");
         this.Text("GR-BountyReason-3", "You never took the job");
         this.Text("GR-BountyReason-4", "The target skipped town");
+        this.Text("GR-BountyReason-5", "Abandoned");
         this.Text("GR-BountyOfferTag", "Offer");
         this.Text("GR-BountyAcceptedTag", "Accepted");
         this.Text("GR-BountyAccept", "Accept contract");
@@ -408,6 +414,15 @@ public class GREnglish extends ModLocalizationPackage {
         this.Text("GR-BountySmsOffer", "{msg} Pay: {pay}. Accept it on your Bounty Board.");
         this.Text("GR-BountySmsPaid", "Clean work with {name}. {pay} and {xp} XP sent your way.");
         this.Text("GR-BountySmsFailed", "Deal's off on {name}: {reason}.");
+        this.Text("GR-BountySmsAbandon-0", "\"Like clouds and wind without rain is a man who boasts of a gift he does not give.\" The contract is cancelled. Go with God.");
+        this.Text("GR-BountySmsAbandon-1", "V, you fucked up. My contact is disappointed, and I ain't too happy either. Hopefully another merc will be more reliable. Contract cancelled.");
+        this.Text("GR-BountySmsAbandon-2", "The streets are less safe for ordinary folks now, but I don't begrudge you stepping away. Contract cancelled.");
+        this.Text("GR-BountySmsAbandon-3", "There is a saying. \"If you don't enter the tiger's cave, you can't catch its cub.\" Consider the contract cancelled.");
+        this.Text("GR-BountySmsAbandon-4", "I don't blame ya kid. I've been through the wringer once or twice. Cancelling the contract.");
+        this.Text("GR-BountySmsAbandon-5", "I thought I picked someone reliable and professional. Guess I'll have to look elsewhere. The contract has been cancelled.");
+        this.Text("GR-BountySmsAbandon-6", "Things in the badlands can be unpredictable. I'd hoped you wouldn't be. Oh well, contract cancelled.");
+        this.Text("GR-BountyAbandonHold", "Hold to abandon contract");
+        this.Text("GR-BountyAbandonConfirm", "Click again to abandon");
         this.Text("GR-SetBountySms", "Bounty Board notices by SMS");
         this.Text("GR-SetBountySmsDesc", "ON: fixers text you when they post a bounty, pay you or call it off. OFF: a short notice on screen instead.");
         this.Text("GR-BountyDistrict-0", "Heywood");
@@ -427,7 +442,7 @@ public class GREnglish extends ModLocalizationPackage {
         this.Text("GR-BountyMsg-2-1", "{name} has been a pain for everyone. Take them off the board and the eddies are yours.");
         this.Text("GR-BountyMsg-2-2", "Word is {name} has been asking about you. Answer the question for me.");
         this.Text("GR-BountyMsg-2-3", "Simple job: {name} stops breathing, you get paid. How is up to you.");
-        this.Text("GR-BountyCond-3", "Kill {name} inside their stronghold. Take them down anywhere else and the job stays open.");
+        this.Text("GR-BountyCond-3", "Eliminate {name} inside their stronghold. Take them down anywhere else and the job stays open.");
         this.Text("GR-BountyMsg-3-1", "{name} runs things from the nest and never leaves it. Go in there and end it where they feel safest.");
         this.Text("GR-BountyMsg-3-2", "Client wants {name} dead in their own house. A message for the whole gang.");
         this.Text("GR-BountyMsg-3-3", "{name} is holed up with the crew. Hit the stronghold and don't come out until it's done.");
@@ -667,7 +682,7 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-SetDebugOnScreenStronghold", "En pantalla: Guaridas");
         this.Text("GR-SetDebugOnScreenStrongholdDesc", "Mensajes de colocacion/escaneo de guaridas (eleccion de ubicacion, mudanzas, revalidacion). Estos siempre se escriben en gamelog.log sin importar el log de depuración - esto solo controla si tambien se muestran en pantalla.");
         this.Text("GR-CatAbout", "Acerca de");
-        this.Text("GR-SetVersion", "Gang Retaliation v1.6.5");
+        this.Text("GR-SetVersion", "Gang Retaliation v1.6.6");
         this.Text("GR-SetVersionDesc", "Solo informativo. Activarlo o desactivarlo no hace nada.");
         this.Text("GR-CatHud", "HUD");
         this.Text("GR-SetNameplateScale", "Tamaño de la barra de vida enemiga");
@@ -706,6 +721,11 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-RankLieutenant", "Teniente");
         this.Text("GR-RankBoss", "Jefe");
         this.Text("GR-GigFinish", "Remata al {rank}");
+        this.Text("GR-GigKill", "Elimina a {0}");
+        this.Text("GR-BountyLocate", "Localiza la guarida de los {gang}");
+        this.Text("GR-BountyQuestTitle", "Recompensa: {0}");
+        this.Text("GR-BountyDescHunt", "{fixer} puso precio a la cabeza de {0}. Encuentra al objetivo en algún punto de la zona marcada en tu mapa y elimínalo.");
+        this.Text("GR-BountyDescBoss", "{fixer} puso precio a la cabeza de {0}, que lidera a los {gang}. Tendrás que localizar su guarida y acabar con el objetivo. La ubicación aproximada está marcada en tu mapa.");
         this.Text("GR-MsgEscaped", "%s se te ha escapado con vida. No te olvidará.");
         this.Text("GR-MsgEscapedDismembered", "%s se escabulló sin un poco de carne. Tus días están contados.");
         this.Text("GR-MsgEscapedStronghold", "%s te hizo retroceder y fue reconocido con cyberware nuevo. Volverá a terminar el trabajo.");
@@ -973,6 +993,7 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-BountyReason-2", "Alguien se te adelantó");
         this.Text("GR-BountyReason-3", "Nunca aceptaste el trabajo");
         this.Text("GR-BountyReason-4", "El objetivo se fue de la ciudad");
+        this.Text("GR-BountyReason-5", "Abandonado");
         this.Text("GR-BountyOfferTag", "Oferta");
         this.Text("GR-BountyAcceptedTag", "Aceptado");
         this.Text("GR-BountyAccept", "Aceptar contrato");
@@ -1000,6 +1021,15 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-BountySmsOffer", "{msg} Paga: {pay}. Acéptalo en tu Bounty Board.");
         this.Text("GR-BountySmsPaid", "Trabajo limpio con {name}. Te mandé {pay} y {xp} XP.");
         this.Text("GR-BountySmsFailed", "Se cayó el trato por {name}: {reason}.");
+        this.Text("GR-BountySmsAbandon-0", "\"Como nubes y vientos sin lluvia, así es el hombre que se jacta de falsa liberalidad.\" El contrato queda cancelado. Ve con Dios.");
+        this.Text("GR-BountySmsAbandon-1", "V, la cagaste. Mi contacto está decepcionado, y yo tampoco estoy muy contento. Ojalá otro mercenario sea más fiable. Contrato cancelado.");
+        this.Text("GR-BountySmsAbandon-2", "Las calles son ahora menos seguras para la gente común, pero no te reprocho que te apartes. Contrato cancelado.");
+        this.Text("GR-BountySmsAbandon-3", "Hay un dicho. \"Si no entras en la cueva del tigre, no puedes atrapar a su cachorro.\" Considera el contrato cancelado.");
+        this.Text("GR-BountySmsAbandon-4", "No te culpo. Yo también me he visto entre la espada y la pared una o dos veces. Cancelo el contrato.");
+        this.Text("GR-BountySmsAbandon-5", "Creí haber elegido a alguien fiable y profesional. Supongo que tendré que buscar en otra parte. El contrato ha sido cancelado.");
+        this.Text("GR-BountySmsAbandon-6", "En las Badlands las cosas pueden ser impredecibles. Esperaba que tú no lo fueras. En fin, contrato cancelado.");
+        this.Text("GR-BountyAbandonHold", "Mantén para abandonar el contrato");
+        this.Text("GR-BountyAbandonConfirm", "Haz clic otra vez para abandonar");
         this.Text("GR-SetBountySms", "Avisos del Bounty Board por SMS");
         this.Text("GR-SetBountySmsDesc", "SÍ: los fixers te escriben cuando ponen un precio, te pagan o cancelan el contrato. NO: un aviso corto en pantalla.");
         this.Text("GR-BountyDistrict-0", "Heywood");
@@ -1019,7 +1049,7 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-BountyMsg-2-1", "{name} lleva tiempo siendo un problema para todos. Haz que desaparezca del tablero y los eddies son tuyos.");
         this.Text("GR-BountyMsg-2-2", "Dicen que {name} anda preguntando por ti. Respóndele de mi parte.");
         this.Text("GR-BountyMsg-2-3", "Trabajo sencillo: {name} deja de respirar y tú cobras. El cómo es cosa tuya.");
-        this.Text("GR-BountyCond-3", "Mata a {name} dentro de su guarida. Si cae en otro sitio, el contrato sigue abierto.");
+        this.Text("GR-BountyCond-3", "Elimina a {name} dentro de su guarida. Si cae en otro sitio, el contrato sigue abierto.");
         this.Text("GR-BountyMsg-3-1", "{name} manda desde su nido y no sale de ahí. Entra y termina el trabajo donde más seguro se siente.");
         this.Text("GR-BountyMsg-3-2", "El cliente quiere a {name} muerto en su propia casa. Un mensaje para toda la banda.");
         this.Text("GR-BountyMsg-3-3", "{name} se esconde con los suyos. Asalta la guarida y no salgas hasta terminar el trabajo.");

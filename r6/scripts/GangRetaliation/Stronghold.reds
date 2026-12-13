@@ -976,7 +976,10 @@ public class GRStronghold extends ScriptableSystem {
             if IsDefined(mappin) {
                 let variant: gamedataMappinVariant = mappin.GetVariant();
                 if mappin.IsQuestMappin() || mappin.IsQuestAreaMappin() {
-                    ArrayPush(this.m_questPos, mappin.GetWorldPosition());
+                    // Our own bounty quest pins don't count (a boss contract's pin sits on the stronghold itself).
+                    if !GRBountyQuest.IsOwnMarkerAt(this.GetGameInstance(), mappin.GetWorldPosition()) {
+                        ArrayPush(this.m_questPos, mappin.GetWorldPosition());
+                    }
                 } else if this.IsSafeVariant(variant) {
                     ArrayPush(this.m_safePos, mappin.GetWorldPosition());
                 }
@@ -1430,8 +1433,11 @@ public class GRStronghold extends ScriptableSystem {
                     this.m_cleared = true;
                     this.Log(this.ActiveLabel() + ": no queda nadie en pie");
                 }
-                if Vector4.Distance2D(player.GetWorldPosition(), this.m_activePos) > 250.0 && !player.IsInCombat() {
-                    this.Log(this.ActiveLabel() + ": V se fue (>250 m, fuera de combate), se recogen; vuelven si V regresa con el contrato abierto");
+                // RedFalcon 2026-12-12 ("reduce the despawn range when dead to 100m" / "just for bounties"): once nobody is left
+                // standing, the hunt group's bodies go at 100 m; while anyone stands it stays 250 m. Strongholds are unchanged.
+                let leave: Float = this.m_cleared ? 100.0 : 250.0;
+                if Vector4.Distance2D(player.GetWorldPosition(), this.m_activePos) > leave && !player.IsInCombat() {
+                    this.Log(this.ActiveLabel() + ": V se fue (>" + IntToString(Cast<Int32>(leave)) + " m, fuera de combate), se recogen" + (this.m_cleared ? " (todos caidos)" : "; vuelven si V regresa con el contrato abierto"));
                     spawner.DespawnAll();
                     this.m_active = false;
                     this.StopPopulating();
@@ -1683,7 +1689,7 @@ public class GRStronghold extends ScriptableSystem {
             this.m_huntLog = "";
             return false;
         }
-        let blocker: String = spawner.GetAmbushBlocker();
+        let blocker: String = spawner.GetAmbushBlocker(true);
         if StrLen(blocker) == 0 && spawner.IsNemesisSpawned(nemesisId) {
             blocker = "el Nemesis ya esta en el mundo";
         }
@@ -2318,7 +2324,93 @@ protected func Update() -> Void {
             GRLog("Zona #" + IntToString(circle.nemesisId) + ": MinimapDeviceMappinController creado para el circulo (m_range=" + IntToString(Cast<Int32>(circle.m_range))
                 + " m, showOnMiniMap=" + GRGigZone.Flag(circle.m_showOnMiniMap) + ", currentTarget=" + GRGigZone.Flag(circle.m_isCurrentTarget) + ")");
         }
+        circle.controller = this;
         this.GRApplyCircleColor(circle);
+        this.GRApplyCircleIcon(circle);
+    }
+}
+
+// Circle icon (the wanted poster): hidden while that bounty's quest is tracked (its quest pin already shows the poster there),
+// and in the gig colour instead of yellow, elevation arrows and edge arrow included (RedFalcon 2026-12-12).
+@addMethod(MinimapDeviceMappinController)
+public func GRApplyCircleIcon(circle: wref<GRZoneCircleData>) -> Void {
+    let bounties: ref<GRBounties> = GRBounties.Get(GetGameInstance());
+    if !IsDefined(bounties) {
+        return;
+    }
+    let tracked: Bool = circle.tracked || bounties.IsContractTracked(circle.nemesisId);
+    // Opacity as well as visibility: vanilla's UpdateClamping sets the icon visible again on every Update.
+    inkWidgetRef.SetOpacity(this.iconWidget, tracked ? 0.0 : 1.0);
+    if (tracked && circle.iconLogged != 1) || (!tracked && circle.iconLogged != 2) {
+        circle.iconLogged = tracked ? 1 : 2;
+        GRLog("Zona #" + IntToString(circle.nemesisId) + ": icono del circulo " + (tracked ? "oculto" : "visible") + " (seguida=" + GRGigZone.Flag(tracked)
+            + ", clamp=" + GRGigZone.Flag(this.IsClamped()) + ")");
+    }
+    if tracked {
+        inkWidgetRef.SetVisible(this.iconWidget, false);
+        inkWidgetRef.SetVisible(this.clampArrowWidget, false);
+        if IsDefined(this.m_aboveWidget) {
+            this.m_aboveWidget.SetVisible(false);
+        }
+        if IsDefined(this.m_belowWidget) {
+            this.m_belowWidget.SetVisible(false);
+        }
+    }
+    let tint: HDRColor;
+    if bounties.GigTint(tint) {
+        let fresh: Bool = circle.iconColored != 2;
+        GRTintTree(inkWidgetRef.Get(this.iconWidget), tint, fresh, 0);
+        GRTintTree(inkWidgetRef.Get(this.clampArrowWidget), tint, fresh, 0);
+        GRTintTree(this.m_aboveWidget, tint, fresh, 0);
+        GRTintTree(this.m_belowWidget, tint, fresh, 0);
+        circle.iconColored = 2;
+    } else {
+        if circle.iconColored == 0 {
+            GRBindTree(inkWidgetRef.Get(this.iconWidget), 0);
+            GRBindTree(inkWidgetRef.Get(this.clampArrowWidget), 0);
+            GRBindTree(this.m_aboveWidget, 0);
+            GRBindTree(this.m_belowWidget, 0);
+            circle.iconColored = 1;
+        }
+    }
+}
+
+// Tints a widget and everything under it (the elevation arrows are canvases with image children bound to the yellow style).
+public func GRTintTree(widget: wref<inkWidget>, tint: HDRColor, unbind: Bool, depth: Int32) -> Void {
+    if !IsDefined(widget) || depth > 4 {
+        return;
+    }
+    if unbind {
+        widget.UnbindProperty(n"tintColor");
+    }
+    let compound: wref<inkCompoundWidget> = widget as inkCompoundWidget;
+    if IsDefined(compound) {
+        let n: Int32 = compound.GetNumChildren();
+        let k: Int32 = 0;
+        while k < n {
+            GRTintTree(compound.GetWidgetByIndex(k), tint, unbind, depth + 1);
+            k += 1;
+        }
+    } else {
+        widget.SetTintColor(tint);
+    }
+}
+
+// Fallback until the gig colour is known: the game's cyan style on every leaf.
+public func GRBindTree(widget: wref<inkWidget>, depth: Int32) -> Void {
+    if !IsDefined(widget) || depth > 4 {
+        return;
+    }
+    let compound: wref<inkCompoundWidget> = widget as inkCompoundWidget;
+    if IsDefined(compound) {
+        let n: Int32 = compound.GetNumChildren();
+        let k: Int32 = 0;
+        while k < n {
+            GRBindTree(compound.GetWidgetByIndex(k), depth + 1);
+            k += 1;
+        }
+    } else {
+        widget.BindProperty(n"tintColor", n"MainColors.Blue");
     }
 }
 
@@ -2401,12 +2493,22 @@ public func GRBountyZoneTooltip(zone: wref<GRBountyZoneMappinData>, gi: GameInst
 protected func UpdateIcon() -> Void {
     wrappedMethod();
     GRApplyMappinIcon(this.GetMappin(), this.iconWidget, GRStrongholdMappinData.ViewMap());
+    GRBountyQuest.ApplyPoster(GetGameInstance(), this.GetMappin(), this.iconWidget);
+}
+
+// Bounty quest pins on the minimap: wanted poster instead of the gig icon (GRBountyQuest.IsOwnPin).
+@wrapMethod(MinimapQuestMappinController)
+protected final func UpdateIcon() -> Void {
+    wrappedMethod();
+    GRBountyQuest.ApplyPoster(GetGameInstance(), this.GetMappin(), this.iconWidget);
 }
 
 @wrapMethod(MinimapPOIMappinController)
 protected final func UpdateIcon() -> Void {
     wrappedMethod();
     GRApplyMappinIcon(this.GetMappin(), this.iconWidget, GRStrongholdMappinData.ViewMinimap());
+    // Bounty quest pins on the minimap are drawn by this controller (not MinimapQuestMappinController): poster, not the gig icon.
+    GRBountyQuest.ApplyPoster(GetGameInstance(), this.GetMappin(), this.iconWidget);
     // Zona de caza: en el minimapa va solo el circulo (MinimapDeviceMappinController); el pin central y el anillo se ocultan aca y quedan en el mapa grande.
     if GRBounties.HideZonePinsOnMinimap() && IsDefined(GRBountyZoneMappinData.Of(this.GetMappin())) {
         this.SetForceHide(true);
@@ -2417,6 +2519,14 @@ protected final func UpdateIcon() -> Void {
 @wrapMethod(MinimapPOIMappinController)
 protected func Update() -> Void {
     wrappedMethod();
+    // Our bounty quest pin is drawn in the gig colour: read it once for the minimap circle's icon (GRApplyCircleIcon).
+    if GRBountyQuest.IsOwnPin(GetGameInstance(), this.GetMappin()) {
+        let bounties: ref<GRBounties> = GRBounties.Get(GetGameInstance());
+        let root: wref<inkWidget> = this.GetRootWidget();
+        if IsDefined(bounties) && IsDefined(root) {
+            bounties.NoteGigTint(inkWidgetRef.GetTintColor(this.iconWidget), root.GetTintColor());
+        }
+    }
     if GRBounties.HideZonePinsOnMinimap() && IsDefined(GRBountyZoneMappinData.Of(this.GetMappin())) {
         this.SetForceHide(true);
     }
@@ -2426,6 +2536,7 @@ protected func Update() -> Void {
 protected func UpdateIcon() -> Void {
     wrappedMethod();
     GRApplyMappinIcon(this.GetMappin(), this.iconWidget, GRStrongholdMappinData.ViewWorld());
+    GRBountyQuest.ApplyPoster(GetGameInstance(), this.GetMappin(), this.iconWidget);
     let mappin: wref<IMappin> = this.GetMappin();
     if !IsDefined(mappin) || !Equals(mappin.GetVariant(), gamedataMappinVariant.HuntForPsychoVariant) {
         return;

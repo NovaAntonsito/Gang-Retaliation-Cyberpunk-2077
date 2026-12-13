@@ -1,5 +1,47 @@
 # Changelog - Gang Retaliation
 
+## [1.6.6] - unreleased
+
+### English
+
+#### Changed
+- **Every accepted bounty now gets its own quest, with two steps and its own map marker** (up to 3 at once). Each quest is titled "Bounty: <name>" and describes who posted it.
+  - Hunts: "Find <name>" in the marked area, then "Eliminate <name>" once you've actually spotted them (in view within 60 m, or once the fight starts). Until then the marker stays on the middle of the search area; after that it follows them. A load keeps the step.
+  - Boss contracts: "Locate the <gang> stronghold", then "Eliminate <name>" once it's located, with the marker on the stronghold (and on the boss once he's there).
+  - A bounty quest is only selected when you accept the contract. It no longer takes over your tracked quest when you load a save or finish another quest.
+  - On the maps, bounty quests use the gig colour and the wanted-poster icon. The minimap's search circle shows the wanted poster instead of the cyberpsycho icon, and every hunt's search area now gets its wanted poster on the big map. While you track a bounty, the circle's own poster hides so the minimap doesn't show two.
+  - In the journal, each bounty quest shows its gang and fixer codex tiles at the bottom, like a gig, and the quest list shows the fixer's face.
+  - Bounty quests are named "Bounty: <target>" in the journal, the tracker and the new job / updated / completed popups, and the second step and the boss contract's terms say "Eliminate" (a knockout also collects the bounty).
+- **Ambushes, raids, chases and gang skirmishes no longer start inside an accepted hunt's search area** (or within 15 m of it), so nothing else interrupts the hunt.
+- **Once a hunt's group is all down, the bodies are cleared when you're 100 m away** (was 250 m). Strongholds are unchanged.
+- **Accepted contracts can be abandoned**: hold the new Abandon contract button on the Bounty Board. The contract fails as "Abandoned", frees its slot, and the fixer texts you their own goodbye.
+
+#### Fixed
+- **A hunt's search area could jump somewhere else after loading a save.** A saved area now stays where it was.
+- **A hunt's wanted poster could vanish from the big map after loading a save.**
+- **A promoted Nemesis stuck in a helmet kept re-checking their look every second,** filling the log and re-saving the campaign over and over. They now take a face look up to one chrome level higher when none fits their own, and a failed check is only retried when something changes. Thanks to Desterac for the report.
+- **The bounty map marker never loaded since 1.5.x** because of a broken file path in `GangRetaliation.archive.xl` (ArchiveXL logged "gigll.streamingblock failed to load"). Also from Desterac's report.
+
+### Español
+
+#### Cambiado
+- **Cada recompensa aceptada ahora tiene su propia misión, con dos pasos y su propio marcador en el mapa** (hasta 3 a la vez). Cada misión se llama "Recompensa: <nombre>" y dice quién la publicó.
+  - Cacerías: "Encuentra a <nombre>" en la zona marcada, y luego "Elimina a <nombre>" cuando de verdad lo ves (a la vista a 60 m o menos, o cuando empieza la pelea). Hasta entonces el marcador queda en el centro de la zona de búsqueda; después lo sigue. Cargar una partida conserva el paso.
+  - Contratos de Jefe: "Localiza la guarida de los <banda>", y luego "Elimina a <nombre>" cuando está localizada, con el marcador sobre la guarida (y sobre el Jefe cuando está ahí).
+  - Una misión de recompensa solo se selecciona al aceptar el contrato. Ya no te quita la misión seguida al cargar una partida o al terminar otra misión.
+  - En los mapas, las misiones de recompensa usan el color de gig y el icono del cartel de "se busca". El círculo de búsqueda del minimapa muestra el cartel en lugar del icono de ciberpsicópata, y la zona de cada cacería ahora tiene su cartel en el mapa grande. Mientras sigues una recompensa, el cartel del círculo se oculta para que el minimapa no muestre dos.
+  - En el diario, cada misión de recompensa muestra al pie las fichas del códice de su banda y su fixer, como un gig, y la lista de misiones muestra la cara del fixer.
+  - Las misiones de recompensa se llaman "Recompensa: <objetivo>" en el diario, el seguimiento y los avisos de trabajo nuevo / actualizado / completado, y el segundo paso y las condiciones del contrato de Jefe dicen "Elimina a" (un noqueo también cobra la recompensa).
+- **Las emboscadas, redadas, persecuciones y escaramuzas entre bandas ya no empiezan dentro de la zona de una cacería aceptada** (ni a 15 m de ella), así que nada más interrumpe la cacería.
+- **Cuando todo el grupo de una cacería cae, los cuerpos se recogen al alejarte 100 m** (antes 250 m). Las guaridas no cambian.
+- **Los contratos aceptados se pueden abandonar**: mantén el nuevo botón Abandonar contrato en el Bounty Board. El contrato falla como "Abandonado", libera su plaza y el fixer te escribe su propia despedida.
+
+#### Corregido
+- **La zona de búsqueda de una cacería podía saltar a otro lugar al cargar una partida.** Una zona guardada ahora se queda donde estaba.
+- **El cartel de una cacería podía desaparecer del mapa grande al cargar una partida.**
+- **Un Némesis ascendido que seguía con casco revisaba su look cada segundo,** llenando el log y guardando la campaña una y otra vez. Ahora toma un look con cara de hasta un nivel de cromo más si no hay ninguno del suyo, y una revisión fallida solo se repite cuando algo cambia. Gracias a Desterac por el reporte.
+- **El marcador de recompensas en el mapa no cargaba desde la 1.5.x** por una ruta de archivo rota en `GangRetaliation.archive.xl` (ArchiveXL registraba "gigll.streamingblock failed to load"). También del reporte de Desterac.
+
 ## [1.6.5] - 2026-12-12
 
 ### English
