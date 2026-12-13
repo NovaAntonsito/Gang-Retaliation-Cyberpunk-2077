@@ -54,6 +54,7 @@ public class GRMenuData extends ScriptableSystem {
     private let m_pendingBountyFocus: Int32;
     private let m_bountyMode: Bool;
     private let m_bountyLayoutLogged: Bool;
+    private let m_nemesisLayoutLogged: Bool;
     // set when a phone text opens the menu (Phone.reds): the Nemesis or contract to open on, 0 = none
     private let m_focusNemesis: Int32;
     private let m_focusContract: Int32;
@@ -145,6 +146,14 @@ public class GRMenuData extends ScriptableSystem {
             return false;
         }
         this.m_bountyLayoutLogged = true;
+        return true;
+    }
+
+    public func ConsumeNemesisLayoutLog() -> Bool {
+        if this.m_nemesisLayoutLogged {
+            return false;
+        }
+        this.m_nemesisLayoutLogged = true;
         return true;
     }
 
@@ -5627,8 +5636,9 @@ private final func GRAddNemesisButton(withBounty: Bool) {
         GRLog("Menu: no se encontro el panel del menu principal");
         return;
     }
-    let button: ref<inkWidget> = this.SpawnFromLocal(container, n"menu_button");
-    button.SetName(n"GangRetaliation_Nemesis");
+    // RedFalcon 2026-12-13: same idea as Nova's Journal-column search. Start below the lowest visible button already in the
+    // Character column (never higher than the old fixed spot: 500, +170 each for Dark Future / Stealth Runner / I Want Them Alive, whose buttons may be
+    // added after ours), then go down one slot (170) while another visible button sits there. Logged once per session.
     let top: Float = 500.0;
     if GRHasDarkFuture() {
         top += 170.0;
@@ -5636,7 +5646,34 @@ private final func GRAddNemesisButton(withBounty: Bool) {
     if GRHasStealthRunner() {
         top += 170.0;
     }
+    // I Want Them Alive adds "FixerNet Career" at top 504 from its own OnInitialize wrap, after ours runs.
+    if GRHasIWantThemAlive() {
+        top += 170.0;
+    }
+    let layout: String = "";
+    let count: Int32 = container.GetNumChildren();
+    let i: Int32 = 0;
+    while i < count {
+        let child: wref<inkWidget> = container.GetWidgetByIndex(i);
+        if IsDefined(child) && !GRIsOwnMenuButton(child) {
+            let margin: inkMargin = child.GetMargin();
+            layout += " " + NameToString(child.GetName()) + "=" + FloatToString(margin.top) + (child.IsVisible() ? "" : "(oculto)");
+            if child.IsVisible() && margin.top + 170.0 > top {
+                top = margin.top + 170.0;
+            }
+        }
+        i += 1;
+    }
+    top = GRFreeColumnTop(container, top, 170.0);
+    let button: ref<inkWidget> = this.SpawnFromLocal(container, n"menu_button");
+    button.SetName(n"GangRetaliation_Nemesis");
     button.SetMargin(new inkMargin(0.0, top, 0.0, 0.0));
+    let bountyTop: Float = withBounty ? GRFreeColumnTop(container, top + 170.0, 170.0) : 0.0;
+    let data: ref<GRMenuData> = GRMenuData.Get(GetGameInstance());
+    if !IsDefined(data) || data.ConsumeNemesisLayoutLog() {
+        GRLog("Menu: columna CHARACTER (margin.top):" + layout + " -> NEMESES en top " + FloatToString(top)
+            + (withBounty ? ", recompensas en top " + FloatToString(bountyTop) : ""));
+    }
 
     let controller: ref<MenuItemController> = button.GetController() as MenuItemController;
     controller.Init(GRNemesisMenuItem(GetGameInstance()));
@@ -5644,13 +5681,42 @@ private final func GRAddNemesisButton(withBounty: Bool) {
     if withBounty {
         let bounty: ref<inkWidget> = this.SpawnFromLocal(container, n"menu_button");
         bounty.SetName(n"GangRetaliation_Bounty");
-        bounty.SetMargin(new inkMargin(0.0, top + 170.0, 0.0, 0.0));
+        bounty.SetMargin(new inkMargin(0.0, bountyTop, 0.0, 0.0));
         (bounty.GetController() as MenuItemController).Init(GRBountyMenuItem(GetGameInstance()));
-        // the column hides when the cursor leaves this panel (vanilla 505 x 800)
-        if top + 340.0 > container.GetHeight() {
-            container.SetHeight(top + 340.0);
-        }
     }
+    // the column hides when the cursor leaves this panel (vanilla 505 x 800)
+    let bottom: Float = (withBounty ? bountyTop : top) + 170.0;
+    if bottom > container.GetHeight() {
+        container.SetHeight(bottom);
+    }
+}
+
+public func GRIsOwnMenuButton(widget: wref<inkWidget>) -> Bool {
+    return Equals(widget.GetName(), n"GangRetaliation_Nemesis") || Equals(widget.GetName(), n"GangRetaliation_Bounty");
+}
+
+// From start, move by step (170 = one button) while another visible button (not ours) sits within 85 of the spot.
+public func GRFreeColumnTop(container: ref<inkCompoundWidget>, start: Float, step: Float) -> Float {
+    let top: Float = start;
+    let taken: Bool = true;
+    let guard: Int32 = 0;
+    let count: Int32 = container.GetNumChildren();
+    while taken && guard < 6 {
+        taken = false;
+        let k: Int32 = 0;
+        while k < count {
+            let other: wref<inkWidget> = container.GetWidgetByIndex(k);
+            if IsDefined(other) && !GRIsOwnMenuButton(other) && other.IsVisible() && AbsF(other.GetMargin().top - top) < 85.0 {
+                taken = true;
+            }
+            k += 1;
+        }
+        if taken {
+            top += step;
+        }
+        guard += 1;
+    }
+    return top;
 }
 
 public func GRNemesisMenuItem(gi: GameInstance) -> MenuData {
@@ -5682,6 +5748,16 @@ public func GRHasDarkFuture() -> Bool {
 
 @if(!ModuleExists("DarkFuture.UI"))
 public func GRHasDarkFuture() -> Bool {
+    return false;
+}
+
+@if(ModuleExists("IWantThemAlive.PhoneDispatchCompatibility"))
+public func GRHasIWantThemAlive() -> Bool {
+    return true;
+}
+
+@if(!ModuleExists("IWantThemAlive.PhoneDispatchCompatibility"))
+public func GRHasIWantThemAlive() -> Bool {
     return false;
 }
 

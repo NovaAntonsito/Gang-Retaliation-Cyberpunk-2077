@@ -19,6 +19,7 @@
 #### Fixed
 - **A hunt's search area could jump somewhere else after loading a save.** A saved area now stays where it was.
 - **A hunt's wanted poster could vanish from the big map after loading a save.**
+- **The NEMESES button (and the Bounty Board when it's set under NEMESES) now takes the next free spot in the Character column** instead of a fixed one, so it no longer lands on another mod's button there.
 
 ### Español
 
@@ -37,6 +38,7 @@
 #### Corregido
 - **La zona de búsqueda de una cacería podía saltar a otro lugar al cargar una partida.** Una zona guardada ahora se queda donde estaba.
 - **El cartel de una cacería podía desaparecer del mapa grande al cargar una partida.**
+- **El botón NEMESES (y el Bounty Board cuando está debajo de NEMESES) ahora toma el siguiente hueco libre en la columna Personaje** en vez de uno fijo, así que ya no cae encima del botón de otro mod ahí.
 
 ## [1.6.7] - 2026-12-13
 

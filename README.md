@@ -45,6 +45,10 @@ Was going to be 1.6.6, but Nova published 1.6.6 (PR #26 fixes + the same helmet-
 - **"Menu button placement" setting (2026-12-11) [tested: beside Database]:** Bounty Board above Journal (default), under Nemeses, or
   both buttons beside Database. Added because Hot Scenes' hub button lands on our Bounty Board button. `Menu.reds`,
   `Settings.reds`.
+- **NEMESES takes a free Character-column slot (2026-12-13) [IWTA slot untested]:** instead of a fixed 500, it starts below the
+  lowest visible button there and skips taken slots (the Bounty Board under NEMESES too). Buttons added after ours can't be seen, so
+  Dark Future, Stealth Runner and I Want Them Alive (its "FixerNet Career" at 504) each reserve a slot by ModuleExists. `Menu.reds`
+  `GRAddNemesisButton` / `GRFreeColumnTop`.
 - **Nemeses only wear known looks (2026-12-10) [tested; officers only simulated]:** a Nemesis wearing something outside its gang's look sheet
   (a world enemy dressed as a civilian, or a special look like Coach Fred) now gets a normal gang look at chrome 1 and
   its rank's promotion level (soldier 1, lieutenant / boss 2). `knownLook` in `modules/looks.lua`.
