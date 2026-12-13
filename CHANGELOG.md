@@ -1,5 +1,17 @@
 # Changelog - Gang Retaliation
 
+## [1.6.7] - 2026-12-13
+
+### English
+
+#### Changed
+- No gameplay changes. Release pipeline test: the tagged release is now also uploaded to Nexus Mods automatically.
+
+### Español
+
+#### Cambiado
+- Sin cambios de juego. Prueba del sistema de releases: el release con tag ahora también se sube a Nexus Mods automáticamente.
+
 ## [1.6.6] - 2026-12-12
 
 ### English
