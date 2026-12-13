@@ -101,3 +101,10 @@ WorldMap.ZoomLevelExtraMappins.mappinFilterGroups:
 
 WorldMap.ZoomLevelSubDistricts.mappinFilterGroups:
   - !append-once WorldMap.GRStrongholdFilterGroup
+
+# Icono del circulo del minimapa (Rewards.reds, GRBounties.AddCircle; RedFalcon 2026-12-12: "make that the wanted poster to match the big map").
+# Copia de MappinIcons.HuntForPsychoMappin (el icono de ciberpsicopata que se veia antes) con la parte bounty_hunt, el mismo cartel de
+# "se busca" que GRApplyMappinIcon pone en el pin central del mapa grande.
+MappinIcons.GRBountyPosterMappin:
+  $base: MappinIcons.HuntForPsychoMappin
+  atlasPartName: bounty_hunt

@@ -54,6 +54,7 @@ public class GRMenuData extends ScriptableSystem {
     private let m_pendingBountyFocus: Int32;
     private let m_bountyMode: Bool;
     private let m_bountyLayoutLogged: Bool;
+    private let m_nemesisLayoutLogged: Bool;
     // set when a phone text opens the menu (Phone.reds): the Nemesis or contract to open on, 0 = none
     private let m_focusNemesis: Int32;
     private let m_focusContract: Int32;
@@ -145,6 +146,14 @@ public class GRMenuData extends ScriptableSystem {
             return false;
         }
         this.m_bountyLayoutLogged = true;
+        return true;
+    }
+
+    public func ConsumeNemesisLayoutLog() -> Bool {
+        if this.m_nemesisLayoutLogged {
+            return false;
+        }
+        this.m_nemesisLayoutLogged = true;
         return true;
     }
 
@@ -457,6 +466,11 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
     private let m_bFrames: array<wref<inkImage>>;
     private let m_bFixerNames: array<String>;
     private let m_bHint: Bool;
+    private let m_bAbProgress: wref<inkRectangle>;
+    private let m_bAbLabel: wref<inkText>;
+    private let m_bAbWidth: Float;
+    private let m_bAbHoldSeen: Bool;
+    private let m_bAbConfirm: Bool;
 
     private func Red() -> HDRColor {
         return new HDRColor(1.1761, 0.3809, 0.3476, 1.0);
@@ -5000,6 +5014,9 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
         if c.state == 3 {
             this.AddBountyAcceptButton(panel, width);
         }
+        if c.state == 0 {
+            this.AddBountyAbandonButton(panel, width);
+        }
         this.UpdateBountyHint(c.state == 3);
 
         this.AddSection(panel, this.T("GR-BountyContract"), 28.0);
@@ -5135,6 +5152,99 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
         this.BringToFront();
         this.PlaySound(n"Button", n"OnPress");
         return true;
+    }
+
+    // Abandon button on an accepted contract (RedFalcon 2026-12-12): hold to abandon, like the Arsenal fuse button. If the hold
+    // event never arrives, a click arms it and a second click abandons (same fallback as the fuse button).
+    private func AddBountyAbandonButton(panel: ref<inkCompoundWidget>, width: Float) {
+        this.m_bAbHoldSeen = false;
+        this.m_bAbConfirm = false;
+        this.m_bAbWidth = width;
+        let button: ref<inkCanvas> = new inkCanvas();
+        button.SetName(n"gr_babandon");
+        button.SetSize(new Vector2(width, 96.0));
+        button.SetMargin(new inkMargin(0.0, 20.0, 0.0, 0.0));
+        button.SetInteractive(true);
+        button.RegisterToCallback(n"OnRelease", this, n"OnGRBountyAbandonClick");
+        button.RegisterToCallback(n"OnHold", this, n"OnGRBountyAbandonHold");
+        button.RegisterToCallback(n"OnHoverOut", this, n"OnGRBountyAbandonHoverOut");
+        button.Reparent(panel);
+        this.AddFill(button, this.Dark(), 0.9);
+        let progress: ref<inkRectangle> = this.NewRect(0.0, 96.0, this.Red(), 0.25);
+        progress.SetAnchor(inkEAnchor.TopLeft);
+        progress.Reparent(button);
+        this.m_bAbProgress = progress;
+        let border: ref<GRBorder> = new GRBorder();
+        border.SetAnchor(inkEAnchor.Fill);
+        border.SetThickness(3.0);
+        border.SetTintColor(this.Red());
+        border.Reparent(button);
+        let title: ref<inkText> = this.PlaceText(button, this.Up(this.T("GR-BountyAbandonHold")), 44, this.Red(), n"Bold", 32.0, 22.0);
+        title.SetAnchorPoint(new Vector2(0.0, 0.0));
+        this.m_bAbLabel = title;
+    }
+
+    private func SetAbandonProgress(progress: Float) {
+        if IsDefined(this.m_bAbProgress) {
+            this.m_bAbProgress.SetSize(new Vector2(this.m_bAbWidth * MinF(1.0, MaxF(0.0, progress)), 96.0));
+        }
+    }
+
+    private func AbandonSelectedBounty() -> Bool {
+        let c: ref<GRBounty> = this.ContractAt(this.m_bSel);
+        if !IsDefined(c) || c.state != 0 || !IsDefined(this.m_bounties) {
+            return false;
+        }
+        let result: String = this.m_bounties.AbandonAt(c.index, c.nemesisId);
+        GRLog("Menu: abandonar contrato -> " + result);
+        this.m_bAbConfirm = false;
+        this.FillBounty();
+        this.BringToFront();
+        this.PlaySound(n"Button", n"OnPress");
+        return true;
+    }
+
+    protected cb func OnGRBountyAbandonHold(evt: ref<inkPointerEvent>) -> Bool {
+        if !this.m_bounty || !evt.IsAction(n"craft_item") {
+            return false;
+        }
+        let progress: Float = evt.GetHoldProgress();
+        if progress > 0.0 {
+            this.m_bAbHoldSeen = true;
+            if this.m_bAbConfirm && IsDefined(this.m_bAbLabel) {
+                this.m_bAbConfirm = false;
+                this.m_bAbLabel.SetText(this.Up(this.T("GR-BountyAbandonHold")));
+            }
+        }
+        this.SetAbandonProgress(progress);
+        if progress >= 1.0 {
+            this.SetAbandonProgress(0.0);
+            this.AbandonSelectedBounty();
+        }
+        return true;
+    }
+
+    protected cb func OnGRBountyAbandonHoverOut(evt: ref<inkPointerEvent>) -> Bool {
+        this.SetAbandonProgress(0.0);
+    }
+
+    protected cb func OnGRBountyAbandonClick(evt: ref<inkPointerEvent>) -> Bool {
+        if !evt.IsAction(n"click") || !this.m_bounty {
+            return false;
+        }
+        this.SetAbandonProgress(0.0);
+        if this.m_bAbHoldSeen {
+            return true;
+        }
+        if !this.m_bAbConfirm {
+            this.m_bAbConfirm = true;
+            if IsDefined(this.m_bAbLabel) {
+                this.m_bAbLabel.SetText(this.Up(this.T("GR-BountyAbandonConfirm")));
+            }
+            this.PlaySound(n"Button", n"OnPress");
+            return true;
+        }
+        return this.AbandonSelectedBounty();
     }
 
     protected cb func OnGRBountyAcceptClick(evt: ref<inkPointerEvent>) -> Bool {
@@ -5526,8 +5636,9 @@ private final func GRAddNemesisButton(withBounty: Bool) {
         GRLog("Menu: no se encontro el panel del menu principal");
         return;
     }
-    let button: ref<inkWidget> = this.SpawnFromLocal(container, n"menu_button");
-    button.SetName(n"GangRetaliation_Nemesis");
+    // RedFalcon 2026-12-13: same idea as Nova's Journal-column search. Start below the lowest visible button already in the
+    // Character column (never higher than the old fixed spot: 500, +170 each for Dark Future / Stealth Runner / I Want Them Alive, whose buttons may be
+    // added after ours), then go down one slot (170) while another visible button sits there. Logged once per session.
     let top: Float = 500.0;
     if GRHasDarkFuture() {
         top += 170.0;
@@ -5535,7 +5646,34 @@ private final func GRAddNemesisButton(withBounty: Bool) {
     if GRHasStealthRunner() {
         top += 170.0;
     }
+    // I Want Them Alive adds "FixerNet Career" at top 504 from its own OnInitialize wrap, after ours runs.
+    if GRHasIWantThemAlive() {
+        top += 170.0;
+    }
+    let layout: String = "";
+    let count: Int32 = container.GetNumChildren();
+    let i: Int32 = 0;
+    while i < count {
+        let child: wref<inkWidget> = container.GetWidgetByIndex(i);
+        if IsDefined(child) && !GRIsOwnMenuButton(child) {
+            let margin: inkMargin = child.GetMargin();
+            layout += " " + NameToString(child.GetName()) + "=" + FloatToString(margin.top) + (child.IsVisible() ? "" : "(oculto)");
+            if child.IsVisible() && margin.top + 170.0 > top {
+                top = margin.top + 170.0;
+            }
+        }
+        i += 1;
+    }
+    top = GRFreeColumnTop(container, top, 170.0);
+    let button: ref<inkWidget> = this.SpawnFromLocal(container, n"menu_button");
+    button.SetName(n"GangRetaliation_Nemesis");
     button.SetMargin(new inkMargin(0.0, top, 0.0, 0.0));
+    let bountyTop: Float = withBounty ? GRFreeColumnTop(container, top + 170.0, 170.0) : 0.0;
+    let data: ref<GRMenuData> = GRMenuData.Get(GetGameInstance());
+    if !IsDefined(data) || data.ConsumeNemesisLayoutLog() {
+        GRLog("Menu: columna CHARACTER (margin.top):" + layout + " -> NEMESES en top " + FloatToString(top)
+            + (withBounty ? ", recompensas en top " + FloatToString(bountyTop) : ""));
+    }
 
     let controller: ref<MenuItemController> = button.GetController() as MenuItemController;
     controller.Init(GRNemesisMenuItem(GetGameInstance()));
@@ -5543,13 +5681,42 @@ private final func GRAddNemesisButton(withBounty: Bool) {
     if withBounty {
         let bounty: ref<inkWidget> = this.SpawnFromLocal(container, n"menu_button");
         bounty.SetName(n"GangRetaliation_Bounty");
-        bounty.SetMargin(new inkMargin(0.0, top + 170.0, 0.0, 0.0));
+        bounty.SetMargin(new inkMargin(0.0, bountyTop, 0.0, 0.0));
         (bounty.GetController() as MenuItemController).Init(GRBountyMenuItem(GetGameInstance()));
-        // the column hides when the cursor leaves this panel (vanilla 505 x 800)
-        if top + 340.0 > container.GetHeight() {
-            container.SetHeight(top + 340.0);
-        }
     }
+    // the column hides when the cursor leaves this panel (vanilla 505 x 800)
+    let bottom: Float = (withBounty ? bountyTop : top) + 170.0;
+    if bottom > container.GetHeight() {
+        container.SetHeight(bottom);
+    }
+}
+
+public func GRIsOwnMenuButton(widget: wref<inkWidget>) -> Bool {
+    return Equals(widget.GetName(), n"GangRetaliation_Nemesis") || Equals(widget.GetName(), n"GangRetaliation_Bounty");
+}
+
+// From start, move by step (170 = one button) while another visible button (not ours) sits within 85 of the spot.
+public func GRFreeColumnTop(container: ref<inkCompoundWidget>, start: Float, step: Float) -> Float {
+    let top: Float = start;
+    let taken: Bool = true;
+    let guard: Int32 = 0;
+    let count: Int32 = container.GetNumChildren();
+    while taken && guard < 6 {
+        taken = false;
+        let k: Int32 = 0;
+        while k < count {
+            let other: wref<inkWidget> = container.GetWidgetByIndex(k);
+            if IsDefined(other) && !GRIsOwnMenuButton(other) && other.IsVisible() && AbsF(other.GetMargin().top - top) < 85.0 {
+                taken = true;
+            }
+            k += 1;
+        }
+        if taken {
+            top += step;
+        }
+        guard += 1;
+    }
+    return top;
 }
 
 public func GRNemesisMenuItem(gi: GameInstance) -> MenuData {
@@ -5581,6 +5748,16 @@ public func GRHasDarkFuture() -> Bool {
 
 @if(!ModuleExists("DarkFuture.UI"))
 public func GRHasDarkFuture() -> Bool {
+    return false;
+}
+
+@if(ModuleExists("IWantThemAlive.PhoneDispatchCompatibility"))
+public func GRHasIWantThemAlive() -> Bool {
+    return true;
+}
+
+@if(!ModuleExists("IWantThemAlive.PhoneDispatchCompatibility"))
+public func GRHasIWantThemAlive() -> Bool {
     return false;
 }
 

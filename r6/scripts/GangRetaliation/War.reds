@@ -262,6 +262,10 @@ public class GRWar extends ScriptableSystem {
         if IsDefined(spawner) && spawner.IsQuestObjectiveNearby() {
             return "quest objective nearby";
         }
+        let huntZone: String = GRBounties.HuntZoneBlocker(gi);
+        if StrLen(huntZone) > 0 {
+            return huntZone;
+        }
         if GRSpawner.IsTWRSquadActive() {
             return "They Will Remember squad";
         }

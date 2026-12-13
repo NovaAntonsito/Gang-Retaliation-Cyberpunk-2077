@@ -1382,6 +1382,8 @@ public class GRBountyZone {
     public let hasCircle: Bool;
     public let circleChecked: Bool;
     public let centerBlocked: Bool;
+    // The poster was taken down once because the circle check failed (often just too early after a load); it gets one retry.
+    public let centerRetried: Bool;
     public let cx: Float;
     public let cy: Float;
     public let cz: Float;
@@ -1450,6 +1452,13 @@ public class GRZoneCircleData extends GameplayRoleMappinData {
     public let colorMode: Int32;
     // Pedido de DevZoneColorMode: el proximo Update limpia lo aplicado por el modo anterior antes de aplicar el nuevo.
     public let colorDirty: Bool;
+    // Icon colour applied (0 none yet, 1 fallback MainColors.Blue binding, 2 the gig colour read from our quest pin).
+    public let iconColored: Int32;
+    // That bounty's quest is the tracked one (set by GRBounties.UpdateZone, which also forces the controller's Update on a change).
+    public let tracked: Bool;
+    // The circle's live minimap controller (set in its Update) so UpdateZone can re-apply the hide directly; last logged icon state (1 hidden, 2 shown).
+    public let controller: wref<MinimapDeviceMappinController>;
+    public let iconLogged: Int32;
 
     // Cambia el estado dentro/fuera; en los modos con estado Quest (4 y 5) tambien el estado visual del minimapa (Quest = icono amarillo dentro / base fuera).
     public func SetInside(value: Bool) -> Void {
@@ -1497,6 +1506,9 @@ public class GRBounties extends ScriptableSystem {
     // death / knockout already re-sends the lists (bumping here too briefly re-posted the downed Nemesis).
     private let m_huntStamp: Int32;
     private persistent let m_ids: array<Int32>;
+    // Hunt targets V has already spotted (bounty quest on "Kill"; WantedPhase). Saved so a load keeps the step (RedFalcon 2026-12-12:
+    // "it should remember"). An id leaves the list when its quest slot is freed (contract closed).
+    private persistent let m_huntSeen: array<Int32>;
     private persistent let m_fixers: array<Int32>;
     private persistent let m_conds: array<Int32>;
     private persistent let m_pays: array<Int32>;
@@ -1563,7 +1575,21 @@ public class GRBounties extends ScriptableSystem {
     private let m_gigLoud: Bool;
     private let m_gigSuppress: Bool;
     private let m_gigChecked: Bool;
-    private let m_gigFinish: Bool;
+    // Texto que reemplaza al objetivo ("Remata al ..." o "Mata a ..."); vacio = el original. Se compara para re-seguir al cambiar.
+    private let m_gigObjText: String;
+    // Misiones de recompensa por ranura (BountyQuests.reds, RedFalcon 2026-12-12), en memoria, indice 0..2 = ranura 1..3:
+    // contrato (id del Nemesis + 1, 0 = libre), maquina de pasos (0 mostrada, 1 por activar, 2 por seguir), paso del
+    // objetivo mostrado (1 Encuentra/Localiza, 2 Mata), aviso, texto del objetivo visto, caza ya aparecida, marcador.
+    private let m_slotFor: array<Int32>;
+    private let m_slotStep: array<Int32>;
+    private let m_slotAt: array<Float>;
+    private let m_slotPhase: array<Int32>;
+    private let m_slotLoud: array<Bool>;
+    private let m_slotText: array<String>;
+    private let m_slotSeen: array<Bool>;
+    private let m_slotMarkAt: array<Float>;
+    private let m_slotMark: array<Vector4>;
+    private let m_slotsChecked: Bool;
     private let m_gigX: Float;
     private let m_gigY: Float;
     // Chequeo de pines duplicados del encargo (GRGigZone.PinReport): hora del proximo chequeo y cuantos quedan tras mostrarse el encargo.
@@ -1801,6 +1827,16 @@ public class GRBounties extends ScriptableSystem {
         return GRBounties.SmsSlots() + 1;
     }
 
+    // Abandon texts (RedFalcon 2026-12-12): sms_50..sms_55 in every fixer thread, each with that fixer's own line. Built by
+    // build/build_bounty_quests.py (ABANDON_SLOTS) into GangRetaliationBounties.archive, after the egg slot (49).
+    public static func SmsAbandonFirst() -> Int32 {
+        return 50;
+    }
+
+    public static func SmsAbandonLast() -> Int32 {
+        return 55;
+    }
+
     // Easter egg de Rogue: probabilidad (en %) de recibir la Malorian Arms 3516 al cobrar un contrato de Rogue. 0 lo desactiva.
     public static func SilverhandChancePercent() -> Int32 {
         return 6;
@@ -1880,6 +1916,10 @@ public class GRBounties extends ScriptableSystem {
             text = StrReplaceAll(text, "{pay}", GRBounties.Money(amount, sep));
             return StrReplaceAll(text, "{xp}", GRBounties.Group(xp, sep));
         }
+        if extra == 5 {
+            // Abandoned: each fixer's own line (RedFalcon 2026-12-12). amount = fixer index; Mr. Hands for Barghest (7) uses Mr. Hands' line.
+            return this.Text("GR-BountySmsAbandon-" + IntToString(amount == 7 ? 5 : Clamp(amount, 0, 6)));
+        }
         text = StrReplaceAll(this.Text("GR-BountySmsFailed"), "{name}", name);
         return StrReplaceAll(text, "{reason}", this.Text("GR-BountyReason-" + IntToString(extra)));
     }
@@ -1900,7 +1940,14 @@ public class GRBounties extends ScriptableSystem {
             // Easter egg: ranura fija, solo existe en el hilo del contacto de Rogue (si no, devuelve false y sale el aviso).
             slot = contact == GRBounties.FixerContact(GRBounties.SilverhandFixer()) && phone.HasSlot(contactId, GRBounties.SmsThread(), GRBounties.SmsEggSlot()) ? GRBounties.SmsEggSlot() : 0;
         } else {
-            slot = phone.NextKindSlot(contactId, GRBounties.SmsThread(), Max(1, Min(kind, GRBounties.SmsKinds())), GRBounties.SmsKinds(), GRBounties.SmsSlots());
+            slot = 0;
+            if kind == 4 && extra == 5 && phone.HasSlot(contactId, GRBounties.SmsThread(), GRBounties.SmsAbandonFirst()) {
+                // Abandoned: the fixer's own line, in its own slots (GangRetaliationBounties.archive). Without them, the stock failed text.
+                slot = phone.NextSlot(contactId, GRBounties.SmsThread(), GRBounties.SmsAbandonFirst(), GRBounties.SmsAbandonLast());
+            }
+            if slot <= 0 {
+                slot = phone.NextKindSlot(contactId, GRBounties.SmsThread(), Max(1, Min(kind, GRBounties.SmsKinds())), GRBounties.SmsKinds(), GRBounties.SmsSlots());
+            }
         }
         if slot <= 0 {
             GRLog("SMS fixer: contacts/" + contactId + "/" + GRBounties.SmsThread() + " no tiene ranuras por tipo (archive viejo?), solo aviso");
@@ -2917,10 +2964,29 @@ public class GRBounties extends ScriptableSystem {
         if reason == 4 {
             why = "el objetivo ya no existe o ya cayo (partida anterior)";
         }
+        if reason == 5 {
+            why = "V abandono el contrato";
+        }
         GRLog("Bounty: fallido #" + IntToString(this.m_ids[i]) + " (" + why + (wasOffer ? ", era una oferta" : "") + ")");
         let text: String = StrReplaceAll(this.Text("GR-BountyFailedMsg"), "{name}", this.NameOf(this.m_ids[i]));
         text = StrReplaceAll(text, "{reason}", this.Text("GR-BountyReason-" + IntToString(reason)));
-        this.QueueSms(text, this.m_fixers[i], 4, this.m_ids[i], 0, 0, reason);
+        // Abandoned (5): the SMS is the fixer's own line, so the fixer index rides in the unused amount field.
+        this.QueueSms(text, this.m_fixers[i], 4, this.m_ids[i], reason == 5 ? this.m_fixers[i] : 0, 0, reason);
+    }
+
+    // Abandon button on the Bounty Board (RedFalcon 2026-12-12): an accepted contract fails with reason 5, "Abandoned". The target can
+    // come back later through normal random offers (no guaranteed re-offer); a crew already on the street stays.
+    public func AbandonAt(index: Int32, nemesisId: Int32) -> String {
+        this.Repair();
+        if index < 0 || index >= ArraySize(this.m_ids) || this.m_ids[index] != nemesisId {
+            return "contrato no encontrado";
+        }
+        if this.m_states[index] != 0 {
+            return "el contrato #" + IntToString(nemesisId) + " no esta aceptado";
+        }
+        this.Fail(index, 5, this.Today());
+        this.RefreshZones();
+        return "abandonado #" + IntToString(nemesisId) + " (" + this.NameOf(nemesisId) + ")";
     }
 
     public func HuntStamp() -> Int32 {
@@ -3113,7 +3179,10 @@ public class GRBounties extends ScriptableSystem {
         while i < n {
             if this.m_states[i] == 0 && this.m_zoneSets[i] == 1 && this.m_conds[i] != GRBounties.LairCond() {
                 let s: Int32 = this.SurfFind(this.m_ids[i]);
-                let done: Bool = s >= 0 && this.m_surfOk[s];
+                // No record = a zone restored from the save: SetupZone always picks a checked spot (curated candidate or fixed site)
+                // and the m_surf* arrays aren't saved, so after a load the spot used to look unchecked and got re-tested at load
+                // (RedFalcon 2026-12-12: #486's zone moved across the map on load, "covered" by something 14 m overhead). A saved zone stays put.
+                let done: Bool = s < 0 || this.m_surfOk[s];
                 if !done && Vector4.Distance2D(from, new Vector4(this.m_zoneX[i], this.m_zoneY[i], 0.0, 1.0)) <= 200.0 {
                     this.RevalidateHunt(i);
                 }
@@ -3279,7 +3348,8 @@ public class GRBounties extends ScriptableSystem {
         circle.m_showOnMiniMap = true;
         circle.m_isCurrentTarget = true;
         circle.m_range = this.m_zoneForceRadius > 0.0 ? this.m_zoneForceRadius : radius;
-        circle.m_textureID = t"MappinIcons.HuntForPsychoMappin";
+        // Wanted poster (bounty_hunt) like the big map's centre pin, not the cyberpsycho icon (intel.yaml, MappinIcons.GRBountyPosterMappin).
+        circle.m_textureID = t"MappinIcons.GRBountyPosterMappin";
         data.scriptData = circle;
         // Se corre 1 m en X/Y/Z respecto del pin central: con el mappin del circulo EXACTAMENTE en la misma posicion que el pin central
         // (modo 1) el sistema devolvia los datos del pin central para el circulo y el minimapa nunca creaba el controlador del circulo.
@@ -3311,17 +3381,9 @@ public class GRBounties extends ScriptableSystem {
     // o sea si no es el primer aceptado (el encargo tiene 1 sola ranura) o el encargo esta suprimido (dev) o no esta en el journal.
     // Mientras el encargo esta programado/mostrado para este contrato no hay pin (el encargo pone su propio pin y el GPS).
     private func NeedsCenterPin(i: Int32, zone: ref<GRBountyZone>) -> Bool {
-        if zone.centerBlocked {
-            return false;
-        }
-        if this.m_gigSuppress {
-            return true;
-        }
-        let journal: ref<JournalManager> = GameInstance.GetJournalManager(this.GetGameInstance());
-        if !IsDefined(journal) || !GRGigZone.Present(journal) {
-            return true;
-        }
-        return this.FirstWithState(0) != i;
+        // 2026-12-12: every contract has its own quest now (BountyQuests.reds) and Nova's single gr_bounty_1 is no longer shown,
+        // so the old "the first accepted contract is marked by the gig, no poster" rule is gone: every hunt zone gets its poster.
+        return !zone.centerBlocked;
     }
 
     private func AddPins(system: ref<MappinSystem>, zone: ref<GRBountyZone>, i: Int32, cx: Float, cy: Float, cz: Float, radius: Float) {
@@ -3400,11 +3462,33 @@ public class GRBounties extends ScriptableSystem {
         if !IsDefined(data) || !IsDefined(player) {
             return;
         }
+        // RedFalcon 2026-12-12 (Ayame #473's poster missing after a load): the circle check right after a load can fail only because
+        // the circle isn't up yet, which took the poster down for good. Once the circle answers, put the poster back once;
+        // if they really clash the next check takes it down again, this time for good.
+        if zone.centerBlocked && !zone.centerRetried && this.ZoneMode() == 2 {
+            zone.centerRetried = true;
+            zone.centerBlocked = false;
+            GRLog("Zona #" + IntToString(zone.nemesisId) + ": el circulo ya responde, se vuelve a poner el pin central (un reintento)");
+        }
         let inside: Bool = Vector4.Distance2D(player.GetWorldPosition(), new Vector4(zone.cx, zone.cy, 0.0, 1.0)) <= data.m_range;
         if (inside && !data.inside) || (!inside && data.inside) {
             data.SetInside(inside);
             system.SetMappinScriptData(zone.circle, data);
             GRLog("Zona #" + IntToString(zone.nemesisId) + ": V " + (inside ? "entro al" : "salio del") + " circulo (radio " + IntToString(Cast<Int32>(data.m_range)) + " m)");
+        }
+        // The circle's controller only runs Update when its data changes: tracking the quest or reading the gig colour has to push it.
+        let tracked: Bool = this.IsContractTracked(zone.nemesisId);
+        let trackChanged: Bool = (tracked && !data.tracked) || (!tracked && data.tracked);
+        if trackChanged || (this.m_hasGigTint && data.iconColored != 2) {
+            data.tracked = tracked;
+            system.SetMappinScriptData(zone.circle, data);
+            if trackChanged {
+                GRLog("Zona #" + IntToString(zone.nemesisId) + ": mision " + (tracked ? "seguida, se oculta" : "no seguida, se muestra") + " el icono del circulo en el minimapa");
+            }
+        }
+        // Test 16:17: the tracked state was seen but two posters still showed, so the hide is also applied straight to the controller.
+        if IsDefined(data.controller) {
+            data.controller.GRApplyCircleIcon(data);
         }
     }
 
@@ -3479,9 +3563,6 @@ public class GRBounties extends ScriptableSystem {
     // Si el SMS tarda mas de 40 s en salir, aparece igual (red de seguridad).
     private func ScheduleGig() {
         this.m_gigSuppress = false;
-        if this.m_gigShown > 0 || this.m_gigStep > 0 {
-            return;
-        }
         let spawner: ref<GRSpawner> = GRSpawner.Get(this.GetGameInstance());
         if !IsDefined(spawner) {
             return;
@@ -3491,7 +3572,7 @@ public class GRBounties extends ScriptableSystem {
     }
 
     private func OnAcceptSent(now: Float) {
-        if this.m_gigNotify && this.m_gigShown == 0 && this.m_gigStep == 0 {
+        if this.m_gigNotify {
             this.m_gigDue = now + GRGigZone.Delay();
             GRLog("Gig: SMS de aceptado enviado, el encargo aparece en " + IntToString(Cast<Int32>(GRGigZone.Delay())) + " s");
         }
@@ -3507,13 +3588,69 @@ public class GRBounties extends ScriptableSystem {
     }
 
     public func GigFinishText() -> String {
-        let i: Int32 = this.FirstWithState(0);
+        return this.FinishTextFor(this.FirstWithState(0));
+    }
+
+    private func FinishTextFor(i: Int32) -> String {
         if i < 0 || i >= ArraySize(this.m_ids) || i >= ArraySize(this.m_vDown) || i >= ArraySize(this.m_ranks) || this.m_vDown[i] == 0 {
             return "";
         }
         let rank: Int32 = this.m_ranks[i];
         let rankText: String = this.Text(rank >= 3 ? "GR-RankBoss" : (rank == 2 ? "GR-RankLieutenant" : "GR-RankSoldier"));
         return StrReplaceAll(this.Text("GR-GigFinish"), "{rank}", rankText);
+    }
+
+    // Radio de la zona del encargo cuando se pone sobre una guarida ya localizada.
+    public static func LairKillRadius() -> Float {
+        return 75.0;
+    }
+
+    // Contrato de guarida (Jefe) con la guarida ya localizada: ZoneTarget no da zona (el circulo de busqueda ya no hace falta),
+    // pero el encargo igual se muestra, centrado en la guarida y con el objetivo "Mata a <nombre>" (RedFalcon 2026-12-12).
+    private func LairLocatedTarget(i: Int32, out cx: Float, out cy: Float, out cz: Float, out radius: Float) -> Bool {
+        if i < 0 || i >= ArraySize(this.m_zoneSets) || this.m_zoneSets[i] != 2 {
+            return false;
+        }
+        let gi: GameInstance = this.GetGameInstance();
+        let gang: String = this.GangOf(i);
+        let intel: ref<GRIntelSystem> = GRIntelSystem.Get(gi);
+        if !IsDefined(intel) || !intel.IsLocated(gang) {
+            return false;
+        }
+        let stronghold: ref<GRStronghold> = GRStronghold.Get(gi);
+        if !IsDefined(stronghold) {
+            return false;
+        }
+        let lair: Vector4 = stronghold.GetGangSitePosition(gang);
+        if Vector4.IsZero(lair) {
+            return false;
+        }
+        cx = lair.X;
+        cy = lair.Y;
+        cz = lair.Z;
+        radius = GRBounties.LairKillRadius();
+        return true;
+    }
+
+    public func GigKillText() -> String {
+        let i: Int32 = this.FirstWithState(0);
+        let cx: Float;
+        let cy: Float;
+        let cz: Float;
+        let radius: Float;
+        if !this.LairLocatedTarget(i, cx, cy, cz, radius) {
+            return "";
+        }
+        return StrReplaceAll(this.Text("GR-GigKill"), "{0}", this.NameOf(this.m_ids[i]));
+    }
+
+    // Texto del objetivo del encargo: "Remata al ..." si V lo derribo, si no "Mata a ..." en una guarida localizada, si no vacio (el original).
+    public func GigObjectiveText() -> String {
+        let finish: String = this.GigFinishText();
+        if StrLen(finish) > 0 {
+            return finish;
+        }
+        return this.GigKillText();
     }
 
     public func GigState() -> String {
@@ -3534,113 +3671,463 @@ public class GRBounties extends ScriptableSystem {
         GRLog("Gig: bajado (" + reason + ") -> " + result);
     }
 
-    // Hilo principal (Tick). Maquina de pasos, sin nada persistido:
-    //   reposo -> Place (posicion cocinada + marcador, mappins apagados) -> 1 s -> activar quest + mappins -> 1 s -> seguir el objetivo.
-    // Aceptado en vivo: espera el SMS + GRGigZone.Delay() y avisa ("NUEVO CURRO"). Tras cargar partida o mover la zona: sin aviso.
-    private func TickGig() {
-        let gi: GameInstance = this.GetGameInstance();
-        let zone: ref<GRGigZone> = GRGigZone.Get();
-        let journal: ref<JournalManager> = GameInstance.GetJournalManager(gi);
-        let spawner: ref<GRSpawner> = GRSpawner.Get(gi);
-        if !IsDefined(zone) || !IsDefined(journal) || !IsDefined(spawner) {
+    // ---- Misiones de recompensa por ranura (BountyQuests.reds) ----
+
+    private func EnsureSlots() {
+        while ArraySize(this.m_slotFor) < GRBountyQuest.Slots() {
+            ArrayPush(this.m_slotFor, 0);
+            ArrayPush(this.m_slotStep, 0);
+            ArrayPush(this.m_slotAt, 0.0);
+            ArrayPush(this.m_slotPhase, 0);
+            ArrayPush(this.m_slotLoud, false);
+            ArrayPush(this.m_slotText, "");
+            ArrayPush(this.m_slotSeen, false);
+            ArrayPush(this.m_slotMarkAt, 0.0);
+            ArrayPush(this.m_slotMark, new Vector4(0.0, 0.0, 0.0, 0.0));
+        }
+    }
+
+    // The contract a quest slot belongs to: the target's accepted one, else their newest. A Nemesis can have older closed contracts
+    // (paid, failed, abandoned); returning the first match made a re-offered target's quest close again every tick (RedFalcon
+    // 2026-12-12: a boss contract accepted after an abandoned one on the same Nemesis never showed in the journal).
+    private func ContractIndex(nemesisId: Int32) -> Int32 {
+        let accepted: Int32 = this.AcceptedIndex(nemesisId);
+        if accepted >= 0 {
+            return accepted;
+        }
+        let found: Int32 = -1;
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_ids) {
+            if this.m_ids[i] == nemesisId {
+                found = i;
+            }
+            i += 1;
+        }
+        return found;
+    }
+
+    // Codex tiles at the bottom of a bounty quest in the journal (gang, then fixer), like a vanilla gig (RedFalcon 2026-12-12).
+    public func SlotCodexPaths(slot: Int32) -> array<String> {
+        let paths: array<String>;
+        let s: Int32 = slot - 1;
+        if s < 0 || s >= ArraySize(this.m_slotFor) || this.m_slotFor[s] <= 0 {
+            return paths;
+        }
+        let i: Int32 = this.AcceptedIndex(this.m_slotFor[s] - 1);
+        let gang: String = this.GangOf(i);
+        if StrLen(gang) == 0 {
+            return paths;
+        }
+        ArrayPush(paths, GRBounties.GangCodexPath(gang));
+        // The fixer who sent this contract (the one the SMS came from).
+        ArrayPush(paths, GRBounties.FixerCodexPath(i >= 0 && i < ArraySize(this.m_fixers) ? this.m_fixers[i] : GRBounties.FixerOfGang(gang)));
+        return paths;
+    }
+
+    // Vanilla codex entries (from cooked_journal, base + ep1).
+    public static func GangCodexPath(gang: String) -> String {
+        let keys: array<String> = GRBounties.GangKeys();
+        let paths: array<String> = ["codex/glossary/world/maelstrom", "codex/glossary/world/tyger_claws", "codex/glossary/world/valentinos",
+            "codex/glossary/world/six_street_6th_street", "codex/glossary/world/animals", "codex/glossary/world/voodoo_boys",
+            "codex/glossary/world/raffen_shiv_wraiths", "codex/glossary/world/scavengers", "ep1/codex/glossary/world/barghest"];
+        let k: Int32 = 0;
+        while k < ArraySize(keys) {
+            if Equals(keys[k], gang) {
+                return paths[k];
+            }
+            k += 1;
+        }
+        return "";
+    }
+
+    // Same order as FixerName: Padre, El Capitan, Regina, Wakako, Rogue, Mr. Hands, Dakota, Mr. Hands (Barghest).
+    public static func FixerCodexPath(fixer: Int32) -> String {
+        let paths: array<String> = ["codex/characters/fixers/padre", "codex/characters/fixers/el_capitan", "codex/characters/fixers/regina_jones",
+            "codex/characters/fixers/wakako_okada", "codex/characters/quests/rogue", "codex/characters/fixers/mr_hands",
+            "codex/characters/fixers/dakota", "codex/characters/fixers/mr_hands"];
+        return fixer >= 0 && fixer < ArraySize(paths) ? paths[fixer] : "";
+    }
+
+    // True while the bounty quest of this contract is the tracked quest (RedFalcon 2026-12-12: hide the minimap circle's icon then,
+    // because the tracked quest pin already shows the poster at the same spot).
+    public func IsContractTracked(nemesisId: Int32) -> Bool {
+        let s: Int32 = this.SlotOfContract(nemesisId);
+        let journal: ref<JournalManager> = GameInstance.GetJournalManager(this.GetGameInstance());
+        return s >= 0 && IsDefined(journal) && GRBountyQuest.IsTracked(journal, s + 1);
+    }
+
+    // Gig colour as drawn on our own bounty quest pin (BountyHuntVariant) on the minimap, read once from the live widget and
+    // copied to the minimap circle's icon (RedFalcon 2026-12-12: "make it same blue/green color of gigs").
+    private let m_gigTint: HDRColor;
+    private let m_hasGigTint: Bool;
+
+    public func NoteGigTint(icon: HDRColor, root: HDRColor) {
+        if this.m_hasGigTint {
             return;
         }
-        if !GRGigZone.Present(journal) {
-            return;
-        }
-        let now: Float = spawner.GetTime();
-        let accepted: Int32 = this.FirstWithState(0);
-        if !this.m_gigChecked {
-            this.m_gigChecked = true;
-            if accepted < 0 && GRGigZone.IsQuestActive(journal) {
-                GRLog("Gig: la partida guardo el encargo activo pero no hay contrato aceptado, se desactiva -> " + GRGigZone.Deactivate(journal));
+        let white: Bool = icon.Red > 0.95 && icon.Green > 0.95 && icon.Blue > 0.95;
+        let rootWhite: Bool = root.Red > 0.95 && root.Green > 0.95 && root.Blue > 0.95;
+        GRLog("Mision de recompensa: color del pin en el minimapa: icono r" + FloatToStringPrec(icon.Red, 2) + " g" + FloatToStringPrec(icon.Green, 2) + " b" + FloatToStringPrec(icon.Blue, 2)
+            + ", raiz r" + FloatToStringPrec(root.Red, 2) + " g" + FloatToStringPrec(root.Green, 2) + " b" + FloatToStringPrec(root.Blue, 2)
+            + (!white ? " -> se usa el del icono" : (!rootWhite ? " -> se usa el de la raiz" : " -> los dos blancos, queda MainColors.Blue")));
+        if !white {
+            this.m_gigTint = icon;
+            this.m_hasGigTint = true;
+        } else {
+            if !rootWhite {
+                this.m_gigTint = root;
+                this.m_hasGigTint = true;
             }
         }
-        if accepted < 0 {
-            if this.m_gigShown > 0 || this.m_gigStep > 0 {
-                this.StopGig("ya no hay contrato aceptado (cobrado, fallido o vencido)");
-            } else if GRGigZone.IsQuestActive(journal) {
-                this.StopGig("el encargo seguia activo sin contrato aceptado");
+    }
+
+    public func GigTint(out tint: HDRColor) -> Bool {
+        tint = this.m_gigTint;
+        return this.m_hasGigTint;
+    }
+
+    private func SlotOfContract(nemesisId: Int32) -> Int32 {
+        let s: Int32 = 0;
+        while s < ArraySize(this.m_slotFor) {
+            if this.m_slotFor[s] == nemesisId + 1 {
+                return s;
             }
-            this.m_gigNotify = false;
-            this.m_gigDue = 0.0;
-            return;
+            s += 1;
         }
-        let id: Int32 = this.m_ids[accepted];
-        if (this.m_gigShown > 0 || this.m_gigStep > 0) && this.m_gigFor != id + 1 {
-            this.StopGig("cambio el primer contrato aceptado");
-        }
-        if this.m_gigSuppress {
-            return;
-        }
-        let finish: Bool = StrLen(this.GigFinishText()) > 0;
-        if (finish && !this.m_gigFinish) || (!finish && this.m_gigFinish) {
-            this.m_gigFinish = finish;
-            if this.m_gigShown > 0 && this.m_gigStep == 0 {
-                GRLog("Gig: el objetivo pasa a " + (finish ? "'Remata al ...' (objetivo derribado)" : "su texto original") + " -> " + GRGigZone.TrackObjective(journal));
+        return -1;
+    }
+
+    private func FreeSlot() -> Int32 {
+        let s: Int32 = 0;
+        while s < ArraySize(this.m_slotFor) {
+            if this.m_slotFor[s] == 0 {
+                return s;
             }
+            s += 1;
+        }
+        return -1;
+    }
+
+    // Contract index shown in quest slot 1..3, or -1.
+    private func SlotContract(slot: Int32) -> Int32 {
+        let s: Int32 = slot - 1;
+        if s < 0 || s >= ArraySize(this.m_slotFor) || this.m_slotFor[s] <= 0 {
+            return -1;
+        }
+        return this.ContractIndex(this.m_slotFor[s] - 1);
+    }
+
+    // Nombre de la banda en plural para los textos de las misiones ("el Jefe de los ...").
+    public static func GangPlural(gang: String) -> String {
+        if Equals(gang, "TygerClaws") {
+            return "Tyger Claws";
+        }
+        if Equals(gang, "SixthStreet") {
+            return "6th Street";
+        }
+        if Equals(gang, "VoodooBoys") {
+            return "Voodoo Boys";
+        }
+        return gang;
+    }
+
+    // Texto de UI de la mision de la ranura: part 0 = titulo "Recompensa: <nombre>"; 3 = descripcion (caza o Jefe, con fixer
+    // y banda, RedFalcon 2026-12-12); 1 = objetivo 1 ("Encuentra a ..." / Jefe: "Localiza la guarida de los ...");
+    // 2 = objetivo 2 ("Elimina a ..." (un noqueo tambien cobra, RedFalcon 2026-12-12), o "Remata al ..." si V lo derribo).
+    public func BountyText(slot: Int32, part: Int32, text: String) -> String {
+        let i: Int32 = this.SlotContract(slot);
+        if i < 0 {
+            return text;
+        }
+        let name: String = this.NameOf(this.m_ids[i]);
+        let boss: Bool = this.m_zoneSets[i] == 2;
+        let gang: String = GRBounties.GangPlural(this.GangOf(i));
+        if part == 0 {
+            return StrReplaceAll(this.Text("GR-BountyQuestTitle"), "{0}", name);
+        }
+        if part == 3 {
+            let fixer: String = GRBounties.FixerName(i < ArraySize(this.m_fixers) ? this.m_fixers[i] : -1);
+            let desc: String = this.Text(boss ? "GR-BountyDescBoss" : "GR-BountyDescHunt");
+            return StrReplaceAll(StrReplaceAll(StrReplaceAll(desc, "{fixer}", fixer), "{gang}", gang), "{0}", name);
+        }
+        if part == 1 && boss {
+            return StrReplaceAll(this.Text("GR-BountyLocate"), "{gang}", gang);
+        }
+        if part == 2 {
+            let finish: String = this.FinishTextFor(i);
+            if StrLen(finish) > 0 {
+                return finish;
+            }
+            // From our own strings, not the archive's, so the wording can change without rebuilding it.
+            return StrReplaceAll(this.Text("GR-GigKill"), "{0}", name);
+        }
+        let localized: String = GetLocalizedText(text);
+        if !StrContains(localized, "{0}") {
+            return text;
+        }
+        return StrReplaceAll(localized, "{0}", name);
+    }
+
+    // Paso que toca: caza = 2 una vez que el Nemesis aparecio (queda en 2 aunque se vaya); Jefe = 2 con la guarida localizada.
+    private func WantedPhase(s: Int32, i: Int32, spawner: ref<GRSpawner>) -> Int32 {
+        if this.m_zoneSets[i] == 2 {
+            let cx: Float;
+            let cy: Float;
+            let cz: Float;
+            let radius: Float;
+            return this.LairLocatedTarget(i, cx, cy, cz, radius) ? 2 : 1;
+        }
+        // Hunt: 2 once V has spotted the target (line of sight within 60 m, or it's fighting), not merely when it spawns: it spawns
+        // around the edge of the circle, and the marker following it would give its position away (RedFalcon 2026-12-12).
+        let id: Int32 = this.m_ids[i];
+        if !this.m_slotSeen[s] {
+            let reason: String = "";
+            if ArrayContains(this.m_huntSeen, id) {
+                this.m_slotSeen[s] = true;
+            } else {
+                if spawner.NemesisSpottedByV(id, reason) {
+                    this.m_slotSeen[s] = true;
+                    ArrayPush(this.m_huntSeen, id);
+                    GRLog("Mision de recompensa " + IntToString(s + 1) + ": #" + IntToString(id) + " (" + this.NameOf(id) + ") avistado (" + reason + ")");
+                }
+            }
+        }
+        return this.m_slotSeen[s] ? 2 : 1;
+    }
+
+    // Donde va el marcador: paso 2 = el Nemesis si esta cargado, si no la guarida (Jefe) o donde quedo (caza);
+    // paso 1 = el centro de la zona (circulo de busqueda / alrededor de la guarida). False = no moverlo.
+    private func SlotTarget(i: Int32, phase: Int32, spawner: ref<GRSpawner>, out pos: Vector4) -> Bool {
+        if phase == 2 && spawner.NemesisPosition(this.m_ids[i], pos) {
+            return true;
         }
         let cx: Float;
         let cy: Float;
         let cz: Float;
         let radius: Float;
-        if !this.ZoneTarget(accepted, cx, cy, cz, radius) {
-            if this.m_gigShown > 0 || this.m_gigStep > 0 {
-                this.StopGig("el contrato ya no tiene zona");
-            }
+        let found: Bool = false;
+        if phase == 2 && this.m_zoneSets[i] == 2 {
+            found = this.LairLocatedTarget(i, cx, cy, cz, radius);
+        } else {
+            // Step 1, or a spotted hunt target that isn't loaded (e.g. after a load, before it respawns): the zone centre.
+            found = this.ZoneTarget(i, cx, cy, cz, radius);
+        }
+        if !found {
+            return false;
+        }
+        let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance());
+        let fallback: Float = 0.0;
+        if IsDefined(player) {
+            let here: Vector4 = player.GetWorldPosition();
+            fallback = here.Z;
+        }
+        pos = new Vector4(cx, cy, GRGigZone.SafeZ(cz, fallback), 1.0);
+        return true;
+    }
+
+    private func FreeSlotQuest(journal: ref<JournalManager>, s: Int32, reason: String) {
+        let id: Int32 = this.m_slotFor[s] - 1;
+        GRLog("Mision de recompensa " + IntToString(s + 1) + ": #" + IntToString(id) + " (" + this.NameOf(id) + ") cerrada (" + reason + ") -> "
+            + GRBountyQuest.Hide(journal, s + 1));
+        this.m_slotFor[s] = 0;
+        this.m_slotStep[s] = 0;
+        this.m_slotPhase[s] = 0;
+        this.m_slotText[s] = "";
+        this.m_slotSeen[s] = false;
+        ArrayRemove(this.m_huntSeen, id);
+    }
+
+    // Hilo principal (Tick). Una mision por contrato aceptado (hasta 3), nada persistido:
+    //   ranura asignada -> marcador movido -> 1 s -> quest + objetivo del paso activos -> 1 s -> seguida (solo al aceptar en vivo).
+    // Aceptado en vivo: espera el SMS + GRGigZone.Delay(), avisa ("NUEVA MISION") y la sigue. Tras cargar partida: sin aviso
+    // ni seguimiento (RedFalcon: "only when its accepted. after that its up to the player to reselect it").
+    private func TickGig() {
+        let gi: GameInstance = this.GetGameInstance();
+        let journal: ref<JournalManager> = GameInstance.GetJournalManager(gi);
+        let spawner: ref<GRSpawner> = GRSpawner.Get(gi);
+        if !IsDefined(journal) || !IsDefined(spawner) || !GRBountyQuest.Present(journal) {
             return;
         }
-        if this.m_gigStep == 0 {
-            if this.m_gigShown > 0 {
-                if AbsF(this.m_gigX - cx) > 1.0 || AbsF(this.m_gigY - cy) > 1.0 {
-                    this.StopGig("la zona se movio, se rearma");
-                } else if this.m_gigPinChecks > 0 && now >= this.m_gigPinAt {
-                    // Debe haber UN solo "!" de quest en el centro: se loguea cuantos pines vivos hay y se apagan los de quest sobrantes.
-                    this.m_gigPinChecks -= 1;
-                    this.m_gigPinAt = now + 5.0;
-                    GRLog("Gig: pines vivos (chequeo, quedan " + IntToString(this.m_gigPinChecks) + ") | " + GRGigZone.PinReport(gi, new Vector4(this.m_gigX, this.m_gigY, cz, 1.0), true));
+        this.EnsureSlots();
+        let now: Float = spawner.GetTime();
+        if !this.m_slotsChecked {
+            this.m_slotsChecked = true;
+            // Nova's single slot is retired; slots saved active are hidden and shown again below (silently) for the open contracts.
+            if GRGigZone.Present(journal) && GRGigZone.IsQuestActive(journal) {
+                GRLog("Mision de recompensa: la ranura vieja gr_bounty_1 estaba activa, se apaga -> " + GRGigZone.Deactivate(journal));
+            }
+            let k: Int32 = 1;
+            while k <= GRBountyQuest.Slots() {
+                if GRBountyQuest.IsActive(journal, k) {
+                    GRLog("Mision de recompensa " + IntToString(k) + ": activa en la partida guardada, se reinicia -> " + GRBountyQuest.Hide(journal, k));
                 }
-                return;
+                k += 1;
             }
-            if this.m_gigNotify && (this.m_gigDue <= 0.0 || now < this.m_gigDue) {
-                return;
+        }
+        // 1. slots whose contract is no longer accepted
+        let s: Int32 = 0;
+        while s < ArraySize(this.m_slotFor) {
+            if this.m_slotFor[s] > 0 {
+                let i: Int32 = this.ContractIndex(this.m_slotFor[s] - 1);
+                if i < 0 || this.m_states[i] != 0 {
+                    this.FreeSlotQuest(journal, s, "ya no hay contrato aceptado: cobrado, fallido o vencido");
+                }
             }
-            let player: ref<PlayerPuppet> = GetPlayer(gi);
-            let fallback: Float = 0.0;
-            if IsDefined(player) {
-                let where: Vector4 = player.GetWorldPosition();
-                fallback = where.Z;
-            }
-            let z: Float = GRGigZone.SafeZ(cz, fallback);
-            let placed: String = zone.Place(gi, journal, cx, cy, z, radius);
-            this.m_gigLoud = this.m_gigNotify;
-            this.m_gigNotify = false;
-            this.m_gigDue = 0.0;
-            this.m_gigStep = 1;
-            this.m_gigStepAt = now;
-            this.m_gigFor = id + 1;
-            this.m_gigX = cx;
-            this.m_gigY = cy;
-            GRLog("Gig: #" + IntToString(id) + " (" + this.NameOf(id) + ") colocado " + (this.m_gigLoud ? "con aviso" : "sin aviso") + " (Z zona " + FloatToStringPrec(cz, 1)
-                + ", Z usada " + FloatToStringPrec(z, 1) + ") -> " + placed);
+            s += 1;
+        }
+        if this.m_gigSuppress {
             return;
         }
-        if this.m_gigStep == 1 && now - this.m_gigStepAt >= 1.0 {
-            let activated: String = zone.ActivateAll(journal, this.m_gigLoud);
-            this.m_gigStep = 2;
-            this.m_gigStepAt = now;
-            GRLog("Gig: activado -> " + activated);
-        } else if this.m_gigStep == 2 && now - this.m_gigStepAt >= 1.0 {
-            let tracked: String = GRGigZone.TrackObjective(journal);
-            this.m_gigStep = 0;
-            this.m_gigShown = this.m_gigFor;
-            this.m_gigPinChecks = 3;
-            this.m_gigPinAt = now + 3.0;
-            GRLog("Gig: " + tracked + " | " + GRGigZone.MarkerInfo(gi) + " | " + GRGigZone.MappinReport(gi, journal));
+        // 2. a slot for each accepted contract without one (a live accept waits for its SMS + delay)
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_states) {
+            if this.m_states[i] == 0 && this.SlotOfContract(this.m_ids[i]) < 0 {
+                if this.m_gigNotify && (this.m_gigDue <= 0.0 || now < this.m_gigDue) {
+                    break;
+                }
+                let free: Int32 = this.FreeSlot();
+                if free < 0 {
+                    break;
+                }
+                this.m_slotFor[free] = this.m_ids[i] + 1;
+                this.m_slotLoud[free] = this.m_gigNotify;
+                this.m_slotStep[free] = 1;
+                this.m_slotAt[free] = now;
+                this.m_slotPhase[free] = 0;
+                this.m_slotText[free] = "";
+                this.m_slotSeen[free] = false;
+                this.m_slotMarkAt[free] = 0.0;
+                this.m_gigNotify = false;
+                this.m_gigDue = 0.0;
+                GRLog("Mision de recompensa " + IntToString(free + 1) + ": #" + IntToString(this.m_ids[i]) + " (" + this.NameOf(this.m_ids[i]) + ", "
+                    + (this.m_zoneSets[i] == 2 ? "Jefe en su guarida" : "caza") + ") asignada " + (this.m_slotLoud[free] ? "con aviso" : "sin aviso"));
+            }
+            i += 1;
+        }
+        // 3. each shown slot
+        s = 0;
+        while s < ArraySize(this.m_slotFor) {
+            if this.m_slotFor[s] > 0 {
+                let c: Int32 = this.ContractIndex(this.m_slotFor[s] - 1);
+                if c >= 0 {
+                    this.TickSlot(journal, spawner, s, c, now);
+                }
+            }
+            s += 1;
         }
     }
 
+    private func TickSlot(journal: ref<JournalManager>, spawner: ref<GRSpawner>, s: Int32, i: Int32, now: Float) {
+        let gi: GameInstance = this.GetGameInstance();
+        let slot: Int32 = s + 1;
+        let phase: Int32 = this.WantedPhase(s, i, spawner);
+        // marker: at most once a second, only when it moved more than 2 m
+        let pos: Vector4;
+        if now - this.m_slotMarkAt[s] >= 1.0 && this.SlotTarget(i, phase, spawner, pos) {
+            this.m_slotMarkAt[s] = now;
+            if Vector4.IsZero(this.m_slotMark[s]) || Vector4.Distance(pos, this.m_slotMark[s]) > 2.0 {
+                let placed: String = GRBountyQuest.PlaceMarker(gi, slot, pos);
+                if Vector4.IsZero(this.m_slotMark[s]) || this.m_slotStep[s] > 0 {
+                    GRLog("Mision de recompensa " + IntToString(slot) + ": " + placed);
+                }
+                this.m_slotMark[s] = pos;
+            }
+        }
+        if this.m_slotStep[s] == 1 {
+            if now - this.m_slotAt[s] >= 1.0 {
+                GRLog("Mision de recompensa " + IntToString(slot) + ": activada en el paso " + IntToString(phase) + " -> "
+                    + GRBountyQuest.Show(journal, slot, phase, this.m_slotLoud[s]));
+                this.m_slotPhase[s] = phase;
+                this.m_slotText[s] = this.BountyText(slot, 2, "");
+                this.m_slotStep[s] = this.m_slotLoud[s] ? 2 : 0;
+                this.m_slotAt[s] = now;
+            }
+            return;
+        }
+        if this.m_slotStep[s] == 2 {
+            if now - this.m_slotAt[s] >= 1.0 {
+                GRLog("Mision de recompensa " + IntToString(slot) + ": aceptada en vivo -> " + GRBountyQuest.Track(journal, slot, this.m_slotPhase[s]));
+                this.m_slotStep[s] = 0;
+            }
+            return;
+        }
+        if phase != this.m_slotPhase[s] {
+            GRLog("Mision de recompensa " + IntToString(slot) + ": paso " + IntToString(this.m_slotPhase[s]) + " -> " + IntToString(phase)
+                + (phase == 2 ? (this.m_zoneSets[i] == 2 ? " (guarida localizada)" : " (el Nemesis aparecio)") : " (la guarida se mudo)") + " -> "
+                + GRBountyQuest.SetStep(journal, slot, phase));
+            this.m_slotPhase[s] = phase;
+        }
+        // "Finish off the <rank>" on and off: redraw the tracker only if the player is tracking this quest
+        let text: String = this.BountyText(slot, 2, "");
+        if !Equals(text, this.m_slotText[s]) {
+            this.m_slotText[s] = text;
+            if GRBountyQuest.IsTracked(journal, slot) {
+                GRLog("Mision de recompensa " + IntToString(slot) + ": el objetivo cambia de texto -> " + GRBountyQuest.Track(journal, slot, this.m_slotPhase[s]));
+            }
+        }
+    }
+
+    public func BountySlotsState() -> String {
+        this.EnsureSlots();
+        let result: String = "";
+        let s: Int32 = 0;
+        while s < ArraySize(this.m_slotFor) {
+            result += (s > 0 ? " | " : "") + IntToString(s + 1) + ": " + (this.m_slotFor[s] > 0 ? "#" + IntToString(this.m_slotFor[s] - 1)
+                + " paso " + IntToString(this.m_slotPhase[s]) + " maquina " + IntToString(this.m_slotStep[s]) : "libre");
+            s += 1;
+        }
+        return result;
+    }
+
     // Lo llama GRStronghold.Tick: el punto de caza aceptado mas cercano a V dentro de maxDist.
+    // Extra distance around an accepted hunt's circle where other GR events (ambush, raid, chase, skirmish) don't start.
+    public static func HuntZoneBuffer() -> Float {
+        return 15.0;
+    }
+
+    // RedFalcon 2026-12-12 ("yeah lets do that"): V inside an accepted hunt's circle (+ HuntZoneBuffer) blocks ambushes, raids,
+    // chases and skirmishes, so nothing else starts while V searches for the target. Before the per-contract quests this
+    // happened as a side effect of the quest pin ("quest objective nearby"); now it's an explicit rule. id = that hunt's Nemesis.
+    public func HuntZoneAt(from: Vector4, out nemesisId: Int32) -> Bool {
+        let n: Int32 = Min(Min(ArraySize(this.m_ids), ArraySize(this.m_states)), Min(ArraySize(this.m_zoneSets), ArraySize(this.m_zoneZ)));
+        n = Min(n, Min(ArraySize(this.m_zoneX), ArraySize(this.m_zoneY)));
+        n = Min(n, ArraySize(this.m_conds));
+        let cx: Float;
+        let cy: Float;
+        let cz: Float;
+        let radius: Float;
+        let i: Int32 = 0;
+        while i < n {
+            if this.m_states[i] == 0 && this.m_zoneSets[i] == 1 && this.m_conds[i] != GRBounties.LairCond() {
+                let inside: Bool;
+                if this.ZoneTarget(i, cx, cy, cz, radius) {
+                    inside = Vector4.Distance2D(from, new Vector4(cx, cy, 0.0, 1.0)) <= radius + GRBounties.HuntZoneBuffer();
+                } else {
+                    inside = Vector4.Distance2D(from, new Vector4(this.m_zoneX[i], this.m_zoneY[i], 0.0, 1.0)) <= 150.0;
+                }
+                if inside {
+                    let entry: ref<GRMenuEntry> = this.FindEntry(this.m_ids[i]);
+                    if !IsDefined(entry) || !entry.dead {
+                        nemesisId = this.m_ids[i];
+                        return true;
+                    }
+                }
+            }
+            i += 1;
+        }
+        return false;
+    }
+
+    public static func HuntZoneBlocker(gi: GameInstance) -> String {
+        let player: ref<PlayerPuppet> = GetPlayer(gi);
+        let bounties: ref<GRBounties> = GRBounties.Get(gi);
+        let id: Int32 = 0;
+        if IsDefined(player) && IsDefined(bounties) && bounties.HuntZoneAt(player.GetWorldPosition(), id) {
+            return "accepted hunt zone #" + IntToString(id);
+        }
+        return "";
+    }
+
     public func NearestHunt(from: Vector4, maxDist: Float, out nemesisId: Int32, out spot: Vector4) -> Bool {
         let n: Int32 = Min(Min(ArraySize(this.m_ids), ArraySize(this.m_states)), Min(ArraySize(this.m_zoneSets), ArraySize(this.m_zoneZ)));
         n = Min(n, Min(ArraySize(this.m_zoneX), ArraySize(this.m_zoneY)));

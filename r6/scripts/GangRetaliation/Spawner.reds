@@ -494,6 +494,61 @@ public class GRSpawner extends ScriptableSystem {
         return ArrayContains(this.m_nemesisIDs, nemesisId) || ArrayContains(this.m_leftNemesis, nemesisId);
     }
 
+    // A spawned Nemesis' entity (our spawn or a leftover), or null if it isn't spawned or loaded.
+    private func NemesisEntity(nemesisId: Int32) -> ref<GameObject> {
+        if nemesisId <= 0 {
+            return null;
+        }
+        let entityID: EntityID;
+        let index: Int32 = ArrayFindFirst(this.m_nemesisIDs, nemesisId);
+        if index >= 0 && index < ArraySize(this.m_entityIDs) {
+            entityID = this.m_entityIDs[index];
+        } else {
+            index = ArrayFindFirst(this.m_leftNemesis, nemesisId);
+            if index < 0 || index >= ArraySize(this.m_leftIDs) {
+                return null;
+            }
+            entityID = this.m_leftIDs[index];
+        }
+        return GameInstance.FindEntityByID(this.GetGameInstance(), entityID) as GameObject;
+    }
+
+    // Where a spawned Nemesis is right now (bounty quest marker, BountyQuests.reds). False if it isn't spawned or loaded.
+    public func NemesisPosition(nemesisId: Int32, out pos: Vector4) -> Bool {
+        let entity: ref<GameObject> = this.NemesisEntity(nemesisId);
+        if !IsDefined(entity) {
+            return false;
+        }
+        pos = entity.GetWorldPosition();
+        return true;
+    }
+
+    // Bounty quest "Find" -> "Kill" (RedFalcon 2026-12-12: "can we make it line of sight for V?"): true once V has really spotted the
+    // spawned Nemesis: within 60 m and inside V's view with no static geometry in between (PlayerSeesPos), or it is already fighting.
+    // reason: what triggered it, for the log.
+    public func NemesisSpottedByV(nemesisId: Int32, out reason: String) -> Bool {
+        let entity: ref<GameObject> = this.NemesisEntity(nemesisId);
+        if !IsDefined(entity) {
+            return false;
+        }
+        let npc: ref<ScriptedPuppet> = entity as ScriptedPuppet;
+        if IsDefined(npc) && NPCPuppet.IsInCombat(npc) {
+            reason = "en combate";
+            return true;
+        }
+        let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance());
+        if !IsDefined(player) {
+            return false;
+        }
+        let pos: Vector4 = entity.GetWorldPosition();
+        let distance: Float = Vector4.Distance(player.GetWorldPosition(), pos);
+        if distance <= 60.0 && this.PlayerSeesPos(player, pos) {
+            reason = "V lo ve a " + IntToString(Cast<Int32>(distance)) + " m";
+            return true;
+        }
+        return false;
+    }
+
     public func HasOwnSpawns() -> Bool {
         return ArraySize(this.m_entityIDs) > 0 || ArraySize(this.m_leftIDs) > 0;
     }
@@ -2000,7 +2055,8 @@ public class GRSpawner extends ScriptableSystem {
         return bb.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Zones) == EnumInt(gamePSMZones.Safe);
     }
 
-    public func GetAmbushBlocker() -> String {
+    // forHunt: the hunt spawn itself (Stronghold.TryHunt) uses this gate too and must not be blocked by its own zone.
+    public func GetAmbushBlocker(opt forHunt: Bool) -> String {
         let blocker: String = this.GetSpawnBlocker();
         if StrLen(blocker) > 0 {
             return blocker;
@@ -2023,6 +2079,12 @@ public class GRSpawner extends ScriptableSystem {
         }
         if this.IsQuestObjectiveNearby() {
             return "quest objective nearby";
+        }
+        if !forHunt {
+            let huntZone: String = GRBounties.HuntZoneBlocker(this.GetGameInstance());
+            if StrLen(huntZone) > 0 {
+                return huntZone;
+            }
         }
         if GRSpawner.IsTWRSquadActive() {
             return "They Will Remember squad";
@@ -2859,6 +2921,10 @@ public class GRSpawner extends ScriptableSystem {
         }
         if this.IsQuestObjectiveNearby() {
             return "quest objective nearby";
+        }
+        let huntZone: String = GRBounties.HuntZoneBlocker(gi);
+        if StrLen(huntZone) > 0 {
+            return huntZone;
         }
         if GRSpawner.IsTWRSquadActive() {
             return "They Will Remember squad";
