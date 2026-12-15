@@ -1,5 +1,41 @@
 # Changelog - Gang Retaliation
 
+## [1.6.9] - unreleased
+
+### English
+
+#### Added
+- **Militech raids in the Badlands.** In the Badlands, raids now come from Militech instead of the NCPD, and both sides arrive by car: the gang's cars race in toward you with Militech SUVs right behind, then everyone bails out near you and the fight begins. Wraiths ride Galenas in Rattler paint, Tyger Claws ride green Outlaws, other gangs use their usual cars; anyone who doesn't fit gets out on foot beside a car.
+  - Near a road, the convoy starts on the road, lined up along its bends, and meets you on the road; in open country it comes across the open ground. If there's no room for the cars, it's an ordinary raid on foot.
+  - Militech sends about one trooper per gang member (5 to 8): a couple of lighter rangers, regular troopers and one tougher trooper, plus an elite heavy when a boss leads the gang. At most two combat androids, and never at the wheel.
+  - A car that gets stuck or wanders off is put back on the road behind the gang, out of your sight, so it still joins the fight.
+  - When the fight ends, the survivors on both sides get back into their cars and drive off (the gang toward its home turf, Militech back toward the city); whoever can't ride leaves on foot. Each side's cars stay until that side is gone.
+  - There's no NCPD reward for helping Militech.
+
+#### Fixed
+- **Gang-war and raid members no longer spawn where V can't reach them.** Each member's spot now needs open sky and a short walk to their group, like ambush escorts already did.
+- **Events no longer pile up after the game sits in the menu.** Event cooldowns kept counting down while the game was paused, so after a long stop in the menu several events (ambush, skirmish) could come one right after another. Cooldowns now stop while the game is paused, no new events roll in the menu, and the ambush cooldown restarts when a texted ambush actually starts.
+- **Compatibility with Disclosed Hidden Gems.** Bounty search-zone pins used the same map-pin type as that mod's stashes, so the two mods' pins could take each other's icon, and each mod's map-filter checkbox also showed and hid the other's pins. Bounty-zone pins now use a pin type only Gang Retaliation uses.
+- **The minimap search circle's wanted poster comes back when you stop tracking its bounty.** It used to stay hidden.
+- **On the big map, a search area's wanted poster is now in the gig colour** while its bounty isn't tracked, instead of yellow.
+
+### Español
+
+#### Añadido
+- **Redadas de Militech en las Badlands.** En las Badlands las redadas ahora vienen de Militech en vez del NCPD, y ambos bandos llegan en auto: los autos de la banda corren hacia ti con las SUV de Militech justo detrás, luego todos se bajan cerca de ti y empieza la pelea. Los Wraiths van en Galenas con la pintura del Rattler, los Tyger Claws en Outlaws verdes, las demás bandas en sus autos de siempre; quien no cabe se baja a pie junto a un auto.
+  - Cerca de una carretera, el convoy sale de la carretera, alineado a lo largo de sus curvas, y te encuentra en la carretera; en campo abierto llega por el campo. Si no hay sitio para los autos, es una redada normal a pie.
+  - Militech manda más o menos un soldado por cada miembro de la banda (de 5 a 8): un par de rangers ligeros, soldados normales y uno más duro, más un pesado de élite cuando un Jefe dirige la banda. Como mucho dos androides de combate, y nunca al volante.
+  - Un auto que se atasca o se desvía vuelve a la carretera detrás de la banda, fuera de tu vista, así que igual se une a la pelea.
+  - Al terminar la pelea, los supervivientes de ambos bandos vuelven a sus autos y se van (la banda hacia su territorio, Militech de vuelta hacia la ciudad); quien no puede subir se va a pie. Los autos de cada bando se quedan hasta que ese bando se ha ido.
+  - Ayudar a Militech no da recompensa del NCPD.
+
+#### Corregido
+- **Los miembros de guerras de pandillas y redadas ya no aparecen donde V no puede llegar.** El lugar de cada miembro ahora necesita cielo abierto y una caminata corta hasta su grupo, como ya pasaba con los escoltas de emboscada.
+- **Los eventos ya no se amontonan tras dejar el juego en el menú.** Los tiempos de espera de los eventos seguían corriendo con el juego en pausa, así que tras una parada larga en el menú podían llegar varios eventos (emboscada, escaramuza) uno tras otro. Ahora los tiempos de espera se detienen con el juego en pausa, no se tiran eventos nuevos en el menú, y la espera de emboscada se reinicia cuando la emboscada anunciada empieza de verdad.
+- **Compatibilidad con Disclosed Hidden Gems.** Los pines de las zonas de búsqueda de recompensas usaban el mismo tipo de pin de mapa que los alijos de ese mod, así que los pines de ambos mods podían tomar el ícono del otro, y la casilla de filtro del mapa de cada mod también mostraba y ocultaba los pines del otro. Ahora los pines de zona usan un tipo de pin que solo usa Gang Retaliation.
+- **El cartel de "se busca" del círculo de búsqueda del minimapa vuelve cuando dejas de seguir su recompensa.** Antes quedaba oculto.
+- **En el mapa grande, el cartel de "se busca" de una zona de búsqueda ahora va en el color de los encargos** mientras su recompensa no está seguida, en vez de amarillo.
+
 ## [1.6.8] - 2026-12-13
 
 ### English

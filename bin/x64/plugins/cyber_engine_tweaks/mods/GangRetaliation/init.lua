@@ -13,7 +13,7 @@ local RosterData = require("modules/rosterdata")
 
 -- Keep in sync with build/build_release.py's VERSION whenever it changes (that script's check_version()
 -- enforces this, along with CHANGELOG.md/README.md/Localization.reds's "Gang Retaliation vX.X.X" strings).
-local VERSION = "1.6.8"
+local VERSION = "1.6.9"
 
 local GR = {
     dev = true, -- GR_DEV_FLAG
@@ -789,11 +789,21 @@ local function updatePendingAmbush()
     local result = blocker == "" and launchAmbush(n, pending.vehicle) or ("blocked: " .. blocker)
     if not result:match("^spawn failed") and blocker == "" then
         GR.pendingAmbush = nil
+        -- 2026-12-14 (RedFalcon: events felt back-to-back): the cooldown was stamped when the SMS went out, so an ambush
+        -- held back for a long time (34 min in the log) could be followed by the next one right away. Restart it here.
+        Store.ensureCampaign(GR.campaignId).lastAmbush = os.time()
+        Store.dirty = true
         debugLog("Emboscada anunciada: " .. result)
     elseif now > pending.giveUp then
         GR.pendingAmbush = nil
         debugLog("Emboscada anunciada cancelada: " .. blocker)
     else
+        -- 2026-12-14: say what is holding the texted ambush back (at most once a minute, or when the reason changes).
+        if blocker ~= "" and (blocker ~= pending.lastBlocker or os.time() - (pending.loggedAt or 0) >= 60) then
+            debugLog("Emboscada anunciada: esperando, bloqueada por " .. blocker)
+            pending.lastBlocker = blocker
+            pending.loggedAt = os.time()
+        end
         pending.due = now + 5
     end
 end
@@ -1234,6 +1244,9 @@ local function tryRaid(force)
             end
         end
         n = Ambush.pick(source, districtGangs, false)
+        -- 2026-12-14: the dev "Debug: raid now" button skips the territory limit (Badlands test campaign: every
+        -- Wraith Nemesis dead, jailed or the boss, so 9 of 10 clicks found nobody).
+        if not n and force and source ~= pool then n = Ambush.pick(pool, districtGangs, false) end
         if not n then
             if source ~= pool and Ambush.pick(pool, districtGangs, false) then return "no raid: outside territory" end
             if Ambush.pick(campaign.nemeses, {}, false) then return "no raid: Barghest target" end
@@ -1242,7 +1255,21 @@ local function tryRaid(force)
     end
 
     pushTraits(n)
-    if not spawner:StartRaid(n.id, n.recordID, n.appearance or "", Ambush.escorts(n, settings.ambushMaxEscorts), fullName(n), Ambush.police(n)) then
+    if raidForce == "Militech" then spawner:SetRaidConvoyCars(Vehicles.raidCars(n.gang)) end
+    -- 2026-12-14: the raid's gang, for the survivors' retreat to its stronghold after a car raid.
+    if raidForce == "Militech" then spawner:SetRaidGang(n.gang or "") end
+    -- 2026-12-14 (RedFalcon: "Militech is much stronger so maybe keep a single militech car and more gang members"):
+    -- then "If militech brings even 3 people a single car may not be enough": a Badlands raid's gang fills two cars
+    -- (Nemesis + 7), a boss three (Nemesis + 11), against one Militech SUV of 3-4 troopers.
+    local raidEscorts
+    if raidForce == "Militech" then
+        -- 2026-12-14 test: 8 Maelstrom in 4 cars vs 3 weak troopers was lopsided; RedFalcon: "meet in the middle" =
+        -- Nemesis + 5 (about 3 cars) against two SUVs of 4-6 troopers.
+        raidEscorts = Ambush.escorts(n, 5, true)
+    else
+        raidEscorts = Ambush.escorts(n, settings.ambushMaxEscorts)
+    end
+    if not spawner:StartRaid(n.id, n.recordID, n.appearance or "", raidEscorts, fullName(n), Ambush.police(n)) then
         return "spawn failed: " .. tostring(spawner:GetLastSpawnFailReason())
     end
     GR.lastRaid = os.time()
@@ -1251,6 +1278,11 @@ local function tryRaid(force)
     if raidForce == "Barghest" then
         local key = "GR-MsgRaidBarghest"
         local msg = string.format(text(key, "Barghest is raiding %s nearby!"), labelOf(n))
+        notify(msg)
+        History.record(key, { n.gang }, { n.name }, { labelOf(n) })
+    elseif raidForce == "Militech" then
+        local key = "GR-MsgRaidMilitech"
+        local msg = string.format(text(key, "Militech is raiding %s nearby!"), labelOf(n))
         notify(msg)
         History.record(key, { n.gang }, { n.name }, { labelOf(n) })
     else
@@ -1282,9 +1314,10 @@ local function checkRaid()
     local n = findNemesis(GR.raidId)
     GR.raidId = nil
     local barghest = GR.raidForce == "Barghest"
+    local militech = GR.raidForce == "Militech"
     GR.raidForce = nil
     local outcome = spawner:TakeRaidOutcome()
-    if not barghest and (outcome == "helpedPolice" or outcome == "helpedPoliceHurtCops") then
+    if not barghest and not militech and (outcome == "helpedPolice" or outcome == "helpedPoliceHurtCops") then
         local bounty = raidBounty[(n and n.rank) or 1] or raidBounty[1]
         local deducted = outcome == "helpedPoliceHurtCops"
         local amount = deducted and math.floor(bounty / 2) or bounty
@@ -1303,7 +1336,12 @@ local function checkRaid()
     if n and n.status ~= "dead" and not hasPendingDeath(spawner, n.id) then
         Hierarchy.addRenown(n, 2)
         Store.dirty = true
-        if barghest then
+        if militech then
+            local key = "GR-MsgMilitechEscape"
+            local msg = string.format(text(key, "Rumor: %s shot their way out of a Militech raid."), labelOf(n))
+            notify(msg)
+            History.record(key, { n.gang }, { n.name }, { labelOf(n) })
+        elseif barghest then
             local key = "GR-MsgBarghestEscape"
             local msg = string.format(text(key, "Rumor: %s shot their way out of a Barghest raid."), labelOf(n))
             notify(msg)
@@ -1984,6 +2022,24 @@ local function update(delta)
         History.onCampaignTick(GR.campaignId)
     end
     if GR.campaignId == 0 then return end
+    -- 2026-12-14 (RedFalcon: events back to back after leaving the game in the menu): sim time stops while paused but
+    -- os.time() doesn't, so every cooldown ran out in the menu and the events piled up on resume. While paused, push the
+    -- cooldown stamps forward by the paused time and skip the minute rolls (onUpdate still runs in the pause menu).
+    -- Checked twice a second, not every frame.
+    GR.pauseAcc = (GR.pauseAcc or 0) + delta
+    if GR.pauseAcc >= 0.5 then
+        local spP = getSpawner()
+        local sim = spP and spP:GetTime() or nil
+        GR.paused = sim ~= nil and GR.lastSim ~= nil and sim <= GR.lastSim
+        GR.lastSim = sim
+        if GR.paused then
+            local c = Store.campaign(GR.campaignId)
+            if c and c.lastAmbush then c.lastAmbush = c.lastAmbush + GR.pauseAcc end
+            if GR.lastSkirmish then GR.lastSkirmish = GR.lastSkirmish + GR.pauseAcc end
+            if GR.lastRaid then GR.lastRaid = GR.lastRaid + GR.pauseAcc end
+        end
+        GR.pauseAcc = 0
+    end
     -- 2026-12-11: sidewalk routes (Sidewalks.reds) hand over legs 4x a second; the call returns at once when idle.
     GR.routeTimer = (GR.routeTimer or 0) + delta
     if GR.routeTimer >= 0.25 then
@@ -2081,7 +2137,7 @@ local function update(delta)
             if not okM then print("[GangRetaliation] Error en datos del menu: " .. tostring(errM)) end
         end
         -- 2026-12-06 (RedFalcon): GR Spawn Studio's "No Gang Retaliation events" sets GR.holdEvents (not saved).
-        if not GR.holdEvents then
+        if not GR.holdEvents and not GR.paused then
             local ok, result = prof("tryGig", pcall, tryGig, false)
             if result then debugLog("Gig: " .. tostring(result)) end
             local okE, resultE = prof("tryExternalSquad", pcall, tryExternalSquad)
@@ -2089,7 +2145,7 @@ local function update(delta)
         end
     end
 
-    GR.ambushTimer = (GR.ambushTimer or 0) + delta
+    if not GR.paused then GR.ambushTimer = (GR.ambushTimer or 0) + delta end
     if tick and GR.ambushTimer >= 60 then
         GR.ambushTimer = 0
         if GR.holdEvents then
@@ -2428,8 +2484,48 @@ local function pollLookDump()
     debugLog("LookDump: " .. GR.lastAction)
 end
 
+-- 2026-12-14 (RedFalcon: "a command that spawns one of each and captures it"): Militech types for the stat sheet
+-- (Badlands copies where they exist, plus the two police troopers for comparison). Drones and mechs left out.
+local MILITECH_SHEET = {
+    "Character.bls_se_militech_ranger1_ranged1_saratoga_ma",
+    "Character.militech_ranger1_ranged1_lexington_ma",
+    "Character.bls_se_militech_ranger2_ranged2_ajax_ma",
+    "Character.bls_se_militech_ranger2_ranged2_omaha_ma",
+    "Character.militech_officer_officer_omaha_ma",
+    "Character.bls_se_militech_tech_franged2_omaha_ma_rare",
+    "Character.militech_tech_grenadier2_omaha_ma_rare",
+    "Character.bls_se_militech_recon_sniper2_achilles_ma_rare",
+    "Character.bls_se_militech_enforcer2_shotgun2_tactician_mah_rare",
+    "Character.bls_se_militech_soldier3_shotgun3_crusher_mah_elite",
+    "Character.bls_se_militech_enforcer3_gunner3_HMG_mb_elite",
+    "Character.bls_se_militech_strongarms_hmelee3_fists_mb_elite",
+    "Character.bls_se_militech_android_android2_ajax_ma",
+    "Character.bls_se_militech_android_android2_crusher_ma",
+    "Character.bls_se_militech_guard_medium_range_m_hard",
+    "Character.bls_se_militech_fast_elite_medium_range_m_hard",
+    "Character.bls_se_militech_strong_elite_short_range_m_medium",
+    "Character.prevention_militech_HMG_mb",
+    "Character.prevention_militech_smg_ma",
+}
+
+local function statSheetStart()
+    local sp = getSystem("GangRetaliation.GRSpawner")
+    if not sp then return "missing system" end
+    local placed = sp:SpawnStatSheet(table.concat(MILITECH_SHEET, ","))
+    if placed > 0 then GR.statSheetAt = os.clock() + 6 end
+    return placed .. " of " .. #MILITECH_SHEET .. " spawned, stats in 6 s"
+end
+
 registerForEvent("onUpdate", function(delta)
     pcall(pollLookDump)
+    if GR.statSheetAt and os.clock() >= GR.statSheetAt then
+        GR.statSheetAt = nil
+        local ok, res = pcall(function()
+            local sp = getSystem("GangRetaliation.GRSpawner")
+            return sp and (sp:LogStatSheet() .. " logged") or "missing system"
+        end)
+        debugLog("Militech stat sheet: " .. tostring(res))
+    end
     if GR.dev then
         local okF, errF = pcall(updateFly, delta)
         if not okF then
@@ -2720,11 +2816,22 @@ registerForEvent("onDraw", function()
                     GR.lastAction = "test weapon removal tried (see log)"
                 end
             end
-            if ImGui.Button("Debug: NCPD raid now") then
+            if ImGui.Button("Debug: raid now") then
                 local ok, res = pcall(tryRaid, true)
                 GR.lastAction = tostring(res)
                 print("[GangRetaliation] Debug: " .. GR.lastAction)
                 debugLog("Debug raid: " .. GR.lastAction)
+            end
+            ImGui.SameLine()
+            if ImGui.Button("Debug: Militech stat sheet") then
+                local ok, res = pcall(statSheetStart)
+                GR.lastAction = "Militech stat sheet: " .. tostring(res)
+                debugLog(GR.lastAction)
+            end
+            ImGui.SameLine()
+            if ImGui.Button("Debug: clear stat sheet") then
+                local sp = getSystem("GangRetaliation.GRSpawner")
+                GR.lastAction = "stat sheet cleared: " .. tostring(sp and sp:DespawnGuardPreview() or 0)
             end
             ImGui.SameLine()
             if ImGui.Button("Debug: start war") then
@@ -2808,6 +2915,7 @@ registerForEvent("onDraw", function()
                         { "kurtz", "Barghest" }, { "barghest", "Barghest" }, { "wraith", "Wraiths" },
                         { "voodoo", "VoodooBoys" }, { "scav", "Scavengers" }, { "animal", "Animals" },
                         { "6th", "SixthStreet" }, { "sixth", "SixthStreet" }, { "mox", "Mox" }, { "aldecaldo", "Aldecaldos" },
+                        { "maxtac", "MaxTac" }, { "max_tac", "MaxTac" }, { "police", "Police" },
                     }
                     local function q(v)
                         v = tostring(v or "")
@@ -2831,7 +2939,22 @@ registerForEvent("onDraw", function()
                             local name = ""
                             pcall(function() name = Game.GetLocalizedTextByKey(rec:DisplayName()) or "" end)
                             local by = used[id] and table.concat(used[id], " ") or ""
-                            table.insert(rows, { gang or "(generic)", id, name, aff, used[id] and "yes" or "no", by })
+                            -- 2026-12-14 (RedFalcon: which cars hold the most people per gang): the record's own max
+                            -- passenger count (what the chase code trims escorts to) and the seat set's real seat list.
+                            local maxPass, seats, seatNames = "", "", ""
+                            pcall(function() maxPass = tostring(rec:MaxVehiclePassengersCount()) end)
+                            pcall(function()
+                                local list = rec:VehDataPackage():VehSeatSet():VehSeats()
+                                local names = {}
+                                for _, seat in ipairs(list or {}) do
+                                    local n = ""
+                                    pcall(function() n = seat:SeatName().value end)
+                                    table.insert(names, n)
+                                end
+                                seats = tostring(#(list or {}))
+                                seatNames = table.concat(names, " ")
+                            end)
+                            table.insert(rows, { gang or "(generic)", id, name, aff, used[id] and "yes" or "no", by, maxPass, seats, seatNames })
                         end
                     end
                     table.sort(rows, function(a, b)
@@ -2839,7 +2962,7 @@ registerForEvent("onDraw", function()
                         if a[5] ~= b[5] then return a[5] > b[5] end
                         return a[2] < b[2]
                     end)
-                    local out = { "gang,record,display_name,affiliation,in_use,used_by" }
+                    local out = { "gang,record,display_name,affiliation,in_use,used_by,max_passengers,seats,seat_names" }
                     local inUse = 0
                     for _, r in ipairs(rows) do
                         if r[5] == "yes" then inUse = inUse + 1 end

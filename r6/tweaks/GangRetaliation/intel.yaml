@@ -29,25 +29,27 @@ WorldMap.GRStrongholdFilterGroup:
   filterType: WorldMap.RelicDeviceFilter
   mappins:
     - WorldMap.GRStrongholdVariant
-    - WorldMap.GRBountyZoneVariant
+    - WorldMap.GRZoneCircleVariant
   shouldCollectMappins: false
 
 # Zona de busqueda del Bounty Board (Rewards.reds, GRBounties.AddPins): pin central + anillo de pines alrededor de donde
-# anda el Nemesis del contrato. Variante propia CPO_PingLootVariant (otra variante del cooperativo cancelado; Icon Framework
-# usa GoHere y las guaridas Door: no chocan). Va en el mismo grupo de filtro GANG RETALIATION. Solo mapa y minimapa, no
-# el mundo 3D: el icono lo pone GRApplyMappinIcon (bounty_hunt el centro, undiscovered el anillo).
-WorldMap.GRBountyZoneVariant:
-  $type: gamedataMappinVariant_Record
-  enumName: CPO_PingLootVariant
-
+# anda el Nemesis del contrato. Solo mapa grande: el icono lo pone GRApplyMappinIcon (bounty_hunt el centro, undiscovered el
+# anillo); en el minimapa va solo el circulo.
+# 2026-12-14: antes usaba su propia variante CPO_PingLootVariant, la misma que el mod Disclosed Hidden Gems usa para sus
+# alijos (le cambiaba el icono/alcance a nuestros pines y las casillas de filtro de ambos mods se mezclaban; jugadores lo
+# reportaron). Ahora comparte la variante del circulo (WorldMap.GRZoneCircleVariant, CPO_RemotePlayerVariant), que solo usa
+# GR: el mapa grande no distingue variantes al crear el widget, y GR distingue sus pines por los datos (GRBountyZoneMappinData /
+# GRZoneCircleData). showOnMinimap: false porque el minimapa dibuja CPO_RemotePlayerVariant con el widget del jugador remoto del
+# multijugador; estos pines ya se ocultaban en el minimapa (GRBounties.HideZonePinsOnMinimap), y el circulo no pasa por ahi
+# (lleva GameplayRoleMappinData, que el minimapa resuelve antes de mirar la variante).
 Mappins.GRBountyZoneMappinDefinition:
   $type: gamedataMappinDefinition_Record
   showInWorld: false
   showOnMap: true
-  showOnMinimap: true
+  showOnMinimap: false
   visibilityRange: 0
   possibleVariants:
-    - WorldMap.GRBountyZoneVariant
+    - WorldMap.GRZoneCircleVariant
 
 # Circulo de la zona en el MINIMAPA (Rewards.reds, GRBounties.AddCircle). Definicion propia copiada de Mappins.DeviceMappinDefinition pero
 # SIN mundo ni mapa grande: el mappin lleva GRZoneCircleData (hereda GameplayRoleMappinData) y el minimapa lo maneja con

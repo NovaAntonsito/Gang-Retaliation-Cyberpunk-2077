@@ -51,6 +51,24 @@ Vehicles.chancePercent = 20
 -- Moving traffic within this many metres of V (on foot) forces a car ambush (2026-12-05).
 Vehicles.roadRadius = 30.0
 
+-- 2026-12-14 (RedFalcon): Badlands Militech raids, the gang's cars (record, AMM appearance). Seat-tested 4-seaters.
+Vehicles.raid = {
+    Wraiths = { "Vehicle.v_standard2_thorton_galena", "thorton_galena__basic_q000_galena_bobas" },
+    TygerClaws = { "Vehicle.v_sport1_herrera_outlaw", "herrera_outlaw__basic_premium_07" },
+}
+
+-- "record|appearance,record|appearance": two cars for a raid convoy (RaidConvoy.reds uses as many as it needs).
+function Vehicles.raidCars(gang)
+    local r = Vehicles.raid[gang]
+    if r then
+        local one = r[1] .. "|" .. r[2]
+        return one .. "," .. one .. "," .. one .. "," .. one
+    end
+    local cars = {}
+    for i = 1, 4 do cars[i] = Vehicles.pick(gang) .. "|" end
+    return table.concat(cars, ",")
+end
+
 function Vehicles.pick(gang)
     local list = Vehicles[gang] or generic
     return list[math.random(#list)]

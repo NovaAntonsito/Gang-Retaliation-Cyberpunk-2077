@@ -73,7 +73,7 @@ public class GREnglish extends ModLocalizationPackage {
         this.Text("GR-SetDebugOnScreenStronghold", "On-screen: Strongholds");
         this.Text("GR-SetDebugOnScreenStrongholdDesc", "Stronghold placement/scanning messages (location picks, moves, revalidation). These always write to gamelog.log regardless of the debug log setting - this only controls whether they also show on screen.");
         this.Text("GR-CatAbout", "About");
-        this.Text("GR-SetVersion", "Gang Retaliation v1.6.8");
+        this.Text("GR-SetVersion", "Gang Retaliation v1.6.9");
         this.Text("GR-SetVersionDesc", "Informational only. Toggling this has no effect.");
         this.Text("GR-CatHud", "HUD");
         this.Text("GR-SetNameplateScale", "Enemy health bar size");
@@ -149,6 +149,8 @@ public class GREnglish extends ModLocalizationPackage {
         this.Text("GR-MsgRaid", "The NCPD is raiding %s nearby!");
         this.Text("GR-MsgRaidBarghest", "Barghest is raiding %s nearby!");
         this.Text("GR-MsgBarghestEscape", "Rumor: %s shot their way out of a Barghest raid.");
+        this.Text("GR-MsgRaidMilitech", "Militech is raiding %s nearby!");
+        this.Text("GR-MsgMilitechEscape", "Rumor: %s shot their way out of a Militech raid.");
         this.Text("GR-MsgStrongholdCleared", "The %s stronghold has fallen.");
         this.Text("GR-SmsRaidBounty", "Thanks for the assist, citizen. %d eurodollars have been wired to your account.");
         this.Text("GR-SmsRaidBountyCut", "Thanks for the assist, citizen. %d eurodollars were deducted for our wounded officers' medical bills. %d eurodollars have been wired to your account.");
@@ -682,7 +684,7 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-SetDebugOnScreenStronghold", "En pantalla: Guaridas");
         this.Text("GR-SetDebugOnScreenStrongholdDesc", "Mensajes de colocacion/escaneo de guaridas (eleccion de ubicacion, mudanzas, revalidacion). Estos siempre se escriben en gamelog.log sin importar el log de depuración - esto solo controla si tambien se muestran en pantalla.");
         this.Text("GR-CatAbout", "Acerca de");
-        this.Text("GR-SetVersion", "Gang Retaliation v1.6.8");
+        this.Text("GR-SetVersion", "Gang Retaliation v1.6.9");
         this.Text("GR-SetVersionDesc", "Solo informativo. Activarlo o desactivarlo no hace nada.");
         this.Text("GR-CatHud", "HUD");
         this.Text("GR-SetNameplateScale", "Tamaño de la barra de vida enemiga");
@@ -756,6 +758,8 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-MsgRaid", "¡La NCPD está haciendo una redada contra %s aquí cerca!");
         this.Text("GR-MsgRaidBarghest", "¡Barghest está haciendo una redada contra %s aquí cerca!");
         this.Text("GR-MsgBarghestEscape", "Rumor: %s escapó a tiros de una redada de Barghest.");
+        this.Text("GR-MsgRaidMilitech", "¡Militech está haciendo una redada contra %s aquí cerca!");
+        this.Text("GR-MsgMilitechEscape", "Rumor: %s escapó a tiros de una redada de Militech.");
         this.Text("GR-MsgStrongholdCleared", "La guarida de los %s ha caído.");
         this.Text("GR-SmsRaidBounty", "Gracias por la ayuda, ciudadano. Te hemos transferido %d eurodólares.");
         this.Text("GR-SmsRaidBountyCut", "Gracias por la ayuda, ciudadano. Descontamos %d eurodólares por los gastos médicos de los agentes heridos. Te hemos transferido %d eurodólares.");

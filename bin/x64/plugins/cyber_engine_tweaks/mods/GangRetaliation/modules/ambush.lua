@@ -87,9 +87,10 @@ function Ambush.police(nemesis)
     return table.concat(ids, ",")
 end
 
-function Ambush.escorts(nemesis, maxEscorts)
+-- exact: use maxEscorts as the count itself, not a cap on the rank's count (Badlands Militech raids, 2026-12-14).
+function Ambush.escorts(nemesis, maxEscorts, exact)
     local byRank = { 1, 2, 4 }
-    local count = math.min(maxEscorts or 0, byRank[nemesis.rank or 1] or 1)
+    local count = exact and (maxEscorts or 0) or math.min(maxEscorts or 0, byRank[nemesis.rank or 1] or 1)
     if count <= 0 then return "" end
 
     -- 2026-12-04 roster step 2: Normal-rarity roster members with a picked promotion-1 look ("record#look").

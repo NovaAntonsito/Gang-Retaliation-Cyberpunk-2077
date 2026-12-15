@@ -2358,6 +2358,16 @@ public func GRApplyCircleIcon(circle: wref<GRZoneCircleData>) -> Void {
         if IsDefined(this.m_belowWidget) {
             this.m_belowWidget.SetVisible(false);
         }
+    } else {
+        // 2026-12-14 (RedFalcon: the circle's poster didn't come back after untracking): vanilla's UpdateClamping does not
+        // re-show the icon here, so only the opacity came back. Same rule as UpdateClamping: icon when not clamped, arrow when clamped.
+        let clamped: Bool = this.IsClamped();
+        let hasArrow: Bool = inkWidgetRef.IsValid(this.clampArrowWidget);
+        let keep: Bool = this.KeepIconOnClamping();
+        inkWidgetRef.SetVisible(this.iconWidget, !hasArrow || keep || !clamped);
+        if hasArrow && !keep {
+            inkWidgetRef.SetVisible(this.clampArrowWidget, clamped);
+        }
     }
     let tint: HDRColor;
     if bounties.GigTint(tint) {
@@ -2490,6 +2500,20 @@ public func GRBountyZoneTooltip(zone: wref<GRBountyZoneMappinData>, gi: GameInst
     desc = StrReplaceAll(core.GetText(zone.boss ? "GR-BountyZoneLairDesc" : "GR-BountyZoneDesc"), "{name}", zone.name);
     zone.LogOnce(GRStrongholdMappinData.ViewTooltip());
     return true;
+}
+
+// 2026-12-14 (RedFalcon: the big map's wanted poster was yellow while its bounty wasn't tracked): bounty-zone pins have no
+// mappins group of their own, so vanilla fell back to the yellow "Quest" state. They take the state of a vanilla bounty-hunt
+// gig pin (BountyHuntVariant), the gig colour the bounty quest pins already use.
+@wrapMethod(BaseWorldMapMappinController)
+protected func ComputeRootState() -> CName {
+    if IsDefined(GRBountyZoneMappinData.Of(this.GetMappin())) {
+        let group: wref<MappinsGroup_Record> = MappinUtils.GetMappinsGroup(gamedataMappinVariant.BountyHuntVariant);
+        if IsDefined(group) && NotEquals(group.WidgetState(), n"None") {
+            return group.WidgetState();
+        }
+    }
+    return wrappedMethod();
 }
 
 @wrapMethod(BaseWorldMapMappinController)
