@@ -41,6 +41,10 @@ public class GRCandidate {
     public let fleeAtStronghold: Bool;
     public let fleeTarget: Vector4;
     public let fleeHow: String;
+    // 2026-12-14 (RedFalcon: raid survivors on foot "run, and treat it similar to a flee without fear"): a calm
+    // retreat uses the directed run (sidewalk sprint + re-calm + removal rules) but no panic, no voice line, no
+    // promotion when it's removed, and keeps a preset target.
+    public let calmRetreat: Bool;
     public let routeCombatSince: Float;
     public let routeWiped: Bool;
     public let routeCombatLogs: Int32;
@@ -909,6 +913,27 @@ public class GRDetection extends ScriptableSystem {
         return EngineTime.ToFloat(GameInstance.GetSimTime(this.GetGameInstance()));
     }
 
+    // Raid survivors with no car: sprint off along the sidewalks like a directed fleer, without the panic. `target` zero
+    // = the usual flee target (own stronghold unless past V, else the nearest one, else away from V).
+    public func StartCalmRetreat(npc: ref<ScriptedPuppet>, target: Vector4, how: String) {
+        let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance());
+        if !IsDefined(npc) || !IsDefined(player) || this.IsRunningAway(npc.GetEntityID()) {
+            return;
+        }
+        let candidate: ref<GRCandidate> = this.UpsertCandidate(npc);
+        candidate.fleeing = true;
+        candidate.calmRetreat = true;
+        candidate.fleeOrigin = npc.GetWorldPosition();
+        candidate.unseen = 0.0;
+        candidate.discovered = false;
+        candidate.nativeFlee = true;
+        candidate.fleeTarget = target;
+        candidate.fleeHow = how;
+        ArrayPush(this.m_fleeing, candidate);
+        ArrayPush(this.m_fleeStart, this.Now());
+        this.DirectFlee(npc, candidate, player);
+    }
+
     private func MakeFlee(npc: ref<ScriptedPuppet>, reason: String) {
         this.MakeFleeMode(npc, -1, reason);
     }
@@ -1231,7 +1256,7 @@ public class GRDetection extends ScriptableSystem {
         // stronghold fight); else the nearest active stronghold of any gang that isn't past V (at a stronghold fight: at
         // least 200 m off, so not the one being fought at); last resort a spot ~150 m away from V. The bare 150 m spot
         // was the only target seen to make fleers jump there off-screen (twice, 22:50/22:57); home runs never did.
-        if first || Vector4.IsZero(candidate.fleeTarget) {
+        if (first && !(candidate.calmRetreat && !Vector4.IsZero(candidate.fleeTarget))) || Vector4.IsZero(candidate.fleeTarget) {
             let spawner: ref<GRSpawner> = GRSpawner.Get(gi);
             candidate.fleeAtStronghold = IsDefined(spawner) && spawner.IsStrongholdActive();
             let sh: ref<GRStronghold> = GRStronghold.Get(gi);
@@ -2100,6 +2125,10 @@ public class GRDetection extends ScriptableSystem {
     // one, regardless of own-spawn/native/flash) from a plain low-health survivor at combat end who was
     // never actually made to flee (the old "escaped" case).
     private func PromoteGone(candidate: ref<GRCandidate>) {
+        if candidate.calmRetreat {
+            this.Debug("Retirada completa, sin promocion: " + this.TagCandidate(candidate));
+            return;
+        }
         if candidate.fled {
             this.PromoteFled(candidate);
         } else {

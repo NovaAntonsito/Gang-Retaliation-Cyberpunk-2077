@@ -3361,7 +3361,9 @@ public class GRBounties extends ScriptableSystem {
     private func ZoneData(i: Int32, isCenter: Bool) -> MappinData {
         let data: MappinData;
         data.mappinType = t"Mappins.GRBountyZoneMappinDefinition";
-        data.variant = gamedataMappinVariant.CPO_PingLootVariant;
+        // 2026-12-14: CPO_RemotePlayerVariant (shared with the minimap circle), not CPO_PingLootVariant, which the mod
+        // Disclosed Hidden Gems also uses for its stashes (intel.yaml, Mappins.GRBountyZoneMappinDefinition).
+        data.variant = gamedataMappinVariant.CPO_RemotePlayerVariant;
         data.active = true;
         let mark: ref<GRBountyZoneMappinData> = new GRBountyZoneMappinData();
         mark.nemesisId = this.m_ids[i];
