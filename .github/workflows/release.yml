@@ -60,7 +60,7 @@ jobs:
         uses: Nexus-Mods/upload-action@v1.0.0-beta.11
         with:
           api_key: ${{ secrets.NEXUSMODS_API_KEY }}
-          mod_id: 36235
+          mod_id: "14315126033803"  # global v3 mod ID (Files tab > Advanced); the page number 36235 404s
           file_id: 8251872
           filename: dist/Gang Retaliation V${{ env.VERSION }}.zip
           version: ${{ env.VERSION }}
@@ -69,6 +69,7 @@ jobs:
           category: main
           archive_existing_version: true
           update_mod_version: true
+          show_requirements_pop_up: true
           changelog: ${{ steps.notes.outputs.text }}
 
       - name: Keep notes for the Nexus upload
