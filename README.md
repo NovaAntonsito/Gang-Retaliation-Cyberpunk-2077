@@ -10,7 +10,7 @@ build (rebuilt 2026-12-07, released on GitHub as v1.6.0).
 **Tags:** **[tested]** = confirmed in game by RedFalcon. **[untested]** = compiles and is deployed, but not
 confirmed in game yet. Untagged items are logging, tooling or internal changes.
 
-### 1.7.0 (unreleased)
+### 1.7.0 (2026-12-16)
 
 - **Game patch 2.50 (2026-12-16) [checked in game]:** 1.7.0 tested after rolling back to 2.50: scripts compile, a Militech car hunt (6 a side) ran correctly, no GR errors.
 - **Skirmish wake-up (2026-12-16) [verified]:** `GRWar.Tick` -> `Wake` at 1 / 4 / 8 s: anyone not in combat gets every enemy set hostile and the nearest as a threat + stim (a skirmish stalled with one side spawned behind dumpsters). Log "Escaramuza: despertar N/3".
