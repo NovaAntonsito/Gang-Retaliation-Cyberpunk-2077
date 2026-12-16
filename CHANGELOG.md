@@ -14,8 +14,8 @@
 - **Off-road Militech hunts use Militech Hellhounds** (requires Phantom Liberty).
 
 #### Changed
-- **Car hunts are evenly matched.** Each hunt picks one size from 4 to 8 for both sides: the gang's Nemesis with two lighter and the rest regular members, against the same number of NCPD, Barghest or Militech, with two lighter, the rest regular and one tougher lead (elite against a boss).
-- **Car hunts and gang convoys arrive more reliably.** Chasers follow their own target car, keep following an arrived car to within 50 m (no more turning around at roundabouts), and only detour when actually stopped. Gangs can also use their two-seaters for small crews.
+- **Militech car raids are evenly matched.** Each one picks one size from 4 to 8 for both sides: the gang's Nemesis with two lighter members and the rest regular, against the same number of Militech troopers (two lighter, the rest regular and one tougher lead, elite against a boss). The new NCPD and Barghest car hunts are sized the same way.
+- **Militech car raids arrive more reliably.** Militech cars follow their own target car, keep following a gang car that has already arrived until they're within 50 m (no more turning around at roundabouts), only detour when actually stopped, start on the road instead of beside it, and no longer hold the fight up waiting for a stuck car. Gangs can also bring their two-seaters for small crews.
 - The CET overlay window is now titled just "Gang Retaliation"; the version is shown inside it, so window managers remember it across updates.
 
 #### Fixed
@@ -35,8 +35,8 @@
 - **Las cacerías de Militech fuera de carretera usan Hellhounds de Militech** (requiere Phantom Liberty).
 
 #### Cambiado
-- **Las cacerías en auto están igualadas.** Cada cacería elige un tamaño de 4 a 8 para ambos bandos: el Némesis de la banda con dos miembros más ligeros y el resto normales, contra el mismo número de NCPD, Barghest o Militech, con dos más ligeros, el resto normales y un líder más duro (élite contra un Jefe).
-- **Las cacerías en auto y los convoyes de bandas llegan con más fiabilidad.** Los perseguidores siguen a su propio auto objetivo, siguen a un auto ya llegado hasta 50 m (ya no dan la vuelta en las rotondas) y solo se desvían si están realmente parados. Las bandas también pueden usar sus biplazas para grupos pequeños.
+- **Las redadas en auto de Militech están igualadas.** Cada una elige un tamaño de 4 a 8 para ambos bandos: el Némesis de la banda con dos miembros más ligeros y el resto normales, contra el mismo número de soldados de Militech (dos más ligeros, el resto normales y un líder más duro, élite contra un Jefe). Las nuevas cacerías en auto de la NCPD y Barghest usan los mismos tamaños.
+- **Las redadas en auto de Militech llegan con más fiabilidad.** Los autos de Militech siguen a su propio auto objetivo, siguen a un auto de la banda ya llegado hasta estar a 50 m (ya no dan la vuelta en las rotondas), solo se desvían si están realmente parados, salen sobre la carretera en vez de al lado, y ya no detienen la pelea esperando a un auto atascado. Las bandas también pueden traer sus biplazas para grupos pequeños.
 - La ventana de CET ahora se titula solo "Gang Retaliation"; la versión se muestra dentro, así los gestores de ventanas la recuerdan entre actualizaciones.
 
 #### Corregido

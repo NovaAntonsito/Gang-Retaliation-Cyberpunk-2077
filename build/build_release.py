@@ -7,7 +7,10 @@
 2. Verifies VERSION below matches CHANGELOG.md and README.md.
 3. Writes the in-game tree (archive/, bin/, r6/) to Distribution/GangRetaliation/<version>/ and builds
    "Gang Retaliation V<version>.zip" from only that tree. README, CHANGELOG, docs/ and build/ are NOT shipped.
-   RELEASE_NOTES.md in the version folder is regenerated from CHANGELOG.md.
+   RELEASE_NOTES.md in the version folder is regenerated from CHANGELOG.md, and NEXUS_CHANGELOG.txt next to it
+   (one line per entry, "ADDED: ...", English only) for the Nexus upload, since Nexus makes every line its own entry.
+4. Local builds also copy the newest addon zips into that folder for Nova: Gang Retaliation Portraits
+   (Distribution/GangRetaliationPortraits/<newest>/) and GR Spawn Studio (Distribution/GRSpawnStudio/<newest>/).
 Never touches the game folder. Warns (does not fail) if the installed scripts differ from this tree.
 """
 import os
@@ -120,6 +123,62 @@ def release_notes():
     return m.group(0).rstrip() + "\n"
 
 
+# 2026-12-16 (RedFalcon: "Nexus treats each line as an individual entry so we may want to do ADDED: note"): the
+# English part of this version's CHANGELOG section, one line per top-level entry with its type in front; sub-bullets
+# are folded into their entry, all Markdown stripped (plain text only).
+NEXUS_TYPES = {"added": "ADDED", "changed": "CHANGED", "fixed": "FIXED", "removed": "REMOVED"}
+
+
+def plain(text):
+    """Markdown -> plain text (RedFalcon: "no formatting either. only plain text")."""
+    text = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text)    # [label](url) -> label
+    text = re.sub(r"(\*\*|__|\*|`)", "", text)                # bold, italic, code marks
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def nexus_changelog():
+    section = release_notes()
+    english = re.split(r"^### (?!English)", section, flags=re.M)[0]
+    kind, entries = None, []
+    for line in english.splitlines():
+        head = re.match(r"^#### (.+)", line)
+        if head:
+            kind = NEXUS_TYPES.get(head.group(1).strip().lower(), head.group(1).strip().upper())
+            continue
+        if not kind or not line.strip():
+            continue
+        text = plain(line.strip().lstrip("-").strip())
+        if line.startswith("- "):
+            entries.append([kind, text])
+        elif entries:
+            entries[-1][1] += " " + text
+    if not entries:
+        fail("no English changelog entries for the Nexus notes")
+    return "".join(f"{k}: {t}\n" for k, t in entries)
+
+
+# 2026-12-16 (RedFalcon: "always include the latest version of GR spawn and portraits"): every local GR distro carries
+# the newest zip of each addon. CI has no Distribution folder, so there it's skipped.
+ADDONS = ["GangRetaliationPortraits", "GRSpawnStudio"]
+
+
+def version_key(name):
+    return [int(x) if x.isdigit() else x for x in re.split(r"[.\-]", name)]
+
+
+def copy_addons(out):
+    for addon in ADDONS:
+        base = ROOT / "Distribution" / addon
+        versions = sorted((d for d in base.iterdir() if d.is_dir()), key=lambda d: version_key(d.name)) if base.is_dir() else []
+        zips = sorted(versions[-1].glob("*.zip")) if versions else []
+        if not zips:
+            print(f"WARNING: no {addon} zip found in {base}")
+            continue
+        for z in zips:
+            shutil.copy2(z, out / z.name)
+            print(f"  + addon {z.name} ({versions[-1].name})")
+
+
 def main():
     if "--skip-checks" not in sys.argv:
         compile_check()
@@ -144,10 +203,13 @@ def main():
         target.write_bytes(shipped_bytes(rel))
     shutil.copy2(zip_path, out / ZIP_NAME)
     (out / "RELEASE_NOTES.md").write_text(release_notes(), encoding="utf-8")
+    (out / "NEXUS_CHANGELOG.txt").write_text(nexus_changelog(), encoding="utf-8")
+    if not os.environ.get("GR_OUT"):
+        copy_addons(out)
 
     with zipfile.ZipFile(out / ZIP_NAME) as z:
         names = z.namelist()
-    for bad in ("README.md", "CHANGELOG.md", "RELEASE_NOTES.md", "build_release.py"):
+    for bad in ("README.md", "CHANGELOG.md", "RELEASE_NOTES.md", "NEXUS_CHANGELOG.txt", "build_release.py"):
         if any(n.endswith(bad) for n in names):
             fail(f"{bad} must not be inside the zip")
     if sorted(names) != sorted(f.as_posix() for f in files):
