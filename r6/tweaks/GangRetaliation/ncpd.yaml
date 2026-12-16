@@ -1,0 +1,70 @@
+# Gang Retaliation - NCPD officers for car hunts (2026-12-15).
+# Copies of the vanilla prevention_police officers (same weapons) with the gang reaction preset instead of the police
+# one. Test 22:49 (raid #477): both NCPD cars with the real officers drove off their chase at 14 m/s and lost 38-75 m
+# (three rescues), the same veer the police-preset Militech copies showed on 2026-12-14; Barghest hunts stopped turning
+# away once their troopers lost the police preset. RedFalcon: "yes i think thats the ticket". Used only by NCPD car
+# hunts (Spawner.reds NcpdHuntRaiders); on-foot NCPD raids keep the real officers. Without the police reaction group
+# the game doesn't treat them as police (no wanted star, no backup).
+# Tiers (RedFalcon: "may give us some variety of styles too" / "do they have varying rarities?" / "like normal, rare,
+# elite" / "yes"): the vanilla officers are only Weak (handgun) and Normal (rifle, shotgun); the copies set their own
+# rarity (as the roster does: Rare ~690 hp, Elite ~1380). NcpdHuntRaiders gives each a look of its tier.
+
+Character.gr_ncpd_hunt_handgun_wa:
+  $base: Character.prevention_police_handgun_wa
+  reactionPreset: ReactionPresets.Ganger_Aggressive
+
+Character.gr_ncpd_hunt_rifle_ma_weak:
+  $base: Character.prevention_police_rifle_ma
+  reactionPreset: ReactionPresets.Ganger_Aggressive
+  rarity: NPCRarity.Weak
+
+Character.gr_ncpd_hunt_rifle_ma:
+  $base: Character.prevention_police_rifle_ma
+  reactionPreset: ReactionPresets.Ganger_Aggressive
+
+Character.gr_ncpd_hunt_rifle_wa:
+  $base: Character.prevention_police_rifle_wa
+  reactionPreset: ReactionPresets.Ganger_Aggressive
+
+Character.gr_ncpd_hunt_shotgun_ma:
+  $base: Character.prevention_police_shotgun_ma
+  reactionPreset: ReactionPresets.Ganger_Aggressive
+
+Character.gr_ncpd_hunt_shotgun_wa:
+  $base: Character.prevention_police_shotgun_wa
+  reactionPreset: ReactionPresets.Ganger_Aggressive
+
+Character.gr_ncpd_hunt_rifle_ma_rare:
+  $base: Character.prevention_police_rifle_ma
+  reactionPreset: ReactionPresets.Ganger_Aggressive
+  rarity: NPCRarity.Rare
+
+Character.gr_ncpd_hunt_shotgun_ma_rare:
+  $base: Character.prevention_police_shotgun_ma
+  reactionPreset: ReactionPresets.Ganger_Aggressive
+  rarity: NPCRarity.Rare
+
+Character.gr_ncpd_hunt_rifle_wa_rare:
+  $base: Character.prevention_police_rifle_wa
+  reactionPreset: ReactionPresets.Ganger_Aggressive
+  rarity: NPCRarity.Rare
+
+Character.gr_ncpd_hunt_shotgun_wa_rare:
+  $base: Character.prevention_police_shotgun_wa
+  reactionPreset: ReactionPresets.Ganger_Aggressive
+  rarity: NPCRarity.Rare
+
+Character.gr_ncpd_hunt_rifle_ma_elite:
+  $base: Character.prevention_police_rifle_ma
+  reactionPreset: ReactionPresets.Ganger_Aggressive
+  rarity: NPCRarity.Elite
+
+Character.gr_ncpd_hunt_shotgun_ma_elite:
+  $base: Character.prevention_police_shotgun_ma
+  reactionPreset: ReactionPresets.Ganger_Aggressive
+  rarity: NPCRarity.Elite
+
+Character.gr_ncpd_hunt_shotgun_wa_elite:
+  $base: Character.prevention_police_shotgun_wa
+  reactionPreset: ReactionPresets.Ganger_Aggressive
+  rarity: NPCRarity.Elite

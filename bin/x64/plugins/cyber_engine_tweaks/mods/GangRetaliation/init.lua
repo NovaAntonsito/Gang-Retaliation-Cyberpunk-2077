@@ -13,9 +13,11 @@ local RosterData = require("modules/rosterdata")
 
 -- Keep in sync with build/build_release.py's VERSION whenever it changes (that script's check_version()
 -- enforces this, along with CHANGELOG.md/README.md/Localization.reds's "Gang Retaliation vX.X.X" strings).
-local VERSION = "1.6.9"
+local VERSION = "1.7.0"
 
 local GR = {
+    -- 2026-12-15 (RedFalcon: GR Spawn Studio's car sets): the convoy car lists, read-only, for GRS. Unused by GR.
+    Vehicles = Vehicles,
     dev = true, -- GR_DEV_FLAG
     overlayOpen = false,
     campaignId = 0,
@@ -684,7 +686,18 @@ local function tryAmbush(force, warnSeconds, forceVehicle)
     local districtGangs = (warSys and War.districtGangs(campaign, warSys:GetCurrentDistrict()))
         or Ambush.parseGangs(spawner:GetDistrictGangs())
     local today = gameDay()
-    local n, resting = Ambush.pick(campaign.nemeses, districtGangs, not force, not force and today or nil)
+    -- 2026-12-15 (RedFalcon: "i need to be able to select the gang for that too" / "Ambush on V"): dev gang picker,
+    -- only that gang's Nemeses, anywhere (to test same-gang locals joining an ambush on their turf).
+    local candidates = campaign.nemeses
+    if GR.debugAmbushGang then
+        candidates = {}
+        for _, c in ipairs(campaign.nemeses) do
+            if c.gang == GR.debugAmbushGang then table.insert(candidates, c) end
+        end
+        districtGangs = {}
+        if #candidates == 0 then return "no " .. GR.debugAmbushGang .. " Nemesis" end
+    end
+    local n, resting = Ambush.pick(candidates, districtGangs, not force, not force and today or nil)
     for _, r in ipairs(resting) do
         debugLog(string.format("Emboscada: %s descartado, escapo hace %.2f dias (espera %s)", labelOf(r), today - r.escapedDay, tostring(Ambush.escapeRestDays)))
     end
@@ -1158,6 +1171,9 @@ local function groupRecords(gang, count, quiet, normal)
     return table.concat(ids, ",")
 end
 
+-- Defined further down (after the raid code); trySkirmish hands a vehicular war skirmish to it.
+local tryConvoyWar
+
 local function trySkirmish(force)
     local settings = getSettings()
     local warSys = getSystem("GangRetaliation.GRWar")
@@ -1169,7 +1185,12 @@ local function trySkirmish(force)
     local key = warSys:GetCurrentDistrict()
     local war = War.activeWarAt(campaign, key)
     local a, d = war and war.a, war and war.d
-    if not war then
+    if GR.debugPair then
+        -- 2026-12-15 dev side-picker: the two gangs chosen in the panel, on foot (no vehicular roll below).
+        -- 2026-12-16 (RedFalcon picked Scavengers vs Valentinos, got Animals vs Valentinos): the pick now wins over
+        -- the district's own war.
+        a, d = GR.debugPair[1], GR.debugPair[2]
+    elseif not war then
         if not force then return "no war here" end
 
         local gangs = Hierarchy.knownGangs(campaign)
@@ -1185,6 +1206,25 @@ local function trySkirmish(force)
     elseif not force then
         if os.time() - (GR.lastSkirmish or 0) < 300 then return "cooldown" end
         if math.random(100) > settings.skirmishChancePercent then return "roll failed" end
+    end
+    -- 2026-12-15 (RedFalcon: "Vehicular Gang Wars: NC - default is 5% / Dogtown - 10% / Badlands - 100%"): roll the
+    -- region's slider; a hit makes this skirmish a gang convoy fight between the two war gangs (tryConvoyWar). If that
+    -- can't start (blocked, no Nemesis, no road), the usual on-foot skirmish below.
+    local spawner = getSpawner()
+    if spawner and a and d and not GR.debugPair then
+        local region, pct = "NC", settings.vehWarCityPercent or 0
+        if spawner:IsInDogtown() then region, pct = "Dogtown", settings.vehWarDogtownPercent or 0
+        elseif spawner:IsInBadlands() then region, pct = "Badlands", settings.vehWarBadlandsPercent or 0 end
+        if math.random(100) <= pct then
+            local okC, resC = pcall(tryConvoyWar, a, d)
+            debugLog("Skirmish: vehicular (" .. region .. " " .. tostring(pct) .. "%): " .. tostring(resC))
+            if okC and type(resC) == "string" and resC:find("^convoy war") then
+                GR.lastSkirmish = os.time()
+                return resC
+            end
+        else
+            debugLog("Skirmish: on foot (" .. region .. " vehicular slider " .. tostring(pct) .. "%)")
+        end
     end
     local ra, rd = groupRecords(a, 3), groupRecords(d, 3)
     if not ra or not rd then return "no records for " .. tostring(a) .. "/" .. tostring(d) end
@@ -1230,6 +1270,16 @@ local function tryRaid(force)
     for _, c in ipairs(campaign.nemeses) do
         if c.gang ~= "Barghest" then table.insert(pool, c) end
     end
+    -- 2026-12-15 dev side-picker: only Nemeses of the picked gang, anywhere.
+    if GR.debugGang then
+        local only = {}
+        for _, c in ipairs(pool) do
+            if c.gang == GR.debugGang then table.insert(only, c) end
+        end
+        pool = only
+        districtGangs = {}
+        if #pool == 0 then return "no living " .. tostring(GR.debugGang) .. " Nemesis (Barghest can't be raided)" end
+    end
     local n
     if raidForce == "Barghest" then
         districtGangs = {}
@@ -1255,14 +1305,34 @@ local function tryRaid(force)
     end
 
     pushTraits(n)
-    if raidForce == "Militech" then spawner:SetRaidConvoyCars(Vehicles.raidCars(n.gang)) end
+    -- 2026-12-15 (RedFalcon: "build an equivalent of militech for NCPD and barghest as well"): every raid force now
+    -- comes by car (StartRaidConvoy), so every raid hands over the gang's cars; no car spot -> the on-foot raid as before.
+    -- 2026-12-15 (RedFalcon): the per-force hunt sliders (NCPD 5, Barghest 10, Militech 100 % by default) decide car
+    -- hunt vs on-foot raid; no cars handed over = on foot. The "police hunt now" dev button always hunts.
+    local huntPct = ({ NCPD = settings.ncpdHuntPercent, Barghest = settings.barghestHuntPercent, Militech = settings.militechHuntPercent })[raidForce] or 0
+    local hunt = not GR.forceFootRaid and (GR.forceCarRaid or math.random(100) <= huntPct)
+    debugLog("Raid: " .. raidForce .. (hunt and " car hunt" or " on foot") .. " (hunt slider " .. tostring(huntPct) .. "%" .. (GR.forceCarRaid and ", forced" or "") .. ")")
+    spawner:SetRaidConvoyCars(hunt and Vehicles.raidCars(n.gang) or "")
     -- 2026-12-14: the raid's gang, for the survivors' retreat to its stronghold after a car raid.
-    if raidForce == "Militech" then spawner:SetRaidGang(n.gang or "") end
+    spawner:SetRaidGang(n.gang or "")
     -- 2026-12-14 (RedFalcon: "Militech is much stronger so maybe keep a single militech car and more gang members"):
     -- then "If militech brings even 3 people a single car may not be enough": a Badlands raid's gang fills two cars
     -- (Nemesis + 7), a boss three (Nemesis + 11), against one Militech SUV of 3-4 troopers.
     local raidEscorts
-    if raidForce == "Militech" then
+    -- 2026-12-15 (RedFalcon: "can we use the same ratios as the gang hunts? so up to 8, matching numbers, etc?" / "yes,
+    -- with the same ratio of weak, etc"): a car hunt rolls one size 4-8 for both sides, like a convoy war. Gang side =
+    -- Nemesis + size-1 escorts with 2 Weak; the authority side (Spawner.SetHuntSize) = size with 2 Weak, 1 Rare lead
+    -- (Elite against a boss), the rest Normal. On-foot raids keep the old sizing.
+    local huntSize = 0
+    if hunt then
+        huntSize = math.random(4, 8)
+        raidEscorts = Roster.members(n.gang, huntSize - 1, false, huntSize - 3) or Ambush.escorts(n, huntSize - 1, true)
+        debugLog("Raid hunt size: " .. huntSize .. " a side" .. (((n.rank or 1) >= 3) and " (boss: Elite lead)" or ""))
+    end
+    spawner:SetHuntSize(huntSize, (n.rank or 1) >= 3)
+    if hunt then
+        -- sized above
+    elseif raidForce == "Militech" then
         -- 2026-12-14 test: 8 Maelstrom in 4 cars vs 3 weak troopers was lopsided; RedFalcon: "meet in the middle" =
         -- Nemesis + 5 (about 3 cars) against two SUVs of 4-6 troopers.
         raidEscorts = Ambush.escorts(n, 5, true)
@@ -1278,20 +1348,103 @@ local function tryRaid(force)
     if raidForce == "Barghest" then
         local key = "GR-MsgRaidBarghest"
         local msg = string.format(text(key, "Barghest is raiding %s nearby!"), labelOf(n))
+        if spawner:IsConvoyActive() then
+            msg = string.format(text("GR-MsgRaidBarghestConvoy", "Barghest is chasing down %s of the %s nearby!"), fullName(n), Names.gangLabel(n.gang))
+        end
         notify(msg)
         History.record(key, { n.gang }, { n.name }, { labelOf(n) })
     elseif raidForce == "Militech" then
         local key = "GR-MsgRaidMilitech"
         local msg = string.format(text(key, "Militech is raiding %s nearby!"), labelOf(n))
+        -- 2026-12-15 (RedFalcon: convoy alert "The Soandsos are chasing down the Othersosandsos nearby!", Militech too).
+        if spawner:IsConvoyActive() then
+            msg = string.format(text("GR-MsgRaidMilitechConvoy", "Militech is chasing down %s of the %s nearby!"), fullName(n), Names.gangLabel(n.gang))
+        end
         notify(msg)
         History.record(key, { n.gang }, { n.name }, { labelOf(n) })
     else
         local key = "GR-MsgRaid"
         local msg = string.format(text(key, "The NCPD is raiding %s nearby!"), labelOf(n))
+        if spawner:IsConvoyActive() then
+            msg = string.format(text("GR-MsgRaidConvoy", "The NCPD is chasing down %s of the %s nearby!"), fullName(n), Names.gangLabel(n.gang))
+        end
         notify(msg)
         History.record(key, { n.gang }, { n.name }, { labelOf(n) })
     end
     return "raid #" .. n.id .. " (" .. raidForce .. ")"
+end
+
+-- 2026-12-15 (RedFalcon: "a special button just to summon a convoy fight ... no gang one"): dev only. The Badlands
+-- car raid with a rival gang in Militech's place: a Nemesis' crew drives in with the rival gang's cars right behind,
+-- both bail out near V and fight each other (V neutral to both), survivors drive home. 4-6 a side.
+-- Not counted as a raid (no GR.raidId): no reward, rumour or history entry.
+-- 2026-12-15: warA / warD (optional) = the two gangs of the district's war, from trySkirmish's vehicular roll: the
+-- chased Nemesis comes from one of them and the other is the rival. Barghest is never the chased side (as below).
+tryConvoyWar = function(warA, warD)
+    local spawner = getSpawner()
+    if not spawner then return "no systems" end
+    local blocker = spawner:GetAmbushBlocker()
+    if blocker ~= "" then return "blocked: " .. blocker end
+    local campaign = Store.campaign(GR.campaignId)
+    local pool = {}
+    for _, c in ipairs(campaign.nemeses) do
+        if c.gang ~= "Barghest" and (not warA or c.gang == warA or c.gang == warD) and (not GR.debugChased or c.gang == GR.debugChased) then
+            table.insert(pool, c)
+        end
+    end
+    local n = Ambush.pick(pool, {}, false)
+    if not n then return warA and ("no Nemesis of " .. tostring(warA) .. "/" .. tostring(warD)) or "no Nemesis available" end
+    local rivals = {}
+    if warA then
+        table.insert(rivals, n.gang == warA and warD or warA)
+    else
+        for gang in pairs(Names.gangLabels) do
+            if gang ~= n.gang and gang ~= "Barghest" then table.insert(rivals, gang) end
+        end
+    end
+    if #rivals == 0 then return "no rival gang" end
+    -- 2026-12-15 (RedFalcon: "Soandso of the Gangname1s is hunting down Soandso2 of the Gangnames2 nearby!"): the
+    -- chasers are led by one of their own Nemeses; their gang is the rival. No living rival Nemesis: a random gang, no lead.
+    local rivalPool = {}
+    for _, c in ipairs(campaign.nemeses) do
+        if c.gang ~= "Barghest" and c.gang ~= n.gang and c.id ~= n.id and Names.gangLabels[c.gang] and not spawner:IsNemesisSpawned(c.id)
+            and (not warA or c.gang == rivals[1]) then
+            table.insert(rivalPool, c)
+        end
+    end
+    local rn = Ambush.pick(rivalPool, {}, false)
+    local rival = rn and rn.gang or rivals[math.random(#rivals)]
+    -- 2026-12-15 (RedFalcon: "a bit more risky and have 4-8 enemies and match them up 1:1 escort wise. a couple weak,
+    -- mostly normal and the nemesis"): one size for both sides; the chased side is the Nemesis + 2 weak + normals,
+    -- the rival the same headcount, 2 weak + normals.
+    local size = math.random(4, 8)
+    local records = rn and groupRecords(rival, size - 1, false, size - 3) or groupRecords(rival, size, false, size - 2)
+    if not records then return "no records for " .. rival end
+    local escorts = Roster.members(n.gang, size - 1, false, size - 3) or Ambush.escorts(n, size - 1, true)
+    pushTraits(n)
+    spawner:SetForceMilitechRaid(true)
+    spawner:SetConvoyRival(rival, Vehicles.raidCars(rival), records)
+    if rn then
+        pushTraits(rn)
+        spawner:SetConvoyRivalNemesis(rn.id, rn.recordID, rn.appearance or "", fullName(rn))
+    else
+        spawner:SetConvoyRivalNemesis(0, "", "", "")
+    end
+    spawner:SetRaidConvoyCars(Vehicles.raidCars(n.gang))
+    spawner:SetRaidGang(n.gang or "")
+    local ok = spawner:StartRaid(n.id, n.recordID, n.appearance or "", escorts, fullName(n), "")
+    spawner:SetForceMilitechRaid(false)
+    if not ok then
+        spawner:SetConvoyRival("", "", "")
+        spawner:SetConvoyRivalNemesis(0, "", "", "")
+        return "spawn failed: " .. tostring(spawner:GetLastSpawnFailReason())
+    end
+    if rn then
+        notify(string.format(text("GR-MsgConvoyChase", "%s of the %s is hunting down %s of the %s nearby!"), fullName(rn), Names.gangLabel(rival), fullName(n), Names.gangLabel(n.gang)))
+    else
+        notify(string.format(text("GR-MsgConvoyChaseGang", "The %s are hunting down %s of the %s nearby!"), Names.gangLabel(rival), fullName(n), Names.gangLabel(n.gang)))
+    end
+    return "convoy war #" .. n.id .. " " .. tostring(n.gang) .. " vs " .. (rn and ("#" .. rn.id .. " ") or "") .. rival .. ", " .. size .. " a side"
 end
 
 local raidBounty = { 1000, 2500, 5000 }
@@ -2146,7 +2299,7 @@ local function update(delta)
     end
 
     if not GR.paused then GR.ambushTimer = (GR.ambushTimer or 0) + delta end
-    if tick and GR.ambushTimer >= 60 then
+    if tick and (GR.ambushTimer or 0) >= 60 then
         GR.ambushTimer = 0
         if GR.holdEvents then
             debugLog("Eventos: en pausa (GR Spawn Studio)")
@@ -2576,7 +2729,10 @@ registerForEvent("onOverlayOpen", function() GR.overlayOpen = true end)
 registerForEvent("onOverlayClose", function() GR.overlayOpen = false end)
 
 local function drawReleaseWindow()
-    if ImGui.Begin("Gang Retaliation v" .. VERSION) then
+    -- 2026-12-16 (RedFalcon: "lets move version to the body. Change the title messes with things like window
+    -- manager"): a fixed title, so window managers keep the same window across versions and dev mode.
+    if ImGui.Begin("Gang Retaliation") then
+        ImGui.TextDisabled("v" .. VERSION)
         if GR.campaignId == 0 then
             ImGui.Text(text("GR-UiWaiting", "Waiting for a loaded save..."))
         else
@@ -2600,7 +2756,8 @@ registerForEvent("onDraw", function()
         return
     end
 
-    if ImGui.Begin("Gang Retaliation v" .. VERSION .. " (dev)") then
+    if ImGui.Begin("Gang Retaliation") then
+        ImGui.TextDisabled("v" .. VERSION .. " (dev)")
         if GR.campaignId == 0 then
             ImGui.Text(text("GR-UiWaiting", "Waiting for a loaded save..."))
         else
@@ -2700,6 +2857,26 @@ registerForEvent("onDraw", function()
                 print("[GangRetaliation] Debug: " .. GR.lastAction)
                 debugLog("Debug SMS+ambush: " .. GR.lastAction)
             end
+            do
+                local gangKeys = { "Maelstrom", "TygerClaws", "Valentinos", "SixthStreet", "Animals", "VoodooBoys", "Wraiths", "Scavengers", "Barghest" }
+                GR.pickAmbush = GR.pickAmbush or "SixthStreet"
+                ImGui.SetNextItemWidth(150)
+                if ImGui.BeginCombo("##grPickAmbush", Names.gangLabel(GR.pickAmbush) or GR.pickAmbush) then
+                    for _, k in ipairs(gangKeys) do
+                        local sel = k == GR.pickAmbush
+                        if ImGui.Selectable((Names.gangLabel(k) or k) .. "##amb" .. k, sel) ~= sel then GR.pickAmbush = k end
+                    end
+                    ImGui.EndCombo()
+                end
+                ImGui.SameLine()
+                if ImGui.Button("ambush by gang now##grPickAmbushGo") then
+                    GR.debugAmbushGang = GR.pickAmbush
+                    local ok, result = pcall(tryAmbush, true)
+                    GR.debugAmbushGang = nil
+                    GR.lastAction = GR.pickAmbush .. " ambush: " .. tostring(result)
+                    debugLog("Debug ambush by gang: " .. GR.lastAction)
+                end
+            end
             if ImGui.Button("Debug: vehicle ambush now") then
                 local ok, result = pcall(tryAmbush, true, 0, true)
                 GR.lastAction = tostring(result)
@@ -2736,6 +2913,12 @@ registerForEvent("onDraw", function()
             if ImGui.Button(text("GR-UiDespawnAll", "Despawn all")) then
                 local sp = getSpawner()
                 if sp then sp:DespawnAll() end
+                -- 2026-12-16 (RedFalcon: "despawn now didnt remove them"): skirmishes too, and the locals-join memory.
+                local ws = getSystem("GangRetaliation.GRWar")
+                if ws then ws:Despawn() end
+                local al = getSystem("GangRetaliation.GRAllies")
+                if al then al:Reset() end
+                debugLog("Debug: despawn all (encounters, raids, skirmishes)")
             end
             do
                 local camp = Store.campaign(GR.campaignId)
@@ -2823,6 +3006,90 @@ registerForEvent("onDraw", function()
                 debugLog("Debug raid: " .. GR.lastAction)
             end
             ImGui.SameLine()
+            if ImGui.Button("Debug: gang convoy fight now") then
+                local ok, res = pcall(tryConvoyWar)
+                GR.lastAction = "gang convoy: " .. tostring(res)
+                print("[GangRetaliation] Debug: " .. GR.lastAction)
+                debugLog("Debug gang convoy: " .. GR.lastAction)
+            end
+            ImGui.SameLine()
+            -- 2026-12-15 (RedFalcon): was "Debug: convoy raid now" (Militech anywhere). Now "can we change the militech
+            -- convoy to police hunt and have it call the appropriate authority for where we are?" / "yes": a car hunt by
+            -- the local force (NCPD city, Barghest Dogtown, Militech Badlands), ignoring the hunt sliders.
+            if ImGui.Button("Debug: police hunt now") then
+                GR.forceCarRaid = true
+                local ok, res = pcall(tryRaid, true)
+                GR.forceCarRaid = false
+                GR.lastAction = "police hunt: " .. tostring(res)
+                print("[GangRetaliation] Debug: " .. GR.lastAction)
+                debugLog("Debug police hunt: " .. GR.lastAction)
+            end
+            -- 2026-12-15 (RedFalcon: "can you give me a debug that lets me specifically pick the two sides of a hunt or
+            -- skermish"): chased gang + chaser (authority or gang), by car or on foot. Authority by car = car hunt
+            -- (tryRaid, forced force); authority on foot = on-foot raid; gang by car = convoy war (tryConvoyWar); gang on
+            -- foot = skirmish (trySkirmish, no vehicular roll).
+            do
+                local gangKeys = { "Maelstrom", "TygerClaws", "Valentinos", "SixthStreet", "Animals", "VoodooBoys", "Wraiths", "Scavengers", "Barghest" }
+                local chasers = { "NCPD", "Barghest", "Militech", "Maelstrom", "TygerClaws", "Valentinos", "SixthStreet", "Animals", "VoodooBoys", "Wraiths", "Scavengers" }
+                local authority = { NCPD = true, Barghest = true, Militech = true }
+                GR.pickA = GR.pickA or "SixthStreet"
+                GR.pickB = GR.pickB or "NCPD"
+                local function label(k) return Names.gangLabel(k) or k end
+                ImGui.SetNextItemWidth(150)
+                if ImGui.BeginCombo("##grPickA", label(GR.pickA)) then
+                    for _, k in ipairs(gangKeys) do
+                        local sel = k == GR.pickA
+                        if ImGui.Selectable(label(k) .. "##A" .. k, sel) ~= sel then GR.pickA = k end
+                    end
+                    ImGui.EndCombo()
+                end
+                ImGui.SameLine()
+                ImGui.Text("chased by")
+                ImGui.SameLine()
+                ImGui.SetNextItemWidth(150)
+                if ImGui.BeginCombo("##grPickB", label(GR.pickB)) then
+                    for _, k in ipairs(chasers) do
+                        local sel = k == GR.pickB
+                        if ImGui.Selectable(label(k) .. "##B" .. k, sel) ~= sel then GR.pickB = k end
+                    end
+                    ImGui.EndCombo()
+                end
+                local function runPicked(byCar)
+                    local a, b = GR.pickA, GR.pickB
+                    if a == b then return "pick two different sides" end
+                    local spawner = getSpawner()
+                    if not spawner then return "no systems" end
+                    local ok, res
+                    if authority[b] then
+                        spawner:SetDebugRaidForce(b)
+                        GR.debugGang = a
+                        GR.forceCarRaid = byCar
+                        GR.forceFootRaid = not byCar
+                        ok, res = pcall(tryRaid, true)
+                        GR.forceCarRaid, GR.forceFootRaid, GR.debugGang = false, false, nil
+                        spawner:SetDebugRaidForce("")
+                    elseif byCar then
+                        GR.debugChased = a
+                        ok, res = pcall(tryConvoyWar, a, b)
+                        GR.debugChased = nil
+                    else
+                        GR.debugPair = { a, b }
+                        ok, res = pcall(trySkirmish, true)
+                        GR.debugPair = nil
+                    end
+                    return tostring(res)
+                end
+                ImGui.SameLine()
+                if ImGui.Button("by car##grPickCar") then
+                    GR.lastAction = "picked " .. GR.pickA .. " vs " .. GR.pickB .. " by car: " .. runPicked(true)
+                    debugLog("Debug picked: " .. GR.lastAction)
+                end
+                ImGui.SameLine()
+                if ImGui.Button("on foot##grPickFoot") then
+                    GR.lastAction = "picked " .. GR.pickA .. " vs " .. GR.pickB .. " on foot: " .. runPicked(false)
+                    debugLog("Debug picked: " .. GR.lastAction)
+                end
+            end
             if ImGui.Button("Debug: Militech stat sheet") then
                 local ok, res = pcall(statSheetStart)
                 GR.lastAction = "Militech stat sheet: " .. tostring(res)

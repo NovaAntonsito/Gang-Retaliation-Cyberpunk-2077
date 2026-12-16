@@ -44,12 +44,13 @@ jobs:
           files: dist/Gang Retaliation V${{ env.VERSION }}.zip
           fail_on_unmatched_files: true
 
-      - name: Read release notes
+      - name: Read Nexus changelog
+        # Plain text, one "ADDED: ..." / "CHANGED: ..." / "FIXED: ..." line per entry (Nexus lists each line on its own).
         id: notes
         run: |
           {
             echo 'text<<GR_NOTES_EOF'
-            cat dist/RELEASE_NOTES.md
+            cat dist/NEXUS_CHANGELOG.txt
             echo 'GR_NOTES_EOF'
           } >> "$GITHUB_OUTPUT"
 
@@ -74,4 +75,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: nexus-notes-${{ env.VERSION }}
-          path: dist/RELEASE_NOTES.md
+          path: |
+            dist/RELEASE_NOTES.md
+            dist/NEXUS_CHANGELOG.txt

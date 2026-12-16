@@ -1,6 +1,50 @@
 # Changelog - Gang Retaliation
 
-## [1.6.9] - unreleased
+## [1.7.0] - 2026-12-16
+
+### English
+
+#### Added
+- **NCPD and Barghest car hunts.** Like Militech in the Badlands, the NCPD (in the city) and Barghest (in Dogtown) can now chase a Nemesis and their crew in by car: both sides race in toward you, bail out nearby and fight, and the survivors drive off afterwards. New settings choose how often a raid is a car hunt instead of a raid on foot: NCPD 5%, Barghest 10%, Militech 100%. The alert reads "...is chasing down ... nearby!".
+  - NCPD hunt cars run their lights and sirens on the way in and switch them off when the officers drive away.
+  - NCPD officers come in tiers (lighter, regular, tougher, elite) with matching uniforms; Barghest troopers wear their protector look.
+- **Vehicular gang wars.** A gang-war skirmish near you can now be a car chase: a Nemesis and their crew drive in with the rival gang's cars on their tail, led by one of the rival's own Nemeses when there is one. New settings for how often: Night City 5%, Dogtown 10%, Badlands 100%.
+- **Locals join the fight.** During a raid, hunt, gang-war fight, ambush, bounty fight or stronghold fight (once it turns into combat), nearby NPCs who belong to one of the sides join it: other members of the same gang join their gang, and the local NCPD, Barghest or Militech join against the gang. Only the exact match joins (an NCPD hunt pulls in NCPD, not Militech). Anyone within 50 m of the fight or 20 m of a fighter can join, up to 12 per fight. Gang members who join an ambush or stronghold fight turn on you.
+  - After Riders on the Storm, armed Aldecaldos nearby also join against a gang that comes after you.
+- **Off-road Militech hunts use Militech Hellhounds** (requires Phantom Liberty).
+
+#### Changed
+- **Militech car raids are evenly matched.** Each one picks one size from 4 to 8 for both sides: the gang's Nemesis with two lighter members and the rest regular, against the same number of Militech troopers (two lighter, the rest regular and one tougher lead, elite against a boss). The new NCPD and Barghest car hunts are sized the same way.
+- **Militech car raids arrive more reliably.** Militech cars follow their own target car, keep following a gang car that has already arrived until they're within 50 m (no more turning around at roundabouts), only detour when actually stopped, start on the road instead of beside it, and no longer hold the fight up waiting for a stuck car. Gangs can also bring their two-seaters for small crews.
+- The CET overlay window is now titled just "Gang Retaliation"; the version is shown inside it, so window managers remember it across updates.
+
+#### Fixed
+- Anyone stuck in a flipped or tipped-over car during a car fight is now pulled out beside it.
+- A script error that repeated while a save was loading or the game was paused.
+- Gang-war fights on foot no longer stall when the two sides spawn out of each other's sight.
+
+### Español
+
+#### Añadido
+- **Cacerías en auto de la NCPD y Barghest.** Como Militech en las Badlands, ahora la NCPD (en la ciudad) y Barghest (en Dogtown) pueden perseguir en auto a un Némesis y su banda: ambos bandos llegan a toda velocidad hacia ti, se bajan cerca y pelean, y los supervivientes se van en auto después. Nuevos ajustes eligen con qué frecuencia una redada es una cacería en auto en vez de una redada a pie: NCPD 5%, Barghest 10%, Militech 100%. El aviso dice "...está persiguiendo a ... aquí cerca!".
+  - Los autos de la NCPD llegan con luces y sirena, y las apagan cuando los agentes se van.
+  - Los agentes de la NCPD vienen por niveles (más ligeros, normales, más duros, élite) con uniformes a juego; los soldados de Barghest llevan su aspecto de protector.
+- **Guerras de bandas en auto.** Una escaramuza de guerra de bandas cerca de ti ahora puede ser una persecución en auto: un Némesis y su banda llegan en coche con los autos de la banda rival pisándoles los talones, dirigidos por uno de los Némesis rivales si lo hay. Nuevos ajustes de frecuencia: Night City 5%, Dogtown 10%, Badlands 100%.
+- **Los locales se suman a la pelea.** Durante una redada, cacería, pelea de guerra de bandas, emboscada, pelea de recompensa o pelea en un bastión (cuando pasa a combate), los NPC cercanos que pertenecen a uno de los bandos se suman a él: otros miembros de la misma banda se suman a su banda, y la NCPD, Barghest o Militech local se suman contra la banda. Solo se suma la coincidencia exacta (una cacería de la NCPD atrae a la NCPD, no a Militech). Puede sumarse quien esté a menos de 50 m de la pelea o a menos de 20 m de un combatiente, hasta 12 por pelea. Los pandilleros que se suman a una emboscada o a la pelea de un bastión van a por ti.
+  - Después de Riders on the Storm, los Aldecaldos armados cercanos también se suman contra una banda que viene a por ti.
+- **Las cacerías de Militech fuera de carretera usan Hellhounds de Militech** (requiere Phantom Liberty).
+
+#### Cambiado
+- **Las redadas en auto de Militech están igualadas.** Cada una elige un tamaño de 4 a 8 para ambos bandos: el Némesis de la banda con dos miembros más ligeros y el resto normales, contra el mismo número de soldados de Militech (dos más ligeros, el resto normales y un líder más duro, élite contra un Jefe). Las nuevas cacerías en auto de la NCPD y Barghest usan los mismos tamaños.
+- **Las redadas en auto de Militech llegan con más fiabilidad.** Los autos de Militech siguen a su propio auto objetivo, siguen a un auto de la banda ya llegado hasta estar a 50 m (ya no dan la vuelta en las rotondas), solo se desvían si están realmente parados, salen sobre la carretera en vez de al lado, y ya no detienen la pelea esperando a un auto atascado. Las bandas también pueden traer sus biplazas para grupos pequeños.
+- La ventana de CET ahora se titula solo "Gang Retaliation"; la versión se muestra dentro, así los gestores de ventanas la recuerdan entre actualizaciones.
+
+#### Corregido
+- Quien quede atrapado en un auto volcado o tumbado durante una pelea en auto ahora sale junto al auto.
+- Un error de script que se repetía mientras cargaba una partida o el juego estaba en pausa.
+- Las peleas de guerra de bandas a pie ya no se quedan quietas cuando los dos bandos aparecen sin verse.
+
+## [1.6.9] - 2026-12-15
 
 ### English
 

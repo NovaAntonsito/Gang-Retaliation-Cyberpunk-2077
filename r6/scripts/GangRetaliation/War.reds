@@ -9,6 +9,7 @@ public class GRWar extends ScriptableSystem {
     private let m_active: Bool;
     private let m_start: Float;
     private let m_fightSeen: Bool;
+    private let m_wakeStep: Int32;
     private let m_lastError: String;
 
     public func GRProfState() -> String {
@@ -305,6 +306,7 @@ public class GRWar extends ScriptableSystem {
                 this.m_active = ArraySize(this.m_entityIDs) > 0;
                 this.m_start = this.Now();
                 this.m_fightSeen = false;
+                this.m_wakeStep = 0;
                 GRLog("Escaramuza: " + IntToString(ArraySize(this.m_entityIDs)) + " pandilleros");
                 if !this.m_active {
                     this.m_lastError = "no entities created";
@@ -411,6 +413,23 @@ public class GRWar extends ScriptableSystem {
         let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance());
         let elapsed: Float = this.Now() - this.m_start;
         let oneSideDown: Bool = this.Alive(0) == 0 || this.Alive(1) == 0;
+        // 2026-12-15: nearby game NPCs of either gang join their side (Allies.reds).
+        if !oneSideDown {
+            let allies: ref<GRAllies> = GRAllies.Get(this.GetGameInstance());
+            if IsDefined(allies) {
+                allies.Pull(this.m_entityIDs, this.m_sides, "Escaramuza");
+            }
+        }
+        // 2026-12-16 (RedFalcon: Animals spawned behind dumpsters and didn't see the Valentinos): the spawn-time
+        // hostility is one shot. Like the raids' despertar, at 1 s, 4 s and 8 s anyone not yet in combat gets the
+        // nearest enemy as a threat, so they go after it instead of waiting to spot it.
+        if !oneSideDown && this.m_wakeStep < 3 {
+            let marks: array<Float> = [1.0, 4.0, 8.0];
+            if elapsed >= marks[this.m_wakeStep] {
+                this.m_wakeStep += 1;
+                this.Wake(this.m_wakeStep);
+            }
+        }
         if oneSideDown && !this.m_fightSeen {
             this.m_fightSeen = true;
             this.m_start = this.Now() - 150.0;
@@ -418,6 +437,56 @@ public class GRWar extends ScriptableSystem {
         if elapsed > 180.0 || !IsDefined(player) {
             this.Release();
         }
+    }
+
+    private func Wake(step: Int32) {
+        let gi: GameInstance = this.GetGameInstance();
+        let alive: Int32 = 0;
+        let fighting: Int32 = 0;
+        let woken: Int32 = 0;
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_entityIDs) {
+            let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(gi, this.m_entityIDs[i]) as ScriptedPuppet;
+            if IsDefined(npc) && !GRDetection.IsNeutralized(npc) {
+                alive += 1;
+                if NPCPuppet.IsInCombat(npc) {
+                    fighting += 1;
+                } else {
+                    let nearest: ref<ScriptedPuppet>;
+                    let best: Float = 9999.0;
+                    let j: Int32 = 0;
+                    while j < ArraySize(this.m_entityIDs) {
+                        if this.m_sides[j] != this.m_sides[i] {
+                            let enemy: ref<ScriptedPuppet> = GameInstance.FindEntityByID(gi, this.m_entityIDs[j]) as ScriptedPuppet;
+                            if IsDefined(enemy) && !GRDetection.IsNeutralized(enemy) {
+                                if IsDefined(npc.GetAttitudeAgent()) && IsDefined(enemy.GetAttitudeAgent()) {
+                                    npc.GetAttitudeAgent().SetAttitudeTowards(enemy.GetAttitudeAgent(), EAIAttitude.AIA_Hostile);
+                                    enemy.GetAttitudeAgent().SetAttitudeTowards(npc.GetAttitudeAgent(), EAIAttitude.AIA_Hostile);
+                                }
+                                let d: Float = Vector4.Distance(npc.GetWorldPosition(), enemy.GetWorldPosition());
+                                if d < best {
+                                    best = d;
+                                    nearest = enemy;
+                                }
+                            }
+                        }
+                        j += 1;
+                    }
+                    if IsDefined(nearest) {
+                        let tracker: ref<TargetTrackerComponent> = npc.GetTargetTrackerComponent();
+                        if IsDefined(tracker) {
+                            tracker.AddThreat(nearest, true, nearest.GetWorldPosition(), 1.0, -1.0, false);
+                        }
+                        StimBroadcasterComponent.SendStimDirectly(nearest, gamedataStimType.CombatHit, npc);
+                        StimBroadcasterComponent.SendStimDirectly(npc, gamedataStimType.CombatHit, nearest);
+                        woken += 1;
+                    }
+                }
+            }
+            i += 1;
+        }
+        GRDebugLog(gi, "Escaramuza: despertar " + IntToString(step) + "/3 | vivos " + IntToString(alive) + ", ya en combate "
+            + IntToString(fighting) + ", empujados " + IntToString(woken), "Spawner");
     }
 
     private func Release() {
