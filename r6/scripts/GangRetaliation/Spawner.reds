@@ -291,6 +291,7 @@ public class GRSpawner extends ScriptableSystem {
     // waiting (empty = still driving), and when the first car got there.
     private let m_convoyCarWaitWhy: array<String>;
     private let m_convoyFirstArrival: Float;
+    private let m_convoyChaserArrival: Float;
     private let m_convoyCarRescues: array<Int32>;
     private let m_convoyRescueSpots: array<Vector4>;
     private let m_convoyRescueSpotCar: array<Int32>;
@@ -10919,6 +10920,16 @@ public class GRSpawner extends ScriptableSystem {
                     dir = laneDir;
                     viaLane = true;
                     placed = this.ConvoyCarSpot(lanePos, lanePos.Z, laneDir, false, spot);
+                    // 2026-12-16 convoy war #469 vs #301 (RedFalcon: "gang vs gang cars didnt feel as reckless"): the
+                    // clearance check can shift a car 4 m sideways, and Tyger Claws car 3 ended up off its lane, sat
+                    // still with a calm driver and held the whole fight up. A lane spot must still be on a lane.
+                    if placed {
+                        let laneOff: Float = this.LaneOffset(spot, laneDir);
+                        if laneOff < 0.0 || laneOff > 2.5 {
+                            this.SpotRejectNote("fuera de carril", spot, spot.Z, laneOff < 0.0 ? "el hueco libre cae fuera de todo carril" : "a " + FloatToStringPrec(laneOff, 1) + " m del carril");
+                            placed = false;
+                        }
+                    }
                 } else if onLane {
                     // 2026-12-15 17:28 test (RedFalcon: "yes"): gang car 2 placed off the lane on the straight line never
                     // moved (obstacle ahead, nose 84 deg off). On a road a car goes on its lane or the plan fails, so the
@@ -11789,6 +11800,7 @@ public class GRSpawner extends ScriptableSystem {
         }
         this.m_convoyStart = this.Now();
         this.m_convoyFirstArrival = 0.0;
+        this.m_convoyChaserArrival = 0.0;
         this.m_convoyChaseAt = 0.0;
         ArrayClear(this.m_convoyRunners);
         ArrayClear(this.m_convoyRunSent);
@@ -14020,18 +14032,27 @@ public class GRSpawner extends ScriptableSystem {
         // Everyone gets out together once every car has arrived (or loaded on foot), or 20 s after the first one did.
         let waiting: Int32 = 0;
         let driving: Int32 = 0;
+        let gangWaiting: Int32 = 0;
         car = 0;
         while car < ArraySize(this.m_convoyCars) {
             if this.m_convoyCarState[car] != 4 {
                 if StrLen(this.m_convoyCarWaitWhy[car]) > 0 {
                     waiting += 1;
+                    if this.m_convoyCarSide[car] == 0 {
+                        gangWaiting += 1;
+                    } else if this.m_convoyChaserArrival <= 0.0 {
+                        this.m_convoyChaserArrival = now;
+                    }
                 } else {
                     driving += 1;
                 }
             }
             car += 1;
         }
-        if waiting > 0 && (driving == 0 || forceGroup || now - this.m_convoyFirstArrival > 20.0) {
+        // 2026-12-16 (same run): the gang sat at the marker 16 s waiting for a stuck chaser while the other chaser was
+        // already beside them. Once one chaser has arrived and a gang car is waiting, 3 s later they go.
+        let chaserCaughtUp: Bool = gangWaiting > 0 && this.m_convoyChaserArrival > 0.0 && now - this.m_convoyChaserArrival >= 3.0;
+        if waiting > 0 && (driving == 0 || forceGroup || chaserCaughtUp || now - this.m_convoyFirstArrival > 20.0) {
             let unloaded: Int32 = 0;
             let chaserWaits: Bool = false;
             car = 0;
@@ -14053,7 +14074,7 @@ public class GRSpawner extends ScriptableSystem {
                         }
                     } else {
                         this.m_convoyUnloadQuiet = chaserWaits && this.m_convoyCarSide[car] == 0;
-                        this.ConvoyUnload(car, player, true, this.m_convoyCarWaitWhy[car] + (driving == 0 ? ", todos llegaron" : (forceGroup ? ", llego " + this.m_convoyForce : ", 20 s esperando"))
+                        this.ConvoyUnload(car, player, true, this.m_convoyCarWaitWhy[car] + (driving == 0 ? ", todos llegaron" : (forceGroup ? ", llego " + this.m_convoyForce : (chaserCaughtUp ? ", un perseguidor llego hace 3 s" : ", 20 s esperando")))
                             + (this.m_convoyUnloadQuiet ? ", huyen a la carrera" : ""));
                         this.m_convoyUnloadQuiet = false;
                         unloaded += 1;

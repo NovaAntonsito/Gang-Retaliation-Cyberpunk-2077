@@ -16,10 +16,12 @@
 #### Changed
 - **Car hunts are evenly matched.** Each hunt picks one size from 4 to 8 for both sides: the gang's Nemesis with two lighter and the rest regular members, against the same number of NCPD, Barghest or Militech, with two lighter, the rest regular and one tougher lead (elite against a boss).
 - **Car hunts and gang convoys arrive more reliably.** Chasers follow their own target car, keep following an arrived car to within 50 m (no more turning around at roundabouts), and only detour when actually stopped. Gangs can also use their two-seaters for small crews.
+- The CET overlay window is now titled just "Gang Retaliation"; the version is shown inside it, so window managers remember it across updates.
 
 #### Fixed
 - Anyone stuck in a flipped or tipped-over car during a car fight is now pulled out beside it.
 - A script error that repeated while a save was loading or the game was paused.
+- Gang-war fights on foot no longer stall when the two sides spawn out of each other's sight.
 
 ### Español
 
@@ -35,10 +37,12 @@
 #### Cambiado
 - **Las cacerías en auto están igualadas.** Cada cacería elige un tamaño de 4 a 8 para ambos bandos: el Némesis de la banda con dos miembros más ligeros y el resto normales, contra el mismo número de NCPD, Barghest o Militech, con dos más ligeros, el resto normales y un líder más duro (élite contra un Jefe).
 - **Las cacerías en auto y los convoyes de bandas llegan con más fiabilidad.** Los perseguidores siguen a su propio auto objetivo, siguen a un auto ya llegado hasta 50 m (ya no dan la vuelta en las rotondas) y solo se desvían si están realmente parados. Las bandas también pueden usar sus biplazas para grupos pequeños.
+- La ventana de CET ahora se titula solo "Gang Retaliation"; la versión se muestra dentro, así los gestores de ventanas la recuerdan entre actualizaciones.
 
 #### Corregido
 - Quien quede atrapado en un auto volcado o tumbado durante una pelea en auto ahora sale junto al auto.
 - Un error de script que se repetía mientras cargaba una partida o el juego estaba en pausa.
+- Las peleas de guerra de bandas a pie ya no se quedan quietas cuando los dos bandos aparecen sin verse.
 
 ## [1.6.9] - 2026-12-15
 

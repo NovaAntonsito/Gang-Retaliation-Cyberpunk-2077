@@ -50,6 +50,14 @@ public class GRAllies extends ScriptableSystem {
     }
 
     // ids / sides: the fight's own spawns (side 0 / 1). Runs at most every 3 s.
+    // 2026-12-16: the dev panel's Despawn all forgets the current fight's recruits.
+    public func Reset() {
+        this.m_key = new EntityID();
+        ArrayClear(this.m_recruits);
+        ArrayClear(this.m_recruitSides);
+        this.m_last = 0.0;
+    }
+
     public func Pull(ids: array<EntityID>, sides: array<Int32>, label: String) {
         this.Run(ids, sides, label, "", "", false);
     }

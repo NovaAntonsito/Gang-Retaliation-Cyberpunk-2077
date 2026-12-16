@@ -1185,8 +1185,10 @@ local function trySkirmish(force)
     local key = warSys:GetCurrentDistrict()
     local war = War.activeWarAt(campaign, key)
     local a, d = war and war.a, war and war.d
-    if not war and GR.debugPair then
+    if GR.debugPair then
         -- 2026-12-15 dev side-picker: the two gangs chosen in the panel, on foot (no vehicular roll below).
+        -- 2026-12-16 (RedFalcon picked Scavengers vs Valentinos, got Animals vs Valentinos): the pick now wins over
+        -- the district's own war.
         a, d = GR.debugPair[1], GR.debugPair[2]
     elseif not war then
         if not force then return "no war here" end
@@ -2727,7 +2729,10 @@ registerForEvent("onOverlayOpen", function() GR.overlayOpen = true end)
 registerForEvent("onOverlayClose", function() GR.overlayOpen = false end)
 
 local function drawReleaseWindow()
-    if ImGui.Begin("Gang Retaliation v" .. VERSION) then
+    -- 2026-12-16 (RedFalcon: "lets move version to the body. Change the title messes with things like window
+    -- manager"): a fixed title, so window managers keep the same window across versions and dev mode.
+    if ImGui.Begin("Gang Retaliation") then
+        ImGui.TextDisabled("v" .. VERSION)
         if GR.campaignId == 0 then
             ImGui.Text(text("GR-UiWaiting", "Waiting for a loaded save..."))
         else
@@ -2751,7 +2756,8 @@ registerForEvent("onDraw", function()
         return
     end
 
-    if ImGui.Begin("Gang Retaliation v" .. VERSION .. " (dev)") then
+    if ImGui.Begin("Gang Retaliation") then
+        ImGui.TextDisabled("v" .. VERSION .. " (dev)")
         if GR.campaignId == 0 then
             ImGui.Text(text("GR-UiWaiting", "Waiting for a loaded save..."))
         else
@@ -2845,6 +2851,12 @@ registerForEvent("onDraw", function()
                 debugLog("Debug ambush: " .. GR.lastAction)
             end
             ImGui.SameLine()
+            if ImGui.Button(text("GR-UiSmsAmbush", "Debug: SMS + ambush in 15 s")) then
+                local ok, result = pcall(tryAmbush, true, 15)
+                GR.lastAction = tostring(result)
+                print("[GangRetaliation] Debug: " .. GR.lastAction)
+                debugLog("Debug SMS+ambush: " .. GR.lastAction)
+            end
             do
                 local gangKeys = { "Maelstrom", "TygerClaws", "Valentinos", "SixthStreet", "Animals", "VoodooBoys", "Wraiths", "Scavengers", "Barghest" }
                 GR.pickAmbush = GR.pickAmbush or "SixthStreet"
@@ -2864,13 +2876,6 @@ registerForEvent("onDraw", function()
                     GR.lastAction = GR.pickAmbush .. " ambush: " .. tostring(result)
                     debugLog("Debug ambush by gang: " .. GR.lastAction)
                 end
-            end
-            ImGui.SameLine()
-            if ImGui.Button(text("GR-UiSmsAmbush", "Debug: SMS + ambush in 15 s")) then
-                local ok, result = pcall(tryAmbush, true, 15)
-                GR.lastAction = tostring(result)
-                print("[GangRetaliation] Debug: " .. GR.lastAction)
-                debugLog("Debug SMS+ambush: " .. GR.lastAction)
             end
             if ImGui.Button("Debug: vehicle ambush now") then
                 local ok, result = pcall(tryAmbush, true, 0, true)
@@ -2908,6 +2913,12 @@ registerForEvent("onDraw", function()
             if ImGui.Button(text("GR-UiDespawnAll", "Despawn all")) then
                 local sp = getSpawner()
                 if sp then sp:DespawnAll() end
+                -- 2026-12-16 (RedFalcon: "despawn now didnt remove them"): skirmishes too, and the locals-join memory.
+                local ws = getSystem("GangRetaliation.GRWar")
+                if ws then ws:Despawn() end
+                local al = getSystem("GangRetaliation.GRAllies")
+                if al then al:Reset() end
+                debugLog("Debug: despawn all (encounters, raids, skirmishes)")
             end
             do
                 local camp = Store.campaign(GR.campaignId)
