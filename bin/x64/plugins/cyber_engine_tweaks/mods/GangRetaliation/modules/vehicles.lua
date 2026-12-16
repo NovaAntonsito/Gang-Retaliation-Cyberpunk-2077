@@ -57,15 +57,26 @@ Vehicles.raid = {
     TygerClaws = { "Vehicle.v_sport1_herrera_outlaw", "herrera_outlaw__basic_premium_07" },
 }
 
--- "record|appearance,record|appearance": two cars for a raid convoy (RaidConvoy.reds uses as many as it needs).
+-- "record|appearance,...": every car a convoy side may take, each model twice (two of the same can come), shuffled;
+-- Spawner.reds (ConvoyFitPick) takes the 1-2 that seat the crew best. 2026-12-15 (RedFalcon: "wraiths and tyger claws
+-- could use their two seaters also for raids 5 or under"): the raid pick joins the gang's own cars instead of
+-- replacing them.
 function Vehicles.raidCars(gang)
+    local cars = {}
     local r = Vehicles.raid[gang]
     if r then
         local one = r[1] .. "|" .. r[2]
-        return one .. "," .. one .. "," .. one .. "," .. one
+        table.insert(cars, one)
+        table.insert(cars, one)
     end
-    local cars = {}
-    for i = 1, 4 do cars[i] = Vehicles.pick(gang) .. "|" end
+    for _, rec in ipairs(Vehicles[gang] or generic) do
+        table.insert(cars, rec .. "|")
+        table.insert(cars, rec .. "|")
+    end
+    for i = #cars, 2, -1 do
+        local j = math.random(i)
+        cars[i], cars[j] = cars[j], cars[i]
+    end
     return table.concat(cars, ",")
 end
 

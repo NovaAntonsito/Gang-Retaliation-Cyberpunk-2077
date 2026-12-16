@@ -411,6 +411,13 @@ public class GRWar extends ScriptableSystem {
         let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance());
         let elapsed: Float = this.Now() - this.m_start;
         let oneSideDown: Bool = this.Alive(0) == 0 || this.Alive(1) == 0;
+        // 2026-12-15: nearby game NPCs of either gang join their side (Allies.reds).
+        if !oneSideDown {
+            let allies: ref<GRAllies> = GRAllies.Get(this.GetGameInstance());
+            if IsDefined(allies) {
+                allies.Pull(this.m_entityIDs, this.m_sides, "Escaramuza");
+            }
+        }
         if oneSideDown && !this.m_fightSeen {
             this.m_fightSeen = true;
             this.m_start = this.Now() - 150.0;

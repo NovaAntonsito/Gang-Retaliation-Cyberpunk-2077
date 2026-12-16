@@ -5,7 +5,7 @@ module GangRetaliation
 // and the fight becomes a normal raid (TickRaid). Agreed: Militech = 2 + rank troopers (like NCPD), one SUV for 3-4,
 // two for 5; the gang rides as many cars as it needs, up to two (Wraiths: Galena in the "Rattler" paint, Tyger Claws:
 // Outlaw in green, other gangs: their usual cars, picked in init.lua); whoever doesn't fit gets out on foot beside a
-// car when it stops. Seat counts are hand-checked in game (GRConvoySeats), the game data is wrong on some cars.
+// car when it stops. Seat counts (GRConvoySeats): the record's seat set, overridden by in-game seat tests where wrong.
 // Fields are declared in GRSpawner (Spawner.reds): @addField here broke the compiler (constant pool error).
 // Kept apart from the single-car ambush/chase code (m_vehicleID / TickVehicle) so neither can break the other.
 
@@ -23,14 +23,44 @@ public func GRHasSeat(seats: array<CName>, seat: CName) -> Bool {
 
 public func GRConvoySeats(record: String) -> array<CName> {
     let four: array<CName> = [n"seat_front_left", n"seat_front_right", n"seat_back_left", n"seat_back_right"];
+    // In-game seat tests beat the game data, which is wrong on some cars (NOTES: seat test). 2026-12-15 GRS seat test
+    // of every gang car: the game data was right on 25 of 27; the two wrong ones are below (Scav Columbus, and the
+    // Valentino Mackinaw seats 4, so only the Nomad "Saguaro" keeps the 2026-12-14 result of 3).
     if Equals(record, "Vehicle.v_standard3_thorton_mackinaw_nomad") {
         return [n"seat_front_left", n"seat_front_right", n"seat_back_left"];
     }
-    if Equals(record, "Vehicle.v_sport1_herrera_outlaw") || Equals(record, "Vehicle.v_standard2_thorton_galena")
-        || Equals(record, "Vehicle.v_standard2_archer_hella") || Equals(record, "Vehicle.kurtz_mahir_supron_heat_3")
-        || StrBeginsWith(record, "Vehicle.v_standard3_chevalier_emperor_militech") {
-        // Militech Emperor SUVs: 4 by the game data, not seat-tested.
+    // Supron: kurtz_mahir_supron_heat_3 seated all 4 though the data lists 2; same body for every Supron.
+    // Outlaw, plain Galena, plain Hella, Scavenger Columbus (data says 2): seat-tested 4.
+    if StrBeginsWith(record, "Vehicle.v_standard3_mahir_supron") || Equals(record, "Vehicle.kurtz_mahir_supron_heat_3")
+        || Equals(record, "Vehicle.v_sport1_herrera_outlaw") || Equals(record, "Vehicle.v_standard2_thorton_galena")
+        || Equals(record, "Vehicle.v_standard2_archer_hella") || Equals(record, "Vehicle.v_standard25_villefort_columbus_scavengers")
+        // 2026-12-15 CET seat test (RedFalcon: "the vehicle has 4 doors and seats"): the plain Militech Hellhound seated
+        // all 4 (passenger-side check) though the data lists 2; same body for the _player / _police versions.
+        || StrBeginsWith(record, "Vehicle.v_standard3_militech_hellhound") {
         return four;
+    }
+    // 2026-12-15 (RedFalcon, after the gang vehicle CSV export): every other car takes the record's own seat set,
+    // the same data as the export's seats column, read live so new cars need no table entry. Replaces the by-sight
+    // family rule (Columbus / Colby / Alvarado / Wraith Galena list 2, not 4). Militech Emperors list 4.
+    let out: array<CName>;
+    let rec: ref<Vehicle_Record> = TweakDBInterface.GetVehicleRecord(TDBID.Create(record));
+    if IsDefined(rec) {
+        let pkg: wref<VehicleDataPackage_Record> = rec.VehDataPackage();
+        if IsDefined(pkg) {
+            let seatSet: wref<VehicleSeatSet_Record> = pkg.VehSeatSet();
+            if IsDefined(seatSet) {
+                let seats: array<wref<VehicleSeat_Record>>;
+                seatSet.VehSeats(seats);
+                for seat in seats {
+                    if IsDefined(seat) && NotEquals(seat.SeatName(), n"") && !GRHasSeat(out, seat.SeatName()) {
+                        ArrayPush(out, seat.SeatName());
+                    }
+                }
+            }
+        }
+    }
+    if ArraySize(out) > 0 {
+        return out;
     }
     return [n"seat_front_left", n"seat_front_right"];
 }

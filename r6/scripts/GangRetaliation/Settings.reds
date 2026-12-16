@@ -340,6 +340,42 @@ public class GRSettings extends ScriptableSystem {
     @runtimeProperty("ModSettings.max", "100")
     public let raidChancePercent: Int32 = 10;
 
+    // 2026-12-15 (RedFalcon: "sliders with 5% for NCPD Hunts, 10% Barghest Hunts, and 100% Militech Hunts. Then the rest
+    // of the percent would mean regular on foot raids"): chance a raid by this force comes by car (StartRaidConvoy).
+    @runtimeProperty("ModSettings.mod", "GR-ModName")
+    @runtimeProperty("ModSettings.category", "GR-CatHierarchy")
+    @runtimeProperty("ModSettings.category.order", "50")
+    @runtimeProperty("ModSettings.displayName", "GR-SetNcpdHunt")
+    @runtimeProperty("ModSettings.description", "GR-SetNcpdHuntDesc")
+    @runtimeProperty("ModSettings.step", "5")
+    @runtimeProperty("ModSettings.min", "0")
+    @runtimeProperty("ModSettings.max", "100")
+    public let ncpdHuntPercent: Int32 = 5;
+
+    // 2026-12-15 (RedFalcon: "sliders with 5% for NCPD Hunts, 10% Barghest Hunts, and 100% Militech Hunts. Then the rest
+    // of the percent would mean regular on foot raids"): chance a raid by this force comes by car (StartRaidConvoy).
+    @runtimeProperty("ModSettings.mod", "GR-ModName")
+    @runtimeProperty("ModSettings.category", "GR-CatHierarchy")
+    @runtimeProperty("ModSettings.category.order", "50")
+    @runtimeProperty("ModSettings.displayName", "GR-SetBarghestHunt")
+    @runtimeProperty("ModSettings.description", "GR-SetBarghestHuntDesc")
+    @runtimeProperty("ModSettings.step", "5")
+    @runtimeProperty("ModSettings.min", "0")
+    @runtimeProperty("ModSettings.max", "100")
+    public let barghestHuntPercent: Int32 = 10;
+
+    // 2026-12-15 (RedFalcon: "sliders with 5% for NCPD Hunts, 10% Barghest Hunts, and 100% Militech Hunts. Then the rest
+    // of the percent would mean regular on foot raids"): chance a raid by this force comes by car (StartRaidConvoy).
+    @runtimeProperty("ModSettings.mod", "GR-ModName")
+    @runtimeProperty("ModSettings.category", "GR-CatHierarchy")
+    @runtimeProperty("ModSettings.category.order", "50")
+    @runtimeProperty("ModSettings.displayName", "GR-SetMilitechHunt")
+    @runtimeProperty("ModSettings.description", "GR-SetMilitechHuntDesc")
+    @runtimeProperty("ModSettings.step", "5")
+    @runtimeProperty("ModSettings.min", "0")
+    @runtimeProperty("ModSettings.max", "100")
+    public let militechHuntPercent: Int32 = 100;
+
     @runtimeProperty("ModSettings.mod", "GR-ModName")
     @runtimeProperty("ModSettings.category", "GR-CatWar")
     @runtimeProperty("ModSettings.category.order", "60")
@@ -359,6 +395,38 @@ public class GRSettings extends ScriptableSystem {
     @runtimeProperty("ModSettings.min", "0")
     @runtimeProperty("ModSettings.max", "100")
     public let skirmishChancePercent: Int32 = 35;
+
+    // 2026-12-15 (RedFalcon: "Vehicular Gang Wars: NC - default is 5% / Dogtown - 10% / Badlands - 100%"): chance a war
+    // skirmish near V is a gang convoy fight (one gang's Nemesis chased in by the other gang's cars) instead of on foot.
+    @runtimeProperty("ModSettings.mod", "GR-ModName")
+    @runtimeProperty("ModSettings.category", "GR-CatWar")
+    @runtimeProperty("ModSettings.category.order", "60")
+    @runtimeProperty("ModSettings.displayName", "GR-SetVehWarCity")
+    @runtimeProperty("ModSettings.description", "GR-SetVehWarCityDesc")
+    @runtimeProperty("ModSettings.step", "5")
+    @runtimeProperty("ModSettings.min", "0")
+    @runtimeProperty("ModSettings.max", "100")
+    public let vehWarCityPercent: Int32 = 5;
+
+    @runtimeProperty("ModSettings.mod", "GR-ModName")
+    @runtimeProperty("ModSettings.category", "GR-CatWar")
+    @runtimeProperty("ModSettings.category.order", "60")
+    @runtimeProperty("ModSettings.displayName", "GR-SetVehWarDogtown")
+    @runtimeProperty("ModSettings.description", "GR-SetVehWarDogtownDesc")
+    @runtimeProperty("ModSettings.step", "5")
+    @runtimeProperty("ModSettings.min", "0")
+    @runtimeProperty("ModSettings.max", "100")
+    public let vehWarDogtownPercent: Int32 = 10;
+
+    @runtimeProperty("ModSettings.mod", "GR-ModName")
+    @runtimeProperty("ModSettings.category", "GR-CatWar")
+    @runtimeProperty("ModSettings.category.order", "60")
+    @runtimeProperty("ModSettings.displayName", "GR-SetVehWarBadlands")
+    @runtimeProperty("ModSettings.description", "GR-SetVehWarBadlandsDesc")
+    @runtimeProperty("ModSettings.step", "5")
+    @runtimeProperty("ModSettings.min", "0")
+    @runtimeProperty("ModSettings.max", "100")
+    public let vehWarBadlandsPercent: Int32 = 100;
 
     @runtimeProperty("ModSettings.mod", "GR-ModName")
     @runtimeProperty("ModSettings.category", "GR-CatHud")
