@@ -12,8 +12,38 @@ public func GRUnregisterSettingsListener(listener: ref<IScriptable>) {
     ModSettings.UnregisterListenerToModifications(listener);
 }
 
+// 2026-12-21 (RedFalcon: "if its at 30 then it was left at default", "just the one time, not every load"): Mod
+// Settings saves every GR value on any save, so the 1.7.1 war-chance default (70) never reached players who had
+// saved GR's settings before. A saved 30 is taken as the old default left alone and set to 70 through Mod Settings,
+// which writes user.ini. Lua calls this once per install (flag warChance70 in gang_retaliation.json).
+@if(ModuleExists("ModSettingsModule"))
+public func GRMigrateWarChance(settings: ref<GRSettings>) -> Bool {
+    if settings.warChancePercent != 30 {
+        return false;
+    }
+    for category in ModSettings.GetCategories(n"GR-ModName") {
+        for v in ModSettings.GetVars(n"GR-ModName", category) {
+            let iv: ref<ModConfigVarInt32> = v as ModConfigVarInt32;
+            if IsDefined(iv) && Equals(iv.GetName(), n"warChancePercent") {
+                iv.SetValue(70);
+                ModSettings.AcceptChanges();
+                settings.warChancePercent = 70;
+                GRLog("Ajustes: guerra nueva 30% -> 70% (valor por defecto de 1.7.1, una sola vez)");
+                return true;
+            }
+        }
+    }
+    GRLog("Ajustes: no se encontro warChancePercent en Mod Settings");
+    return false;
+}
+
 @if(!ModuleExists("ModSettingsModule"))
 public func GRRegisterSettingsListener(listener: ref<IScriptable>) {}
+
+@if(!ModuleExists("ModSettingsModule"))
+public func GRMigrateWarChance(settings: ref<GRSettings>) -> Bool {
+    return false;
+}
 
 @if(!ModuleExists("ModSettingsModule"))
 public func GRUnregisterSettingsListener(listener: ref<IScriptable>) {}
@@ -41,6 +71,10 @@ public class GRSettings extends ScriptableSystem {
 
     public func OnModSettingsChange() {
         GRLog("Ajustes actualizados");
+    }
+
+    public func MigrateWarChance() -> Bool {
+        return GRMigrateWarChance(this);
     }
 
     @runtimeProperty("ModSettings.mod", "GR-ModName")
@@ -384,7 +418,37 @@ public class GRSettings extends ScriptableSystem {
     @runtimeProperty("ModSettings.step", "5")
     @runtimeProperty("ModSettings.min", "0")
     @runtimeProperty("ModSettings.max", "100")
-    public let warChancePercent: Int32 = 30;
+    // 2026-12-21 (RedFalcon: "let's do 2 at 70"): was 30 (a war every ~3.6 days); 70 with War.maxWars 2 = about one
+    // every 2 days, 2 running most days. Only reaches players with no saved GR settings: Mod Settings writes every
+    // value to user.ini on any save, so anyone who ever saved keeps 30 (RedFalcon's own user.ini did).
+    public let warChancePercent: Int32 = 70;
+
+    // 2026-12-20 (RedFalcon: "slider seems best, with 25/75 by default to test"): share of new wars that are turf
+    // incursions (a gang already holding influence in a rival's district pushes in) vs power grabs (a gang drawn by
+    // strength attacks any district of a weaker owner). Before: fixed 75% incursions, so the few districts that start
+    // shared (Pacifica: Voodoo Boys + Animals) got most wars.
+    @runtimeProperty("ModSettings.mod", "GR-ModName")
+    @runtimeProperty("ModSettings.category", "GR-CatWar")
+    @runtimeProperty("ModSettings.category.order", "60")
+    @runtimeProperty("ModSettings.displayName", "GR-SetWarIncursion")
+    @runtimeProperty("ModSettings.description", "GR-SetWarIncursionDesc")
+    @runtimeProperty("ModSettings.step", "5")
+    @runtimeProperty("ModSettings.min", "0")
+    @runtimeProperty("ModSettings.max", "100")
+    public let warIncursionPercent: Int32 = 25;
+
+    // 2026-12-21 (RedFalcon: "15% with a 10% chance, but make it a slider"): power grabs now only reach districts next
+    // to the attacker's own (War.reds AdjacencyRows); Scavengers have no real turf, so this share of their power grabs
+    // ignores borders and can hit anywhere.
+    @runtimeProperty("ModSettings.mod", "GR-ModName")
+    @runtimeProperty("ModSettings.category", "GR-CatWar")
+    @runtimeProperty("ModSettings.category.order", "60")
+    @runtimeProperty("ModSettings.displayName", "GR-SetWarScavAnywhere")
+    @runtimeProperty("ModSettings.description", "GR-SetWarScavAnywhereDesc")
+    @runtimeProperty("ModSettings.step", "5")
+    @runtimeProperty("ModSettings.min", "0")
+    @runtimeProperty("ModSettings.max", "100")
+    public let warScavAnywherePercent: Int32 = 10;
 
     @runtimeProperty("ModSettings.mod", "GR-ModName")
     @runtimeProperty("ModSettings.category", "GR-CatWar")

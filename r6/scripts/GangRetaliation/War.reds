@@ -657,6 +657,29 @@ public class GRTerritory extends ScriptableSystem {
                 }
             }
         }
+        this.SeedScavengerFoothold(index);
+    }
+
+    // 2026-12-21 (RedFalcon, lore: Scavengers have no turf but gather in northern Pacifica and southern Wellsprings):
+    // a new campaign starts them at 15% in Coastview and Wellsprings, taken proportionally from whoever is seeded
+    // there (Coastview Voodoo Boys 60 / Animals 40 -> 51 / 34 / Scavengers 15; Wellsprings Valentinos 85 / 15).
+    // Gives them incursions there and a base for border-limited power grabs. Only runs when a district is first
+    // seeded, so existing saves are unchanged.
+    private func SeedScavengerFoothold(index: Int32) {
+        let key: String = this.DistrictKey(index);
+        if !Equals(key, "Coastview") && !Equals(key, "Wellsprings") {
+            return;
+        }
+        if this.GetInfluence(index, "Scavengers") > 0 {
+            return;
+        }
+        for gang in GRTerritory.GangOrder() {
+            let value: Int32 = this.GetInfluence(index, gang);
+            if value > 0 {
+                this.SetInfluence(index, gang, (value * 85 + 50) / 100);
+            }
+        }
+        this.SetInfluence(index, "Scavengers", 15);
     }
 
     // 2026-11-29: repairs a save corrupted by the GangCount()==0 bug (every district registered with
@@ -754,6 +777,57 @@ public class GRTerritory extends ScriptableSystem {
             ArrayPush(result, owner);
         }
         return result;
+    }
+
+    // 2026-12-21 (RedFalcon): which GR turfs border each other, for war.lua's power grabs (a gang can only grab a
+    // district next to one it holds or has a foothold in). Built from Piggyback's district outlines plus RedFalcon's
+    // own calls: City Center (Downtown + Corporate Plaza) is neutral, so every district around it borders every other;
+    // Dogtown sub-areas, Vasquez Pass / Las Palapas / Poppy Farm placed by hand; Arroyo-Glen (bridge), Arroyo-Coastview
+    // and Dogtown-Biotechnica Flats (leaky wall) kept on purpose. Source list: Other/piggyback_map/adjacency_draft.md.
+    // Symmetric (checked when generated). A district missing here simply has no neighbors.
+    private static func AdjacencyRows() -> array<String> {
+        return [
+            "ArasakaWaterfront|LittleChina,Northside",
+            "Northside|ArasakaWaterfront,JapanTown,Kabuki,LittleChina,NorthOaks,Badlands_RockyRidge",
+            "Kabuki|JapanTown,LittleChina,Northside",
+            "LittleChina|ArasakaWaterfront,JapanTown,Kabuki,Northside,Glen,VistaDelRey,Wellsprings",
+            "JapanTown|CharterHill,Kabuki,LittleChina,NorthOaks,Northside,VistaDelRey,Glen,Wellsprings",
+            "NorthOaks|CharterHill,JapanTown,Northside,Badlands_RedPeaks,Badlands_RockyRidge",
+            "CharterHill|Arroyo,JapanTown,NorthOaks,RanchoCoronado,Badlands_RedPeaks,VistaDelRey",
+            "VistaDelRey|Arroyo,CharterHill,JapanTown,Glen,LittleChina,Wellsprings",
+            "Glen|Arroyo,Coastview,VistaDelRey,Wellsprings,LittleChina,JapanTown",
+            "Wellsprings|Coastview,Glen,WestWindEstate,LittleChina,JapanTown,VistaDelRey",
+            "Arroyo|Badlands_BiotechnicaFlats,CharterHill,Coastview,Badlands_JacksonPlains,RanchoCoronado,Glen,VistaDelRey",
+            "RanchoCoronado|Arroyo,Badlands_BiotechnicaFlats,CharterHill,Badlands_JacksonPlains,Badlands_RedPeaks",
+            "Coastview|Arroyo,Dogtown_Worldmap_Sub,Dogtown_Expo,Glen,Wellsprings,WestWindEstate",
+            "WestWindEstate|Badlands_BiotechnicaFlats,Coastview,Dogtown_Cynosure,Dogtown_Worldmap_Sub,Dogtown_Hideout,Wellsprings",
+            "Dogtown_Worldmap_Sub|Dogtown_Akebono,Badlands_BiotechnicaFlats,Dogtown_CapitanCaliente,Coastview,Dogtown_Cynosure,Dogtown_Expo,Dogtown_Hideout,WestWindEstate",
+            "Dogtown_Cynosure|Dogtown_Worldmap_Sub,Dogtown_Hideout,WestWindEstate",
+            "Dogtown_CapitanCaliente|Dogtown_Worldmap_Sub",
+            "Dogtown_Expo|Coastview,Dogtown_Worldmap_Sub",
+            "Dogtown_Akebono|Dogtown_Worldmap_Sub",
+            "Dogtown_Hideout|Dogtown_Cynosure,Dogtown_Worldmap_Sub,WestWindEstate",
+            "Badlands_RedPeaks|CharterHill,Badlands_JacksonPlains,Badlands_LagunaBend,NorthOaks,RanchoCoronado,Badlands_RockyRidge",
+            "Badlands_RockyRidge|Badlands_LagunaBend,NorthOaks,Northside,Badlands_RedPeaks,Badlands_SierraSonora,Badlands_VasquezPass",
+            "Badlands_SierraSonora|Badlands_LagunaBend,Badlands_RockyRidge",
+            "Badlands_VasquezPass|Badlands_RockyRidge",
+            "Badlands_BiotechnicaFlats|Arroyo,Dogtown_Worldmap_Sub,Badlands_JacksonPlains,Badlands_LasPalapas,RanchoCoronado,WestWindEstate",
+            "Badlands_JacksonPlains|Arroyo,Badlands_BiotechnicaFlats,Badlands_LagunaBend,Badlands_LasPalapas,RanchoCoronado,Badlands_RedPeaks",
+            "Badlands_LagunaBend|Badlands_JacksonPlains,SouthBadlands_PoppyFarm,Badlands_RedPeaks,Badlands_RockyRidge,Badlands_SierraSonora",
+            "Badlands_LasPalapas|Badlands_BiotechnicaFlats,Badlands_JacksonPlains",
+            "SouthBadlands_PoppyFarm|Badlands_LagunaBend"
+        ];
+    }
+
+    // Lua-facing: comma-separated neighbor keys of a district key, "" if none/unknown.
+    public func NeighborsCsv(key: String) -> String {
+        for row in GRTerritory.AdjacencyRows() {
+            let parts: array<String> = StrSplit(row, "|");
+            if ArraySize(parts) > 1 && Equals(parts[0], key) {
+                return parts[1];
+            }
+        }
+        return "";
     }
 
     // Lua-facing version of DistrictGangs - this codebase's established convention is to cross the

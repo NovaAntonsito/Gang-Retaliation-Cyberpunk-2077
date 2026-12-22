@@ -780,6 +780,54 @@ public class GRStronghold extends ScriptableSystem {
         return IntToString(ok) + "/20 ok | " + detail;
     }
 
+    // Debug-only (2026-12-21, RedFalcon: "would the spot i'm standing in be considered valid for spawning an enemy based on
+    // the location of the closest stronghold" - to find out why guards sometimes appear inside walls/buildings): judges V's
+    // spot as a guard post of the active stronghold (else the nearest site). See GRSpawner.DevCheckPost.
+    public func DevCheckSpot(strict: Bool) -> String {
+        let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance());
+        let spawner: ref<GRSpawner> = GRSpawner.Get(this.GetGameInstance());
+        if !IsDefined(player) || !IsDefined(spawner) {
+            return "FAIL no player";
+        }
+        // 2026-12-21 (RedFalcon, screenshot: measured 552 m against the one current Maelstrom site): the closest of the
+        // active stronghold, every gang's current site and every candidate row, so a spot can be checked wherever a
+        // stronghold has been or could be.
+        this.EnsureSites();
+        this.EnsureCandidates();
+        let at: Vector4 = player.GetWorldPosition();
+        let center: Vector4;
+        let label: String = "";
+        let best: Float = -1.0;
+        if this.m_active {
+            center = this.m_activePos;
+            label = this.ActiveLabel() + " (active)";
+            best = Vector4.Distance2D(at, center);
+        }
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_sitePos) {
+            let d: Float = Vector4.Distance2D(at, this.m_sitePos[i]);
+            if best < 0.0 || d < best - 0.5 {
+                best = d;
+                center = this.m_sitePos[i];
+                label = this.m_siteGangs[i] + " @ " + this.SiteLabel(i) + " (current site)";
+            }
+            i += 1;
+        }
+        i = 0;
+        while i < this.m_candCount {
+            let d: Float = Vector4.Distance2D(at, this.m_candPos[i]);
+            if best < 0.0 || d < best - 0.5 {
+                best = d;
+                center = this.m_candPos[i];
+                label = this.m_candGangs[i] + " @ " + this.m_candIds[i] + " (candidate, not in use)";
+            }
+            i += 1;
+        }
+        if best < 0.0 {
+            return "FAIL no stronghold sites";
+        }
+        return spawner.DevCheckPost(center, at, label, strict);
+    }
 
     private func GangSlot(gang: String) -> Int32 {
         if ArraySize(this.m_gangList) == 0 {
@@ -1384,6 +1432,55 @@ public class GRStronghold extends ScriptableSystem {
             intel.ResetIntel(gang, "mudanza dev");
         }
         return gang + ": " + from + " -> " + this.SiteLabel(site) + ", " + IntToString(Cast<Int32>(this.GetSiteDistance(site))) + " m from V";
+    }
+
+    // 2026-12-21 (RedFalcon: "a move stronghold here button that moves the stronghold of the default gang to the
+    // potential stronghold spot i'm within the radius of"): the candidate row nearest V, if V is within its post area
+    // (WideRadius, 18 m), becomes its own gang's site. No pick rules (dev tool; locked rows too). Clears any active
+    // stronghold so it spawns fresh there (pressing it on the active spot = respawn), and marks it located so the first-visit revalidation can't move it away.
+    public func DevMoveHere() -> String {
+        let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance());
+        if !IsDefined(player) {
+            return "no player";
+        }
+        this.EnsureSites();
+        this.EnsureCandidates();
+        let at: Vector4 = player.GetWorldPosition();
+        let cand: Int32 = -1;
+        let best: Float = 0.0;
+        let i: Int32 = 0;
+        while i < this.m_candCount {
+            let d: Float = Vector4.Distance2D(at, this.m_candPos[i]);
+            if cand < 0 || d < best {
+                cand = i;
+                best = d;
+            }
+            i += 1;
+        }
+        if cand < 0 {
+            return "no candidate spots loaded";
+        }
+        if best > GRStronghold.WideRadius() {
+            return "not within " + FloatToStringPrec(GRStronghold.WideRadius(), 0) + " m of a stronghold spot (nearest: " + this.m_candIds[cand] + ", "
+                + this.m_candGangs[cand] + ", " + IntToString(Cast<Int32>(best)) + " m)";
+        }
+        let gang: String = this.m_candGangs[cand];
+        let site: Int32 = this.FindSite(gang);
+        if site < 0 {
+            return gang + " has no stronghold (Barghest needs Phantom Liberty)";
+        }
+        let from: String = this.SiteLabel(site);
+        // RedFalcon: "i would expect to respawn if ones already there" - whatever stronghold is active (any gang, this
+        // spot included) is cleared: only one runs at a time, so another gang's would block this one until V left.
+        let cleared: String = "";
+        if this.m_active {
+            cleared = ", cleared active " + this.GetSiteGang(this.m_activeSite);
+            this.Respawn();
+        }
+        this.MoveSite(site, cand);
+        this.MarkLocated(gang, "mudanza dev aqui");
+        this.Log("Guarida (" + gang + "): mudanza dev de " + from + " a " + this.m_candIds[cand] + " (V a " + IntToString(Cast<Int32>(best)) + " m)");
+        return gang + ": " + from + " -> " + this.m_candIds[cand] + " (" + IntToString(Cast<Int32>(best)) + " m from V" + cleared + "); spawns when the next check runs";
     }
 
     public func GetSiteInfo(gang: String) -> String {

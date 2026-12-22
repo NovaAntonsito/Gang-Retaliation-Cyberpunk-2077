@@ -4,6 +4,10 @@ import Codeware.Localization.*
 
 public class GRSpawner extends ScriptableSystem {
     private let m_entityIDs: array<EntityID>;
+    // 2026-12-21 (RedFalcon: a player's enemy got out of a car parked at an angle and clipped under the road): footing
+    // state per ambush crew member, for CheckLeaderFooting (see TickCrewFooting). Cleared in DespawnAll.
+    private let m_crewFootIDs: array<EntityID>;
+    private let m_crewFootWatch: array<ref<GRGuardWatch>>;
 
     // Ids seen going through the "Dead" DynamicEntityEventType, kept independent of m_entityIDs itself -
     // a corpse only ever gets erased from m_entityIDs on a "Deleted" event (entity actually removed from the
@@ -29,6 +33,11 @@ public class GRSpawner extends ScriptableSystem {
     // kept around so later code (netrunner detection) can check it without needing GetRecordID() on a
     // GameObject, which doesn't exist (confirmed the hard way earlier this session).
     private let m_previewRecords: array<String>;
+    // 2026-12-21 (RedFalcon tests poses with the guard preview + workspot test): where the preview ring was spawned (its
+    // "centre") and per-guard state, so TickPreviewReach runs the same CheckGuardReach as a real stronghold. Zero = none.
+    private let m_previewCenter: Vector4;
+    private let m_previewWatchIDs: array<EntityID>;
+    private let m_previewWatch: array<ref<GRGuardWatch>>;
     // 2026-12-06 dev window "Test spawn" (RedFalcon: "one to choose enemy template and one to choose aggression level"):
     // preview spawns waiting for a combat style (-1 = keep the record's own) and hostility, applied when they load.
     private let m_devStyleIDs: array<EntityID>;
@@ -5597,6 +5606,115 @@ public class GRSpawner extends ScriptableSystem {
         return pos;
     }
 
+    // Debug-only (2026-12-21, RedFalcon): runs the guard-post steps (FindPost -> PostSpot, then FillPosts' ground check) on
+    // one exact spot, one PASS/FAIL line per step, first line = verdict. English: shown in the dev panel, not the log.
+    // The "inside geometry" lines are NOT game rules: IsClearSpot casts 4 rays OUT from chest height, and a ray that starts
+    // inside a wall doesn't hit that wall, so a point inside geometry can pass. The reverse rays (from 1.5 m out, back in)
+    // do hit it.
+    // strict (2026-12-21, RedFalcon: "check as if the fix is in place"): the path rule becomes the PROPOSED IsConnected fix -
+    // path ends within 0.75 m of the post, less than 1 m height difference, and no wall between the path's end and the post
+    // (same length limit). Not used by the game yet.
+    public func DevCheckPost(center: Vector4, at: Vector4, label: String, strict: Bool) -> String {
+        let gi: GameInstance = this.GetGameInstance();
+        let spatial: ref<SpatialQueriesSystem> = GameInstance.GetSpatialQueriesSystem(gi);
+        let lines: String = "";
+        let fails: Int32 = 0;
+        let ok: Bool;
+        let dist: Float = Vector4.Distance2D(center, at);
+        lines += "\nINFO stronghold: " + label + ", centre " + FloatToStringPrec(dist, 1) + " m away, height diff "
+            + FloatToStringPrec(at.Z - center.Z, 2) + " m";
+        if dist > GRStronghold.WideRadius() {
+            // Guards are only placed within WideRadius of the centre; the other checks are relative to it, so they mean nothing here.
+            return "INFO too far: guards only spawn within " + FloatToStringPrec(GRStronghold.WideRadius(), 0) + " m of a stronghold centre" + lines
+                + "\nINFO V at " + FloatToStringPrec(at.X, 2) + ", " + FloatToStringPrec(at.Y, 2) + ", " + FloatToStringPrec(at.Z, 2);
+        }
+        lines += "\nPASS inside the post area (" + FloatToStringPrec(GRStronghold.WideRadius(), 0) + " m from centre)";
+        let raw: Vector4 = at + new Vector4(0.0, 0.0, 1.0, 0.0);
+        let pos: Vector4 = GameInstance.GetNavigationSystem(gi).GetNearestNavmeshPointBelowOnlyHumanNavmesh(raw, 2.0, 5);
+        let hasNav: Bool = !Vector4.IsZero(pos);
+        if !hasNav {
+            fails += 1;
+            lines += "\nFAIL navmesh point within 2 m (none: the game can't put a post here)";
+            pos = at;
+        } else {
+            lines += "\nPASS navmesh point within 2 m (" + FloatToStringPrec(Vector4.Distance2D(pos, at), 2) + " m from V, Z "
+                + FloatToStringPrec(pos.Z - at.Z, 2) + "); checks below use that point";
+        }
+        let deltaZ: Float = AbsF(pos.Z - center.Z);
+        ok = deltaZ <= 3.0;
+        if !ok { fails += 1; }
+        lines += "\n" + (ok ? "PASS" : "FAIL") + " height within 3 m of centre (" + FloatToStringPrec(deltaZ, 2) + ")";
+        let chest: Vector4 = pos + new Vector4(0.0, 0.0, 1.2, 0.0);
+        let dirs: array<Vector4> = [new Vector4(0.6, 0.0, 0.0, 0.0), new Vector4(-0.6, 0.0, 0.0, 0.0), new Vector4(0.0, 0.6, 0.0, 0.0), new Vector4(0.0, -0.6, 0.0, 0.0)];
+        let outHits: Int32 = 0;
+        let inHits: Int32 = 0;
+        for dir in dirs {
+            let r1: TraceResult;
+            if spatial.SyncRaycastByCollisionGroup(chest, chest + dir, n"Static", r1, true, false) {
+                outHits += 1;
+            }
+            let r2: TraceResult;
+            if spatial.SyncRaycastByCollisionGroup(chest + dir * 2.5, chest, n"Static", r2, true, false) {
+                inHits += 1;
+            }
+        }
+        ok = outHits < 3;
+        if !ok { fails += 1; }
+        lines += "\n" + (ok ? "PASS" : "FAIL") + " clear spot: " + IntToString(outHits) + " of 4 outward 0.6 m rays blocked (game fails at 3)";
+        if hasNav && dist > 0.5 {
+            let path: ref<NavigationPath> = GameInstance.GetNavigationSystem(gi).CalculatePathOnlyHumanNavmesh(center, pos, NavGenAgentSize.Human, 1.0);
+            if strict {
+                ok = false;
+                if IsDefined(path) && ArraySize(path.path) >= 2 {
+                    let end: Vector4 = path.path[ArraySize(path.path) - 1];
+                    let endWall: TraceResult;
+                    ok = Vector4.Distance2D(end, pos) <= 0.75 && AbsF(end.Z - pos.Z) < 1.0
+                        && path.CalculateLength() < Vector4.Distance(center, pos) * 2.0 + 10.0
+                        && !(Vector4.Distance(end, pos) > 0.3 && GameInstance.GetSpatialQueriesSystem(gi).SyncRaycastByCollisionGroup(end + new Vector4(0.0, 0.0, 1.0, 0.0),
+                            pos + new Vector4(0.0, 0.0, 1.0, 0.0), n"Static", endWall, true, false));
+                }
+                lines += "\n" + (ok ? "PASS" : "FAIL") + " navmesh path to the centre (FIX rule: ends within 0.75 m and 1 m height of the post, no wall between, length under 2x straight + 10 m)";
+            } else {
+                ok = this.IsConnected(center, pos);
+                lines += "\n" + (ok ? "PASS" : "FAIL") + " navmesh path to the centre (game rule: path ends within 3 m of the post, length under 2x straight + 10 m)";
+            }
+            if !ok { fails += 1; }
+            if !IsDefined(path) || ArraySize(path.path) < 2 {
+                lines += "\nINFO   path: none found";
+            } else {
+                let last: Vector4 = path.path[ArraySize(path.path) - 1];
+                let gap: Float = Vector4.Distance(last, pos);
+                let straight: Float = Vector4.Distance(center, pos);
+                lines += "\n" + (gap > 0.75 ? "WARN" : "INFO") + "   path ends " + FloatToStringPrec(gap, 2) + " m from the post (Z "
+                    + FloatToStringPrec(last.Z - pos.Z, 2) + ")" + (gap > 0.75 ? ": it stops short - the post may be on navmesh the centre can't reach (inside a building)" : "");
+                let blocked: TraceResult;
+                let wall: Bool = gap > 0.3 && GameInstance.GetSpatialQueriesSystem(gi).SyncRaycastByCollisionGroup(last + new Vector4(0.0, 0.0, 1.0, 0.0),
+                    pos + new Vector4(0.0, 0.0, 1.0, 0.0), n"Static", blocked, true, false);
+                if wall {
+                    lines += "\nWARN   a wall stands between the path's end and the post";
+                }
+                lines += "\nINFO   path " + FloatToStringPrec(path.CalculateLength(), 1) + " m, " + IntToString(ArraySize(path.path)) + " points; straight "
+                    + FloatToStringPrec(straight, 1) + " m, limit " + FloatToStringPrec(straight * 2.0 + 10.0, 1) + " m";
+            }
+        } else {
+            lines += "\nINFO navmesh path to the centre: not checked (no navmesh or at the centre)";
+        }
+        let groundZ: Float = 0.0;
+        let ground: Bool = this.GroundBelow(pos, groundZ);
+        lines += "\n" + (ground ? "PASS ground under the post (" + FloatToStringPrec(pos.Z - groundZ, 2) + " m below)"
+            : "WARN no ground under the post (the game waits for it, then spawns anyway)");
+        // Not game rules: is the point inside geometry?
+        lines += "\n" + (inHits >= 2 ? "WARN" : "INFO") + " inside geometry? " + IntToString(inHits) + " of 4 rays from 1.5 m out hit something before the post"
+            + (inHits > outHits ? " (more than the outward rays: the post may be inside a wall)" : "");
+        let head: TraceResult;
+        let lowCeiling: Bool = spatial.SyncRaycastByCollisionGroup(pos + new Vector4(0.0, 0.0, 0.2, 0.0), pos + new Vector4(0.0, 0.0, 1.8, 0.0), n"Static", head, true, false);
+        lines += "\n" + (lowCeiling ? "WARN something solid within 1.8 m above the post" : "INFO head room 1.8 m clear");
+        let who: String = strict ? "WITH THE FIX the game" : "the game";
+        let verdict: String = fails == 0 ? "PASS " + who + " WOULD accept this spot as a guard post"
+            : "FAIL " + who + " would NOT use this spot (" + IntToString(fails) + " failed)";
+        return verdict + lines + "\nINFO V at " + FloatToStringPrec(at.X, 2) + ", " + FloatToStringPrec(at.Y, 2) + ", " + FloatToStringPrec(at.Z, 2);
+    }
+
     // Debug-only diagnostic twin of PostSpot() - reports WHY a candidate point failed instead of just an
     // empty vector, so a chronically-low TestSite() count at a site the user confirms has plenty of real
     // physical room (2026-11-27, Tyger Claws garage stuck at 1/20 across many sessions/restarts, navmesh
@@ -5747,13 +5865,17 @@ public class GRSpawner extends ScriptableSystem {
     // starts ("fuera del suelo", with his height, the highest surface above/below him and the nearest navmesh) and when it
     // ends. After 2 s off the ground, and only while V can't see him (3 m / 80 deg cone), he is moved with the AI teleport
     // to the navmesh on the surface above him (or below, if floating), else to his post; retried every 3 s.
-    private func CheckLeaderFooting(npc: ref<ScriptedPuppet>, watch: ref<GRGuardWatch>, label: String, player: ref<PlayerPuppet>, distance: Float) {
+    private func CheckLeaderFooting(npc: ref<ScriptedPuppet>, watch: ref<GRGuardWatch>, label: String, player: ref<PlayerPuppet>, distance: Float, crew: Bool) {
         let pos: Vector4 = npc.GetWorldPosition();
         let groundZ: Float = 0.0;
-        if this.GroundBelow(pos, groundZ) {
+        // crew (2026-12-21, a passenger stepped out of a car tilted on a canal slope and ended up inside the concrete):
+        // ground more than 0.6 m above his feet also counts as off the ground (buried in a slope), and the rescue doesn't
+        // wait for V to look away - a visible 1 m pop beats a gang member stuck in a wall.
+        let hasGround: Bool = this.GroundBelow(pos, groundZ);
+        if hasGround && (!crew || groundZ - pos.Z < 0.6) {
             if watch.offGroundSince > 0.0 {
                 watch.offGroundSince = 0.0;
-                GRLog("Guarida: " + label + " vuelve al suelo (Z=" + FloatToStringPrec(pos.Z, 1) + " suelo=" + FloatToStringPrec(groundZ, 1) + ")");
+                GRLog(label + " vuelve al suelo (Z=" + FloatToStringPrec(pos.Z, 1) + " suelo=" + FloatToStringPrec(groundZ, 1) + ")");
             }
             return;
         }
@@ -5761,7 +5883,10 @@ public class GRSpawner extends ScriptableSystem {
         let hasTop: Bool = this.TopSurface(pos, topZ);
         let nav: ref<NavigationSystem> = GameInstance.GetNavigationSystem(this.GetGameInstance());
         let raw: Vector4 = pos;
-        if hasTop && topZ > pos.Z + 1.0 {
+        if hasGround {
+            // Buried crew member: aim at the slope surface right above his feet, not the top of the column (an overpass).
+            raw.Z = groundZ + 1.0;
+        } else if hasTop && topZ > pos.Z + 1.0 {
             raw.Z = topZ + 1.0;
         } else {
             raw.Z = pos.Z + 1.0;
@@ -5769,7 +5894,7 @@ public class GRSpawner extends ScriptableSystem {
         let spot: Vector4 = nav.GetNearestNavmeshPointBelowOnlyHumanNavmesh(raw, 3.0, 10);
         if watch.offGroundSince <= 0.0 {
             watch.offGroundSince = this.Now();
-            GRLog("Guarida: " + label + " fuera del suelo: Z=" + FloatToStringPrec(pos.Z, 1)
+            GRLog(label + " fuera del suelo: Z=" + FloatToStringPrec(pos.Z, 1)
                 + " superficie=" + (hasTop ? FloatToStringPrec(topZ, 1) + (topZ > pos.Z + 1.0 ? " (encima, bajo el mapa)" : " (debajo, flotando)") : "ninguna")
                 + " navmesh=" + (Vector4.IsZero(spot) ? "ninguno" : FloatToStringPrec(spot.Z, 1)) + " V a " + FloatToStringPrec(distance, 0) + " m");
             return;
@@ -5777,13 +5902,13 @@ public class GRSpawner extends ScriptableSystem {
         if this.Now() - watch.offGroundSince < 2.0 || this.Now() - watch.rescueAt < 3.0 {
             return;
         }
-        if distance < 3.0 || this.IsSeenInCone(player, pos, 80.0) {
+        if distance < 3.0 || (!crew && this.IsSeenInCone(player, pos, 80.0)) {
             return;
         }
         watch.rescueAt = this.Now();
         let dest: Vector4 = spot;
         let toPost: Bool = false;
-        if Vector4.IsZero(dest) || !this.IsClearSpot(dest) || this.IsSeenInCone(player, dest, 80.0) {
+        if Vector4.IsZero(dest) || !this.IsClearSpot(dest) || (!crew && this.IsSeenInCone(player, dest, 80.0)) {
             dest = Vector4.EmptyVector();
             toPost = true;
             let k: Int32 = 0;
@@ -5795,7 +5920,7 @@ public class GRSpawner extends ScriptableSystem {
             }
         }
         if Vector4.IsZero(dest) {
-            GRLog("Guarida: " + label + " sigue fuera del suelo, sin sitio para rescatarlo que V no vea");
+            GRLog(label + " sigue fuera del suelo, sin sitio para rescatarlo que V no vea");
             return;
         }
         let tp: ref<AITeleportCommand> = new AITeleportCommand();
@@ -5806,8 +5931,155 @@ public class GRSpawner extends ScriptableSystem {
         if IsDefined(tpNpc) && IsDefined(tpNpc.GetAIControllerComponent()) {
             tpNpc.GetAIControllerComponent().SendCommand(tp);
         }
-        GRLog("Guarida: " + label + " rescate: fuera del suelo " + FloatToStringPrec(this.Now() - watch.offGroundSince, 0) + " s, se lo lleva a Z="
+        GRLog(label + " rescate: fuera del suelo " + FloatToStringPrec(this.Now() - watch.offGroundSince, 0) + " s, se lo lleva a Z="
             + FloatToStringPrec(dest.Z, 1) + (toPost ? " (su puesto)" : " (navmesh)"));
+    }
+
+    // 2026-12-21 (RedFalcon: an enemy got out of a car that sat at an angle and clipped under the road): the same footing
+    // check + rescue as stronghold bosses / lieutenants, for every living crew member of an ambush, chase, convoy or raid
+    // once out of the car. 2 s with no ground under him (and V not seeing him, or the spot he goes to) moves him onto the
+    // navmesh of the road above.
+    private func TickCrewFooting(player: ref<PlayerPuppet>) {
+        let gi: GameInstance = this.GetGameInstance();
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_entityIDs) {
+            let id: EntityID = this.m_entityIDs[i];
+            let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(gi, id) as ScriptedPuppet;
+            if IsDefined(npc) && !GRDetection.IsNeutralized(npc) && !IsDefined(GetMountedVehicle(npc)) {
+                let watch: ref<GRGuardWatch>;
+                let k: Int32 = 0;
+                while k < ArraySize(this.m_crewFootIDs) {
+                    if this.m_crewFootIDs[k] == id {
+                        watch = this.m_crewFootWatch[k];
+                    }
+                    k += 1;
+                }
+                if !IsDefined(watch) {
+                    watch = new GRGuardWatch();
+                    watch.id = id;
+                    ArrayPush(this.m_crewFootIDs, id);
+                    ArrayPush(this.m_crewFootWatch, watch);
+                }
+                let distance: Float = Vector4.Distance(npc.GetWorldPosition(), player.GetWorldPosition());
+                this.CheckLeaderFooting(npc, watch, "Emboscada: " + NameToString(npc.GetCurrentAppearanceName()), player, distance, true);
+            }
+            i += 1;
+        }
+    }
+
+    // 2026-12-21 (RedFalcon: guards ending up inside buildings after a pose; "if a fight starts after the pose, that means
+    // it never checks again"): every stronghold guard, posed or fighting. At most every 3 s and only after moving 1 m+,
+    // a navmesh path from the centre to the guard: if it stops more than 0.75 m short of him with a wall in between, he
+    // is cut off (an interior behind a wall). After 2 s cut off, and only while V doesn't see him, his pose is stopped
+    // and he is moved to where the path ended (reachable from the centre). No path at all is left alone (could be
+    // navmesh not loaded); falling through the floor is CheckLeaderFooting's job.
+    private func CheckGuardReach(npc: ref<ScriptedPuppet>, watch: ref<GRGuardWatch>, label: String, player: ref<PlayerPuppet>, distance: Float, center: Vector4) {
+        if Vector4.IsZero(center) || IsDefined(GetMountedVehicle(npc)) {
+            return;
+        }
+        let gi: GameInstance = this.GetGameInstance();
+        let now: Float = this.Now();
+        let pos: Vector4 = npc.GetWorldPosition();
+        if watch.cutOffSince <= 0.0 {
+            if now - watch.reachCheckAt < 3.0 || (watch.reachCheckAt > 0.0 && Vector4.Distance(pos, watch.reachCheckPos) < 1.0) {
+                return;
+            }
+        }
+        watch.reachCheckAt = now;
+        watch.reachCheckPos = pos;
+        let nav: ref<NavigationSystem> = GameInstance.GetNavigationSystem(gi);
+        let cut: Bool = false;
+        let gap: Float = 0.0;
+        let end: Vector4;
+        if Vector4.Distance2D(pos, center) > 1.0 {
+            let snap: Vector4 = nav.GetNearestNavmeshPointBelowOnlyHumanNavmesh(pos + new Vector4(0.0, 0.0, 1.0, 0.0), 2.0, 5);
+            if !Vector4.IsZero(snap) {
+                let path: ref<NavigationPath> = nav.CalculatePathOnlyHumanNavmesh(center, snap, NavGenAgentSize.Human, 1.0);
+                if IsDefined(path) && ArraySize(path.path) >= 2 {
+                    end = path.path[ArraySize(path.path) - 1];
+                    gap = Vector4.Distance(end, snap);
+                    if gap > 0.75 {
+                        let hit: TraceResult;
+                        cut = GameInstance.GetSpatialQueriesSystem(gi).SyncRaycastByCollisionGroup(end + new Vector4(0.0, 0.0, 1.0, 0.0),
+                            pos + new Vector4(0.0, 0.0, 1.0, 0.0), n"Static", hit, true, false);
+                    }
+                }
+            }
+        }
+        if !cut {
+            if watch.cutOffSince > 0.0 {
+                watch.cutOffSince = 0.0;
+                this.WallLog(label + " vuelve a una zona alcanzable desde el centro (en " + this.XYZ(pos) + ")");
+            }
+            return;
+        }
+        if watch.cutOffSince <= 0.0 {
+            watch.cutOffSince = now;
+            this.WallLog(label + " aislado tras una pared: el camino desde el centro se queda a " + FloatToStringPrec(gap, 1) + " m (en "
+                + this.XYZ(pos) + ", V a " + FloatToStringPrec(distance, 0) + " m)");
+            return;
+        }
+        if now - watch.cutOffSince < 2.0 || now - watch.reachRescueAt < 3.0 {
+            return;
+        }
+        if distance < 3.0 || this.IsSeenInCone(player, pos, 80.0) {
+            return;
+        }
+        let ws: ref<WorkspotGameSystem> = GameInstance.GetWorkspotSystem(gi);
+        if ws.IsActorInWorkspot(npc) {
+            // Out of the pose first; the move goes on the next check (1 s later).
+            ws.StopInDevice(npc);
+            this.WallLog(label + " aislado: se le quita la pose para moverlo");
+            return;
+        }
+        watch.reachRescueAt = now;
+        let tp: ref<AITeleportCommand> = new AITeleportCommand();
+        tp.position = end;
+        tp.rotation = npc.GetWorldYaw();
+        tp.doNavTest = false;
+        let tpNpc: ref<NPCPuppet> = npc as NPCPuppet;
+        if IsDefined(tpNpc) && IsDefined(tpNpc.GetAIControllerComponent()) {
+            tpNpc.GetAIControllerComponent().SendCommand(tp);
+        }
+        this.WallLog(label + " rescate: aislado " + FloatToStringPrec(now - watch.cutOffSince, 0) + " s tras una pared, movido de " + this.XYZ(pos)
+            + " a " + this.XYZ(end) + " (" + FloatToStringPrec(gap, 1) + " m)");
+    }
+
+    // 2026-12-21: the guard preview's pose test gets the same wall-reach check as a real stronghold (CheckGuardReach),
+    // measured from where the preview ring was spawned. Only while the pose loop runs.
+    private func TickPreviewReach() {
+        if Vector4.IsZero(this.m_previewCenter) || ArraySize(this.m_previewIDs) == 0 {
+            return;
+        }
+        let gi: GameInstance = this.GetGameInstance();
+        let player: ref<PlayerPuppet> = GetPlayer(gi);
+        if !IsDefined(player) {
+            return;
+        }
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_previewIDs) {
+            let id: EntityID = this.m_previewIDs[i];
+            let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(gi, id) as ScriptedPuppet;
+            if IsDefined(npc) && !GRDetection.IsNeutralized(npc) {
+                let watch: ref<GRGuardWatch>;
+                let k: Int32 = 0;
+                while k < ArraySize(this.m_previewWatchIDs) {
+                    if this.m_previewWatchIDs[k] == id {
+                        watch = this.m_previewWatch[k];
+                    }
+                    k += 1;
+                }
+                if !IsDefined(watch) {
+                    watch = new GRGuardWatch();
+                    watch.id = id;
+                    ArrayPush(this.m_previewWatchIDs, id);
+                    ArrayPush(this.m_previewWatch, watch);
+                }
+                let distance: Float = Vector4.Distance(npc.GetWorldPosition(), player.GetWorldPosition());
+                this.CheckGuardReach(npc, watch, "Vista previa: " + this.m_previewRecords[i], player, distance, this.m_previewCenter);
+            }
+            i += 1;
+        }
     }
 
     public func IsPostSeen(player: ref<PlayerPuppet>, pos: Vector4) -> Bool {
@@ -6288,7 +6560,10 @@ public class GRSpawner extends ScriptableSystem {
                 }
                 this.UpdateGuardSenses(npc, watch, this.GuardLabel(i, npc), distance, centerDistance);
                 if this.GetNemesisRank(id) >= 2 {
-                    this.CheckLeaderFooting(npc, watch, this.GuardLabel(i, npc), player, distance);
+                    this.CheckLeaderFooting(npc, watch, "Guarida: " + this.GuardLabel(i, npc), player, distance, false);
+                }
+                if IsDefined(strongholdSys) {
+                    this.CheckGuardReach(npc, watch, "Guarida: " + this.GuardLabel(i, npc), player, distance, strongholdSys.GetActivePos());
                 }
                 if watch.sensesOff {
                     watch.blindTicks = 0;
@@ -7325,6 +7600,7 @@ public class GRSpawner extends ScriptableSystem {
             if this.m_workspotLoopOn {
                 this.TickWorkspotLoop();
                 this.TickWorkspotYield();
+                this.TickPreviewReach();
             }
         }
         if !this.m_ambushActive {
@@ -7337,6 +7613,7 @@ public class GRSpawner extends ScriptableSystem {
         let now: Float = this.Now();
         if !this.m_strongholdMode {
             this.TickSawV(player);
+            this.TickCrewFooting(player);
         }
         if this.m_convoyActive {
             this.TickConvoy(player, now);
@@ -7567,6 +7844,8 @@ public class GRSpawner extends ScriptableSystem {
         ArrayClear(this.m_deadNameValues);
         des.DeleteTagged(n"GangRetaliation");
         ArrayClear(this.m_pendingDelete);
+        ArrayClear(this.m_crewFootIDs);
+        ArrayClear(this.m_crewFootWatch);
         this.ResetEncounter();
     }
 
@@ -8400,6 +8679,9 @@ public class GRSpawner extends ScriptableSystem {
             return 0;
         }
         let center: Vector4 = player.GetWorldPosition();
+        this.m_previewCenter = center;
+        ArrayClear(this.m_previewWatchIDs);
+        ArrayClear(this.m_previewWatch);
         let placed: Int32 = 0;
         if this.SpawnPreviewAt(des, guards[0], this.PostSpot(center, 0.0, 0.0), player) {
             placed += 1;
@@ -8438,6 +8720,7 @@ public class GRSpawner extends ScriptableSystem {
         des.DeleteTagged(n"GRPreview");
         ArrayClear(this.m_previewIDs);
         ArrayClear(this.m_previewRecords);
+        this.m_previewCenter = Vector4.EmptyVector();
         let center: Vector4 = player.GetWorldPosition();
         let placed: Int32 = 0;
         let i: Int32 = 0;
@@ -8498,6 +8781,9 @@ public class GRSpawner extends ScriptableSystem {
         GameInstance.GetDynamicEntitySystem().DeleteTagged(n"GRPreview");
         ArrayClear(this.m_previewIDs);
         ArrayClear(this.m_previewRecords);
+        this.m_previewCenter = Vector4.EmptyVector();
+        ArrayClear(this.m_previewWatchIDs);
+        ArrayClear(this.m_previewWatch);
         ArrayClear(this.m_devStyleIDs);
         ArrayClear(this.m_devStyles);
         ArrayClear(this.m_devHostile);
@@ -9494,6 +9780,88 @@ public class GRSpawner extends ScriptableSystem {
         return GameInstance.GetSpatialQueriesSystem(this.GetGameInstance()).Overlap(boxDims, queryPos, euler, n"Static", trace);
     }
 
+    // 2026-12-21 (RedFalcon: "log when it runs the rule ... so we know which were caught and moved"): always to
+    // gamelog.log (GRLog) and, when the on-screen debug log is on (Spawner category), to the live panel too.
+    private func WallLog(msg: String) {
+        GRLog(msg);
+        let settings: ref<GRSettings> = GRSettings.Get(this.GetGameInstance());
+        if IsDefined(settings) && (settings.debugOnScreen || settings.eventLog) && GRDebugOnScreenCategoryEnabled(settings, "Spawner") {
+            let hud: ref<GRHud> = GRHud.Get(this.GetGameInstance());
+            if IsDefined(hud) {
+                hud.PushDebugLine(msg);
+            }
+        }
+    }
+
+    private func XYZ(p: Vector4) -> String {
+        return FloatToStringPrec(p.X, 1) + ", " + FloatToStringPrec(p.Y, 1) + ", " + FloatToStringPrec(p.Z, 1);
+    }
+
+    // 2026-12-21 (RedFalcon: a boss behind a dumpster ended up inside the building; "we fixed the backward walk, but that
+    // means that sometimes the walk forward instead"): the anchor copied the guard's facing, and guards spawn facing away
+    // from the centre - at the edge, into a wall - so a pose's forward step could carry them through it. The anchor now
+    // faces the first of 8 directions (current first, then +-45, +-90, +-135, 180 deg) with 1.5 m clear at knee and
+    // chest height; if none is, the most open one.
+    private func OpenFacing(pos: Vector4, actor: ref<GameObject>) -> Quaternion {
+        let fwd: Vector4 = actor.GetWorldForward();
+        fwd.Z = 0.0;
+        if Vector4.Length(fwd) < 0.01 {
+            return actor.GetWorldOrientation();
+        }
+        fwd = Vector4.Normalize(fwd);
+        let offsets: array<Float> = [0.0, 0.785, -0.785, 1.571, -1.571, 2.356, -2.356, 3.1416];
+        let bestClear: Float = -1.0;
+        let bestDir: Vector4 = fwd;
+        let bestOffset: Float = 0.0;
+        let firstClear: Float = 0.0;
+        let k: Int32 = 0;
+        while k < ArraySize(offsets) {
+            let a: Float = offsets[k];
+            let dir: Vector4 = new Vector4(fwd.X * CosF(a) - fwd.Y * SinF(a), fwd.X * SinF(a) + fwd.Y * CosF(a), 0.0, 0.0);
+            let clear: Float = this.Clearance(pos, dir, 1.5);
+            if k == 0 {
+                firstClear = clear;
+            }
+            if clear >= 1.5 {
+                if k == 0 {
+                    return actor.GetWorldOrientation();
+                }
+                this.WallLog("Pose: " + EntityID.ToDebugString(actor.GetEntityID()) + " miraba a una pared a " + FloatToStringPrec(firstClear, 2)
+                    + " m, el ancla se gira " + IntToString(Cast<Int32>(a * 57.3)) + " grados (en " + this.XYZ(pos) + ")");
+                return EulerAngles.ToQuat(Vector4.ToRotation(dir));
+            }
+            if clear > bestClear {
+                bestClear = clear;
+                bestDir = dir;
+                bestOffset = a;
+            }
+            k += 1;
+        }
+        this.WallLog("Pose: " + EntityID.ToDebugString(actor.GetEntityID()) + " sin 1,5 m libres en ninguna direccion, el ancla mira al lado mas abierto ("
+            + FloatToStringPrec(bestClear, 2) + " m, " + IntToString(Cast<Int32>(bestOffset * 57.3)) + " grados, en " + this.XYZ(pos) + ")");
+        return EulerAngles.ToQuat(Vector4.ToRotation(bestDir));
+    }
+
+    // Free distance (up to maxDist) along dir from pos, the shorter of knee (0.4 m) and chest (1.2 m) height.
+    private func Clearance(pos: Vector4, dir: Vector4, maxDist: Float) -> Float {
+        let spatial: ref<SpatialQueriesSystem> = GameInstance.GetSpatialQueriesSystem(this.GetGameInstance());
+        let heights: array<Float> = [0.4, 1.2];
+        let best: Float = maxDist;
+        for h in heights {
+            let from: Vector4 = pos + new Vector4(0.0, 0.0, h, 0.0);
+            let hit: TraceResult;
+            if spatial.SyncRaycastByCollisionGroup(from, from + dir * maxDist, n"Static", hit, true, false) {
+                let dx: Float = hit.position.X - from.X;
+                let dy: Float = hit.position.Y - from.Y;
+                let d: Float = SqrtF(dx * dx + dy * dy);
+                if d < best {
+                    best = d;
+                }
+            }
+        }
+        return best;
+    }
+
     // Spawns one invisible anchor for one actor with one pose, appending to the three parallel arrays
     // above. Shared by the initial batch (TestWorkspotNearPlayer) and the re-pose loop (TickWorkspotLoop).
     private func SpawnPoseAnchor(index: Int32, actor: ref<GameObject>, actorID: EntityID, pose: ResRef) -> Bool {
@@ -9560,7 +9928,7 @@ public class GRSpawner extends ScriptableSystem {
         let spec: ref<DynamicEntitySpec> = new DynamicEntitySpec();
         spec.templatePath = r"base/quest/minor_quests/mq061/entities/mq061_empty_entity.ent";
         spec.position = pos;
-        spec.orientation = actor.GetWorldOrientation();
+        spec.orientation = this.OpenFacing(pos, actor);
         spec.persistState = false;
         spec.persistSpawn = false;
         // 2026-11-30 (real crash, three times, all as V moved toward the stronghold - gamelog.log showed
@@ -14173,6 +14541,12 @@ public class GRGuardWatch {
     // last rescue teleport. See CheckLeaderFooting.
     public let offGroundSince: Float;
     public let rescueAt: Float;
+    // 2026-12-21: wall-reach check (CheckGuardReach) - last check time/position, since when cut off behind a wall (0 = not)
+    // and the last rescue.
+    public let reachCheckAt: Float;
+    public let reachCheckPos: Vector4;
+    public let cutOffSince: Float;
+    public let reachRescueAt: Float;
     public let lineLogged: Bool;
     // 2026-12-01 (user: "A notified guard should also fight, but only the direct attacked enemy should
     // lose its deescalate") - true while this guard's current Hostile attitude (if any) traces back to
