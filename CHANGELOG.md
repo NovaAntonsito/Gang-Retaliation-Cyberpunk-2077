@@ -10,6 +10,7 @@
 - **Scavengers start with a foothold.** A new campaign gives them 15% of Coastview and Wellsprings, where their bands gather. They have no real turf, so a new setting, "Scavengers strike anywhere (% of their power grabs)", lets some of their attacks ignore borders. The default is 10%.
 - **More frequent gang wars.** The default "New war (% per day)" is now 70% instead of 30%, so a new war starts about every other day and two are usually running. Players who changed the setting keep their own value.
 - **A failed attack leaves a smaller mark.** When the defender holds, the attacker keeps only half of the influence it gained in that war. Defenders stay clearly in charge, but repeated attacks still slowly build a foothold.
+- **Attackers have a better chance.** Wars now last 2 to 5 days instead of 2 to 4, and each day of fighting moves a little more influence, so a stronger attacker can actually take a district instead of almost always being held off.
 
 #### Fixed
 - **Gang members no longer get stuck in the ground after leaving a car.** Someone who steps out of a car parked at an angle (on a slope or a canal bank) and ends up under the road or inside the slope is moved back onto the surface after about 2 seconds.
@@ -25,6 +26,7 @@
 - **Los Scavs empiezan con presencia.** Una campaña nueva les da un 15% de Coastview y Wellsprings, donde se juntan sus bandas. No tienen territorio real, así que un nuevo ajuste, "Scavs atacan en cualquier sitio (% de sus golpes de poder)", deja que parte de sus ataques ignore las fronteras. Por defecto es 10%.
 - **Guerras de bandas más frecuentes.** El valor por defecto de "Guerra nueva (% por día)" pasa de 30% a 70%, así que empieza una guerra nueva más o menos cada dos días y normalmente hay dos en marcha. Quien haya cambiado el ajuste conserva su valor.
 - **Un ataque fallido deja menos huella.** Cuando el defensor resiste, el atacante solo conserva la mitad de la influencia que ganó en esa guerra. El defensor sigue claramente al mando, pero los ataques repetidos aún van creando presencia poco a poco.
+- **Los atacantes tienen más posibilidades.** Las guerras ahora duran de 2 a 5 días en lugar de 2 a 4, y cada día de lucha mueve algo más de influencia, así que un atacante más fuerte puede llegar a quedarse con un distrito en lugar de ser rechazado casi siempre.
 
 #### Corregido
 - **Los pandilleros ya no se quedan atrapados en el suelo al bajar de un coche.** Quien baja de un coche aparcado en ángulo (en una pendiente o la orilla de un canal) y acaba bajo la carretera o dentro de la pendiente vuelve a la superficie en unos 2 segundos.

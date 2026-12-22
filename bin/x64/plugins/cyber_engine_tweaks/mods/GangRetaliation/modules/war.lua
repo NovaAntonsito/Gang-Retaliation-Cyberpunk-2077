@@ -200,8 +200,11 @@ local function advanceWars(campaign, w, today, ctx)
             table.remove(w.wars, i)
         else
             local sa, sd = War.strength(campaign, war.a, today), War.strength(campaign, war.d, today)
-            local shift = 6 + 14 * (sa - sd) / (sa + sd) + (ctx.random() * 6 - 3)
-            shift = roundShift(math.max(-10, math.min(20, shift)))
+            -- 2026-12-21 (RedFalcon, after attackers won 1 of 12 wars): swing raised from 6 + 14 (cap 20) to
+            -- 7 + 16 (cap 22), with wars lasting 2-5 days instead of 2-4. Sim (400 new campaigns, 70% war
+            -- chance): attacker wins 21% -> 35%, districts changing hands per 30 days 3.0 -> 4.4.
+            local shift = 7 + 16 * (sa - sd) / (sa + sd) + (ctx.random() * 6 - 3)
+            shift = roundShift(math.max(-10, math.min(22, shift)))
             t:AdjustInfluence(index, war.a, shift)
             t:AdjustInfluence(index, war.d, -shift)
             t:Normalize(index)
@@ -319,7 +322,7 @@ local function startWar(campaign, w, today, ctx, gangs)
     local pickIndex = t:FindDistrictIndex(pick.key)
     table.insert(w.wars, { district = pick.key, a = pick.a, d = pick.d, start = today,
         aStart = pickIndex >= 0 and t:GetInfluence(pickIndex, pick.a) or nil,
-        finish = today + 2 + math.floor(ctx.random() * 3) })
+        finish = today + 2 + math.floor(ctx.random() * 4) })
     rumor(w, today, "warStart", pick.a, pick.d, pick.key, ctx)
 end
 
