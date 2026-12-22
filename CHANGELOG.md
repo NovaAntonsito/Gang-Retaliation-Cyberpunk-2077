@@ -11,6 +11,12 @@
 - **6th Street drives its own cars.** Their ambushes and convoys now use cars in 6th Street colors instead of generic ones.
 - **The Animals also drive pickups.** The Thorton Mackinaw joins their ambush and convoy cars.
 
+#### Fixed
+- **Possible crash near strongholds.** Guards' idle poses are now set up one at a time, in a safer way.
+- **Stronghold guards under the floor.** A guard is less likely to spawn below a floor that hasn't loaded yet.
+- **Stronghold guards respawning for no reason.** A guard or boss already in place could be removed and spawned again about 30 seconds later.
+- **Chase cars.** Chases can now use traffic near you at any height, not just close to sea level.
+
 ### Español
 
 #### Añadido
@@ -19,6 +25,12 @@
 #### Cambiado
 - **6th Street conduce sus propios coches.** Sus emboscadas y convoyes usan ahora coches con los colores de 6th Street en lugar de genéricos.
 - **Los Animals también conducen camionetas.** La Thorton Mackinaw se suma a sus coches de emboscada y convoy.
+
+#### Corregido
+- **Posible cierre del juego cerca de las guaridas.** Las poses de los guardias se preparan ahora de una en una y de forma más segura.
+- **Guardias de guaridas bajo el suelo.** Es menos probable que un guardia aparezca por debajo de un suelo que aún no se ha cargado.
+- **Guardias de guaridas que reaparecían sin motivo.** Un guardia o jefe que ya estaba en su sitio podía desaparecer y volver a aparecer unos 30 segundos después.
+- **Coches de persecución.** Las persecuciones ya pueden usar el tráfico cercano a cualquier altura, no solo cerca del nivel del mar.
 
 ## [1.7.1] - 2026-12-21
 

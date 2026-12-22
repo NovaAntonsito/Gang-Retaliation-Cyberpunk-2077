@@ -275,7 +275,8 @@ public class GRWar extends ScriptableSystem {
 
     private func GroundNear(player: ref<PlayerPuppet>, raw: Vector4) -> Vector4 {
         let pos: Vector4 = GameInstance.GetNavigationSystem(this.GetGameInstance()).GetNearestNavmeshPointBelowOnlyHumanNavmesh(raw + new Vector4(0.0, 0.0, 2.0, 0.0), 2.0, 6);
-        if Vector4.IsZero(pos) || AbsF(pos.Z - player.GetWorldPosition().Z) > 6.0 {
+        let playerPos: Vector4 = player.GetWorldPosition();
+        if Vector4.IsZero(pos) || AbsF(pos.Z - playerPos.Z) > 6.0 {
             return Vector4.EmptyVector();
         }
         return pos;

@@ -63,6 +63,10 @@ public class GRSpawner extends ScriptableSystem {
     // where we actually spawned it (m_workspotAnchorPos), with a short give-up timeout as a safety net.
     private let m_workspotPendingIDs: array<EntityID>;
     private let m_workspotPendingGiveUp: array<Float>;
+    // 2026-12-22 (player crash report at ma_bls_ina_se1_01): the anchor being created right now. The game runs
+    // Entity/Initialize (and the DynamicEntitySystem events) on worker threads, so that code must not touch the arrays
+    // above: it only reads this one object, and the next anchor waits until this one has spawned (PoseAnchorInFlight).
+    private let m_poseJob: ref<GRPoseJob>;
     // Diagnostic only, 2026-11-27: records one actor/anchor pair per successful PlayInDeviceSimple call so
     // TickWorkspotVerify can log the actor's real Z a second later - direct measurement of how far (if at
     // all) it floated, instead of inferring from theory after each guessed fix.
@@ -583,7 +587,6 @@ public class GRSpawner extends ScriptableSystem {
     private func OnAttach() {
         GameInstance.GetDynamicEntitySystem().RegisterListener(n"GangRetaliation", this, n"OnEntityEvent");
         GameInstance.GetDynamicEntitySystem().RegisterListener(n"GRPreview", this, n"OnPreviewEntityEvent");
-        GameInstance.GetDynamicEntitySystem().RegisterListener(n"GRWorkspotTest", this, n"OnWorkspotTestEntityEvent");
         // Entity/Initialize fires earlier than the DynamicEntitySystem "Spawned" event above - used here
         // only to attach a WorkspotResourceComponent to the invisible anchor before anything tries to
         // PlayInDeviceSimple into it (pattern confirmed from a real shipped mod, "Streets of Night City",
@@ -597,7 +600,6 @@ public class GRSpawner extends ScriptableSystem {
     private func OnDetach() {
         GameInstance.GetDynamicEntitySystem().UnregisterListener(n"GangRetaliation", this, n"OnEntityEvent");
         GameInstance.GetDynamicEntitySystem().UnregisterListener(n"GRPreview", this, n"OnPreviewEntityEvent");
-        GameInstance.GetDynamicEntitySystem().UnregisterListener(n"GRWorkspotTest", this, n"OnWorkspotTestEntityEvent");
         GameInstance.GetCallbackSystem().UnregisterCallback(n"Entity/Initialize", this);
     }
 
@@ -2939,7 +2941,7 @@ public class GRSpawner extends ScriptableSystem {
                 // 2026-12-01 (RedFalcon): minimum 15 -> 30 m.
                 if (pass == 0 && fromAhead < 140.0) || (pass == 1 && fromAhead >= 140.0) {
                     // not this pass's area
-                } else if dist <= 30.0 || dist >= 150.0 || AbsF(vehicle.GetWorldPosition().Z - vPos.Z) > 6.0 {
+                } else if dist <= 30.0 || dist >= 150.0 || AbsF(toVehicle.Z) > 6.0 {
                     this.m_chaseSpotFails[1] += 1;
                 } else {
                     // > 75 degrees off V's own forward means behind or to the side, never ahead.
@@ -3174,7 +3176,8 @@ public class GRSpawner extends ScriptableSystem {
         // the two can be directly compared - this works regardless of which method (FindChaseSpot's
         // traffic-anchored sweep, or FindChaseSpotDirect's own candidates) actually found the spot, unlike
         // the per-candidate "Persecucion spot" diagnostic which only covers FindChaseSpotDirect.
-        GRDebugLog(this.GetGameInstance(), "Persecucion spot elegido: V_Z=" + FloatToString(playerVehicle.GetWorldPosition().Z) + " spot_Z=" + FloatToString(pos.Z) + " dif=" + FloatToString(pos.Z - playerVehicle.GetWorldPosition().Z), "Spawner");
+        let chaseVPos: Vector4 = playerVehicle.GetWorldPosition();
+        GRDebugLog(this.GetGameInstance(), "Persecucion spot elegido: V_Z=" + FloatToString(chaseVPos.Z) + " spot_Z=" + FloatToString(pos.Z) + " dif=" + FloatToString(pos.Z - chaseVPos.Z), "Spawner");
         let des: ref<DynamicEntitySystem> = GameInstance.GetDynamicEntitySystem();
         let spec: ref<DynamicEntitySpec> = new DynamicEntitySpec();
         spec.recordID = TDBID.Create(vehicleRecord);
@@ -5796,10 +5799,11 @@ public class GRSpawner extends ScriptableSystem {
     // tried height, and any ground within 4 m of the range between the guard's and the center's heights is accepted.
     private func LineSnapSpot(player: ref<PlayerPuppet>, npc: ref<ScriptedPuppet>, center: Vector4, lineDist: Float) -> Vector4 {
         let nav: ref<NavigationSystem> = GameInstance.GetNavigationSystem(this.GetGameInstance());
-        let out: Vector4 = npc.GetWorldPosition() - center;
+        let npcPos: Vector4 = npc.GetWorldPosition();
+        let out: Vector4 = npcPos - center;
         out.Z = 0.0;
         let dir: Vector4 = Vector4.Normalize(out);
-        let npcZ: Float = npc.GetWorldPosition().Z;
+        let npcZ: Float = npcPos.Z;
         let lowZ: Float = MinF(npcZ, center.Z) - 4.0;
         let highZ: Float = MaxF(npcZ, center.Z) + 4.0;
         let guardDist: Float = MaxF(Vector4.Length2D(out), 1.0);
@@ -6846,7 +6850,8 @@ public class GRSpawner extends ScriptableSystem {
                                     GRLog("Guarida: " + this.GuardLabel(i, npc) + " fuera de su linea y sin que V lo vea 2 s (a "
                                         + FloatToStringPrec(guardCenterDistance, 0) + " m del centro): se lo devuelve dentro");
                                 } else {
-                                    back.Z = npc.GetWorldPosition().Z;
+                                    let backPos: Vector4 = npc.GetWorldPosition();
+                                    back.Z = backPos.Z;
                                     GRMoveTo(npc as NPCPuppet, back, moveMovementType.Run, 2.0);
                                     GRLog("Guarida: " + this.GuardLabel(i, npc) + " fuera de su linea y sin que V lo vea 2 s, "
                                         + "sin sitio en navmesh dentro que V no vea: se le manda volver corriendo");
@@ -9605,41 +9610,33 @@ public class GRSpawner extends ScriptableSystem {
         }
     }
 
-    // Attaches this anchor's own assigned pose as soon as it exists (Entity/Initialize fires before the
-    // DynamicEntitySystem "Spawned" event below), same split used by the real mod this was confirmed
-    // against. n"gr_spot" is our own arbitrary component name, not a pre-baked one from any resource.
+    // Attaches the anchor's pose as soon as it exists. n"gr_spot" is our own component name, not one from a resource.
+    // Runs on a worker thread (2026-12-22, thread ids in gamelog.log): only reads m_poseJob, never the arrays.
     private cb func OnWorkspotTestInit(event: ref<EntityLifecycleEvent>) {
         let entity: ref<Entity> = event.GetEntity();
-        if !IsDefined(entity) {
+        let job: ref<GRPoseJob> = this.m_poseJob;
+        if !IsDefined(entity) || !IsDefined(job) {
             return;
         }
-        let idx: Int32 = this.FindWorkspotIndex(entity.GetEntityID());
-        if idx < 0 {
+        // The id isn't known yet if this runs before CreateEntity has returned; then it can only be this job's anchor.
+        if EntityID.IsDefined(job.id) && !Equals(job.id, entity.GetEntityID()) {
             return;
         }
         let comp: ref<WorkspotResourceComponent> = new WorkspotResourceComponent();
         comp.name = n"gr_spot";
-        ResourceAsyncRef.SetPath(comp.workspotResource, this.m_workspotPosePaths[idx]);
+        ResourceAsyncRef.SetPath(comp.workspotResource, job.pose);
         entity.AddComponent(comp);
-        GRLog("Prueba de workspot: componente de pose anadido al ancla " + IntToString(idx));
+        GRLog("Prueba de workspot: componente de pose anadido al ancla " + EntityID.ToDebugString(entity.GetEntityID()));
     }
 
-    private cb func OnWorkspotTestEntityEvent(event: ref<DynamicEntityEvent>) {
-        if Equals(event.GetEventType(), DynamicEntityEventType.Spawned) {
-            let idx: Int32 = this.FindWorkspotIndex(event.GetEntityID());
-            if idx < 0 {
-                return;
-            }
-            // Don't call PlayInDeviceSimple here - confirmed via diagnostic logging 2026-11-27 that this
-            // event's own entity hasn't synced its real transform yet at this point (GetWorldPosition() read
-            // back ~0,0,0 or uninitialized-memory garbage), which is why every pose floated regardless of
-            // which pose it was. Queue it instead and let TickWorkspotPending wait for the real position.
-            ArrayPush(this.m_workspotPendingIDs, event.GetEntityID());
-            ArrayPush(this.m_workspotPendingGiveUp, this.Now() + 2.0);
-        }
+    // The last anchor is still being created. One that never spawns stops blocking the others after 10 s.
+    private func PoseAnchorInFlight() -> Bool {
+        let des: ref<DynamicEntitySystem> = GameInstance.GetDynamicEntitySystem();
+        return IsDefined(this.m_poseJob) && EntityID.IsDefined(this.m_poseJob.id) && des.IsManaged(this.m_poseJob.id)
+            && !des.IsSpawned(this.m_poseJob.id) && this.Now() - this.m_poseJob.at < 10.0;
     }
 
-    // Polls queued anchors (see OnWorkspotTestEntityEvent) each tick until the device's own GetWorldPosition
+    // Polls queued anchors (SpawnPoseAnchor) each tick until the anchor has spawned and the device's own GetWorldPosition
     // actually matches where we spawned it (m_workspotAnchorPos), then plays the pose. Falls back to playing
     // anyway once the 2s give-up timer passes, so a genuinely stuck anchor doesn't hang forever.
     private func TickWorkspotPending() {
@@ -9650,9 +9647,12 @@ public class GRSpawner extends ScriptableSystem {
             let device: ref<GameObject> = GameInstance.GetDynamicEntitySystem().GetEntity(id) as GameObject;
             let actor: ref<GameObject> = idx >= 0 ? GameInstance.FindEntityByID(this.GetGameInstance(), this.m_workspotActorIDs[idx]) as GameObject : null;
             let giveUp: Bool = this.Now() >= this.m_workspotPendingGiveUp[i];
-            if idx < 0 || !IsDefined(device) || !IsDefined(actor) {
+            if idx < 0 || !IsDefined(actor) || !GameInstance.GetDynamicEntitySystem().IsManaged(id) {
                 ArrayErase(this.m_workspotPendingIDs, i);
                 ArrayErase(this.m_workspotPendingGiveUp, i);
+            } else if !IsDefined(device) || !GameInstance.GetDynamicEntitySystem().IsSpawned(id) {
+                // Not in the world yet: the 2 s give-up only counts from when it is.
+                this.m_workspotPendingGiveUp[i] = this.Now() + 2.0;
             } else if GameInstance.GetWorkspotSystem(this.GetGameInstance()).IsActorInWorkspot(actor) {
                 // 2026-11-30 (real crash, confirmed from gamelog.log: as V walked toward the stronghold,
                 // 22 anchors re-initialized within 3s - streaming reloads, not new anchors - and every one
@@ -9866,7 +9866,7 @@ public class GRSpawner extends ScriptableSystem {
     // above. Shared by the initial batch (TestWorkspotNearPlayer) and the re-pose loop (TickWorkspotLoop).
     private func SpawnPoseAnchor(index: Int32, actor: ref<GameObject>, actorID: EntityID, pose: ResRef) -> Bool {
         let des: ref<DynamicEntitySystem> = GameInstance.GetDynamicEntitySystem();
-        if !IsDefined(des) || !des.IsReady() {
+        if !IsDefined(des) || !des.IsReady() || this.PoseAnchorInFlight() {
             return false;
         }
         if index < ArraySize(this.m_workspotCurrentAnchorID) && EntityID.IsDefined(this.m_workspotCurrentAnchorID[index]) {
@@ -9884,47 +9884,11 @@ public class GRSpawner extends ScriptableSystem {
         // component flag exists to suppress a clip's own root motion (WorkspotResourceComponent only
         // exposes shouldCrouch) - see TickWorkspotPending for the real "skip to a specific anim/tag
         // instantly" native functions being investigated as the actual fix instead.
-        let raw: Vector4 = actor.GetWorldPosition();
-        let pos: Vector4 = this.SnapPoseSpot(raw, actor);
-        // Same sanity gate SONC uses before posing (PoseTick: "if AbsF(at.Z - pos.Z) > 0.4 return false") -
-        // if the nav-snapped spot's floor height differs too much from the actor's own current height
-        // (stairs, ledges, a sloped navmesh seam), skip posing there this attempt instead of anchoring the
-        // actor to the wrong level.
-        // Same idea as the height gate below, but for X/Y - confirmed in game 2026-11-27: with nothing legal
-        // for FindPointInBoxForCharacter within its small search box right in front of the actor (blocked by
-        // a wall/prop), it can return the nearest valid navmesh point anywhere, including on the far side of
-        // that obstacle - seen as guards teleporting horizontally into blocked areas when posing started.
-        let badHeight: Bool = AbsF(pos.Z - actor.GetWorldPosition().Z) > 0.4;
-        let badDistance: Bool = Vector4.Distance2D(pos, raw) > 1.0;
-        let blocked: Bool = this.IsPointBlocked(pos);
-        // PlayInDeviceSimple doesn't walk the actor to this anchor, it SLIDES it there in a straight line
-        // with no obstacle avoidance at all (unlike AIMoveToCommand, which at least respects the navmesh) -
-        // confirmed in game 2026-11-27: a guard standing right at a corner/doorway edge got physics-bounced
-        // because the slide cut through the wall, even though the anchor POINT itself passed every check
-        // above. None of those checks ever tested the straight segment BETWEEN the actor and the anchor,
-        // only the anchor's own position. Real raycast API (orphans.swift:29646, SpatialQueriesSystem's own
-        // native declaration) checked at roughly chest height so it actually crosses a wall rather than
-        // passing just above/below it.
-        let pathStart: Vector4 = actor.GetWorldPosition();
-        pathStart.Z += 1.0;
-        let pathEnd: Vector4 = pos;
-        pathEnd.Z += 1.0;
-        let pathTrace: TraceResult;
-        let pathBlocked: Bool = GameInstance.GetSpatialQueriesSystem(this.GetGameInstance()).SyncRaycastByCollisionGroup(pathStart, pathEnd, n"Static", pathTrace, true, false);
-        if badHeight || badDistance || blocked || pathBlocked {
-            // Confirmed in game 2026-11-27: at one location the height check fired every time with deltaZ
-            // around 21m - not a sloped-terrain edge case, the nav query found the nearest navmesh on a
-            // completely different floor/level and snapped there instead. Without a fallback this guard
-            // would retry forever and never pose at all (reported as "none of them did a workspot"). The
-            // actor is already standing on valid ground, so fall back to posing exactly where it stands
-            // rather than in front of it, instead of giving up or accepting a bad snap.
-            GRLog("Prueba de workspot: punto rechazado (altura=" + ToString(badHeight) + " distancia=" + ToString(badDistance) + " bloqueado=" + ToString(blocked)
-                + " camino=" + ToString(pathBlocked)
-                + "), deltaZ=" + FloatToStringPrec(pos.Z - actor.GetWorldPosition().Z, 2) + " deltaXY=" + FloatToStringPrec(Vector4.Distance2D(pos, raw), 2)
-                + " - usando posicion del actor");
-            pos = actor.GetWorldPosition();
-            pos.W = 1.0;
-        }
+        // 2026-12-22: the anchor goes exactly where the actor stands. That is what every pose already did: the old
+        // height check read .Z straight off GetWorldPosition(), which gives 0, so it rejected every navmesh spot
+        // (431 of 431 in one log). Reading it properly would accept them, and they sit 0.2-0.5 m above the floor.
+        let pos: Vector4 = actor.GetWorldPosition();
+        pos.W = 1.0;
         let spec: ref<DynamicEntitySpec> = new DynamicEntitySpec();
         spec.templatePath = r"base/quest/minor_quests/mq061/entities/mq061_empty_entity.ent";
         spec.position = pos;
@@ -9942,10 +9906,17 @@ public class GRSpawner extends ScriptableSystem {
         spec.spawnInView = true;
         spec.active = true;
         ArrayPush(spec.tags, n"GRWorkspotTest");
+        let job: ref<GRPoseJob> = new GRPoseJob();
+        job.pose = pose;
+        job.at = this.Now();
+        this.m_poseJob = job;
         let id: EntityID = des.CreateEntity(spec);
         if !EntityID.IsDefined(id) {
             return false;
         }
+        job.id = id;
+        ArrayPush(this.m_workspotPendingIDs, id);
+        ArrayPush(this.m_workspotPendingGiveUp, this.Now() + 2.0);
         ArrayPush(this.m_workspotAnchorIDs, id);
         ArrayPush(this.m_workspotActorIDs, actorID);
         ArrayPush(this.m_workspotPosePaths, pose);
@@ -10360,7 +10331,8 @@ public class GRSpawner extends ScriptableSystem {
                 // 2026-12-04 (RedFalcon: "super long at the start" - test half a second): up to 2 new poses per 1 s
                 // tick (was 1 tick + 2 s apart, so an 18-guard site took ~36 s); the first of a tick still waits
                 // 0.5 s after the last anchor. Was the crash guard (see newPosesThisTick above) - watch for crashes.
-                if !posed && !patrolling && !this.m_workspotGaveUp[i] && newPosesThisTick < 2
+                // 2026-12-22 (player crash report): back to one per tick, and only once the last anchor has spawned.
+                if !posed && !patrolling && !this.m_workspotGaveUp[i] && newPosesThisTick < 1 && !this.PoseAnchorInFlight()
                     && now >= this.m_workspotDistractedUntil[i] && now >= this.m_workspotRetryAt[i] {
                     // 2026-11-30 (user: "it seems once they are triggered to investigate, either by the
                     // device or bait, they go to investigate, but since their native state seems to be
@@ -14488,6 +14460,13 @@ public class GRSpawner extends ScriptableSystem {
             this.m_convoyWakeStep = 0;
         }
     }
+}
+
+// One pose anchor being created (GRSpawner.m_poseJob). pose and at never change once it's set.
+public class GRPoseJob {
+    public let pose: ResRef;
+    public let id: EntityID;
+    public let at: Float;
 }
 
 public class GRGuardWatch {
