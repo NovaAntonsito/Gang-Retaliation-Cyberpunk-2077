@@ -8,7 +8,8 @@ module GangRetaliation
 // hostile both ways to every NPC of the other side (GR's own and other recruits), plus a threat + combat stim if idle.
 // A side's faction = the affiliation of its first alive NPC (gang roster copies carry their gang, gr_ncpd_hunt_* NCPD,
 // Militech / kurtz_* records Militech / Barghest). Only an exact match joins: an NCPD hunt pulls in NCPD, not Militech.
-// Skipped: quest NPCs, crowd / civilians, the downed, and GR's own roster records elsewhere (".gr_").
+// Skipped: quest NPCs, crowd / civilians, the downed, and GR's own roster spawns elsewhere (".gr_" and
+// spawned by us; a street group handed to another gang wears a ".gr_" record too, but belongs to the game).
 // Per-NPC attitudes only: no attitude-group change, nothing saved.
 public class GRAllies extends ScriptableSystem {
     private let m_key: EntityID;
@@ -186,7 +187,8 @@ public class GRAllies extends ScriptableSystem {
                 if IsDefined(npc) && !npc.IsPlayer() && !ArrayContains(ids, npc.GetEntityID()) && !ArrayContains(this.m_recruits, npc.GetEntityID())
                     && !GRDetection.IsNeutralized(npc) && !npc.IsQuest() && !npc.IsCrowd() && !npc.IsCharacterCivilian()
                     && GRAllies.InReach(npc.GetWorldPosition(), centre, radius, involved, near)
-                    && !StrContains(TDBID.ToStringDEBUG(npc.GetRecordID()), ".gr_") {
+                    && !(StrContains(TDBID.ToStringDEBUG(npc.GetRecordID()), ".gr_")
+                        && GameInstance.GetDynamicEntitySystem().IsManaged(npc.GetEntityID())) {
                     let f: String = GRAllies.Faction(npc);
                     let s: Int32 = -1;
                     if StrLen(f) > 0 && Equals(f, faction[0]) {

@@ -43,8 +43,19 @@ local Vehicles = {
         "Vehicle.v_standard2_chevalier_thrax_scavengers",
         "Vehicle.v_standard2_thorton_colby_scavengers",
     },
-    Animals = generic,
-    SixthStreet = generic,
+    -- 2026-12-22 (RedFalcon): the game has no Animals car, so plain ones, the Mackinaw pickup included.
+    Animals = {
+        "Vehicle.v_standard2_archer_hella",
+        "Vehicle.v_standard25_villefort_columbus",
+        "Vehicle.v_standard3_thorton_mackinaw",
+    },
+    -- 2026-12-22 (RedFalcon: gang-branded vehicles wherever possible).
+    SixthStreet = {
+        "Vehicle.v_standard2_archer_hella_sixth_street",
+        "Vehicle.v_standard2_chevalier_thrax_sixth_street",
+        "Vehicle.v_standard25_villefort_columbus_sixth_street",
+        "Vehicle.v_standard3_thorton_mackinaw_sixth_street",
+    },
 }
 
 Vehicles.chancePercent = 20
