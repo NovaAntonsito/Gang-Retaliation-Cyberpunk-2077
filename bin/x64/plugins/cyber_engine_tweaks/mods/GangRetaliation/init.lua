@@ -2207,6 +2207,15 @@ local function update(delta)
     end
     -- 2026-12-10: "Max Nemeses per gang" changed -> run the hierarchy now, so a lowered max culls straight away
     local maxSettings = getSettings()
+    -- 2026-12-21: once per install, a saved war chance of 30 (the old default) becomes the new 70 (Settings.reds)
+    if maxSettings and Store.data and not Store.data.warChance70 then
+        local ok, changed = pcall(function() return maxSettings:MigrateWarChance() end)
+        if ok then
+            Store.data.warChance70 = true
+            Store.dirty = true
+            if changed then print("[GangRetaliation] Ajustes: guerra nueva 30% -> 70%") end
+        end
+    end
     if maxSettings and maxSettings.maxPerGang ~= GR.lastMaxPerGang then
         if GR.lastMaxPerGang then GR.hierarchyNow = true end
         GR.lastMaxPerGang = maxSettings.maxPerGang
