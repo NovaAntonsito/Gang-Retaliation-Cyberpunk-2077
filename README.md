@@ -10,7 +10,7 @@ build (rebuilt 2026-12-07, released on GitHub as v1.6.0).
 **Tags:** **[tested]** = confirmed in game by RedFalcon. **[untested]** = compiles and is deployed, but not
 confirmed in game yet. Untagged items are logging, tooling or internal changes.
 
-### 1.7.1 (unreleased)
+### 1.7.1 (2026-12-21)
 
 - **More varied gang wars (2026-12-20) [untested]:** war.lua `startWar` draws the attacker weighted by `War.strength` (`weightedPick`) instead of always taking the strongest gang, for both incursions and power grabs (a power-grab attacker with no weaker owner to hit is re-drawn). New setting `warIncursionPercent` (War, default 25; the old code was a fixed 75) sets incursions vs power grabs, passed through `warContext`. Reason: a player saw only Voodoo Boys vs Animals in 50 h. Simulated: Pacifica 40% -> 15% of wars, 29 pairings instead of 8.
 - **Border-limited power grabs + Scavenger foothold (2026-12-21) [untested]:**
