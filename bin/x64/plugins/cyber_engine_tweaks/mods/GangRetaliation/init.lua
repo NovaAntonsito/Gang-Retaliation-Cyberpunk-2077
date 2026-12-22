@@ -13,7 +13,7 @@ local RosterData = require("modules/rosterdata")
 
 -- Keep in sync with build/build_release.py's VERSION whenever it changes (that script's check_version()
 -- enforces this, along with CHANGELOG.md/README.md/Localization.reds's "Gang Retaliation vX.X.X" strings).
-local VERSION = "1.7.0"
+local VERSION = "1.7.1"
 
 local GR = {
     -- 2026-12-15 (RedFalcon: GR Spawn Studio's car sets): the convoy car lists, read-only, for GRS. Unused by GR.
@@ -1139,7 +1139,8 @@ local function warContext(campaign, settings)
     return {
         day = gameDay(),
         random = math.random,
-        settings = { warChancePercent = settings.warChancePercent },
+        settings = { warChancePercent = settings.warChancePercent, warIncursionPercent = settings.warIncursionPercent,
+            warScavAnywherePercent = settings.warScavAnywherePercent },
         gangs = Hierarchy.knownGangs(campaign),
         event = warEvent,
     }
@@ -3325,6 +3326,27 @@ registerForEvent("onDraw", function()
                 Store.saveSites(list)
                 GR.lastAction = removed and string.format("borrado %s (%s), quedan %d", removed.gang, removed.district, #list) or "no hay sitios"
             end
+            if ImGui.Button("Check spot as guard post (nearest stronghold)") then
+                local sys = getSystem("GangRetaliation.GRStronghold")
+                GR.spotCheck = sys and sys:DevCheckSpot(false) or "FAIL no system"
+                debugLog("Check spot: " .. (GR.spotCheck:gsub("\n", " | ")))
+            end
+            ImGui.SameLine()
+            if ImGui.Button("Check spot with path fix") then
+                local sys = getSystem("GangRetaliation.GRStronghold")
+                GR.spotCheck = sys and sys:DevCheckSpot(true) or "FAIL no system"
+                debugLog("Check spot (fix): " .. (GR.spotCheck:gsub("\n", " | ")))
+            end
+            if GR.spotCheck then
+                ImGui.SameLine()
+                if ImGui.Button("Clear##spotcheck") then GR.spotCheck = nil end
+            end
+            if GR.spotCheck then
+                for line in GR.spotCheck:gmatch("[^\n]+") do
+                    local col = line:find("^PASS") and { 0.4, 1, 0.4, 1 } or line:find("^FAIL") and { 1, 0.4, 0.4, 1 } or line:find("^WARN") and { 1, 0.85, 0.3, 1 } or { 0.8, 0.8, 0.8, 1 }
+                    ImGui.TextColored(col[1], col[2], col[3], col[4], line)
+                end
+            end
             local shSys = getSystem("GangRetaliation.GRStronghold")
             if shSys then
                 if not GR.shInfoAt or os.clock() - GR.shInfoAt > 1 then
@@ -3339,6 +3361,8 @@ registerForEvent("onDraw", function()
                 end
                 ImGui.SameLine()
                 if ImGui.Button("Stronghold: respawn") then shSys:Respawn() end
+                ImGui.SameLine()
+                if ImGui.Button("Stronghold: move here##shmovehere") then GR.lastAction = shSys:DevMoveHere() end
                 local walkSpawner = getSpawner()
                 if walkSpawner and ImGui.Button(string.format("Test: scared target runs to %s stronghold##shwalk", shGang)) then
                     GR.lastAction = walkSpawner:DevWalkHome(shGang)

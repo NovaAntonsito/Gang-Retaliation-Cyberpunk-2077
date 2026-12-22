@@ -1,5 +1,37 @@
 # Changelog - Gang Retaliation
 
+## [1.7.1] - unreleased
+
+### English
+
+#### Changed
+- **Gang wars are more varied.** Any gang can now start a war, not just the strongest one: stronger gangs still attack more often, but weaker ones get their turn too. A new setting, "Turf incursions (% of new wars)", sets how many wars are pushes into districts a gang already has a foothold in; the rest are power grabs on any district held by a weaker gang. The default is 25%, so wars no longer pile up in the few shared districts like Pacifica.
+- **Gang wars follow borders.** A power grab can only hit a district next to the attacking gang's own turf, so rivals fight their real neighbors: Maelstrom and the Tyger Claws, 6th Street and the Wraiths, Barghest and Pacifica. The districts around City Center all count as neighbors of each other.
+- **Scavengers start with a foothold.** A new campaign gives them 15% of Coastview and Wellsprings, where their bands gather. They have no real turf, so a new setting, "Scavengers strike anywhere (% of their power grabs)", lets some of their attacks ignore borders. The default is 10%.
+- **More frequent gang wars.** The default "New war (% per day)" is now 70% instead of 30%, so a new war starts about every other day and two are usually running. Players who changed the setting keep their own value.
+- **A failed attack leaves a smaller mark.** When the defender holds, the attacker keeps only half of the influence it gained in that war. Defenders stay clearly in charge, but repeated attacks still slowly build a foothold.
+
+#### Fixed
+- **Gang members no longer get stuck in the ground after leaving a car.** Someone who steps out of a car parked at an angle (on a slope or a canal bank) and ends up under the road or inside the slope is moved back onto the surface after about 2 seconds.
+- **Stronghold guards no longer end up inside buildings.** A guard starting an idle pose now turns to face open space first, so the pose can't carry them through a wall. If one still ends up sealed off behind a wall (during a fight, for example), they're moved back out of sight after about 2 seconds.
+- **On a controller, the expanded fallen list on the gangs screen now scrolls the same way as its scroll bar** (stick left moves the bar left).
+- **Gang wars no longer show negative days after loading an older save.** Running wars now keep their progress instead of freezing until the game's clock catches up. History events from after the loaded save show "Unknown" instead of a future day, and Nemeses killed after that point no longer count as recent losses until their day comes.
+
+### Español
+
+#### Cambiado
+- **Las guerras de bandas son más variadas.** Ahora cualquier banda puede empezar una guerra, no solo la más fuerte: las más fuertes siguen atacando más a menudo, pero las más débiles también tienen su turno. Un nuevo ajuste, "Incursiones de territorio (% de guerras nuevas)", fija cuántas guerras son entradas en distritos donde una banda ya tiene presencia; el resto son golpes de poder contra cualquier distrito de una banda más débil. Por defecto es 25%, así que las guerras ya no se amontonan en los pocos distritos compartidos como Pacifica.
+- **Las guerras de bandas siguen las fronteras.** Un golpe de poder solo puede caer en un distrito junto al territorio de la banda atacante, así que los rivales luchan contra sus vecinos reales: Maelstrom y los Tyger Claws, 6th Street y los Wraiths, Barghest y Pacifica. Los distritos alrededor del Centro cuentan todos como vecinos entre sí.
+- **Los Scavs empiezan con presencia.** Una campaña nueva les da un 15% de Coastview y Wellsprings, donde se juntan sus bandas. No tienen territorio real, así que un nuevo ajuste, "Scavs atacan en cualquier sitio (% de sus golpes de poder)", deja que parte de sus ataques ignore las fronteras. Por defecto es 10%.
+- **Guerras de bandas más frecuentes.** El valor por defecto de "Guerra nueva (% por día)" pasa de 30% a 70%, así que empieza una guerra nueva más o menos cada dos días y normalmente hay dos en marcha. Quien haya cambiado el ajuste conserva su valor.
+- **Un ataque fallido deja menos huella.** Cuando el defensor resiste, el atacante solo conserva la mitad de la influencia que ganó en esa guerra. El defensor sigue claramente al mando, pero los ataques repetidos aún van creando presencia poco a poco.
+
+#### Corregido
+- **Los pandilleros ya no se quedan atrapados en el suelo al bajar de un coche.** Quien baja de un coche aparcado en ángulo (en una pendiente o la orilla de un canal) y acaba bajo la carretera o dentro de la pendiente vuelve a la superficie en unos 2 segundos.
+- **Los guardias de las guaridas ya no acaban dentro de edificios.** Un guardia que empieza una pose ahora se gira hacia un espacio libre, así que la pose no puede llevarlo a través de una pared. Si aun así uno queda encerrado tras una pared (durante una pelea, por ejemplo), se le saca fuera de la vista en unos 2 segundos.
+- **Con mando, la lista de caídos desplegada en la pantalla de bandas ahora se desplaza en el mismo sentido que su barra** (stick a la izquierda mueve la barra a la izquierda).
+- **Las guerras de bandas ya no muestran días negativos al cargar una partida anterior.** Las guerras en marcha conservan su progreso en lugar de congelarse hasta que el reloj del juego las alcance. Los eventos del Historial posteriores a la partida cargada muestran "Sin fecha" en lugar de un día futuro, y los Nemesis muertos después de ese punto no cuentan como bajas recientes hasta que llegue su día.
+
 ## [1.7.0] - 2026-12-16
 
 ### English

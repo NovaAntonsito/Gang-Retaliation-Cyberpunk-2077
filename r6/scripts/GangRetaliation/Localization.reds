@@ -73,7 +73,7 @@ public class GREnglish extends ModLocalizationPackage {
         this.Text("GR-SetDebugOnScreenStronghold", "On-screen: Strongholds");
         this.Text("GR-SetDebugOnScreenStrongholdDesc", "Stronghold placement/scanning messages (location picks, moves, revalidation). These always write to gamelog.log regardless of the debug log setting - this only controls whether they also show on screen.");
         this.Text("GR-CatAbout", "About");
-        this.Text("GR-SetVersion", "Gang Retaliation v1.7.0");
+        this.Text("GR-SetVersion", "Gang Retaliation v1.7.1");
         this.Text("GR-SetVersionDesc", "Informational only. Toggling this has no effect.");
         this.Text("GR-CatHud", "HUD");
         this.Text("GR-SetNameplateScale", "Enemy health bar size");
@@ -163,6 +163,10 @@ public class GREnglish extends ModLocalizationPackage {
         this.Text("GR-CatWar", "Gang wars");
         this.Text("GR-SetWarChance", "New war (% per day)");
         this.Text("GR-SetWarChanceDesc", "Chance per in-game day that a gang attacks a district held by another. The stronger gang tends to win; gangs whose Nemeses you kill get weaker.");
+        this.Text("GR-SetWarIncursion", "Turf incursions (% of new wars)");
+        this.Text("GR-SetWarIncursionDesc", "Share of new wars where a gang pushes into a district it already has a foothold in. The rest are power grabs: a gang, picked more often the stronger it is, attacks a weaker gang's district next to its own turf. Higher keeps wars in the few shared districts; lower spreads them across the city.");
+        this.Text("GR-SetWarScavAnywhere", "Scavengers strike anywhere (% of their power grabs)");
+        this.Text("GR-SetWarScavAnywhereDesc", "Power grabs only hit districts next to the attacking gang's own turf. Scavengers have no real turf, only small bands spread across the city, so this share of their power grabs ignores borders and can hit any district.");
         this.Text("GR-SetSkirmishChance", "Street shootouts (% per minute)");
         this.Text("GR-SetSkirmishChanceDesc", "In a district at war, chance per minute that two groups of the warring gangs shoot it out near you. 0 turns them off.");
         this.Text("GR-SetVehWarCity", "Vehicular gang wars: NC (% of skirmishes)");
@@ -273,6 +277,7 @@ public class GREnglish extends ModLocalizationPackage {
         this.Text("GR-MenuRumors", "Recent rumors");
         this.Text("GR-MenuNoRumors", "Nothing new on the streets yet.");
         this.Text("GR-MenuDay", "DAY %d");
+        this.Text("GR-MenuDayUnknown", "UNKNOWN");
         this.Text("GR-MenuNoTerritory", "The territory map appears a few seconds after loading a save.");
         this.Text("GR-MenuHintView", "CHANGE VIEW");
         this.Text("GR-SetReturnChance", "Return from the dead (%)");
@@ -701,7 +706,7 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-SetDebugOnScreenStronghold", "En pantalla: Guaridas");
         this.Text("GR-SetDebugOnScreenStrongholdDesc", "Mensajes de colocacion/escaneo de guaridas (eleccion de ubicacion, mudanzas, revalidacion). Estos siempre se escriben en gamelog.log sin importar el log de depuración - esto solo controla si tambien se muestran en pantalla.");
         this.Text("GR-CatAbout", "Acerca de");
-        this.Text("GR-SetVersion", "Gang Retaliation v1.7.0");
+        this.Text("GR-SetVersion", "Gang Retaliation v1.7.1");
         this.Text("GR-SetVersionDesc", "Solo informativo. Activarlo o desactivarlo no hace nada.");
         this.Text("GR-CatHud", "HUD");
         this.Text("GR-SetNameplateScale", "Tamaño de la barra de vida enemiga");
@@ -789,6 +794,10 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-CatWar", "Guerras de bandas");
         this.Text("GR-SetWarChance", "Guerra nueva (% por día)");
         this.Text("GR-SetWarChanceDesc", "Probabilidad por día de juego de que una banda ataque un distrito de otra. Suele ganar la más fuerte; las bandas a las que les matas Némesis se debilitan.");
+        this.Text("GR-SetWarIncursion", "Incursiones de territorio (% de guerras nuevas)");
+        this.Text("GR-SetWarIncursionDesc", "Parte de las guerras nuevas en las que una banda entra en un distrito donde ya tiene presencia. El resto son golpes de poder: una banda, elegida más a menudo cuanto más fuerte es, ataca un distrito de una banda más débil junto a su propio territorio. Más alto mantiene las guerras en los pocos distritos compartidos; más bajo las reparte por la ciudad.");
+        this.Text("GR-SetWarScavAnywhere", "Scavs atacan en cualquier sitio (% de sus golpes de poder)");
+        this.Text("GR-SetWarScavAnywhereDesc", "Los golpes de poder solo alcanzan distritos junto al territorio de la banda atacante. Los Scavs no tienen territorio real, solo pequeñas bandas repartidas por la ciudad, así que esta parte de sus golpes de poder ignora las fronteras y puede caer en cualquier distrito.");
         this.Text("GR-SetSkirmishChance", "Tiroteos en la calle (% por minuto)");
         this.Text("GR-SetSkirmishChanceDesc", "En un distrito en guerra, probabilidad por minuto de que dos grupos de las bandas enfrentadas se tiroteen cerca de ti. 0 los desactiva.");
         this.Text("GR-SetVehWarCity", "Guerras de bandas en auto: NC (% de escaramuzas)");
@@ -899,6 +908,7 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-MenuRumors", "Rumores recientes");
         this.Text("GR-MenuNoRumors", "Todavía no hay novedades en la calle.");
         this.Text("GR-MenuDay", "DIA %d");
+        this.Text("GR-MenuDayUnknown", "SIN FECHA");
         this.Text("GR-MenuNoTerritory", "El mapa de territorio aparece unos segundos después de cargar la partida.");
         this.Text("GR-MenuHintView", "CAMBIAR VISTA");
         this.Text("GR-SetReturnChance", "Volver de la muerte (%)");

@@ -389,6 +389,12 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
     private let m_fallenDrag: wref<inkSliderController>;
     private let m_fallenScroller: wref<inkScrollController>;
     private let m_fallenSyncing: Bool;
+    // 2026-12-21 (RedFalcon: on a controller, left slid the expanded fallen row left - "mechanically logical", but
+    // players expect it to follow the scroll bar, the opposite way): the native scroller's gamepad input is off for
+    // this row (scrollSpeedGamepad 0, mouse wheel untouched) and OnGRMenuAxis drives it instead, stick left = bar left.
+    // Only while the cursor is over the row, like the native scroller (useGlobalInput false).
+    private let m_fallenHover: Bool;
+    private let m_fallenContentW: Float;
     private let m_gangTitle: wref<inkText>;
     private let m_gangCount: wref<inkText>;
     private let m_marks: wref<inkHorizontalPanel>;
@@ -603,6 +609,7 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
         this.CreateHints(root);
 
         this.RegisterToGlobalInputCallback(n"OnPostOnRelease", this, n"OnGRGlobalInput");
+        this.RegisterToGlobalInputCallback(n"OnPostOnAxis", this, n"OnGRMenuAxis");
         this.Refresh();
         super.OnInitialize();
         this.BringToFront();
@@ -667,6 +674,7 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
 
     protected cb func OnUninitialize() -> Bool {
         this.UnregisterFromGlobalInputCallback(n"OnPostOnRelease", this, n"OnGRGlobalInput");
+        this.UnregisterFromGlobalInputCallback(n"OnPostOnAxis", this, n"OnGRMenuAxis");
         if IsDefined(this.m_data) && !this.m_bounty {
             this.m_data.SetPage(this.m_page);
             this.m_data.SetArsenalPage(this.m_arsenalPage);
@@ -1551,7 +1559,12 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
         host.SetMargin(new inkMargin(0.0, 20.0, 0.0, 0.0));
         host.SetSize(new Vector2(2560.0, cardH + barGap + barH));
         host.SetInteractive(true);
+        host.RegisterToCallback(n"OnHoverOver", this, n"OnGRFallenHoverOver");
+        host.RegisterToCallback(n"OnHoverOut", this, n"OnGRFallenHoverOut");
         host.Reparent(block);
+        this.m_fallenHover = false;
+        // cards 420 + 20 gap each, then the 160-wide collapse card (+20)
+        this.m_fallenContentW = Cast<Float>(ArraySize(fallen)) * 440.0 + 180.0;
 
         let scroll: ref<inkScrollArea> = new inkScrollArea();
         scroll.SetAnchor(inkEAnchor.TopLeft);
@@ -1568,7 +1581,7 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
         scroller.ScrollArea = inkScrollAreaRef.Create(scroll);
         scroller.direction = inkEScrollDirection.Horizontal;
         scroller.scrollSpeedMouse = 75.0;
-        scroller.scrollSpeedGamepad = 75.0;
+        scroller.scrollSpeedGamepad = 0.0;  // the stick is handled by OnGRMenuAxis (bar direction), see m_fallenHover
         scroller.useGlobalInput = false;  // see the detail panel's scroller above - scope wheel to hover
         host.AttachController(scroller);
         this.m_fallenScroller = scroller;
@@ -1701,6 +1714,42 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
         if IsDefined(this.m_fallenGrip) {
             this.m_fallenGrip.SetTintColor(this.Red());
         }
+        return false;
+    }
+
+    protected cb func OnGRFallenHoverOver(evt: ref<inkPointerEvent>) -> Bool {
+        this.m_fallenHover = true;
+        return false;
+    }
+
+    protected cb func OnGRFallenHoverOut(evt: ref<inkPointerEvent>) -> Bool {
+        this.m_fallenHover = false;
+        return false;
+    }
+
+    // Stick left/right over the expanded fallen row moves it the way the scroll bar moves (left = towards the start).
+    protected cb func OnGRMenuAxis(evt: ref<inkPointerEvent>) -> Bool {
+        if !this.m_fallenHover || !IsDefined(this.m_fallenScroller) || !IsDefined(this.m_fallenDrag) {
+            return false;
+        }
+        // Right stick only: the left stick moves the cursor, so reading it would scroll whenever the cursor crossed the row.
+        if !evt.IsAction(n"right_stick_x") {
+            return false;
+        }
+        let axis: Float = evt.GetAxisData();
+        if AbsF(axis) < 0.2 {
+            return false;
+        }
+        let range: Float = this.m_fallenContentW - 2560.0;
+        if range <= 1.0 {
+            return false;
+        }
+        this.m_fallenScroller.UpdateScrollPositionFromScrollArea();
+        let pos: Float = ClampF(this.m_fallenScroller.position + axis * 25.0 / range, 0.0, 1.0);
+        this.m_fallenScroller.SetScrollPosition(pos);
+        this.m_fallenSyncing = true;
+        this.m_fallenDrag.Setup(0.0, 1.0, pos);
+        this.m_fallenSyncing = false;
         return false;
     }
 
@@ -2043,6 +2092,9 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
     }
 
     private func DayText(day: Int32) -> String {
+        if day == -2 {
+            return this.T("GR-MenuDayUnknown");
+        }
         return this.Fmt(this.T("GR-MenuDay"), "%d", IntToString(day));
     }
 
@@ -2167,12 +2219,22 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
         }
         let total: Int32 = hist.Count();
         let lastDay: Int32 = -1;
+        // Events dated after today (an older save was loaded; GR's data lives outside the save) show
+        // "UNKNOWN" instead of a future day, grouped under one header (-2 = unknown in DayText).
+        let today: Int32 = 2147483647;
+        let spawner: ref<GRSpawner> = GameInstance.GetScriptableSystemsContainer(this.GetPlayerControlledObject().GetGame()).Get(n"GangRetaliation.GRSpawner") as GRSpawner;
+        if IsDefined(spawner) {
+            today = Cast<Int32>(spawner.GetGameDay());
+        }
         let shown: Int32 = 0;
         // Newest first: the Day readout above already shows "now", so we walk the log backwards.
         let i: Int32 = total - 1;
         while i >= 0 {
             if this.HistoryEventMatches(hist, i, memberFilter, gangFilter) {
                 let day: Int32 = hist.Day(i);
+                if day > today {
+                    day = -2;
+                }
                 this.AddHistoryRow(panel, day, day != lastDay, hist.Kind(i), this.RenderHistoryText(hist.Text(i)));
                 lastDay = day;
                 shown += 1;

@@ -8,6 +8,8 @@ War.weakDays = 3
 War.weakPenalty = 3
 War.maxWars = 2
 War.maxRumors = 8
+-- 2026-12-21: power grabs only reach districts next to the attacker's base (owned, or >= this much influence)
+War.baseInfluence = 15
 
 -- 2026-11-30: influence data (district.inf, per-gang 0-100) moved out of this table into the new native
 -- GRTerritory system (persistent, save-scoped automatically, unlike this module's own on-disk Store which
@@ -134,7 +136,7 @@ function War.recentLosses(campaign, gang, day)
     local count = 0
     for _, n in ipairs(campaign.nemeses) do
         if n.gang == gang and n.status == "dead" and (n.diedBy == nil or n.diedBy == "v") and n.deathDay
-            and day - n.deathDay <= War.weakDays then
+            and n.deathDay <= day and day - n.deathDay <= War.weakDays then
             count = count + 1
         end
     end
@@ -208,6 +210,18 @@ local function advanceWars(campaign, w, today, ctx)
                 if War.owner(war.district) == war.a then
                     rumor(w, today, "warWon", war.a, war.d, war.district, ctx)
                 else
+                    -- 2026-12-21 (RedFalcon: "half feels good"): a failed attack keeps only half of what it gained
+                    -- in this war; the defender gets the rest back. Keeps the holder clearly on top while a loss
+                    -- still leaves a trace (and slowly builds toward War.baseInfluence for border pushes).
+                    -- Wars started before this change have no aStart and are left as they are.
+                    if war.aStart then
+                        local giveBack = math.floor((t:GetInfluence(index, war.a) - war.aStart) / 2)
+                        if giveBack > 0 then
+                            t:AdjustInfluence(index, war.a, -giveBack)
+                            t:AdjustInfluence(index, war.d, giveBack)
+                            t:Normalize(index)
+                        end
+                    end
                     rumor(w, today, "warHeld", war.d, war.a, war.district, ctx)
                 end
             else
@@ -215,6 +229,42 @@ local function advanceWars(campaign, w, today, ctx)
             end
         end
     end
+end
+
+-- 2026-12-20 (RedFalcon, after a player saw only Voodoo Boys vs Animals in 50 hours): attackers are drawn
+-- weighted by War.strength instead of always taking the strongest gang, so stronger gangs still start more wars
+-- but every gang gets a turn. items = { { gang = ..., w = strength }, ... }; returns gang, index (nil if empty).
+local function weightedPick(items, ctx)
+    local total = 0
+    for _, it in ipairs(items) do total = total + math.max(0, it.w) end
+    if total <= 0 then return nil end
+    local r = ctx.random() * total
+    for i, it in ipairs(items) do
+        r = r - math.max(0, it.w)
+        if r < 0 then return it.gang, i end
+    end
+    return items[#items].gang, #items
+end
+
+-- 2026-12-21 (RedFalcon): power grabs follow borders. A gang's base = districts it owns or holds >= War.baseInfluence
+-- in; it can only grab base districts it doesn't own or their neighbors (GRTerritory.NeighborsCsv). A gang with no base
+-- at all can strike anywhere (so a wiped-out gang can come back); Scavengers, scattered small bands, also strike
+-- anywhere on warScavAnywherePercent (default 10) of their power grabs. Returns nil = no limit.
+local function reachOf(t, w, gang, ctx)
+    if gang == "Scavengers" and ctx.random() * 100 < ((ctx.settings and ctx.settings.warScavAnywherePercent) or 10) then
+        return nil
+    end
+    local reach, any = {}, false
+    for _, key in ipairs(w.order) do
+        local index = t:FindDistrictIndex(key)
+        if index >= 0 and (t:Owner(index) == gang or t:GetInfluence(index, gang) >= War.baseInfluence) then
+            any = true
+            reach[key] = true
+            for n in string.gmatch(t:NeighborsCsv(key) or "", "[^,]+") do reach[n] = true end
+        end
+    end
+    if not any then return nil end
+    return reach
 end
 
 local function startWar(campaign, w, today, ctx, gangs)
@@ -225,39 +275,50 @@ local function startWar(campaign, w, today, ctx, gangs)
         local index = t:FindDistrictIndex(key)
         if index >= 0 and not War.activeWarAt(campaign, key) then
             local owner = t:Owner(index)
-            local best, bestStrength = nil, 0
+            local rivals = {}
             for gang in pairs(Names.gangLabels) do
-                local value = t:GetInfluence(index, gang)
-                if gang ~= owner and value > 0 then
-                    local s = War.strength(campaign, gang, today)
-                    if s > bestStrength then best, bestStrength = gang, s end
+                if gang ~= owner and t:GetInfluence(index, gang) > 0 then
+                    table.insert(rivals, { gang = gang, w = War.strength(campaign, gang, today) })
                 end
             end
+            local best = weightedPick(rivals, ctx)
             if best then table.insert(candidates, { key = key, a = best, d = owner }) end
         end
     end
     local pick
-    if #candidates > 0 and ctx.random() < 0.75 then
+    -- share of turf incursions vs power grabs: setting warIncursionPercent (default 25, 2026-12-20; was fixed 75)
+    local incursion = ((ctx.settings and ctx.settings.warIncursionPercent) or 25) / 100
+    if #candidates > 0 and ctx.random() < incursion then
         pick = candidates[math.floor(ctx.random() * #candidates) + 1]
     else
-        local strongest, top = nil, 0
+        -- Power grab: the attacker is drawn weighted by strength (was always the strongest gang); a gang
+        -- with no weaker district owner to hit drops out and the draw repeats among the rest.
+        local pool = {}
         for _, gang in ipairs(gangs) do
-            local s = War.strength(campaign, gang, today)
-            if s > top then strongest, top = gang, s end
+            table.insert(pool, { gang = gang, w = War.strength(campaign, gang, today) })
         end
-        local targets = {}
-        for _, key in ipairs(w.order) do
-            local index = t:FindDistrictIndex(key)
-            local owner = index >= 0 and t:Owner(index) or nil
-            if owner and owner ~= "" and owner ~= strongest and not War.activeWarAt(campaign, key)
-                and War.strength(campaign, owner, today) < top then
-                table.insert(targets, { key = key, a = strongest, d = owner })
+        while not pick and #pool > 0 do
+            local attacker, at = weightedPick(pool, ctx)
+            local top = pool[at].w
+            table.remove(pool, at)
+            local reach = reachOf(t, w, attacker, ctx)
+            local targets = {}
+            for _, key in ipairs(w.order) do
+                local index = t:FindDistrictIndex(key)
+                local owner = index >= 0 and t:Owner(index) or nil
+                if owner and owner ~= "" and owner ~= attacker and not War.activeWarAt(campaign, key)
+                    and (reach == nil or reach[key])
+                    and War.strength(campaign, owner, today) < top then
+                    table.insert(targets, { key = key, a = attacker, d = owner })
+                end
             end
+            if #targets > 0 then pick = targets[math.floor(ctx.random() * #targets) + 1] end
         end
-        if #targets > 0 then pick = targets[math.floor(ctx.random() * #targets) + 1] end
     end
     if not pick then return end
+    local pickIndex = t:FindDistrictIndex(pick.key)
     table.insert(w.wars, { district = pick.key, a = pick.a, d = pick.d, start = today,
+        aStart = pickIndex >= 0 and t:GetInfluence(pickIndex, pick.a) or nil,
         finish = today + 2 + math.floor(ctx.random() * 3) })
     rumor(w, today, "warStart", pick.a, pick.d, pick.key, ctx)
 end
@@ -270,10 +331,24 @@ function War.update(campaign, ctx)
         w.lastDay = today
         return
     end
-    if w.lastDay >= today then return end
+    if today < w.lastDay then
+        -- The day went backwards: an older save was loaded (GR's data lives outside the game save) or
+        -- the dev day offset reset on restart. Shift the war timeline back by the same amount so
+        -- running wars keep their progress instead of showing negative days and freezing until the
+        -- clock catches up.
+        local shift = today - w.lastDay
+        for _, war in ipairs(w.wars) do
+            war.start = war.start + shift
+            war.finish = war.finish + shift
+        end
+        for _, m in ipairs(w.rumors) do m.day = m.day + shift end
+        w.lastDay = today
+        return
+    end
+    if w.lastDay == today then return end
     w.lastDay = today
     advanceWars(campaign, w, today, ctx)
-    if #w.wars < War.maxWars and ctx.random() * 100 < (ctx.settings.warChancePercent or 30) then
+    if #w.wars < War.maxWars and ctx.random() * 100 < (ctx.settings.warChancePercent or 70) then
         startWar(campaign, w, today, ctx, ctx.gangs or {})
     end
 end
