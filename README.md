@@ -3,7 +3,7 @@
 **A Nemesis system for Night City.** Gangers who survive a fight with V don't vanish: they remember you, get stronger,
 climb their gang's hierarchy and come back for revenge. Inspired by *Middle-earth: Shadow of Mordor*.
 
-Current version: 1.7.6, for Cyberpunk 2077 2.50 and 2.51. [Changelog](CHANGELOG.md) · [Nexus Mods page](https://www.nexusmods.com/cyberpunk2077/mods/36235)
+Current version: 1.7.7, for Cyberpunk 2077 2.50 and 2.51. [Changelog](CHANGELOG.md) · [Nexus Mods page](https://www.nexusmods.com/cyberpunk2077/mods/36235)
 
 ## Downloads
 
