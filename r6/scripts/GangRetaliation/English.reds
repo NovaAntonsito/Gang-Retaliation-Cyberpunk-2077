@@ -58,7 +58,7 @@ public class GREnglish extends ModLocalizationPackage {
         this.Text("GR-SetDebugOnScreenStronghold", "On-screen: Strongholds");
         this.Text("GR-SetDebugOnScreenStrongholdDesc", "Stronghold placement/scanning messages (location picks, moves, revalidation). These always write to gamelog.log regardless of the debug log setting - this only controls whether they also show on screen.");
         this.Text("GR-CatAbout", "About");
-        this.Text("GR-SetVersion", "Gang Retaliation v1.7.6");
+        this.Text("GR-SetVersion", "Gang Retaliation v1.7.7");
         this.Text("GR-SetVersionDesc", "Informational only. Toggling this has no effect.");
         this.Text("GR-CatHud", "HUD");
         this.Text("GR-SetNameplateScale", "Enemy health bar size");

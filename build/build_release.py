@@ -9,8 +9,8 @@
    "Gang Retaliation V<version>.zip" from only that tree. README, CHANGELOG, docs/ and build/ are NOT shipped.
    RELEASE_NOTES.md in the version folder is regenerated from CHANGELOG.md, and NEXUS_CHANGELOG.txt next to it
    (one line per entry, "ADDED: ...", English only) for the Nexus upload, since Nexus makes every line its own entry.
-4. Local builds also copy the newest addon zips into that folder for Nova: Gang Retaliation Portraits
-   (Distribution/GangRetaliationPortraits/<newest>/) and GR Spawn Studio (Distribution/GRSpawnStudio/<newest>/).
+4. The addons (Portraits, Spawn Studio) and the Translation Kit are not copied in: they have their own release pages, and
+   RELEASE_NOTES.md links to them (EXTRAS below).
 Never touches the game folder. Warns (does not fail) if the installed scripts differ from this tree.
 """
 import os
@@ -26,7 +26,7 @@ HERE = Path(__file__).resolve().parent
 MOD = HERE.parent                                   # Working/GangRetaliation
 ROOT = MOD.parent.parent                            # CYBERPUNK MODS
 NAME = "GangRetaliation"
-VERSION = "1.7.6"
+VERSION = "1.7.7"
 ZIP_NAME = f"Gang Retaliation V{VERSION}.zip"
 
 GAME = Path(r"H:\SteamLibrary\steamapps\common\Cyberpunk 2077")
@@ -158,10 +158,6 @@ def nexus_changelog():
     return "".join(f"{k}: {t}\n" for k, t in entries)
 
 
-# 2026-12-16 (RedFalcon: "always include the latest version of GR spawn and portraits"): every local GR distro carries
-# the newest zip of each addon. CI has no Distribution folder, so there it's skipped.
-ADDONS = ["GangRetaliationPortraits", "GRSpawnStudio"]
-
 # 2026-12-22 (RedFalcon): GitHub releases carry only GR's zip. The addons and the Translation Kit have their own release
 # pages (tags portraits, spawn-studio, translation-kit); these links go under the changelog, on GitHub only.
 PAGES = "https://github.com/NovaAntonsito/Gang-Retaliation-Cyberpunk-2077/releases/tag/"
@@ -169,23 +165,6 @@ EXTRAS = f"""### Optional downloads / Descargas opcionales
 - [Nemesis Portraits]({PAGES}portraits): portraits in the NEMESIS menu / retratos en el menú NEMESIS
 - [Translation Kit]({PAGES}translation-kit): for translators / para traductores
 """
-
-
-def version_key(name):
-    return [int(x) if x.isdigit() else x for x in re.split(r"[.\-]", name)]
-
-
-def copy_addons(out):
-    for addon in ADDONS:
-        base = ROOT / "Distribution" / addon
-        versions = sorted((d for d in base.iterdir() if d.is_dir()), key=lambda d: version_key(d.name)) if base.is_dir() else []
-        zips = sorted(versions[-1].glob("*.zip")) if versions else []
-        if not zips:
-            print(f"WARNING: no {addon} zip found in {base}")
-            continue
-        for z in zips:
-            shutil.copy2(z, out / z.name)
-            print(f"  + addon {z.name} ({versions[-1].name})")
 
 
 def main():
@@ -213,8 +192,6 @@ def main():
     shutil.copy2(zip_path, out / ZIP_NAME)
     (out / "RELEASE_NOTES.md").write_text(release_notes().rstrip() + "\n\n" + EXTRAS, encoding="utf-8")
     (out / "NEXUS_CHANGELOG.txt").write_text(nexus_changelog(), encoding="utf-8")
-    if not os.environ.get("GR_OUT"):
-        copy_addons(out)
 
     with zipfile.ZipFile(out / ZIP_NAME) as z:
         names = z.namelist()
