@@ -293,7 +293,33 @@ protected cb func OnStatusEffectApplied(evt: ref<ApplyStatusEffectEvent>) -> Boo
             }
         }
     }
-    return wrappedMethod(evt);
+    // 2026-12-23: any quickhack effect ends the idle pose before the game starts the hack's own reaction; a knockout
+    // (Defeated / Unconscious / System Collapse) is only visible once the game has handled the effect.
+    let applied: Bool = IsDefined(evt) && !evt.isAppliedOnSpawn;
+    if applied && IsDefined(evt.staticData) {
+        let tags: array<CName> = evt.staticData.GameplayTags();
+        if ArrayContains(tags, n"Quickhack") {
+            GRBreakPose(this, "hackeo");
+        }
+    }
+    let result: Bool = wrappedMethod(evt);
+    if applied && GRDetection.IsNeutralized(this) {
+        GRBreakPose(this, "noqueo");
+    }
+    return result;
+}
+
+// 2026-12-23: Cyberpsychosis. Vanilla targets the squadmates here; GRSpawner adds our own spawns (see OnCyberpsychosis).
+@wrapMethod(MadnessEffector)
+protected func ActionOn(owner: ref<GameObject>) -> Void {
+    wrappedMethod(owner);
+    let npc: ref<NPCPuppet> = owner as NPCPuppet;
+    if IsDefined(npc) {
+        let spawner: ref<GRSpawner> = GRSpawner.Get(npc.GetGame());
+        if IsDefined(spawner) {
+            spawner.OnCyberpsychosis(npc);
+        }
+    }
 }
 
 @wrapMethod(DamageSystem)

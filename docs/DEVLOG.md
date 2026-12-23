@@ -12,6 +12,12 @@ build (rebuilt 2026-12-07, released on GitHub as v1.6.0).
 **Tags:** **[tested]** = confirmed in game by RedFalcon. **[untested]** = compiles and is deployed, but not
 confirmed in game yet. Untagged items are logging, tooling or internal changes.
 
+### Unreleased (after 1.7.6)
+
+- **Cyberpsychosis on any GR spawn (2026-12-23) [tested in game by RedFalcon: stronghold + car ambush]:** it took ~5 s for a fight to start. Vanilla's `MadnessEffector` targets the NPC's squadmates (stronghold guards do share a squad: 17 of 17), but doesn't tell the others, who stayed posed until attacked. `GRSpawner.OnCyberpsychosis` (from a `MadnessEffector.ActionOn` wrap in Traits.reds) makes the target and every GR spawn within 25 m threats to each other: strongholds, ambushes, raids, wars, crews on foot. V is never added, so stealth holds.
+- **Posed guards react at once (2026-12-23) [tested in game by RedFalcon]:** player report plus RedFalcon's tests with CrT Ragdoll Enabler off: a headshot or any quickhack on a stronghold guard in an idle pose only showed once the animation ended. `StopInDevice` lets the clip play out (log: 85% of 1,280 releases still posed a second later). New `GRSpawner.BreakPoseNow` / `LeavePoseFast`, called from the hit, death and status effect hooks: alive = `SendFastExitSignal`, then `StopNpcInWorkspot` if still posed 0.5 s later; down = `StopNpcInWorkspot` + forced ragdoll. Takedowns and finishers are skipped. A mere noise keeps the slow exit. Bait checked in game too.
+- **Per-guard lists cleared on reset (2026-12-23) [untested]:** `DespawnWorkspotTest` left three of them (`m_workspotReactSince`, `m_workspotAlertMuteUntil`, `m_workspotHomeWalks`) uncleared, so later guards could read old timers.
+
 ### 1.7.6 (2026-12-22)
 
 - **Names in every language (2026-12-22) [tested in Japanese, English and Spanish]:** fixers, districts and Badlands areas use the game's own translated names (district names used to stay in the language the campaign was started in); gang names are texts (`GR-Gangs-*`). The Territory columns no longer depend on English region names, and long traits wrap on the Nemesis cards. Core/War/Menu/Rewards/Stronghold.reds, names.lua, war.lua, init.lua.
