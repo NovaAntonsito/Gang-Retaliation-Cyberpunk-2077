@@ -10,7 +10,7 @@ build (rebuilt 2026-12-07, released on GitHub as v1.6.0).
 **Tags:** **[tested]** = confirmed in game by RedFalcon. **[untested]** = compiles and is deployed, but not
 confirmed in game yet. Untagged items are logging, tooling or internal changes.
 
-### 1.7.6 (unreleased)
+### 1.7.6 (2026-12-22)
 
 - **Names in every language (2026-12-22) [tested in Japanese, English and Spanish]:** fixers, districts and Badlands areas use the game's own translated names (district names used to stay in the language the campaign was started in); gang names are texts (`GR-Gangs-*`). The Territory columns no longer depend on English region names, and long traits wrap on the Nemesis cards. Core/War/Menu/Rewards/Stronghold.reds, names.lua, war.lua, init.lua.
 - **Totals line (2026-12-22) [verified in game]:** the gold totals at the top right now sit on their own line under the gang tabs, because the two overlapped with longer names (`CreateHeader` in Menu.reds).
