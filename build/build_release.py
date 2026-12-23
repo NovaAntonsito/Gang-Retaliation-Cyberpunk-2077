@@ -26,7 +26,7 @@ HERE = Path(__file__).resolve().parent
 MOD = HERE.parent                                   # Working/GangRetaliation
 ROOT = MOD.parent.parent                            # CYBERPUNK MODS
 NAME = "GangRetaliation"
-VERSION = "1.7.5"
+VERSION = "1.7.6"
 ZIP_NAME = f"Gang Retaliation V{VERSION}.zip"
 
 GAME = Path(r"H:\SteamLibrary\steamapps\common\Cyberpunk 2077")
@@ -81,7 +81,8 @@ def check_version():
         (Path("CHANGELOG.md"), rf"^## \[?{re.escape(VERSION)}\]?\b"),
         (Path("README.md"), rf"Current version: {re.escape(VERSION)}\b"),
         # Mod Settings version display (en + es, same untranslated "Gang Retaliation vX.X.X" text in both).
-        (Path("r6/scripts/GangRetaliation/Localization.reds"), rf'"Gang Retaliation v{re.escape(VERSION)}"'),
+        (Path("r6/scripts/GangRetaliation/English.reds"), rf'"Gang Retaliation v{re.escape(VERSION)}"'),
+        (Path("r6/scripts/GangRetaliation/Spanish.reds"), rf'"Gang Retaliation v{re.escape(VERSION)}"'),
         # CET overlay window title.
         (INIT_LUA, rf'VERSION = "{re.escape(VERSION)}"'),
     ]
@@ -161,6 +162,14 @@ def nexus_changelog():
 # the newest zip of each addon. CI has no Distribution folder, so there it's skipped.
 ADDONS = ["GangRetaliationPortraits", "GRSpawnStudio"]
 
+# 2026-12-22 (RedFalcon): GitHub releases carry only GR's zip. The addons and the Translation Kit have their own release
+# pages (tags portraits, spawn-studio, translation-kit); these links go under the changelog, on GitHub only.
+PAGES = "https://github.com/NovaAntonsito/Gang-Retaliation-Cyberpunk-2077/releases/tag/"
+EXTRAS = f"""### Optional downloads / Descargas opcionales
+- [Nemesis Portraits]({PAGES}portraits): portraits in the NEMESIS menu / retratos en el menú NEMESIS
+- [Translation Kit]({PAGES}translation-kit): for translators / para traductores
+"""
+
 
 def version_key(name):
     return [int(x) if x.isdigit() else x for x in re.split(r"[.\-]", name)]
@@ -202,7 +211,7 @@ def main():
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(shipped_bytes(rel))
     shutil.copy2(zip_path, out / ZIP_NAME)
-    (out / "RELEASE_NOTES.md").write_text(release_notes(), encoding="utf-8")
+    (out / "RELEASE_NOTES.md").write_text(release_notes().rstrip() + "\n\n" + EXTRAS, encoding="utf-8")
     (out / "NEXUS_CHANGELOG.txt").write_text(nexus_changelog(), encoding="utf-8")
     if not os.environ.get("GR_OUT"):
         copy_addons(out)

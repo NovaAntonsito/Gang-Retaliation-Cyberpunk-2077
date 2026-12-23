@@ -1,5 +1,37 @@
 # Changelog - Gang Retaliation
 
+## [1.7.6] - 2026-12-22
+
+### English
+
+#### Added
+- **Translation support.** Other languages can now be added as separate mods, including phone texts, quests and nicknames. The optional Translation Kit download has a guide and a starter file for each language.
+
+#### Changed
+- **Fixer and district names** now follow the game's language.
+- **Spanish:** gang names now match the game's own Spanish names, and the remaining English terms (Bounty Board, gigs, intel) are translated.
+
+#### Fixed
+- The Territory screen's columns no longer get mixed up in languages that translate the district names.
+- Long trait names no longer run off the Nemesis cards.
+- The totals at the top right of the menu no longer overlap the gang names in longer languages.
+- Failed bounties on the Bounty Board no longer run into the next card when the reason is long.
+
+### Español
+
+#### Añadido
+- **Soporte para traducciones.** Ahora se pueden añadir otros idiomas como mods aparte, incluidos los mensajes del teléfono, las misiones y los apodos. La descarga opcional Translation Kit tiene una guía (en inglés) y un archivo de inicio para cada idioma.
+
+#### Cambiado
+- **Los nombres de fixers y distritos** ahora siguen el idioma del juego.
+- **Español:** los nombres de las bandas ahora coinciden con los del juego en español, y se han traducido los términos que seguían en inglés (Bounty Board, gigs, intel).
+
+#### Corregido
+- Las columnas de la pantalla de Territorio ya no se desordenan en los idiomas que traducen los nombres de los distritos.
+- Los rasgos largos ya no se salen de las tarjetas de Némesis.
+- Los totales de la parte superior derecha del menú ya no se superponen con los nombres de las bandas en los idiomas más largos.
+- Los contratos fallidos ya no invaden la tarjeta siguiente en la pantalla de recompensas cuando el motivo es largo.
+
 ## [1.7.5] - 2026-12-22
 
 ### English

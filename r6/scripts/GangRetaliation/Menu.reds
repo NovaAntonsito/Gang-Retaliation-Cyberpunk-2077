@@ -541,21 +541,19 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
         return IsDefined(this.m_data) ? this.m_data.Text(key) : key;
     }
 
+    // StrUpper leaves accented letters alone, so they are done here.
     private func Up(s: String) -> String {
         let out: String = StrUpper(s);
-        out = StrReplaceAll(out, "á", "A");
-        out = StrReplaceAll(out, "Á", "A");
-        out = StrReplaceAll(out, "é", "E");
-        out = StrReplaceAll(out, "É", "E");
-        out = StrReplaceAll(out, "í", "I");
-        out = StrReplaceAll(out, "Í", "I");
-        out = StrReplaceAll(out, "ó", "O");
-        out = StrReplaceAll(out, "Ó", "O");
-        out = StrReplaceAll(out, "ú", "U");
-        out = StrReplaceAll(out, "Ú", "U");
-        out = StrReplaceAll(out, "ü", "U");
-        out = StrReplaceAll(out, "Ü", "U");
-        out = StrReplaceAll(out, "ñ", "Ñ");
+        if UTF8StrLen(out) == StrLen(out) {
+            return out;
+        }
+        let small: array<String> = ["á", "é", "í", "ó", "ú", "ü", "ñ", "à", "â", "ä", "ã", "å", "æ", "ç", "è", "ê", "ë", "ì", "î", "ï", "ò", "ô", "ö", "õ", "ø", "ù", "û", "ý", "œ", "ą", "ć", "ę", "ł", "ń", "ś", "ź", "ż", "č", "ď", "ě", "ň", "ř", "š", "ť", "ů", "ž", "ő", "ű", "ğ", "ş"];
+        let big: array<String> = ["Á", "É", "Í", "Ó", "Ú", "Ü", "Ñ", "À", "Â", "Ä", "Ã", "Å", "Æ", "Ç", "È", "Ê", "Ë", "Ì", "Î", "Ï", "Ò", "Ô", "Ö", "Õ", "Ø", "Ù", "Û", "Ý", "Œ", "Ą", "Ć", "Ę", "Ł", "Ń", "Ś", "Ź", "Ż", "Č", "Ď", "Ě", "Ň", "Ř", "Š", "Ť", "Ů", "Ž", "Ő", "Ű", "Ğ", "Ş"];
+        let i: Int32 = 0;
+        while i < ArraySize(small) {
+            out = StrReplaceAll(out, small[i], big[i]);
+            i += 1;
+        }
         return out;
     }
 
@@ -878,8 +876,11 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
 
         let summary: ref<inkText> = this.NewText("", 40, this.Gold(), n"Medium");
         summary.SetAnchor(inkEAnchor.TopRight);
-        summary.SetAnchorPoint(new Vector2(1.0, 0.0));
-        summary.SetMargin(new inkMargin(0.0, 272.0, 120.0, 0.0));
+        summary.SetAnchorPoint(new Vector2(1.0, 0.5));
+        // Its own line, centred between the red header line (about 332) and the detail panel (from 400):
+        // on the tabs' line the two ran into each other with longer gang names or labels. Placed by its middle, since
+        // other languages use other fonts.
+        summary.SetMargin(new inkMargin(0.0, 367.0, 120.0, 0.0));
         summary.Reparent(root);
         this.m_summary = summary;
 
@@ -996,9 +997,9 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
             this.m_detailBountyNemesisId = -1;
 
             let names: array<String>;
-            ArrayPush(names, StrUpper(this.T("GR-DetailTabInfo")));
-            ArrayPush(names, StrUpper(this.T("GR-DetailTabHistory")));
-            ArrayPush(names, StrUpper(this.T("GR-DetailTabGangHistory")));
+            ArrayPush(names, this.Up(this.T("GR-DetailTabInfo")));
+            ArrayPush(names, this.Up(this.T("GR-DetailTabHistory")));
+            ArrayPush(names, this.Up(this.T("GR-DetailTabGangHistory")));
             let tabW: Float = 288.0;
             let tabGap: Float = 12.0;
             let x: Float = 0.0;
@@ -1307,6 +1308,13 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
         return StrSplit(entry.traits, "\n");
     }
 
+    // Estimated width of a size 28 bold text: a text's real size isn't known until it has been drawn. About 13 a letter
+    // (measured on a screenshot); the extra bytes of non-Latin letters stand for their extra width.
+    private func TraitWidth(text: String) -> Float {
+        let letters: Int32 = UTF8StrLen(text);
+        return Cast<Float>(letters) * 13.0 + Cast<Float>(Max(StrLen(text) - letters, 0)) * 7.5;
+    }
+
     private func TraitColor(sign: String) -> HDRColor {
         if Equals(sign, "+") {
             return this.Cyan();
@@ -1404,9 +1412,9 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
         bar.SetMargin(new inkMargin(0.0, 10.0, 0.0, 0.0));
         bar.Reparent(content);
 
-        let chips: ref<inkHorizontalPanel> = new inkHorizontalPanel();
-        chips.SetMargin(new inkMargin(0.0, 10.0, 0.0, 0.0));
-        chips.Reparent(content);
+        // A trait that wouldn't fit beside the others starts a new line (longer in some languages).
+        let chips: ref<inkHorizontalPanel>;
+        let used: Float = 0.0;
         let lines: array<String> = this.TraitLines(entry);
         let limit: Int32 = Min(ArraySize(lines), small ? 2 : 3);
         let i: Int32 = 0;
@@ -1414,6 +1422,15 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
             let parts: array<String> = StrSplit(lines[i], "|");
             if ArraySize(parts) >= 2 {
                 let prefix: String = Equals(parts[0], "?") ? "" : parts[0] + " ";
+                let chipWidth: Float = this.TraitWidth(prefix + parts[1]);
+                if !IsDefined(chips) || used + chipWidth > w - 60.0 {
+                    let first: Bool = !IsDefined(chips);
+                    chips = new inkHorizontalPanel();
+                    chips.SetMargin(new inkMargin(0.0, first ? 10.0 : 2.0, 0.0, 0.0));
+                    chips.Reparent(content);
+                    used = 0.0;
+                }
+                used += chipWidth + 22.0;
                 let chip: ref<inkText> = this.NewText(prefix + parts[1], 28, this.TraitColor(parts[0]), n"Bold");
                 chip.SetMargin(new inkMargin(0.0, 0.0, 22.0, 0.0));
                 chip.Reparent(chips);
@@ -1468,10 +1485,17 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
         tab.RegisterToCallback(n"OnRelease", this, n"OnGRTabClick");
         tab.Reparent(this.m_marks);
 
+        // Name and threat mark side by side, so the mark follows the name in any font.
+        let row: ref<inkHorizontalPanel> = new inkHorizontalPanel();
+        row.SetAnchor(inkEAnchor.TopCenter);
+        row.SetAnchorPoint(new Vector2(0.5, 0.5));
+        row.SetMargin(new inkMargin(0.0, 20.0, 0.0, 0.0));
+        row.SetFitToContent(true);
+        row.Reparent(tab);
+
         let text: ref<inkText> = this.NewText("", 32, this.Grey(), n"Medium");
-        text.SetAnchor(inkEAnchor.TopCenter);
-        text.SetAnchorPoint(new Vector2(0.5, 0.0));
-        text.Reparent(tab);
+        text.SetVAlign(inkEVerticalAlign.Center);
+        text.Reparent(row);
         ArrayPush(this.m_tabTexts, text);
 
         let bar: ref<inkRectangle> = this.NewRect(236.0, 4.0, this.DarkRed(), 1.0);
@@ -1481,12 +1505,31 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
         ArrayPush(this.m_tabBars, bar);
 
         let mark: ref<inkRectangle> = this.NewRect(14.0, 14.0, this.Red(), 1.0);
-        mark.SetAnchor(inkEAnchor.TopRight);
-        mark.SetAnchorPoint(new Vector2(1.0, 0.0));
-        mark.SetMargin(new inkMargin(0.0, 6.0, 8.0, 0.0));
+        mark.SetVAlign(inkEVerticalAlign.Center);
+        mark.SetMargin(new inkMargin(12.0, 0.0, 0.0, 0.0));
         mark.SetRotation(45.0);
-        mark.Reparent(tab);
+        mark.Reparent(row);
         ArrayPush(this.m_tabThreats, mark);
+    }
+
+    // Estimated width of capitals at size 32 (measured on screenshots). English and Spanish use the narrower Latin font.
+    private func CapsWidth(text: String) -> Float {
+        let language: String = GRLanguage();
+        let perLetter: Float = StrBeginsWith(language, "en") || StrBeginsWith(language, "es") ? 16.9 : 19.9;
+        let letters: Int32 = UTF8StrLen(text);
+        return Cast<Float>(letters) * perLetter + Cast<Float>(Max(StrLen(text) - letters, 0)) * 6.5;
+    }
+
+    // One text size for the whole tab row, small enough for its longest name.
+    private func FitTabs() {
+        let widest: Float = 0.0;
+        for tabText in this.m_tabTexts {
+            widest = MaxF(widest, this.CapsWidth(tabText.GetText()));
+        }
+        let size: Int32 = widest > 208.0 ? Max(18, Cast<Int32>(32.0 * 208.0 / widest)) : 32;
+        for tabText in this.m_tabTexts {
+            tabText.SetFontSize(size);
+        }
     }
 
     private func StyleTab(index: Int32, label: String, active: Bool, threat: Bool) {
@@ -2452,6 +2495,7 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
             this.StyleTab(i, label, i == this.m_page, threat);
             i += 1;
         }
+        this.FitTabs();
 
         let boss: ref<GRMenuEntry>;
         let lieutenants: array<ref<GRMenuEntry>>;
@@ -2743,7 +2787,11 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
         key.SetMargin(new inkMargin(0.0, 0.0, 20.0, 0.0));
         key.Reparent(row1);
 
-        let gangs: ref<inkText> = this.NewText(this.Up(this.T("GR-MenuViewGangs")), 32, this.Grey(), n"Bold");
+        // The three names have about 500 before the first gang tab.
+        let namesWidth: Float = this.CapsWidth(this.Up(this.T("GR-MenuViewGangs") + this.T("GR-MenuViewTerritory") + this.T("GR-MenuViewArsenal")));
+        let nameSize: Int32 = namesWidth > 500.0 ? Max(18, Cast<Int32>(32.0 * 500.0 / namesWidth)) : 32;
+
+        let gangs: ref<inkText> = this.NewText(this.Up(this.T("GR-MenuViewGangs")), nameSize, this.Grey(), n"Bold");
         gangs.SetVAlign(inkEVerticalAlign.Center);
         gangs.SetInteractive(true);
         gangs.RegisterToCallback(n"OnRelease", this, n"OnGRViewGangsClick");
@@ -2754,7 +2802,7 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
         sep.SetVAlign(inkEVerticalAlign.Center);
         sep.Reparent(row1);
 
-        let territory: ref<inkText> = this.NewText(this.Up(this.T("GR-MenuViewTerritory")), 32, this.Grey(), n"Bold");
+        let territory: ref<inkText> = this.NewText(this.Up(this.T("GR-MenuViewTerritory")), nameSize, this.Grey(), n"Bold");
         territory.SetVAlign(inkEVerticalAlign.Center);
         territory.SetInteractive(true);
         territory.RegisterToCallback(n"OnRelease", this, n"OnGRViewTerritoryClick");
@@ -2765,7 +2813,7 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
         sep2.SetVAlign(inkEVerticalAlign.Center);
         sep2.Reparent(row1);
 
-        let arsenal: ref<inkText> = this.NewText(this.Up(this.T("GR-MenuViewArsenal")), 32, this.Grey(), n"Bold");
+        let arsenal: ref<inkText> = this.NewText(this.Up(this.T("GR-MenuViewArsenal")), nameSize, this.Grey(), n"Bold");
         arsenal.SetVAlign(inkEVerticalAlign.Center);
         arsenal.SetInteractive(true);
         arsenal.RegisterToCallback(n"OnRelease", this, n"OnGRViewArsenalClick");
@@ -2996,15 +3044,14 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
 
     // Fixed per-region column assignment for the Territory screen, user-chosen layout (not a rolling
     // index%4 - that scattered regions unpredictably once Eastern/Southern Badlands were added). Matches
-    // against the already-localized display label GetAllDistricts()/DistrictLabel() produces (e.g. the
-    // game's own "Santo Domingo", not a raw EnumName), plus this mod's own literal "Eastern Badlands"/
-    // "Southern Badlands" region strings. Anything unmapped falls back to the last column rather than
-    // being silently dropped.
+    // the region key from GRWar.GetAllDistricts(), which is the same in every language (it used to be the
+    // English name, so the layout broke in any language that translates it). Anything unmapped falls back
+    // to the last column rather than being silently dropped.
     private func TerritoryColumnFor(region: String) -> Int32 {
         if Equals(region, "Watson") || Equals(region, "Westbrook") {
             return 0;
         }
-        if Equals(region, "Heywood") || Equals(region, "Santo Domingo") || Equals(region, "Pacifica") {
+        if Equals(region, "Heywood") || Equals(region, "SantoDomingo") || Equals(region, "Pacifica") {
             return 1;
         }
         if Equals(region, "Dogtown") {
@@ -3137,7 +3184,7 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
             let column: ref<inkVerticalPanel> = columns[colIndex];
             let stackIndex: Int32 = columnRegionCount[colIndex];
             columnRegionCount[colIndex] = stackIndex + 1;
-            let heading: ref<inkText> = this.NewText(this.Up(seen[r]), 26, this.Light(), n"Bold");
+            let heading: ref<inkText> = this.NewText(this.Up(GRWar.RegionLabel(seen[r])), 26, this.Light(), n"Bold");
             heading.SetMargin(new inkMargin(0.0, stackIndex > 0 ? 22.0 : 0.0, 0.0, 10.0));
             heading.Reparent(column);
             i = 0;
@@ -3160,14 +3207,14 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
 
         let detail: ref<inkCanvas> = new inkCanvas();
         detail.SetAnchor(inkEAnchor.TopLeft);
-        detail.SetMargin(new inkMargin(2720.0, 392.0, 0.0, 0.0));
-        detail.SetSize(new Vector2(1000.0, 1560.0));
+        detail.SetMargin(new inkMargin(2720.0, 400.0, 0.0, 0.0));
+        detail.SetSize(new Vector2(1000.0, 1520.0));
         detail.Reparent(this.m_territory);
         this.AddFill(detail, this.Panel(), 0.95);
         this.AddBorder(detail, this.Red(), 2.0, 0.45);
         let content: ref<inkVerticalPanel> = new inkVerticalPanel();
         content.SetAnchor(inkEAnchor.Fill);
-        content.SetMargin(new inkMargin(56.0, 48.0, 56.0, 48.0));
+        content.SetMargin(new inkMargin(56.0, 52.0, 56.0, 52.0));
         content.Reparent(detail);
         this.m_tDetail = content;
         this.FillDistrictDetail(selected);
@@ -3228,7 +3275,7 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
         let influences: array<String> = this.m_data.DistrictInfluence();
         let wars: array<String> = this.m_data.DistrictWars();
         let label: String = labels[pos];
-        let region: String = regions[pos];
+        let region: String = GRWar.RegionLabel(regions[pos]);
         let owner: String = owners[pos];
         let influence: String = influences[pos];
         let war: String = wars[pos];
@@ -3360,19 +3407,7 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
     }
 
     private func ArsenalGangLabel(gang: String) -> String {
-        if Equals(gang, "TygerClaws") {
-            return "Tyger Claws";
-        }
-        if Equals(gang, "SixthStreet") {
-            return "6th Street";
-        }
-        if Equals(gang, "VoodooBoys") {
-            return "Voodoo Boys";
-        }
-        if Equals(gang, "Scavengers") {
-            return "Scavs";
-        }
-        return gang;
+        return GRIntelSystem.GangLabel(gang);
     }
 
     private func ElementColor(element: Int32) -> HDRColor {
@@ -3694,6 +3729,7 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
             this.StyleArsenalTab(i, this.ArsenalGangLabel(gangs[i]), i == this.m_arsenalPage, hasWeapons);
             i += 1;
         }
+        this.FitTabs();
 
         this.m_gangTitle.SetText(this.Up(this.ArsenalGangLabel(gangKey)));
         this.m_gangCount.SetText(IntToString(ArraySize(list)));
@@ -3850,6 +3886,7 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
         this.m_augBorder = border;
         this.m_augTitle = this.PlaceText(button, this.Up(this.T("GR-MenuAugment")), 58, this.Cyan(), n"Bold", 36.0, 12.0);
         this.m_augSub = this.PlaceText(button, "", 28, this.Light(), n"Medium", 36.0, 88.0);
+        this.m_augSub.SetWrapping(true, 816.0);
     }
 
     private func UpdateAugmentButton() {
@@ -3873,6 +3910,8 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
         }
         this.m_augBorder.SetTintColor(this.m_augReady ? this.Cyan() : this.Dim());
         this.m_augTitle.SetTintColor(this.m_augReady ? this.Cyan() : this.Dim());
+        // two lines only fit in the button at the smaller size
+        this.m_augSub.SetFontSize(this.TraitWidth(text) > 816.0 ? 24 : 28);
         this.m_augSub.SetText(text);
         this.m_augSub.SetTintColor(this.m_augReady ? this.Light() : this.Grey());
     }
@@ -4743,6 +4782,7 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
             this.StyleTab(i, i == 0 ? this.T("GR-BountyAllFixers") : fixers[i], i == this.m_bFixer, threat);
             i += 1;
         }
+        this.FitTabs();
 
         let filter: String = fixers[this.m_bFixer];
         let shown: array<ref<GRBounty>>;
@@ -4962,7 +5002,7 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
             let c: ref<GRBounty> = closed[i];
             let entry: ref<GRMenuEntry> = this.BountyEntry(c.nemesisId);
             let box: ref<inkCanvas> = new inkCanvas();
-            box.SetSize(new Vector2(420.0, 140.0));
+            box.SetSize(new Vector2(420.0, 170.0));
             box.SetMargin(new inkMargin(0.0, 0.0, 20.0, 0.0));
             box.Reparent(row);
             this.AddFill(box, this.Panel(), 0.95);
@@ -4976,7 +5016,9 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
             name.Reparent(content);
             this.NewText(this.RankName(c.rank) + " · " + this.Up(this.BountyGang(c, entry)), 24, this.Grey(), n"Bold").Reparent(content);
             let status: String = c.state == 1 ? this.Up(this.T("GR-BountyPaid")) + " " + this.Money(c.paid) + " · " + GRBounties.FixerName(c.fixer) : this.Up(this.T("GR-BountyFailed")) + " · " + this.T("GR-BountyReason-" + IntToString(c.reason));
-            this.NewText(status, 24, c.state == 1 ? this.Gold() : this.Red(), n"Bold").Reparent(content);
+            let statusText: ref<inkText> = this.NewWrappedText(status, 24, c.state == 1 ? this.Gold() : this.Red(), 380.0);
+            statusText.SetFontStyle(n"Bold");
+            statusText.Reparent(content);
             i += 1;
         }
         if ArraySize(closed) > shown {

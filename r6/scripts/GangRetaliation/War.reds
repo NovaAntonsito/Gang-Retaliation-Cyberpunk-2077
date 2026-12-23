@@ -41,23 +41,37 @@ public class GRWar extends ScriptableSystem {
     // gangs - Wraiths territory isn't modeled through District.Gangs() at all, so the normal walk in
     // GetAllDistricts()/GRSpawner.GetDistrictGangs() always comes up empty there. Rather than a blanket
     // "anything named Badlands" match, this is curated to an exact, user-approved list of real
-    // neighborhoods the player confirmed in-game (district key -> display label -> region -> gang) -
+    // neighborhoods the player confirmed in-game (district key -> game LocKey -> English name -> region -> gang) -
     // deliberately leaves out plain Badlands/NorthBadlands/SouthBadlands themselves and any unlisted
     // sub-area (e.g. Yucca, Dry Creek, Spaceport). The "Eastern/Southern Badlands" region labels are this
     // mod's own grouping for display purposes only - they don't correspond to any real TweakDB district;
     // the real parent of Poppy Farm, for instance, is SouthBadlands, not Badlands.
     private static func CuratedBadlandsDistricts() -> array<String> {
         return [
-            "Badlands_RedPeaks|Red Peaks|Eastern Badlands|Wraiths",
-            "Badlands_RockyRidge|Rocky Ridge|Eastern Badlands|Wraiths",
-            "Badlands_SierraSonora|Sierra Sonora|Eastern Badlands|Wraiths",
-            "Badlands_VasquezPass|Vasquez Pass|Eastern Badlands|Wraiths",
-            "Badlands_BiotechnicaFlats|Biotechnica Flats|Southern Badlands|Wraiths",
-            "Badlands_JacksonPlains|Jackson Plains|Southern Badlands|Wraiths",
-            "Badlands_LagunaBend|Laguna Bend|Southern Badlands|Wraiths",
-            "Badlands_LasPalapas|Las Palapas Motel|Southern Badlands|Wraiths",
-            "SouthBadlands_PoppyFarm|Poppy Farm|Southern Badlands|Wraiths"
+            "Badlands_RedPeaks|51260|Red Peaks|Eastern Badlands|Wraiths",
+            "Badlands_RockyRidge|10974|Rocky Ridge|Eastern Badlands|Wraiths",
+            "Badlands_SierraSonora|10975|Sierra Sonora|Eastern Badlands|Wraiths",
+            "Badlands_VasquezPass|10976|Vasquez Pass|Eastern Badlands|Wraiths",
+            "Badlands_BiotechnicaFlats|10969|Biotechnica Flats|Southern Badlands|Wraiths",
+            "Badlands_JacksonPlains|10971|Jackson Plains|Southern Badlands|Wraiths",
+            "Badlands_LagunaBend|10972|Laguna Bend|Southern Badlands|Wraiths",
+            "Badlands_LasPalapas|44344|Las Palapas Motel|Southern Badlands|Wraiths",
+            "SouthBadlands_PoppyFarm|44340|Poppy Farm|Southern Badlands|Wraiths"
         ];
+    }
+
+    // The region part of GetAllDistricts() is a fixed key, the same in every language (the Territory screen lays out
+    // its columns by it); this is the name to show for it.
+    public static func RegionLabel(region: String) -> String {
+        if Equals(region, "Eastern Badlands") {
+            return GRText("GR-Region-EasternBadlands", region);
+        }
+        if Equals(region, "Southern Badlands") {
+            return GRText("GR-Region-SouthernBadlands", region);
+        }
+        let record: ref<District_Record> = TweakDBInterface.GetDistrictRecord(TDBID.Create("Districts." + region));
+        let name: String = IsDefined(record) ? GetLocalizedText(record.LocalizedName()) : "";
+        return StrLen(name) > 0 ? name : region;
     }
 
     public static func IsCuratedWraithsDistrict(name: String) -> Bool {
@@ -103,16 +117,19 @@ public class GRWar extends ScriptableSystem {
                         list += (StrLen(list) > 0 ? "," : "") + NameToString(gang.EnumName());
                     }
                 }
-                if isNeighborhood && StrLen(list) > 0 {
-                    ArrayPush(rows, district.EnumName() + "|" + this.DistrictLabel(district) + "|" + this.DistrictLabel(top) + "|" + list);
+                // other mods can give the Badlands areas gangs of their own; those rows come from our list below
+                if isNeighborhood && StrLen(list) > 0 && !GRWar.IsCuratedWraithsDistrict(district.EnumName()) {
+                    ArrayPush(rows, district.EnumName() + "|" + this.DistrictLabel(district) + "|" + top.EnumName() + "|" + list);
                     ArrayPush(sortKeys, top.EnumName());
                 }
             }
         }
         for row in GRWar.CuratedBadlandsDistricts() {
             let parts: array<String> = StrSplit(row, "|");
-            ArrayPush(rows, row);
-            ArrayPush(sortKeys, ArraySize(parts) > 2 ? parts[2] : "");
+            if ArraySize(parts) == 5 {
+                ArrayPush(rows, parts[0] + "|" + GRGameText(parts[1], parts[2]) + "|" + parts[3] + "|" + parts[4]);
+                ArrayPush(sortKeys, parts[3]);
+            }
         }
         // Region/column order on the Territory screen (Menu.reds) follows first-appearance order in this
         // string, not TweakDB's native GetRecords() enumeration (which doesn't match any sensible map
