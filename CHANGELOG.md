@@ -1,6 +1,6 @@
 # Changelog - Gang Retaliation
 
-## [Unreleased]
+## [1.7.5] - unreleased
 
 ### English
 
