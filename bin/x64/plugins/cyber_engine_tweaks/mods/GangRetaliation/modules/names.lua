@@ -424,14 +424,35 @@ function Names.returnedTitle(gender)
     return title.en, es
 end
 
+-- 2026-12-22: translation mods add nicknames as texts "GR-Title-<English nickname>" (plus "-F" for a separate female
+-- form). Only looked up when the language isn't one of ours. init.lua sets Names.translate.
+function Names.title(nemesis, lang)
+    local en = nemesis.titleEn
+    if lang == "es" then return nemesis.titleEs or en end
+    if lang == "en" or not en or en == "" or not Names.translate then return en end
+    local key = "GR-Title-" .. en
+    local title = isFemale(nemesis.gender) and Names.translate(key .. "-F", "") or ""
+    if title == "" then title = Names.translate(key, "") end
+    return title ~= "" and title or en
+end
+
 function Names.display(nemesis, lang)
-    local title = (lang == "es") and nemesis.titleEs or nemesis.titleEn
+    local title = Names.title(nemesis, lang)
     if not title or title == "" then return nemesis.name or "?" end
     return string.format('%s "%s"', nemesis.name or "?", title)
 end
 
+-- The gang names to show, in the current language. Names.gangLabels stays English: history.lua reads old records with it.
+local shownLabels = {}
+
+function Names.refreshLabels()
+    for gang, label in pairs(Names.gangLabels) do
+        shownLabels[gang] = Names.translate and Names.translate("GR-Gangs-" .. gang, label) or label
+    end
+end
+
 function Names.gangLabel(gang)
-    return Names.gangLabels[gang] or gang or "?"
+    return shownLabels[gang] or Names.gangLabels[gang] or gang or "?"
 end
 
 return Names

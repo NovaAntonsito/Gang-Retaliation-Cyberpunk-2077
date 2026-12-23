@@ -26,7 +26,7 @@ HERE = Path(__file__).resolve().parent
 MOD = HERE.parent                                   # Working/GangRetaliation
 ROOT = MOD.parent.parent                            # CYBERPUNK MODS
 NAME = "GangRetaliation"
-VERSION = "1.7.5"
+VERSION = "1.7.6"
 ZIP_NAME = f"Gang Retaliation V{VERSION}.zip"
 
 GAME = Path(r"H:\SteamLibrary\steamapps\common\Cyberpunk 2077")
@@ -81,7 +81,8 @@ def check_version():
         (Path("CHANGELOG.md"), rf"^## \[?{re.escape(VERSION)}\]?\b"),
         (Path("README.md"), rf"Current version: {re.escape(VERSION)}\b"),
         # Mod Settings version display (en + es, same untranslated "Gang Retaliation vX.X.X" text in both).
-        (Path("r6/scripts/GangRetaliation/Localization.reds"), rf'"Gang Retaliation v{re.escape(VERSION)}"'),
+        (Path("r6/scripts/GangRetaliation/English.reds"), rf'"Gang Retaliation v{re.escape(VERSION)}"'),
+        (Path("r6/scripts/GangRetaliation/Spanish.reds"), rf'"Gang Retaliation v{re.escape(VERSION)}"'),
         # CET overlay window title.
         (INIT_LUA, rf'VERSION = "{re.escape(VERSION)}"'),
     ]

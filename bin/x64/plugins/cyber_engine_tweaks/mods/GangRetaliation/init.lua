@@ -13,7 +13,7 @@ local RosterData = require("modules/rosterdata")
 
 -- Keep in sync with build/build_release.py's VERSION whenever it changes (that script's check_version()
 -- enforces this, along with CHANGELOG.md/README.md/Localization.reds's "Gang Retaliation vX.X.X" strings).
-local VERSION = "1.7.5"
+local VERSION = "1.7.6"
 
 local GR = {
     -- 2026-12-15 (RedFalcon: GR Spawn Studio's car sets): the convoy car lists, read-only, for GRS. Unused by GR.
@@ -55,6 +55,8 @@ end
 local function lang()
     return text("GR-Lang", "en")
 end
+
+Names.translate = text
 
 local function getSettings()
     return getSystem("GangRetaliation.GRSettings")
@@ -1149,7 +1151,12 @@ end
 local function updateWar(campaign, settings)
     local warSys = getSystem("GangRetaliation.GRWar")
     if not warSys then return end
-    if GR.warInit ~= GR.campaignId then
+    -- every time, not only on load: right after a load the texts may not be there yet (seen 2026-12-22)
+    Names.refreshLabels()
+    local core = getSystem("GangRetaliation.GRSystem")
+    local language = core and core:GetLanguage() or ""
+    if GR.warInit ~= GR.campaignId or GR.namesLanguage ~= language then
+        GR.namesLanguage = language
         local list = warSys:GetAllDistricts()
         War.init(campaign, list, function(gang) return Names.gangLabels[gang] ~= nil end)
         GR.warInit = GR.campaignId
@@ -1914,6 +1921,7 @@ local function pushMenu()
     local sys = getSystem("GangRetaliation.GRMenuData")
     if not sys then return end
     sys:Clear()
+    Names.refreshLabels()
 
     local campaign = Store.campaign(GR.campaignId)
     local list = {}
@@ -1946,7 +1954,7 @@ local function pushMenu()
                 cause = text("GR-MenuDiedV", "Killed by V")
             end
         end
-        local title = (l == "es") and n.titleEs or n.titleEn
+        local title = Names.title(n, l)
 
         local escapes = (n.escapes or 0) + ((n.origin == "escaped" or n.origin == "fled" or n.origin == "escapeddismembered" or n.origin == "fleddismembered") and 1 or 0)
         sys:Add(n.gang, Names.gangLabel(n.gang), n.rank or 1, n.status == "dead", n.name or "?", title or "",
@@ -2280,6 +2288,13 @@ local function update(delta)
             GR.strongholdCampaign = GR.campaignId
             local okS, errS = prof("pushStronghold", pcall, pushStronghold)
             if not okS then print("[GangRetaliation] Error en guarida: " .. tostring(errS)) end
+        end
+        -- 2026-12-22: names pushed right after a load stay English until the next push (the texts aren't there yet), so
+        -- push them again as soon as the texts arrive or change language.
+        local textsStamp = text("GR-Lang", "") .. "|" .. text("GR-MenuDay", "") .. "|" .. text("GR-Gangs-TygerClaws", "")
+        if textsStamp ~= GR.textsStamp then
+            GR.textsStamp = textsStamp
+            GR.menuVersion, GR.rewardsVersion = nil, nil
         end
         if Store.version ~= GR.rewardsVersion or GR.campaignId ~= GR.rewardsCampaign then
             GR.rewardsVersion = Store.version

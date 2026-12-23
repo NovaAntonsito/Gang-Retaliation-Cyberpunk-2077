@@ -74,6 +74,8 @@ function War.init(campaign, list, known)
     for entry in string.gmatch(list or "", "[^;]+") do
         local key, label, region, gangs = string.match(entry, "^([^|]*)|([^|]*)|([^|]*)|(.*)$")
         if key and w.districts[key] then
+            -- names follow the game's language; region is a fixed key (GRWar.RegionLabel)
+            w.districts[key].label, w.districts[key].region = label, region
             if t then
                 migrateIfNeeded(t, key, w.districts[key])
                 local index = t:EnsureDistrict(key, label, region, "")

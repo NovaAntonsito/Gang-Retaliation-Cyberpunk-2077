@@ -10,6 +10,13 @@ build (rebuilt 2026-12-07, released on GitHub as v1.6.0).
 **Tags:** **[tested]** = confirmed in game by RedFalcon. **[untested]** = compiles and is deployed, but not
 confirmed in game yet. Untagged items are logging, tooling or internal changes.
 
+### 1.7.6 (unreleased)
+
+- **Names in every language (2026-12-22) [tested in Japanese and English]:** fixers, districts and Badlands areas use the game's own translated names (district names used to stay in the language the campaign was started in); gang names are texts (`GR-Gangs-*`). The Territory columns no longer depend on English region names, and long traits wrap on the Nemesis cards. Core/War/Menu/Rewards/Stronghold.reds, names.lua, war.lua, init.lua.
+- **Totals line (2026-12-22) [verified in game]:** the gold totals at the top right now sit on their own line under the gang tabs, because the two overlapped with longer names (`CreateHeader` in Menu.reds).
+- **Gang tabs and late texts (2026-12-22) [verified in game]:** the red threat mark follows the gang name, and the row shrinks to fit long names (`FitTabs` in Menu.reds); the closed contract cards and the Augment hint wrap. Names no longer stay English for the first seconds after a load (`GR.textsStamp` in init.lua).
+- **Translation mods (2026-12-22) [tested with a pig latin test mod: menus, Mod Settings, phone, quests, nicknames]:** a player asked to translate GR into Japanese and for separate language files. RedFalcon: translations ship as their own mods. `Localization.reds` is now only the language picker; the texts moved unchanged to `English.reds` and `Spanish.reds` (new texts go in both). New `Translation.reds`: a translation mod extends `GRTranslation`, and GR finds it through Codeware's `Reflection`. Nicknames: `Names.title` looks up `GR-Title-<English nickname>` (plus `-F`) when the language isn't English or Spanish. `translation/` has the guide and a starter file with every text for each of the 16 game languages we don't cover, also packed as an optional download, `Gang Retaliation Translation Kit.zip` (manual download only on Nexus), all written by `build/make_translation_template.py`: run it again after any text change. The version number for a release is now in `English.reds` and `Spanish.reds`.
+
 ### 1.7.5 (2026-12-22)
 
 - **Pose crash fix (2026-12-22) [suspected cause; poses work in game, the crash itself not retested]:** a player crashed at a Scavenger stronghold while guards were getting poses. The game runs entity callbacks on worker threads, and ours read and changed the pose lists there. Now they read one object only, and one pose anchor is created at a time (`GRPoseJob`, `PoseAnchorInFlight` in `Spawner.reds`). `OnEntityEvent` has the same weakness and is left alone on purpose (no issues ever reported there). See NOTES.
@@ -260,4 +267,4 @@ Source tree for our changes to NovaAntonsito's Gang Retaliation (Cyberpunk 2077)
   in sync. `CLAUDE.md` is a pointer for AI assistants.
 - `CHANGELOG.md` release notes. Built releases go in `../../Distribution/GangRetaliation/<version>/`.
 
-Current version: 1.7.5. Nova's original zips are kept in `Other/GangRetaliation_vendor_zips/`.
+Current version: 1.7.6. Nova's original zips are kept in `Other/GangRetaliation_vendor_zips/`.

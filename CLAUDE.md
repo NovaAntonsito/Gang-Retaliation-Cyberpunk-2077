@@ -8,4 +8,4 @@ Then `README.md` (layout) and `CHANGELOG.md`.
 - `bin/.../GangRetaliation/modules/names.lua` is now OUR own file (Nova approved folding the Expanded Names lists into it directly, 2026-11-17) — it's fine, and intended, to overwrite it from `Working/`. See `NOTES.md` section 2.
 - Release with `python -I build/build_release.py` after bumping `VERSION`, `CHANGELOG.md` and `README.md`; never hand-build the zip.
 - After changing scripts, check `r6/logs/redscript_rCURRENT.log` in the game folder. Mark new findings in `NOTES.md` as verified / from code / idea.
-- Log text from the mod (`GRLog`) is in Spanish; player-facing text is localized in `Localization.reds` (English and Spanish).
+- Log text from the mod (`GRLog`) is in Spanish; player-facing text is in `English.reds` and `Spanish.reds`; after changing it, run `python -I build/make_translation_template.py`.

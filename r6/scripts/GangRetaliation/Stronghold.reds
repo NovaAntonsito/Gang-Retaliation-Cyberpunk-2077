@@ -2891,19 +2891,7 @@ public class GRIntelSystem extends ScriptableSystem {
     }
 
     public static func GangLabel(gang: String) -> String {
-        if Equals(gang, "TygerClaws") {
-            return "Tyger Claws";
-        }
-        if Equals(gang, "SixthStreet") {
-            return "6th Street";
-        }
-        if Equals(gang, "VoodooBoys") {
-            return "Voodoo Boys";
-        }
-        if Equals(gang, "Scavengers") {
-            return "Scavs";
-        }
-        return gang;
+        return StrLen(gang) > 0 ? GRText("GR-Gangs-" + gang, gang) : gang;
     }
 
     public static func ShardRecordFor(gang: String) -> TweakDBID {

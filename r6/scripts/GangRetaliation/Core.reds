@@ -6,6 +6,23 @@ public func GRLog(msg: String) {
     FTLog("[GangRetaliation] " + msg);
 }
 
+// One of our own texts (English.reds, Spanish.reds or a translation mod); the fallback if it isn't defined.
+public func GRText(key: String, fallback: String) -> String {
+    let text: String = LocalizationSystem.GetInstance(GetGameInstance()).GetText(key);
+    return StrLen(text) > 0 && NotEquals(text, key) ? text : fallback;
+}
+
+// The game's text language, like "en-us".
+public func GRLanguage() -> String {
+    return NameToString(LocalizationSystem.GetInstance(GetGameInstance()).GetInterfaceLanguage());
+}
+
+// A name the game already has in every language, by its LocKey number.
+public func GRGameText(locKey: String, fallback: String) -> String {
+    let text: String = GetLocalizedText("LocKey#" + locKey);
+    return StrLen(text) > 0 && !StrContains(text, "LocKey#") ? text : fallback;
+}
+
 // 2026-12-04 roster step 2: ordinary members (escorts, stronghold guards, war fighters) come from the Lua side as
 // "record#appearance" (modules/roster.lua picks a usable promotion-1 look from RedFalcon's sheet); a plain
 // "record" still works and spawns with a random appearance.
@@ -204,6 +221,11 @@ public class GRSystem extends ScriptableSystem {
 
     public func GetCampaignId() -> Int32 {
         return this.m_campaignId;
+    }
+
+    // The game's interface language, e.g. "en-us" (Lua refreshes the names it keeps when this changes).
+    public func GetLanguage() -> String {
+        return NameToString(LocalizationSystem.GetInstance(this.GetGameInstance()).GetInterfaceLanguage());
     }
 
     public func GetText(key: String) -> String {

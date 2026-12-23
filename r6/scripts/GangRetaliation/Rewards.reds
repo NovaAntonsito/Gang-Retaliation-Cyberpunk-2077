@@ -1802,10 +1802,10 @@ public class GRBounties extends ScriptableSystem {
 
     public static func FixerName(fixer: Int32) -> String {
         let names: array<String> = ["Padre", "El Capitán", "Regina Jones", "Wakako Okada", "Rogue", "Mr. Hands", "Dakota Smith", "Mr. Hands"];
-        if fixer >= 0 && fixer < ArraySize(names) {
-            return names[fixer];
-        }
-        return "Rogue";
+        // the same names in the game's own text, so they come out in every language
+        let keys: array<String> = ["32786", "13695", "10891", "32794", "34483", "32788", "32796", "32788"];
+        let i: Int32 = fixer >= 0 && fixer < ArraySize(names) ? fixer : 4;
+        return GRGameText(keys[i], names[i]);
     }
 
     // Tienen que coincidir con FIXER_SLOTS / FIXER_KINDS de build_archive.py (ranuras en bloques de 4 tipos).
@@ -3821,16 +3821,11 @@ public class GRBounties extends ScriptableSystem {
 
     // Nombre de la banda en plural para los textos de las misiones ("el Jefe de los ...").
     public static func GangPlural(gang: String) -> String {
-        if Equals(gang, "TygerClaws") {
-            return "Tyger Claws";
+        // quest texts say "Scavengers" where everything else says "Scavs"
+        if Equals(gang, "Scavengers") {
+            return GRText("GR-GangsQuest-Scavengers", gang);
         }
-        if Equals(gang, "SixthStreet") {
-            return "6th Street";
-        }
-        if Equals(gang, "VoodooBoys") {
-            return "Voodoo Boys";
-        }
-        return gang;
+        return GRIntelSystem.GangLabel(gang);
     }
 
     // Texto de UI de la mision de la ranura: part 0 = titulo "Recompensa: <nombre>"; 3 = descripcion (caza o Jefe, con fixer
