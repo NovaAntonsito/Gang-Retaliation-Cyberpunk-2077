@@ -1,5 +1,37 @@
 # Changelog - Gang Retaliation
 
+## [1.7.5] - 2026-12-22
+
+### English
+
+#### Added
+- **Street gangs follow territory.** The gangs hanging out on the streets of a district now match who controls it: a gang with 60% of a district gets about 60% of its street groups. Their cars and motorcycles change with them, in gang colors where the game has them. Scavenger groups always stay, since they have no real turf. Groups that the game only unlocks after a gig or activity count once they're unlocked. Groups only change while V is far away. Gigs, quests and scanner hustles are not affected. Works in every district except Downtown and Corporate Plaza. In Dogtown only the street corner groups change: Barghest's military positions stay. It can be turned off with the new setting "Street gangs follow territory".
+
+#### Changed
+- **6th Street drives its own cars.** Their ambushes and convoys now use cars in 6th Street colors instead of generic ones.
+- **The Animals also drive pickups.** The Thorton Mackinaw joins their ambush and convoy cars.
+
+#### Fixed
+- **Possible crash near strongholds.** Guards' idle poses are now set up one at a time, in a safer way.
+- **Stronghold guards under the floor.** A guard is less likely to spawn below a floor that hasn't loaded yet.
+- **Stronghold guards respawning for no reason.** A guard or boss already in place could be removed and spawned again about 30 seconds later.
+- **Chase cars.** Chases can now use traffic near you at any height, not just close to sea level.
+
+### Español
+
+#### Añadido
+- **Las bandas callejeras siguen el territorio.** Las bandas que pasan el rato en las calles de un distrito ahora reflejan quién lo controla: una banda con el 60% de un distrito tiene cerca del 60% de sus grupos callejeros. Sus coches y motos cambian con ellos, con los colores de la banda cuando el juego los tiene. Los grupos de Scavengers siempre se quedan, porque no tienen territorio real. Los grupos que el juego solo desbloquea tras un encargo o actividad cuentan cuando se desbloquean. Los grupos solo cambian mientras V está lejos. No afecta a encargos, misiones ni trabajos del escáner. Funciona en todos los distritos salvo Downtown y Corporate Plaza. En Dogtown solo cambian los grupos de las esquinas: las posiciones militares de Barghest se quedan. Se puede desactivar con el nuevo ajuste "Las bandas callejeras siguen el territorio".
+
+#### Cambiado
+- **6th Street conduce sus propios coches.** Sus emboscadas y convoyes usan ahora coches con los colores de 6th Street en lugar de genéricos.
+- **Los Animals también conducen camionetas.** La Thorton Mackinaw se suma a sus coches de emboscada y convoy.
+
+#### Corregido
+- **Posible cierre del juego cerca de las guaridas.** Las poses de los guardias se preparan ahora de una en una y de forma más segura.
+- **Guardias de guaridas bajo el suelo.** Es menos probable que un guardia aparezca por debajo de un suelo que aún no se ha cargado.
+- **Guardias de guaridas que reaparecían sin motivo.** Un guardia o jefe que ya estaba en su sitio podía desaparecer y volver a aparecer unos 30 segundos después.
+- **Coches de persecución.** Las persecuciones ya pueden usar el tráfico cercano a cualquier altura, no solo cerca del nivel del mar.
+
 ## [1.7.1] - 2026-12-21
 
 ### English

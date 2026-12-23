@@ -33,6 +33,8 @@ public func GRConvoySeats(record: String) -> array<CName> {
     // Outlaw, plain Galena, plain Hella, Scavenger Columbus (data says 2): seat-tested 4.
     if StrBeginsWith(record, "Vehicle.v_standard3_mahir_supron") || Equals(record, "Vehicle.kurtz_mahir_supron_heat_3")
         || Equals(record, "Vehicle.v_sport1_herrera_outlaw") || Equals(record, "Vehicle.v_standard2_thorton_galena")
+        // 2026-12-22 seat test (RedFalcon): the plain Mackinaw seated 4.
+        || Equals(record, "Vehicle.v_standard3_thorton_mackinaw")
         || Equals(record, "Vehicle.v_standard2_archer_hella") || Equals(record, "Vehicle.v_standard25_villefort_columbus_scavengers")
         // 2026-12-15 CET seat test (RedFalcon: "the vehicle has 4 doors and seats"): the plain Militech Hellhound seated
         // all 4 (passenger-side check) though the data lists 2; same body for the _player / _police versions.

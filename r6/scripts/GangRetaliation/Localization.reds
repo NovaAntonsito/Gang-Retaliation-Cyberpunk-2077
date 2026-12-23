@@ -73,7 +73,7 @@ public class GREnglish extends ModLocalizationPackage {
         this.Text("GR-SetDebugOnScreenStronghold", "On-screen: Strongholds");
         this.Text("GR-SetDebugOnScreenStrongholdDesc", "Stronghold placement/scanning messages (location picks, moves, revalidation). These always write to gamelog.log regardless of the debug log setting - this only controls whether they also show on screen.");
         this.Text("GR-CatAbout", "About");
-        this.Text("GR-SetVersion", "Gang Retaliation v1.7.1");
+        this.Text("GR-SetVersion", "Gang Retaliation v1.7.5");
         this.Text("GR-SetVersionDesc", "Informational only. Toggling this has no effect.");
         this.Text("GR-CatHud", "HUD");
         this.Text("GR-SetNameplateScale", "Enemy health bar size");
@@ -169,6 +169,8 @@ public class GREnglish extends ModLocalizationPackage {
         this.Text("GR-SetWarScavAnywhereDesc", "Power grabs only hit districts next to the attacking gang's own turf. Scavengers have no real turf, only small bands spread across the city, so this share of their power grabs ignores borders and can hit any district.");
         this.Text("GR-SetSkirmishChance", "Street shootouts (% per minute)");
         this.Text("GR-SetSkirmishChanceDesc", "In a district at war, chance per minute that two groups of the warring gangs shoot it out near you. 0 turns them off.");
+        this.Text("GR-SetStreetGangs", "Street gangs follow territory");
+        this.Text("GR-SetStreetGangsDesc", "The gangs hanging out on the streets of a district match who controls it: a gang with 60% of the district gets about 60% of the street groups. Groups only change while V is far away. Gigs, quests and scanner hustles are not affected. Downtown and Corporate Plaza keep their usual gangs, and so do Barghest's military positions in Dogtown.");
         this.Text("GR-SetVehWarCity", "Vehicular gang wars: NC (% of skirmishes)");
         this.Text("GR-SetVehWarCityDesc", "In Night City, chance that a gang war skirmish near V is a car chase: a Nemesis and their crew drive in with the rival gang's cars on their tail. Otherwise it is a shootout on foot.");
         this.Text("GR-SetVehWarDogtown", "Vehicular gang wars: Dogtown (% of skirmishes)");
@@ -706,7 +708,7 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-SetDebugOnScreenStronghold", "En pantalla: Guaridas");
         this.Text("GR-SetDebugOnScreenStrongholdDesc", "Mensajes de colocacion/escaneo de guaridas (eleccion de ubicacion, mudanzas, revalidacion). Estos siempre se escriben en gamelog.log sin importar el log de depuración - esto solo controla si tambien se muestran en pantalla.");
         this.Text("GR-CatAbout", "Acerca de");
-        this.Text("GR-SetVersion", "Gang Retaliation v1.7.1");
+        this.Text("GR-SetVersion", "Gang Retaliation v1.7.5");
         this.Text("GR-SetVersionDesc", "Solo informativo. Activarlo o desactivarlo no hace nada.");
         this.Text("GR-CatHud", "HUD");
         this.Text("GR-SetNameplateScale", "Tamaño de la barra de vida enemiga");
@@ -800,6 +802,8 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-SetWarScavAnywhereDesc", "Los golpes de poder solo alcanzan distritos junto al territorio de la banda atacante. Los Scavs no tienen territorio real, solo pequeñas bandas repartidas por la ciudad, así que esta parte de sus golpes de poder ignora las fronteras y puede caer en cualquier distrito.");
         this.Text("GR-SetSkirmishChance", "Tiroteos en la calle (% por minuto)");
         this.Text("GR-SetSkirmishChanceDesc", "En un distrito en guerra, probabilidad por minuto de que dos grupos de las bandas enfrentadas se tiroteen cerca de ti. 0 los desactiva.");
+        this.Text("GR-SetStreetGangs", "Las bandas callejeras siguen el territorio");
+        this.Text("GR-SetStreetGangsDesc", "Las bandas que pasan el rato en las calles de un distrito reflejan quién lo controla: una banda con el 60% del distrito tiene cerca del 60% de los grupos callejeros. Los grupos solo cambian mientras V está lejos. No afecta a encargos, misiones ni trabajos del escáner. El Centro y Corporate Plaza conservan sus bandas de siempre, igual que las posiciones militares de Barghest en Dogtown.");
         this.Text("GR-SetVehWarCity", "Guerras de bandas en auto: NC (% de escaramuzas)");
         this.Text("GR-SetVehWarCityDesc", "En Night City, probabilidad de que una escaramuza de guerra de bandas cerca de V sea una persecución en auto: un Némesis y su banda llegan en coche con los autos de la banda rival pisándoles los talones. Si no, es un tiroteo a pie.");
         this.Text("GR-SetVehWarDogtown", "Guerras de bandas en auto: Dogtown (% de escaramuzas)");

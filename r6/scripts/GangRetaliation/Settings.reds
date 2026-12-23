@@ -460,6 +460,14 @@ public class GRSettings extends ScriptableSystem {
     @runtimeProperty("ModSettings.max", "100")
     public let skirmishChancePercent: Int32 = 35;
 
+    // 2026-12-22 (RedFalcon: make areas represent our territory control): see Streets.reds.
+    @runtimeProperty("ModSettings.mod", "GR-ModName")
+    @runtimeProperty("ModSettings.category", "GR-CatWar")
+    @runtimeProperty("ModSettings.category.order", "60")
+    @runtimeProperty("ModSettings.displayName", "GR-SetStreetGangs")
+    @runtimeProperty("ModSettings.description", "GR-SetStreetGangsDesc")
+    public let streetGangs: Bool = true;
+
     // 2026-12-15 (RedFalcon: "Vehicular Gang Wars: NC - default is 5% / Dogtown - 10% / Badlands - 100%"): chance a war
     // skirmish near V is a gang convoy fight (one gang's Nemesis chased in by the other gang's cars) instead of on foot.
     @runtimeProperty("ModSettings.mod", "GR-ModName")

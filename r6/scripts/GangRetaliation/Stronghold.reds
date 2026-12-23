@@ -148,7 +148,9 @@ public class GRStronghold extends ScriptableSystem {
     // 2026-12-05 (RedFalcon): a stronghold spawned while V drives waits twice as long for ground (V keeps closing in).
     public static func GroundWaitDriving() -> Int32 { return 20; }
     // Largest downward move onto found ground (m); more than this is treated as a possible lower floor.
-    public static func MaxSnapDrop() -> Float { return 2.0; }
+    // 2026-12-22 (RedFalcon: boss #322 in the floor at ma_wat_nid_27): was 2.0; spawned from 119 m, the ray hit something
+    // 1.73 m under a floor that most likely hadn't loaded.
+    public static func MaxSnapDrop() -> Float { return 1.5; }
     // Raised 5 -> 20, 2026-11-27 (user: "a single enemy at a stronghold is silly") - confirmed in game via
     // gamelog.log: arriving at a Tyger Claws stronghold logged "posts 1/20 (navmesh loaded)" then "first
     // attempt, 1 appear, 19 still without a spot" - every post but the boss's own fixed center point gave
@@ -1699,7 +1701,10 @@ public class GRStronghold extends ScriptableSystem {
                 if !IsDefined(npc) {
                     finished = true;
                 } else {
-                    let z: Float = npc.GetWorldPosition().Z;
+                    // 2026-12-22: store the position first. Reading .Z straight off the call gives 0 or garbage, so guards
+                    // standing at their posts (boss #322) counted as never placed and were deleted and respawned.
+                    let npcPos: Vector4 = npc.GetWorldPosition();
+                    let z: Float = npcPos.Z;
                     let who: String = NameToString(npc.GetCurrentAppearanceName());
                     // 2026-12-05: right after a save load the game hasn't placed the guard yet and its position
                     // reads exactly 0 (or garbage like -1e27); seen at Maelstrom, where all 17 "fell" yet were
