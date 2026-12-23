@@ -8,7 +8,7 @@ Mantenlas al día: añade una entrada cada vez que aprendas algo e indica qué t
 
 Etiquetas: **[verificado]** visto funcionando en el juego, o confirmado compilando/ejecutando. **[del código]** leído en el código fuente, sin probar en el juego. **[idea]** propuesta, no hay nada construido.
 
-Relacionado: `CHANGELOG.md` (notas de versión), `README.md` (estructura), `../GangRetaliationHistory/NOTES.md` (el mod complementario History), `../Cyberpunk_Modding_Notes.txt` (registro histórico antiguo, sustituido por estas notas).
+Relacionado: `CHANGELOG.md` (notas de versión), `README.md` (página pública + estructura; para jugadores desde 2026-12-22), `docs/DEVLOG.md` (registro técnico de cada cambio, el antiguo "Catch-up for Nova" del README), `../GangRetaliationHistory/NOTES.md` (el mod complementario History), `../Cyberpunk_Modding_Notes.txt` (registro histórico antiguo, sustituido por estas notas).
 
 ---
 
