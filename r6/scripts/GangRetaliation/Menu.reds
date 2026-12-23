@@ -541,21 +541,19 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
         return IsDefined(this.m_data) ? this.m_data.Text(key) : key;
     }
 
+    // StrUpper leaves accented letters alone, so they are done here.
     private func Up(s: String) -> String {
         let out: String = StrUpper(s);
-        out = StrReplaceAll(out, "á", "A");
-        out = StrReplaceAll(out, "Á", "A");
-        out = StrReplaceAll(out, "é", "E");
-        out = StrReplaceAll(out, "É", "E");
-        out = StrReplaceAll(out, "í", "I");
-        out = StrReplaceAll(out, "Í", "I");
-        out = StrReplaceAll(out, "ó", "O");
-        out = StrReplaceAll(out, "Ó", "O");
-        out = StrReplaceAll(out, "ú", "U");
-        out = StrReplaceAll(out, "Ú", "U");
-        out = StrReplaceAll(out, "ü", "U");
-        out = StrReplaceAll(out, "Ü", "U");
-        out = StrReplaceAll(out, "ñ", "Ñ");
+        if UTF8StrLen(out) == StrLen(out) {
+            return out;
+        }
+        let small: array<String> = ["á", "é", "í", "ó", "ú", "ü", "ñ", "à", "â", "ä", "ã", "å", "æ", "ç", "è", "ê", "ë", "ì", "î", "ï", "ò", "ô", "ö", "õ", "ø", "ù", "û", "ý", "œ", "ą", "ć", "ę", "ł", "ń", "ś", "ź", "ż", "č", "ď", "ě", "ň", "ř", "š", "ť", "ů", "ž", "ő", "ű", "ğ", "ş"];
+        let big: array<String> = ["Á", "É", "Í", "Ó", "Ú", "Ü", "Ñ", "À", "Â", "Ä", "Ã", "Å", "Æ", "Ç", "È", "Ê", "Ë", "Ì", "Î", "Ï", "Ò", "Ô", "Ö", "Õ", "Ø", "Ù", "Û", "Ý", "Œ", "Ą", "Ć", "Ę", "Ł", "Ń", "Ś", "Ź", "Ż", "Č", "Ď", "Ě", "Ň", "Ř", "Š", "Ť", "Ů", "Ž", "Ő", "Ű", "Ğ", "Ş"];
+        let i: Int32 = 0;
+        while i < ArraySize(small) {
+            out = StrReplaceAll(out, small[i], big[i]);
+            i += 1;
+        }
         return out;
     }
 
@@ -999,9 +997,9 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
             this.m_detailBountyNemesisId = -1;
 
             let names: array<String>;
-            ArrayPush(names, StrUpper(this.T("GR-DetailTabInfo")));
-            ArrayPush(names, StrUpper(this.T("GR-DetailTabHistory")));
-            ArrayPush(names, StrUpper(this.T("GR-DetailTabGangHistory")));
+            ArrayPush(names, this.Up(this.T("GR-DetailTabInfo")));
+            ArrayPush(names, this.Up(this.T("GR-DetailTabHistory")));
+            ArrayPush(names, this.Up(this.T("GR-DetailTabGangHistory")));
             let tabW: Float = 288.0;
             let tabGap: Float = 12.0;
             let x: Float = 0.0;

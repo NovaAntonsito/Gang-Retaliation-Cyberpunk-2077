@@ -9,6 +9,7 @@
 
 #### Changed
 - **Fixer and district names** now follow the game's language.
+- **Spanish:** gang names now match the game's own Spanish names, and the remaining English terms (Bounty Board, gigs, intel) are translated.
 
 #### Fixed
 - The Territory screen's columns no longer get mixed up in languages that translate the district names.
@@ -23,6 +24,7 @@
 
 #### Cambiado
 - **Los nombres de fixers y distritos** ahora siguen el idioma del juego.
+- **Español:** los nombres de las bandas ahora coinciden con los del juego en español, y se han traducido los términos que seguían en inglés (Bounty Board, gigs, intel).
 
 #### Corregido
 - Las columnas de la pantalla de Territorio ya no se desordenan en los idiomas que traducen los nombres de los distritos.

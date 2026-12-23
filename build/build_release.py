@@ -162,6 +162,14 @@ def nexus_changelog():
 # the newest zip of each addon. CI has no Distribution folder, so there it's skipped.
 ADDONS = ["GangRetaliationPortraits", "GRSpawnStudio"]
 
+# 2026-12-22 (RedFalcon): GitHub releases carry only GR's zip. The addons and the Translation Kit have their own release
+# pages (tags portraits, spawn-studio, translation-kit); these links go under the changelog, on GitHub only.
+PAGES = "https://github.com/NovaAntonsito/Gang-Retaliation-Cyberpunk-2077/releases/tag/"
+EXTRAS = f"""### Optional downloads / Descargas opcionales
+- [Nemesis Portraits]({PAGES}portraits): portraits in the NEMESIS menu / retratos en el menú NEMESIS
+- [Translation Kit]({PAGES}translation-kit): for translators / para traductores
+"""
+
 
 def version_key(name):
     return [int(x) if x.isdigit() else x for x in re.split(r"[.\-]", name)]
@@ -203,7 +211,7 @@ def main():
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(shipped_bytes(rel))
     shutil.copy2(zip_path, out / ZIP_NAME)
-    (out / "RELEASE_NOTES.md").write_text(release_notes(), encoding="utf-8")
+    (out / "RELEASE_NOTES.md").write_text(release_notes().rstrip() + "\n\n" + EXTRAS, encoding="utf-8")
     (out / "NEXUS_CHANGELOG.txt").write_text(nexus_changelog(), encoding="utf-8")
     if not os.environ.get("GR_OUT"):
         copy_addons(out)
