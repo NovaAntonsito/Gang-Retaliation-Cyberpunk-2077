@@ -1,5 +1,19 @@
 # Changelog - Gang Retaliation
 
+## [Unreleased]
+
+### English
+
+#### Fixed
+- Headshots and quickhacks on stronghold guards in an idle pose now take effect at once, instead of waiting for the animation to finish.
+- Cyberpsychosis on a gang member now makes them and the rest of their group fight each other right away.
+
+### Español
+
+#### Corregido
+- Los tiros en la cabeza y los hackeos rápidos a guardias de guaridas en una pose de reposo ahora surten efecto al momento, sin esperar a que termine la animación.
+- Usar Ciberpsicosis en un pandillero ahora hace que él y el resto de su grupo se ataquen entre sí de inmediato.
+
 ## [1.7.6] - 2026-12-22
 
 ### English

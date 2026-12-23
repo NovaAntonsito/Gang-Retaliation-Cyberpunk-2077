@@ -2547,6 +2547,11 @@ public func GRSafeTeleportSpot(npc: ref<GameObject>, player: ref<PlayerPuppet>, 
 
 @wrapMethod(HitReactionComponent)
 public func EvaluateHit(newHitEvent: ref<gameHitEvent>) -> Void {
+    // 2026-12-23: out of the idle pose before the game picks the hit reaction (in a pose it only plays a twitch).
+    let posedNpc: ref<NPCPuppet> = IsDefined(newHitEvent) ? newHitEvent.target as NPCPuppet : null;
+    if IsDefined(posedNpc) {
+        GRBreakPose(posedNpc, "golpe");
+    }
     wrappedMethod(newHitEvent);
     if !IsDefined(newHitEvent) || !IsDefined(newHitEvent.attackData) {
         return;
@@ -2591,7 +2596,17 @@ protected cb func OnDeath(evt: ref<gameDeathEvent>) -> Bool {
     }
     let byPlayer: Bool = IsDefined(evt) && IsDefined(evt.instigator) && evt.instigator.IsPlayer();
     GRDetectionCall.Send(this.GetGame(), byPlayer ? GRDetectionCall.NPCDeathByV() : GRDetectionCall.NPCDeath(), this.GetEntityID());
-    return wrappedMethod(evt);
+    let result: Bool = wrappedMethod(evt);
+    GRBreakPose(this, "muerte");
+    return result;
+}
+
+// Stronghold guards only: GRSpawner ignores anyone who isn't in its pose loop.
+public func GRBreakPose(npc: ref<NPCPuppet>, why: String) -> Void {
+    let spawner: ref<GRSpawner> = GRSpawner.Get(npc.GetGame());
+    if IsDefined(spawner) {
+        spawner.BreakPoseNow(npc, why);
+    }
 }
 
 @wrapMethod(PlayerPuppet)

@@ -175,6 +175,10 @@ public class GRSpawner extends ScriptableSystem {
     private let m_workspotAlertMuteUntil: array<Float>;
     // 2026-12-01 (RedFalcon: "can we look for a new home?"): walks home issued since the guard was last within 3 m.
     private let m_workspotHomeWalks: array<Int32>;
+    private let m_psychosisID: EntityID;
+    private let m_psychosisAt: Float;
+    // When a fast pose exit was asked for (0 = not asked). See LeavePoseFast.
+    private let m_workspotFastExitAt: array<Float>;
     // 2026-11-30 (Distract Enemies, user: "some were in poses when selected and never did anything") - the
     // highlight the player sees while AIMING the hack is a separate vanilla preview (device's
     // forceVisionAppearanceOnNPC game effect, effectors.swift SendForceVisionApperaceEvent: owner = the NPC,
@@ -9647,7 +9651,8 @@ public class GRSpawner extends ScriptableSystem {
             let device: ref<GameObject> = GameInstance.GetDynamicEntitySystem().GetEntity(id) as GameObject;
             let actor: ref<GameObject> = idx >= 0 ? GameInstance.FindEntityByID(this.GetGameInstance(), this.m_workspotActorIDs[idx]) as GameObject : null;
             let giveUp: Bool = this.Now() >= this.m_workspotPendingGiveUp[i];
-            if idx < 0 || !IsDefined(actor) || !GameInstance.GetDynamicEntitySystem().IsManaged(id) {
+            if idx < 0 || !IsDefined(actor) || GRDetection.IsNeutralized(actor as ScriptedPuppet)
+                || !GameInstance.GetDynamicEntitySystem().IsManaged(id) {
                 ArrayErase(this.m_workspotPendingIDs, i);
                 ArrayErase(this.m_workspotPendingGiveUp, i);
             } else if !IsDefined(device) || !GameInstance.GetDynamicEntitySystem().IsSpawned(id) {
@@ -9997,6 +10002,7 @@ public class GRSpawner extends ScriptableSystem {
         ArrayPush(this.m_workspotReactSince, 0.0);
         ArrayPush(this.m_workspotAlertMuteUntil, 0.0);
         ArrayPush(this.m_workspotHomeWalks, 0);
+        ArrayPush(this.m_workspotFastExitAt, 0.0);
         this.m_workspotLoopOn = true;
     }
 
@@ -10006,6 +10012,116 @@ public class GRSpawner extends ScriptableSystem {
     // resolvable (dead/despawned/neutralized) - a real guard can vanish mid-encounter in ways a debug
     // preview guard never did (killed, encounter ended, V walked far enough away), so this loop can no
     // longer assume every enrolled id stays valid forever like the preview-only version could.
+    // 2026-12-23 (player report + RedFalcon: headshots and quickhacks on a posed guard waited for the animation to end):
+    // StopInDevice lets the current clip play out (debug_onscreen.log: 85% of 1,280 releases were still posed a second
+    // later, up to 32 s). Called from the hit, death and status effect hooks, so it doesn't wait for the 1 s tick.
+    public func BreakPoseNow(npc: ref<NPCPuppet>, why: String) -> Void {
+        if !IsDefined(npc) || ArraySize(this.m_workspotGuardIDs) == 0 {
+            return;
+        }
+        let id: EntityID = npc.GetEntityID();
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_workspotGuardIDs) {
+            if this.m_workspotGuardIDs[i] == id {
+                this.LeavePoseFast(i, npc, why);
+                // A hack like Sonic Shock can leave the guard calm: no new pose while it lasts.
+                this.m_workspotDistractedUntil[i] = MaxF(this.m_workspotDistractedUntil[i], this.Now() + 10.0 + RandRangeF(0.0, 4.0));
+                this.m_workspotPoseStableSince[i] = 0.0;
+                return;
+            }
+            i += 1;
+        }
+    }
+
+    // 2026-12-23 (RedFalcon: a Cyberpsychosis target took ~5 s to fight; "should happen on any member so it affects the
+    // ambushes, etc as well"): vanilla's MadnessEffector already hands the target its squadmates as threats
+    // (AIActionHelper.TargetAllSquadMembers; the log shows 17 of 17 guards in its squad), but nothing tells the others,
+    // who stayed in their poses until attacked. Here every spawn of the encounter within 25 m gets the target as a threat
+    // and leaves its pose; the target's own threats are repeated in case a crew has no squad. V is never added.
+    public func OnCyberpsychosis(npc: ref<NPCPuppet>) -> Void {
+        let gi: GameInstance = this.GetGameInstance();
+        if !IsDefined(npc) || this.IndexOf(npc.GetEntityID()) < 0 || !ScriptedPuppet.IsActive(npc)
+            || VehicleComponent.IsMountedToVehicle(gi, npc) {
+            return;
+        }
+        let id: EntityID = npc.GetEntityID();
+        let now: Float = this.Now();
+        // One cast can apply several effects.
+        if Equals(this.m_psychosisID, id) && now >= this.m_psychosisAt && now - this.m_psychosisAt < 3.0 {
+            return;
+        }
+        this.m_psychosisID = id;
+        this.m_psychosisAt = now;
+        let squad: array<wref<Entity>>;
+        AISquadHelper.GetSquadmates(npc, squad);
+        let det: ref<GRDetection> = GRDetection.Get(gi);
+        let tracker: ref<TargetTrackerComponent> = npc.GetTargetTrackerComponent();
+        let agent: ref<AttitudeAgent> = npc.GetAttitudeAgent();
+        let count: Int32 = 0;
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_entityIDs) {
+            let mate: ref<NPCPuppet> = GameInstance.FindEntityByID(gi, this.m_entityIDs[i]) as NPCPuppet;
+            if IsDefined(mate) && mate != npc && ScriptedPuppet.IsActive(mate) && !VehicleComponent.IsMountedToVehicle(gi, mate)
+                && !(IsDefined(det) && det.IsRunningAway(this.m_entityIDs[i]))
+                && Vector4.Distance(npc.GetWorldPosition(), mate.GetWorldPosition()) <= 25.0 {
+                let mateAgent: ref<AttitudeAgent> = mate.GetAttitudeAgent();
+                if IsDefined(agent) && IsDefined(mateAgent) {
+                    agent.SetAttitudeTowards(mateAgent, EAIAttitude.AIA_Hostile);
+                    mateAgent.SetAttitudeTowards(agent, EAIAttitude.AIA_Hostile);
+                }
+                if IsDefined(tracker) {
+                    tracker.AddThreat(mate, true, mate.GetWorldPosition(), 1.0, -1.0, false);
+                }
+                this.BreakPoseNow(mate, "psicosis cerca");
+                let mateTracker: ref<TargetTrackerComponent> = mate.GetTargetTrackerComponent();
+                if IsDefined(mateTracker) {
+                    mateTracker.AddThreat(npc, true, npc.GetWorldPosition(), 1.0, -1.0, false);
+                }
+                StimBroadcasterComponent.SendStimDirectly(npc, gamedataStimType.CombatHit, mate);
+                count += 1;
+            }
+            i += 1;
+        }
+        let line: String = "Ciberpsicosis: " + TDBID.ToStringDEBUG(npc.GetRecordID()) + " " + EntityID.ToDebugString(id)
+            + " contra " + IntToString(count) + " de los nuestros a 25 m (escuadra del juego: " + IntToString(ArraySize(squad)) + ")";
+        GRLog(line);
+        GRPushDebugLine(gi, line, "Spawner");
+    }
+
+    // Alive: the game's fast exit, then a hard stop if the guard is still posed 0.5 s later. Down: hard stop + ragdoll,
+    // because the game skips the fall animation for anyone it thinks is in a workspot. Takedowns and finishers are
+    // workspots too and are left alone. Only touches array values, never sizes (the hooks can run at any time).
+    private func LeavePoseFast(i: Int32, npc: ref<NPCPuppet>, why: String) -> Void {
+        let ws: ref<WorkspotGameSystem> = GameInstance.GetWorkspotSystem(this.GetGameInstance());
+        if !IsDefined(npc) || !ws.IsActorInWorkspot(npc) || npc.HasWorkspotTag(n"FinisherWorkspot")
+            || StatusEffectSystem.ObjectHasStatusEffect(npc, t"WorkspotStatus.SyncAnimation")
+            || StatusEffectSystem.ObjectHasStatusEffect(npc, t"BaseStatusEffect.Grappled") {
+            return;
+        }
+        let now: Float = this.Now();
+        let how: String = "";
+        if GRDetection.IsNeutralized(npc) || StatusEffectSystem.ObjectHasStatusEffectWithTag(npc, n"SystemCollapse") {
+            ws.StopNpcInWorkspot(npc);
+            if !npc.IsRagdolling() && ScriptedPuppet.CanRagdoll(npc) {
+                npc.QueueEvent(CreateForceRagdollEvent(n"GRPoseBreak"));
+            }
+            how = "caido: pose cortada";
+        } else if this.m_workspotFastExitAt[i] <= 0.0 {
+            this.m_workspotFastExitAt[i] = now;
+            ws.SendFastExitSignal(npc, new Vector3(0.0, 0.0, 0.0), false, false, true, false);
+            how = "salida rapida";
+        } else if now - this.m_workspotFastExitAt[i] >= 0.5 {
+            ws.StopNpcInWorkspot(npc);
+            how = "seguia posado a los " + FloatToStringPrec(now - this.m_workspotFastExitAt[i], 1) + " s: pose cortada";
+        }
+        if StrLen(how) > 0 {
+            let line: String = "Guarida: pose [" + why + "] " + how + " (" + TDBID.ToStringDEBUG(npc.GetRecordID()) + " "
+                + EntityID.ToDebugString(npc.GetEntityID()) + ")";
+            GRLog(line);
+            GRPushDebugLine(this.GetGameInstance(), line, "Stronghold");
+        }
+    }
+
     private func UnenrollWorkspotGuard(i: Int32) {
         if i < 0 || i >= ArraySize(this.m_workspotGuardIDs) {
             return;
@@ -10035,6 +10151,7 @@ public class GRSpawner extends ScriptableSystem {
         ArrayErase(this.m_workspotReactSince, i);
         ArrayErase(this.m_workspotAlertMuteUntil, i);
         ArrayErase(this.m_workspotHomeWalks, i);
+        ArrayErase(this.m_workspotFastExitAt, i);
     }
 
     // Called every Tick() while the loop is on. For each enrolled guard neither currently posed nor
@@ -10068,8 +10185,16 @@ public class GRSpawner extends ScriptableSystem {
             // pose loop for good (he escapes and is removed, or goes down).
             if !IsDefined(actor) || !IsDefined(puppet) || GRDetection.IsNeutralized(puppet)
                 || (IsDefined(poseDet) && poseDet.IsRunningAway(actorID)) {
+                this.LeavePoseFast(i, actor as NPCPuppet, "revision");
                 this.UnenrollWorkspotGuard(i);
             } else if !this.ParkWorkspotGuard(i, actor, player, now) {
+            if this.m_workspotFastExitAt[i] > 0.0 {
+                if GameInstance.GetWorkspotSystem(this.GetGameInstance()).IsActorInWorkspot(actor) {
+                    this.LeavePoseFast(i, actor as NPCPuppet, "revision");
+                } else {
+                    this.m_workspotFastExitAt[i] = 0.0;
+                }
+            }
             // 2026-11-30 (real in-game bug + crash, user: "i did distract enemies, and instead of going
             // to the machine, the enemy walked over to where I was (not alerted) and then it crashed") -
             // this branch used to treat every release the same way, including an unconditional
@@ -10215,7 +10340,10 @@ public class GRSpawner extends ScriptableSystem {
                 // own state releases first - gated on IsActorInWorkspot so it's a no-op for a guard that
                 // was already mid-patrol (no device to stop) rather than a wasted native call every tick.
                 let wasPosed: Bool = GameInstance.GetWorkspotSystem(this.GetGameInstance()).IsActorInWorkspot(actor);
-                if wasPosed {
+                // 2026-12-23: a fight, a hack or a distraction gets the fast exit; a mere noise keeps the slow, natural one.
+                if wasPosed && (combatBreak || whistled || investigating || this.m_workspotFastExitAt[i] > 0.0) {
+                    this.LeavePoseFast(i, puppet as NPCPuppet, combatBreak ? "combate" : "distraccion");
+                } else if wasPosed {
                     GameInstance.GetWorkspotSystem(this.GetGameInstance()).StopInDevice(actor);
                 }
                 // 2026-11-29: user reported several VoodooBoys stronghold guards either never noticing V at
@@ -10461,6 +10589,10 @@ public class GRSpawner extends ScriptableSystem {
         ArrayClear(this.m_workspotSilentDrops);
         ArrayClear(this.m_workspotInvest);
         ArrayClear(this.m_workspotParked);
+        ArrayClear(this.m_workspotReactSince);
+        ArrayClear(this.m_workspotAlertMuteUntil);
+        ArrayClear(this.m_workspotHomeWalks);
+        ArrayClear(this.m_workspotFastExitAt);
         return IntToString(removed) + " test anchor(s) removed";
     }
 
