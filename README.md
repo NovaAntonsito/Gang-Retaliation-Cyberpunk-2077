@@ -10,7 +10,7 @@ build (rebuilt 2026-12-07, released on GitHub as v1.6.0).
 **Tags:** **[tested]** = confirmed in game by RedFalcon. **[untested]** = compiles and is deployed, but not
 confirmed in game yet. Untagged items are logging, tooling or internal changes.
 
-### 1.7.5 (unreleased)
+### 1.7.5 (2026-12-22)
 
 - **Pose crash fix (2026-12-22) [suspected cause; poses work in game, the crash itself not retested]:** a player crashed at a Scavenger stronghold while guards were getting poses. The game runs entity callbacks on worker threads, and ours read and changed the pose lists there. Now they read one object only, and one pose anchor is created at a time (`GRPoseJob`, `PoseAnchorInFlight` in `Spawner.reds`). `OnEntityEvent` has the same weakness and is left alone on purpose (no issues ever reported there). See NOTES.
 - **Guards under the floor (2026-12-22) [verified in game]:** a boss spawned 1.73 m under a floor that most likely hadn't loaded yet. `GRStronghold.MaxSnapDrop` is now 1.5 m (was 2).
