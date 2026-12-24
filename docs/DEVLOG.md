@@ -12,6 +12,10 @@ build (rebuilt 2026-12-07, released on GitHub as v1.6.0).
 **Tags:** **[tested]** = confirmed in game by RedFalcon. **[untested]** = compiles and is deployed, but not
 confirmed in game yet. Untagged items are logging, tooling or internal changes.
 
+### After 1.7.7 (not released)
+- **Survivors who turn on V again stay and fight (2026-12-24) [crew member seen fighting again; `UpdateReengaged` path untested]:** after an ambush ended with V hiding, Chop II #597 recognised V while walking off (Street Sense) and was deleted at that moment. `GRDetection.UpdateReengaged`: a survivor sent off neutral who is hostile again, and aware of V or in combat, is no longer calmed or removed; after 10 s out of combat without seeing V he walks off again and the usual ending comes then. Awareness alone doesn't count. Unarmed ones missing a limb still leave. `TickLeftovers` keeps ordinary crew in the same state.
+- **Night City Remembers and Street Sense compatibility (2026-12-24, verified in game the same day):** new `Compat.reds`. Our NPCs count as already knowing V, so Street Sense's One of the Crowd no longer lets V walk up to a stronghold (`TickKnowsV` in Spawner.reds, every 5 s, not in raids), and they carry the quest mark for one frame at spawn so NCR's optional spawn culling skips them. Does nothing without those mods; compiles with and without them.
+
 ### 1.7.7 (2026-12-23)
 - **No addon zips in the distro folder (2026-12-23):** `build_release.py` no longer copies Portraits and Spawn Studio in (`copy_addons` removed); the release notes link to their own pages.
 

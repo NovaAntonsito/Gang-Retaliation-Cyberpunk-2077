@@ -1,5 +1,19 @@
 # Changelog - Gang Retaliation
 
+## [Unreleased]
+
+### English
+
+#### Fixed
+- **Street Sense:** stronghold guards and other Gang Retaliation enemies now notice V at normal range, instead of letting V walk right up to them. Disguises still help.
+- **Night City Remembers:** its optional Spawn Culling no longer removes Gang Retaliation's enemies.
+
+### Español
+
+#### Corregido
+- **Street Sense:** los guardias de las guaridas y los demás enemigos de Gang Retaliation ahora detectan a V a la distancia normal, en vez de dejar que se acerque hasta ellos. Los disfraces siguen ayudando.
+- **Night City Remembers:** su opción de reducir las apariciones (Spawn Culling) ya no elimina a los enemigos de Gang Retaliation.
+
 ## [1.7.7] - 2026-12-23
 
 ### English

@@ -16,6 +16,11 @@ public class GRCandidate {
     public let fleeOrigin: Vector4;
     public let unseen: Float;
     public let discovered: Bool;
+    // 2026-12-24 (RedFalcon: Chop II #597 recognised V while walking off and despawned at once): walkedOff = he was
+    // sent off neutral at least once, so hostile again means he turned on V. reengaged = left to fight, see UpdateHiding.
+    public let walkedOff: Bool;
+    public let reengaged: Bool;
+    public let lostTime: Float;
     public let nativeFlee: Bool;
     public let nativeFleePulse: Float;
     // 2026-12-04 stalled-flee check (RedFalcon: a one-armed fleer stopped dead in the middle of the street): best
@@ -1137,7 +1142,7 @@ public class GRDetection extends ScriptableSystem {
                     } else {
                         if this.WasPromoted(candidate.entityID) && this.DistanceToPlayer(npc) > 100.0 {
                             done = true;
-                        } else {
+                        } else if !this.UpdateReengaged(npc, candidate) {
                             // 2026-12-01 (RedFalcon: "As long as they have both legs we could have them limp away"): an
                             // own-spawn survivor with both legs walks away from V (re-ordered every 8 s) and goes by the
                             // flee rules - gone once unseen 5 s past 40 m, or past 200 m. A leg-dismembered one stays put
@@ -1149,6 +1154,7 @@ public class GRDetection extends ScriptableSystem {
                                 candidate.walkPulse -= 1.0;
                                 if candidate.walkPulse <= 0.0 {
                                     candidate.walkPulse = 8.0;
+                                    candidate.walkedOff = true;
                                     this.WalkAway(npc);
                                 }
                             }
@@ -1178,6 +1184,49 @@ public class GRDetection extends ScriptableSystem {
             }
             i -= 1;
         }
+    }
+
+    // 2026-12-24 (RedFalcon): a survivor walking off who turns hostile again (Street Sense: he works out who V is) fights:
+    // no more calming, no removal. Only being aware of V doesn't count, or V could never slip away. Once he has been out of
+    // combat without seeing V for 10 s he walks off again, still tracked, so the usual ending comes then. True while fighting.
+    private func UpdateReengaged(npc: ref<ScriptedPuppet>, candidate: ref<GRCandidate>) -> Bool {
+        let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance());
+        if !candidate.walkedOff || !IsDefined(player) {
+            return false;
+        }
+        let aware: Bool = GRDetection.IsAwareOfPlayer(npc, player);
+        if !candidate.reengaged {
+            let hostile: Bool = IsDefined(npc.GetAttitudeAgent()) && IsDefined(player.GetAttitudeAgent())
+                && Equals(GameObject.GetAttitudeBetween(npc, player), EAIAttitude.AIA_Hostile);
+            if !hostile || !(aware || NPCPuppet.IsInCombat(npc))
+                || (GRDetection.HasMissingLimb(npc) && !this.HasWeaponEquipped(npc)) {
+                return false;
+            }
+            candidate.reengaged = true;
+            candidate.lostTime = 0.0;
+            candidate.unseen = 0.0;
+            // Cancels the walk-away order, or he would keep walking.
+            let puppet: ref<NPCPuppet> = npc as NPCPuppet;
+            if IsDefined(puppet) {
+                GRMoveTo(puppet, npc.GetWorldPosition(), moveMovementType.Walk, 1.0);
+            }
+            this.Debug("Superviviente reconoce a V y vuelve a pelear: " + this.TagCandidate(candidate) + " a "
+                + FloatToStringPrec(this.DistanceToPlayer(npc), 0) + " m de V");
+            return true;
+        }
+        if aware || NPCPuppet.IsInCombat(npc) {
+            candidate.lostTime = 0.0;
+            return true;
+        }
+        candidate.lostTime += 1.0;
+        if candidate.lostTime < 10.0 {
+            return true;
+        }
+        candidate.reengaged = false;
+        candidate.unseen = 0.0;
+        candidate.walkPulse = 0.0;
+        this.Debug("Superviviente pierde a V y se retira otra vez: " + this.TagCandidate(candidate));
+        return false;
     }
 
     private func WalkAway(npc: ref<ScriptedPuppet>) {

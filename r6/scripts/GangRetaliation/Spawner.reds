@@ -4,6 +4,7 @@ import Codeware.Localization.*
 
 public class GRSpawner extends ScriptableSystem {
     private let m_entityIDs: array<EntityID>;
+    private let m_knowsVAt: Float;
     // 2026-12-21 (RedFalcon: a player's enemy got out of a car parked at an angle and clipped under the road): footing
     // state per ambush crew member, for CheckLeaderFooting (see TickCrewFooting). Cleared in DespawnAll.
     private let m_crewFootIDs: array<EntityID>;
@@ -7575,6 +7576,20 @@ public class GRSpawner extends ScriptableSystem {
         }
     }
 
+    // 2026-12-24: see GRCompat.KnowsV (Street Sense). Not in raids: that crew leaves V alone until V joins in.
+    private func TickKnowsV(now: Float) {
+        if !GRCompat.HasStreetSense() || this.m_raidMode || AbsF(now - this.m_knowsVAt) < 5.0 {
+            return;
+        }
+        this.m_knowsVAt = now;
+        for id in this.m_entityIDs {
+            let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(this.GetGameInstance(), id) as ScriptedPuppet;
+            if IsDefined(npc) {
+                GRCompat.KnowsV(npc, now);
+            }
+        }
+    }
+
     public func Tick() {
         let gi: GameInstance = this.GetGameInstance();
         this.TickDevWalkHome();
@@ -7620,6 +7635,7 @@ public class GRSpawner extends ScriptableSystem {
             return;
         }
         let now: Float = this.Now();
+        this.TickKnowsV(now);
         if !this.m_strongholdMode {
             this.TickSawV(player);
             this.TickCrewFooting(player);
@@ -8196,6 +8212,12 @@ public class GRSpawner extends ScriptableSystem {
                             this.SendAway(npc, player);
                         }
                         remove = (!seen && (distance > 30.0 || age > 120.0)) || distance > 80.0 || age > 300.0;
+                        // 2026-12-24 (RedFalcon, see GRDetection.UpdateReengaged): sent off neutral but hostile again and
+                        // watching V = he turned on V, so he isn't deleted before the fight starts.
+                        if remove && age <= 300.0 && this.m_leftSent[i] && GRDetection.IsAwareOfPlayer(npc, player)
+                            && Equals(GameObject.GetAttitudeBetween(npc, player), EAIAttitude.AIA_Hostile) {
+                            remove = false;
+                        }
                         // 2026-12-11: a called-off Nemesis V could still see at the call-off goes the moment V looks away.
                         if !remove && (!seen || distance > 60.0) && this.m_leftNemesis[i] > 0 && this.WasCalledOff(id) {
                             remove = true;
