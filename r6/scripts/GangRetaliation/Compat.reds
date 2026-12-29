@@ -25,9 +25,8 @@ public abstract class GRCompat {
     public static func HasStreetSense() -> Bool { return false; }
 }
 
-// Night City Remembers' spawn culling (off by default) deletes gang spawns of a gang V has thinned out. It decides inside
-// NPCPuppet.OnGameAttached and skips quest NPCs, so ours carry the quest mark for that one frame only.
-@if(ModuleExists("NightCityRemembers"))
+// Some mods leave quest NPCs alone at the one moment they decide something, so ours carry the quest mark for that frame
+// only. Cleared next frame, not right after wrappedMethod: the other mod's wrap may be outside ours and check later.
 public class GRQuestMarkOff extends DelayCallback {
     public let m_npc: wref<NPCPuppet>;
 
@@ -38,23 +37,65 @@ public class GRQuestMarkOff extends DelayCallback {
     }
 }
 
-@if(ModuleExists("NightCityRemembers"))
 @addMethod(NPCPuppet)
 public func GRSetQuestMark(on: Bool) {
     this.MarkAsQuest(on);
 }
 
+@addMethod(NPCPuppet)
+public func GRQuestMarkOneFrame(why: String) {
+    let des: ref<DynamicEntitySystem> = GameInstance.GetDynamicEntitySystem();
+    if !IsDefined(des) || !des.IsTagged(this.GetEntityID(), n"GangRetaliation") || this.IsQuest() {
+        return;
+    }
+    this.GRSetQuestMark(true);
+    let off: ref<GRQuestMarkOff> = new GRQuestMarkOff();
+    off.m_npc = this;
+    GameInstance.GetDelaySystem(this.GetGame()).DelayCallbackNextFrame(off);
+    GRLog(why + ": marca de mision un instante (" + EntityID.ToDebugString(this.GetEntityID()) + ")");
+}
+
+// Night City Remembers' spawn culling (off by default) deletes gang spawns of a gang V has thinned out. It decides inside
+// NPCPuppet.OnGameAttached and skips quest NPCs.
 @if(ModuleExists("NightCityRemembers"))
 @wrapMethod(NPCPuppet)
 protected cb func OnGameAttached() -> Bool {
-    let des: ref<DynamicEntitySystem> = GameInstance.GetDynamicEntitySystem();
-    if IsDefined(des) && des.IsTagged(this.GetEntityID(), n"GangRetaliation") && !this.IsQuest() {
-        this.GRSetQuestMark(true);
-        // Next frame, not right after wrappedMethod: NCR's wrap may be outside this one and check after it returns.
-        let off: ref<GRQuestMarkOff> = new GRQuestMarkOff();
-        off.m_npc = this;
-        GameInstance.GetDelaySystem(this.GetGame()).DelayCallbackNextFrame(off);
-        GRLog("NCR: marca de mision un instante (" + EntityID.ToDebugString(this.GetEntityID()) + ")");
-    }
+    this.GRQuestMarkOneFrame("NCR");
     return wrappedMethod();
+}
+
+// 2026-12-24 (RedFalcon carried a knocked-out sniper and she vanished): Combat Evolved deletes every Codeware spawn 180 s
+// after its death or knockout, even in V's arms. It starts that timer inside OnDeath / OnDefeated and skips quest NPCs.
+// Our bodies are left to our own cleanup (GRSpawner.TickLeftovers), which keeps a carried one.
+@if(ModuleExists("GangBattlePower"))
+@wrapMethod(NPCPuppet)
+protected cb func OnDeath(evt: ref<gameDeathEvent>) -> Bool {
+    this.GRQuestMarkOneFrame("Combat Evolved (muerte)");
+    return wrappedMethod(evt);
+}
+
+@if(ModuleExists("GangBattlePower"))
+@wrapMethod(ScriptedPuppet)
+protected cb func OnDefeated(evt: ref<DefeatedEvent>) -> Bool {
+    let npc: ref<NPCPuppet> = this as NPCPuppet;
+    if IsDefined(npc) {
+        npc.GRQuestMarkOneFrame("Combat Evolved (derribo)");
+    }
+    return wrappedMethod(evt);
+}
+
+// 2026-12-25 (RedFalcon): Combat Evolved's panic (run, or hands up) starts by putting the fighter in the game's Fear state.
+// Only passes the id on: this can run on an AI worker thread, so GRDetection's lists are touched from the delay system.
+@if(ModuleExists("GangBattlePower"))
+@wrapMethod(NPCPuppet)
+public final static func ChangeHighLevelState(obj: ref<GameObject>, newState: gamedataNPCHighLevelState) -> Void {
+    let npc: ref<NPCPuppet> = obj as NPCPuppet;
+    if Equals(newState, gamedataNPCHighLevelState.Fear) && IsDefined(npc) && StrLen(GRDetection.GetGang(npc)) > 0 {
+        let player: ref<PlayerPuppet> = GetPlayer(npc.GetGame());
+        if IsDefined(player) && Equals(GameObject.GetAttitudeTowards(npc, player), EAIAttitude.AIA_Hostile)
+            && (NPCPuppet.IsInCombat(npc) || GRDetection.IsAwareOfPlayer(npc, player)) {
+            GRDetectionCall.SendDelayed(npc.GetGame(), GRDetectionCall.Scared(), npc.GetEntityID(), 0.1);
+        }
+    }
+    wrappedMethod(obj, newState);
 }

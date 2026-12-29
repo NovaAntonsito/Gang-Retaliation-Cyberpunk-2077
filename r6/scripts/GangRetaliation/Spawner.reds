@@ -489,6 +489,17 @@ public class GRSpawner extends ScriptableSystem {
     // dismount.
     private let m_vehicleLastPos: Vector4;
     private let m_vehicleStuckSince: Float;
+    // 2026-12-28 (RedFalcon: "the vehicle spawned in mid air and stayed there"): where the car was at its last chase
+    // order, since when it has had a driver, how many times a new spot was looked for and whether it was moved already.
+    private let m_chaseOrderPos: Vector4;
+    private let m_chaseDriverSince: Float;
+    private let m_chaseRescueTries: Int32;
+    private let m_chaseRescued: Bool;
+    // Set when the game reloads a rider in mid-chase; TickChaseWake works it off.
+    private let m_chaseWake: Bool;
+    private let m_chaseWakeAt: Float;
+    private let m_chaseWakeTries: Int32;
+    private let m_crewLastPos: Vector4;
 
     // Confirmed in game 2026-11-26: a vehicle ambush's 35s hard dismount timeout (see StartVehicleFight's
     // caller) can fire with the car nowhere near V, dumping its occupants wherever they happened to be -
@@ -2912,6 +2923,343 @@ public class GRSpawner extends ScriptableSystem {
         return true;
     }
 
+    // 2026-12-28 (RedFalcon: "just had a chase and the vehicle spawned in mid air and stayed there"): ground under a chase
+    // car within `range` m of refZ (the road's own height, so bridges and overpasses count, unlike CarGroundIsReal), all
+    // four corners on it within 0.6 m, and room for the car. `spot` is 0.3 m above that ground.
+    private func ChaseCarSpot(xy: Vector4, refZ: Float, range: Float, fwd: Vector4, out spot: Vector4) -> Bool {
+        let groundZ: Float;
+        if !this.GroundNear(xy, refZ, range, groundZ) {
+            return false;
+        }
+        let side: Vector4 = Vector4.RotateAxis(fwd, new Vector4(0.0, 0.0, 1.0, 0.0), Pi() / 2.0);
+        if !this.CarSpotIsFlat(xy, groundZ, fwd, side, 0.6) {
+            return false;
+        }
+        let spatial: ref<SpatialQueriesSystem> = GameInstance.GetSpatialQueriesSystem(this.GetGameInstance());
+        let box: Vector4 = new Vector4(1.2, 2.8, 0.9, 0.0);
+        let query: Vector4 = new Vector4(xy.X, xy.Y, groundZ + box.Z + 0.5, 1.0);
+        let rotation: EulerAngles = Quaternion.ToEulerAngles(Quaternion.BuildFromDirectionVector(fwd));
+        let hitStatic: TraceResult;
+        let hitVehicle: TraceResult;
+        let hitTerrain: TraceResult;
+        if spatial.Overlap(box, query, rotation, n"Static", hitStatic) || spatial.Overlap(box, query, rotation, n"Vehicle", hitVehicle)
+            || spatial.Overlap(box, query, rotation, n"Terrain", hitTerrain) {
+            return false;
+        }
+        spot = new Vector4(xy.X, xy.Y, groundZ + 0.3, 1.0);
+        return true;
+    }
+
+    // Whether a lane of m_carLanes (first value p0, count points) passes within 12 m of V at V's height (3 m).
+    private func LanePassesV(p0: Int32, count: Int32, vPos: Vector4) -> Bool {
+        let k: Int32 = 0;
+        while k < count - 1 {
+            let o: Int32 = p0 + k * 3;
+            let a: Vector4 = new Vector4(this.m_carLanes[o], this.m_carLanes[o + 1], this.m_carLanes[o + 2], 1.0);
+            let b: Vector4 = new Vector4(this.m_carLanes[o + 3], this.m_carLanes[o + 4], this.m_carLanes[o + 5], 1.0);
+            let dx: Float = b.X - a.X;
+            let dy: Float = b.Y - a.Y;
+            let len2: Float = dx * dx + dy * dy;
+            let t: Float = len2 > 0.01 ? ClampF(((vPos.X - a.X) * dx + (vPos.Y - a.Y) * dy) / len2, 0.0, 1.0) : 0.0;
+            let near: Vector4 = a + (b - a) * t;
+            if Vector4.Distance2D(near, vPos) <= 12.0 && AbsF(near.Z - vPos.Z) <= 3.0 {
+                return true;
+            }
+            k += 1;
+        }
+        return false;
+    }
+
+    // A chase car's spot from the lane map: a road point minD-maxD m from V, never ahead (over 75 deg off V's heading),
+    // within 6 m of V's height and out of V's sight. Behind V the lane must run V's way, beside V it must run toward V
+    // (AmbushFacing, within 45 deg), so the car never starts against the traffic. Behind first, then the nearest.
+    // 2026-12-28 (#637 spawned beside V 123 m off, facing where V had been, and never got turned around; only 1 point within
+    // 90 m qualified): diagonally behind (100+ deg off V's heading) a lane running V's way counts too, before the ones
+    // pointing at V. Same evening (#568: V at the top of a ramp, the lane behind dropped 7 m in 46 m): the 6 m limit
+    // doesn't apply to the lane V drives on.
+    private func FindChaseLaneSpot(playerVehicle: ref<VehicleObject>, minD: Float, maxD: Float, out spawnPos: Vector4, out spawnOri: Quaternion) -> Bool {
+        let gi: GameInstance = this.GetGameInstance();
+        let player: ref<PlayerPuppet> = GetPlayer(gi);
+        if !IsDefined(player) || !this.LoadCarLanes() {
+            return false;
+        }
+        let vPos: Vector4 = playerVehicle.GetWorldPosition();
+        let vForward: Vector4 = this.FlatForward(playerVehicle);
+        let candPos: array<Vector4>;
+        let candDir: array<Vector4>;
+        let candScore: array<Float>;
+        let n: Int32 = ArraySize(this.m_carLanes);
+        let i: Int32 = 0;
+        while i + 1 < n {
+            let count: Int32 = Cast<Int32>(this.m_carLanes[i + 1]);
+            let p0: Int32 = i + 2;
+            if count < 2 || p0 + count * 3 > n {
+                i = n;
+            } else {
+                let ownLane: Int32 = -1; // is this the lane V drives on: -1 = not checked yet
+                let k: Int32 = 0;
+                while k < count - 1 {
+                    let o: Int32 = p0 + k * 3;
+                    let a: Vector4 = new Vector4(this.m_carLanes[o], this.m_carLanes[o + 1], this.m_carLanes[o + 2], 1.0);
+                    let b: Vector4 = new Vector4(this.m_carLanes[o + 3], this.m_carLanes[o + 4], this.m_carLanes[o + 5], 1.0);
+                    let len: Float = Vector4.Distance2D(a, b);
+                    if len > 0.5 && (Vector4.Distance2D(a, vPos) < maxD + 110.0 || Vector4.Distance2D(b, vPos) < maxD + 110.0) {
+                        let seg: Vector4 = b - a;
+                        let dir: Vector4 = seg;
+                        dir.Z = 0.0;
+                        dir.W = 0.0;
+                        dir = Vector4.Normalize(dir);
+                        let steps: Int32 = Max(1, CeilF(len / 8.0));
+                        let s: Int32 = 0;
+                        while s < steps {
+                            let p: Vector4 = a + seg * (Cast<Float>(s) / Cast<Float>(steps));
+                            let d: Float = Vector4.Distance2D(p, vPos);
+                            if d >= minD && d <= maxD {
+                                let toSpot: Vector4 = p - vPos;
+                                toSpot.Z = 0.0;
+                                toSpot.W = 0.0;
+                                let fromAhead: Float = Vector4.GetAngleBetween(vForward, toSpot);
+                                let behind: Bool = fromAhead >= 140.0;
+                                // 0 = behind, 500 = diagonally behind on a lane running V's way, 1000 = beside, toward V
+                                let tier: Float = -1.0;
+                                if fromAhead >= 100.0 && Vector4.GetAngleBetween(dir, vForward) <= 45.0 {
+                                    tier = behind ? 0.0 : 500.0;
+                                } else if !behind && fromAhead > 75.0 && Vector4.GetAngleBetween(dir, this.AmbushFacing(vForward, toSpot, 2)) <= 45.0 {
+                                    tier = 1000.0;
+                                }
+                                // another level, unless it's V's own lane going up or down a ramp
+                                if tier >= 0.0 && AbsF(p.Z - vPos.Z) > 6.0 {
+                                    if tier < 1000.0 && ownLane < 0 {
+                                        ownLane = this.LanePassesV(p0, count, vPos) ? 1 : 0;
+                                    }
+                                    if tier >= 1000.0 || ownLane != 1 {
+                                        tier = -1.0;
+                                    }
+                                }
+                                if tier >= 0.0 {
+                                    ArrayPush(candPos, p);
+                                    ArrayPush(candDir, dir);
+                                    ArrayPush(candScore, d + tier);
+                                }
+                            }
+                            s += 1;
+                        }
+                    }
+                    k += 1;
+                }
+                i = p0 + count * 3;
+            }
+        }
+        let total: Int32 = ArraySize(candPos);
+        let tried: array<Bool>;
+        ArrayResize(tried, total);
+        let range: Float = this.IsInBadlands() ? 6.0 : 2.5;
+        let seen: Int32 = 0;
+        let noRoom: Int32 = 0;
+        let attempt: Int32 = 0;
+        while attempt < total && attempt < 60 {
+            let best: Int32 = -1;
+            let c: Int32 = 0;
+            while c < total {
+                if !tried[c] && (best < 0 || candScore[c] < candScore[best]) {
+                    best = c;
+                }
+                c += 1;
+            }
+            tried[best] = true;
+            attempt += 1;
+            let at: Vector4 = candPos[best];
+            let eye: Vector4 = at;
+            eye.Z += 1.0;
+            let spot: Vector4;
+            if this.PlayerSeesPos(player, eye) {
+                seen += 1;
+            } else if !this.ChaseCarSpot(at, at.Z, range, candDir[best], spot) {
+                noRoom += 1;
+            } else {
+                spawnPos = spot;
+                spawnOri = Quaternion.BuildFromDirectionVector(candDir[best]);
+                GRDebugLog(gi, "Persecucion carril: a " + IntToString(Cast<Int32>(Vector4.Distance2D(spot, vPos))) + " m de V, " + (candScore[best] < 500.0 ? "detras" : (candScore[best] < 1000.0 ? "en diagonal, en el sentido de V" : "al costado, hacia V"))
+                    + ", suelo " + FloatToStringPrec(spot.Z - 0.3 - at.Z, 2) + " m sobre el carril | " + IntToString(total) + " puntos, a la vista " + IntToString(seen)
+                    + ", sin suelo o hueco " + IntToString(noRoom), "Spawner");
+                return true;
+            }
+        }
+        GRDebugLog(gi, "Persecucion carril: sin sitio a " + IntToString(Cast<Int32>(minD)) + "-" + IntToString(Cast<Int32>(maxD)) + " m | " + IntToString(total) + " puntos, probados "
+            + IntToString(attempt) + ", a la vista " + IntToString(seen) + ", sin suelo o hueco " + IntToString(noRoom), "Spawner");
+        return false;
+    }
+
+    // Diagnosis: the car's position and its height above the first ground below it.
+    private func ChaseCarHeight(vehicle: ref<VehicleObject>) -> String {
+        let spatial: ref<SpatialQueriesSystem> = GameInstance.GetSpatialQueriesSystem(this.GetGameInstance());
+        let pos: Vector4 = vehicle.GetWorldPosition();
+        let from: Vector4 = new Vector4(pos.X, pos.Y, pos.Z + 0.5, 1.0);
+        let to: Vector4 = new Vector4(pos.X, pos.Y, pos.Z - 30.0, 1.0);
+        let best: Float = -9999.0;
+        let hitStatic: TraceResult;
+        if spatial.SyncRaycastByCollisionGroup(from, to, n"Static", hitStatic, true, false) {
+            best = hitStatic.position.Z;
+        }
+        let hitTerrain: TraceResult;
+        if spatial.SyncRaycastByCollisionGroup(from, to, n"Terrain", hitTerrain, true, false) && hitTerrain.position.Z > best {
+            best = hitTerrain.position.Z;
+        }
+        return "auto en (" + FloatToStringPrec(pos.X, 1) + ", " + FloatToStringPrec(pos.Y, 1) + ", " + FloatToStringPrec(pos.Z, 1) + "), "
+            + (best > -9000.0 ? FloatToStringPrec(pos.Z - best, 1) + " m sobre el suelo" : "sin suelo en 30 m");
+    }
+
+    // 2026-12-28 (#633, 22:25:19: reloaded and set hostile at once, still idle 5 m from V): an NPC the game loads far from V
+    // comes with its senses off (LOD), like convoy riders (RaidWakeAll). Once a second until every living rider is in
+    // combat: hostile, senses and tracker on; V as a threat only while V is in a vehicle within 80 m or in plain view
+    // within 25 m, so hiding on foot still works.
+    private func TickChaseWake(player: ref<PlayerPuppet>, now: Float) {
+        if !this.m_vehicleChaseMode {
+            this.m_chaseWake = false;
+            return;
+        }
+        if now - this.m_chaseWakeAt < 1.0 && now >= this.m_chaseWakeAt {
+            return;
+        }
+        this.m_chaseWakeAt = now;
+        let gi: GameInstance = this.GetGameInstance();
+        let mounted: Bool = VehicleComponent.IsMountedToVehicle(gi, player);
+        let det: ref<GRDetection> = GRDetection.Get(gi);
+        let waiting: Int32 = 0;
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_entityIDs) {
+            let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(gi, this.m_entityIDs[i]) as ScriptedPuppet;
+            if !IsDefined(npc) {
+                waiting += 1;
+            } else if !GRDetection.IsNeutralized(npc) && !NPCPuppet.IsInCombat(npc)
+                && !(IsDefined(det) && det.IsRunningAway(this.m_entityIDs[i])) {
+                waiting += 1;
+                let pos: Vector4 = npc.GetWorldPosition();
+                let dist: Float = Vector4.Distance(pos, player.GetWorldPosition());
+                if this.m_chaseWakeTries % 5 == 0 {
+                    GRDebugLog(gi, "Persecucion: ocupante " + IntToString(i) + " recargado sin combate a " + IntToString(Cast<Int32>(dist)) + " m | " + this.GuardStatus(npc, player, true), "Spawner");
+                }
+                if IsDefined(npc.GetAttitudeAgent()) && IsDefined(player.GetAttitudeAgent()) {
+                    npc.GetAttitudeAgent().SetAttitudeTowards(player.GetAttitudeAgent(), EAIAttitude.AIA_Hostile);
+                }
+                let senses: ref<SenseComponent> = npc.GetSensesComponent();
+                if IsDefined(senses) {
+                    senses.IgnoreLODChange(true);
+                    senses.Toggle(true);
+                }
+                let tracker: ref<TargetTrackerComponent> = npc.GetTargetTrackerComponent();
+                if IsDefined(tracker) && !tracker.IsEnabled() {
+                    tracker.Toggle(true);
+                }
+                if (mounted && dist <= 80.0) || (dist <= 25.0 && this.HasLineOfSight(player, pos)) {
+                    if IsDefined(tracker) {
+                        tracker.AddThreat(player, true, player.GetWorldPosition(), 1.0, -1.0, false);
+                    }
+                    StimBroadcasterComponent.SendStimDirectly(player, gamedataStimType.CombatHit, npc);
+                }
+            }
+            i += 1;
+        }
+        this.m_chaseWakeTries += 1;
+        // V driving with the crew still on the way: not "V hid" yet (1 min at most)
+        if waiting > 0 && mounted && this.m_chaseWakeTries < 60 {
+            this.m_ambushCalmSince = 0.0;
+        }
+        // 3 s at least: the combat state can still be the one from before the reload
+        if waiting == 0 && this.m_chaseWakeTries > 3 {
+            this.m_chaseWake = false;
+            GRDebugLog(gi, "Persecucion: los ocupantes recargados vuelven a estar en combate", "Spawner");
+        }
+    }
+
+    private func ChaseCrewSeated() -> Bool {
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_entityIDs) {
+            let npc: ref<GameObject> = GameInstance.FindEntityByID(this.GetGameInstance(), this.m_entityIDs[i]) as GameObject;
+            if !IsDefined(npc) || !IsDefined(GetMountedVehicle(npc)) {
+                return false;
+            }
+            i += 1;
+        }
+        return true;
+    }
+
+    // 2026-12-28 (RedFalcon: "consider that teleport at the start if its slow going and i'm so far ahead", "i'd even try to
+    // make it 30-50m"): seating the crew takes 2-4 s, in which V got 120 m away from a car spawned at 30 m. Once, right
+    // before the chase order: with V over 80 m away the car moves to a road spot 30-50 m off (50-90 if none), same rules as
+    // a spawn (never ahead, out of V's sight). Not while V is looking at the car.
+    private func ChaseCloseUp(vehicle: ref<VehicleObject>, player: ref<PlayerPuppet>) {
+        let gi: GameInstance = this.GetGameInstance();
+        let pos: Vector4 = vehicle.GetWorldPosition();
+        let dist: Float = Vector4.Distance2D(pos, player.GetWorldPosition());
+        let playerVehicle: ref<VehicleObject> = GetMountedVehicle(player) as VehicleObject;
+        if dist <= 80.0 || !IsDefined(playerVehicle) || vehicle.IsDestroyed() {
+            return;
+        }
+        let from: String = "Persecucion: V a " + IntToString(Cast<Int32>(dist)) + " m al arrancar, ";
+        if !this.ChaseCrewSeated() {
+            GRDebugLog(gi, from + "no se acerca el auto (ocupantes sin sentar)", "Spawner");
+            return;
+        }
+        let eye: Vector4 = pos;
+        eye.Z += 1.0;
+        if this.PlayerSeesPos(player, eye) {
+            GRDebugLog(gi, from + "no se acerca el auto (V lo ve)", "Spawner");
+            return;
+        }
+        let spot: Vector4;
+        let ori: Quaternion;
+        if !this.FindChaseLaneSpot(playerVehicle, 30.0, 50.0, spot, ori) && !this.FindChaseLaneSpot(playerVehicle, 50.0, 90.0, spot, ori) {
+            GRDebugLog(gi, from + "no se acerca el auto (sin sitio)", "Spawner");
+            return;
+        }
+        GameInstance.GetTeleportationFacility(gi).Teleport(vehicle, spot, Quaternion.ToEulerAngles(ori));
+        GRDebugLog(gi, from + "el auto se acerca a " + IntToString(Cast<Int32>(Vector4.Distance2D(spot, player.GetWorldPosition()))) + " m", "Spawner");
+    }
+
+    // 2026-12-28 (RedFalcon: "in a chase we can move fast. i'd give it 2 secs"): a chase car with a driver that never got
+    // going (not 1 m in the 2 s after its chase order) is moved, once per chase, to another road spot out of V's sight and told to
+    // chase again. Up to 3 searches (V is moving, so the next tick has other road around).
+    private func TickChaseFrozen(vehicle: ref<VehicleObject>, player: ref<PlayerPuppet>, now: Float) {
+        if this.m_chaseRescued || this.m_chaseRescueTries >= 3 || vehicle.IsDestroyed() {
+            return;
+        }
+        let gi: GameInstance = this.GetGameInstance();
+        let playerVehicle: ref<VehicleObject> = GetMountedVehicle(player) as VehicleObject;
+        if !IsDefined(playerVehicle) || !this.CrewDriving() {
+            this.m_chaseDriverSince = 0.0;
+            return;
+        }
+        let pos: Vector4 = vehicle.GetWorldPosition();
+        if this.m_chaseDriverSince == 0.0 {
+            this.m_chaseDriverSince = now;
+            this.m_chaseOrderPos = pos;
+            return;
+        }
+        // it got going: never watched again, a car that stops or crashes later stays where it is (RedFalcon)
+        if Vector4.Distance(pos, this.m_chaseOrderPos) >= 1.0 {
+            this.m_chaseRescued = true;
+            return;
+        }
+        // the chase order keeps 8-20 m from V: standing still that close is not frozen
+        if now - this.m_chaseDriverSince < 1.9 || Vector4.Distance(pos, player.GetWorldPosition()) < 30.0 {
+            return;
+        }
+        this.m_chaseRescueTries += 1;
+        let height: String = this.ChaseCarHeight(vehicle);
+        let spot: Vector4;
+        let ori: Quaternion;
+        if !this.FindChaseLaneSpot(playerVehicle, 35.0, 90.0, spot, ori) && !this.FindChaseLaneSpot(playerVehicle, 90.0, 150.0, spot, ori) {
+            GRDebugLog(gi, "Persecucion: auto congelado, " + height + ", sin otro sitio (intento " + IntToString(this.m_chaseRescueTries) + "/3)", "Spawner");
+            return;
+        }
+        this.m_chaseRescued = true;
+        GameInstance.GetTeleportationFacility(gi).Teleport(vehicle, spot, Quaternion.ToEulerAngles(ori));
+        this.m_vehicleStuckSince = 0.0;
+        this.SendChaseCommand(vehicle, player);
+        GRDebugLog(gi, "Persecucion: auto congelado, " + height + "; se lleva a otro punto de la carretera a " + IntToString(Cast<Int32>(Vector4.Distance2D(spot, player.GetWorldPosition()))) + " m de V", "Spawner");
+    }
+
     // Same "piggyback on a real traffic vehicle's position" trick FindTrafficSpot uses to guarantee a
     // valid road spot, but anchored to V's own moving vehicle instead of V on foot, and preferring a
     // traffic vehicle roughly behind/beside V (never ahead) - this should read as "catching up to give
@@ -2965,12 +3313,17 @@ public class GRSpawner extends ScriptableSystem {
                             // vehicle's own facing (could easily be the oncoming lane) - so the chase
                             // vehicle is already pointed the right way to catch up, not stuck doing a
                             // three-point turn first.
-                            spawnOri = Quaternion.BuildFromDirectionVector(chaseFacing);
-                            let ground: Vector4 = GameInstance.GetNavigationSystem(this.GetGameInstance()).GetNearestNavmeshPointBelowOnlyHumanNavmesh(spawnPos + new Vector4(0.0, 0.0, 1.0, 0.0), 0.5, 5);
-                            if !Vector4.IsZero(ground) && Vector4.Distance(ground, spawnPos) <= 10.0 {
-                                spawnPos = ground;
+                            // 2026-12-28: the spot is 10 m from the traffic car and HasOpenSpaceForCarAt returns the centre of
+                            // its test box (1.2 m up); it was only lowered when there was walkable navmesh, which roads
+                            // often lack. Now there must be ground under the whole car, and it goes right on it.
+                            let grounded: Vector4;
+                            let trafficPos: Vector4 = vehicle.GetWorldPosition();
+                            if this.ChaseCarSpot(spawnPos, trafficPos.Z, 2.5, chaseFacing, grounded) {
+                                spawnPos = grounded;
+                                spawnOri = Quaternion.BuildFromDirectionVector(chaseFacing);
+                                return true;
                             }
-                            return true;
+                            this.m_chaseSpotFails[3] += 1;
                         }
                     }
                 }
@@ -3047,7 +3400,9 @@ public class GRSpawner extends ScriptableSystem {
                     let toSpot: Vector4 = ground - vPos;
                     toSpot.Z = 0.0;
                     let chaseFacing: Vector4 = this.AmbushFacing(vForward, toSpot, Vector4.GetAngleBetween(vForward, toSpot) >= 140.0 ? 1 : 2);
-                    if this.HasOpenSpaceForCarAt(ground, chaseFacing, spawnPos) {
+                    let grounded: Vector4;
+                    if this.HasOpenSpaceForCarAt(ground, chaseFacing, spawnPos) && this.ChaseCarSpot(spawnPos, ground.Z, 2.5, chaseFacing, grounded) {
+                        spawnPos = grounded;
                         // Being real ground isn't the same as being connected ground - a separate rooftop
                         // terrace or an isolated courtyard can both pass the checks above. Same path-sanity
                         // check FindTrafficSpot uses for the on-foot case: a path must actually exist back
@@ -3162,7 +3517,9 @@ public class GRSpawner extends ScriptableSystem {
         // this extra gate wasn't needed anyway - it was meant purely as a fast bail-out, not a safety net.
         let pos: Vector4;
         let orientation: Quaternion;
-        if !this.FindChaseSpot(playerVehicle, pos, orientation) {
+        // 2026-12-28: the lane map first (a point on a real road, in its direction), traffic and direct as fallbacks.
+        if !this.FindChaseLaneSpot(playerVehicle, 30.0, 90.0, pos, orientation) && !this.FindChaseLaneSpot(playerVehicle, 90.0, 150.0, pos, orientation)
+            && !this.FindChaseSpot(playerVehicle, pos, orientation) {
             if !this.FindChaseSpotDirect(playerVehicle, pos, orientation) {
                 // 2026-11-24: used to report only FindChaseSpot's own counters, which only ever explain why
                 // the traffic-anchored sweep failed - leaving FindChaseSpotDirect (the fallback that
@@ -3182,7 +3539,11 @@ public class GRSpawner extends ScriptableSystem {
         // traffic-anchored sweep, or FindChaseSpotDirect's own candidates) actually found the spot, unlike
         // the per-candidate "Persecucion spot" diagnostic which only covers FindChaseSpotDirect.
         let chaseVPos: Vector4 = playerVehicle.GetWorldPosition();
-        GRDebugLog(this.GetGameInstance(), "Persecucion spot elegido: V_Z=" + FloatToString(chaseVPos.Z) + " spot_Z=" + FloatToString(pos.Z) + " dif=" + FloatToString(pos.Z - chaseVPos.Z), "Spawner");
+        GRDebugLog(this.GetGameInstance(), "Persecucion spot elegido: V_Z=" + FloatToString(chaseVPos.Z) + " spot_Z=" + FloatToString(pos.Z) + " dif=" + FloatToString(pos.Z - chaseVPos.Z)
+            + " en (" + FloatToStringPrec(pos.X, 1) + ", " + FloatToStringPrec(pos.Y, 1) + "), a " + IntToString(Cast<Int32>(Vector4.Distance2D(pos, chaseVPos))) + " m de V", "Spawner");
+        this.m_chaseRescued = false;
+        this.m_chaseWake = false;
+        this.m_chaseRescueTries = 0;
         let des: ref<DynamicEntitySystem> = GameInstance.GetDynamicEntitySystem();
         let spec: ref<DynamicEntitySpec> = new DynamicEntitySpec();
         spec.recordID = TDBID.Create(vehicleRecord);
@@ -3374,7 +3735,7 @@ public class GRSpawner extends ScriptableSystem {
         let fleeDet: ref<GRDetection> = GRDetection.Get(this.GetGameInstance());
         // A fleeing crew member is never ordered back into the car (e.g. the last man fled out of the passenger seat).
         if !IsDefined(vehicle) || !IsDefined(npc) || GRDetection.IsNeutralized(npc) || IsDefined(GetMountedVehicle(npc))
-            || (IsDefined(fleeDet) && fleeDet.IsRunningAway(this.m_entityIDs[i]))
+            || (IsDefined(fleeDet) && fleeDet.IsRunningAway(this.m_entityIDs[i])) || this.VInCrewCar()
             || !IsNameValid(slot) || Vector4.Distance(npc.GetWorldPosition(), vehicle.GetWorldPosition()) > maxRange {
             return false;
         }
@@ -3518,7 +3879,7 @@ public class GRSpawner extends ScriptableSystem {
             this.m_footDriveActive = false;
             return;
         }
-        if this.m_footDrivePending && VehicleComponent.HasActiveDriverMounted(gi, this.m_vehicleID) {
+        if this.m_footDrivePending && this.CrewDriving() {
             this.m_footDrivePending = false;
             this.SendDriveToLastSeen(vehicle);
             return;
@@ -3631,6 +3992,16 @@ public class GRSpawner extends ScriptableSystem {
         }
     }
 
+    // 2026-12-28 (RedFalcon took the crew's car, 22:31:47): V at the wheel is not the crew's driver.
+    private func VInCrewCar() -> Bool {
+        let ridden: ref<GameObject> = GetMountedVehicle(GetPlayer(this.GetGameInstance()));
+        return IsDefined(ridden) && ridden.GetEntityID() == this.m_vehicleID;
+    }
+
+    private func CrewDriving() -> Bool {
+        return !this.VInCrewCar() && VehicleComponent.HasActiveDriverMounted(this.GetGameInstance(), this.m_vehicleID);
+    }
+
     private func AnyCrewMounted() -> Bool {
         let gi: GameInstance = this.GetGameInstance();
         for id in this.m_entityIDs {
@@ -3663,10 +4034,10 @@ public class GRSpawner extends ScriptableSystem {
     private func TickDriverReplacement() {
         let gi: GameInstance = this.GetGameInstance();
         let vehicle: ref<VehicleObject> = this.GetVehicle();
-        if !IsDefined(vehicle) {
+        if !IsDefined(vehicle) || this.VInCrewCar() {
             return;
         }
-        if VehicleComponent.HasActiveDriverMounted(gi, this.m_vehicleID) {
+        if this.CrewDriving() {
             this.m_driverReplaced = false;
             return;
         }
@@ -3744,7 +4115,7 @@ public class GRSpawner extends ScriptableSystem {
                 GameInstance.GetTeleportationFacility(gi).Teleport(body, spot, Vector4.ToRotation(this.FlatForward(vehicle)));
             }
         }
-        if VehicleComponent.HasActiveDriverMounted(gi, this.m_vehicleID) {
+        if this.CrewDriving() {
             this.m_deadDriverHandled = false;
             if this.m_needChaseOrder && IsDefined(vehicle) {
                 this.m_needChaseOrder = false;
@@ -3779,7 +4150,9 @@ public class GRSpawner extends ScriptableSystem {
     // Edge trigger for RemountCrew: fires only on the tick V goes from on foot to mounted.
     private func TickCrewRemount(player: ref<PlayerPuppet>) {
         let mounted: Bool = VehicleComponent.IsMountedToVehicle(this.GetGameInstance(), player);
-        if mounted && !this.m_playerWasMounted {
+        if mounted && !this.m_playerWasMounted && this.VInCrewCar() {
+            GRLog("Persecucion: V tomo el auto de la banda, siguen a pie");
+        } else if mounted && !this.m_playerWasMounted {
             this.RemountCrew("V subio a un vehiculo");
         }
         this.m_playerWasMounted = mounted;
@@ -3804,19 +4177,23 @@ public class GRSpawner extends ScriptableSystem {
         vehicle.GetAIComponent().SetInitCmd(approach);
     }
 
-    private func SendChaseCommand(vehicle: ref<VehicleObject>, player: ref<PlayerPuppet>) {
+    private func SendChaseCommand(vehicle: ref<VehicleObject>, player: ref<PlayerPuppet>, opt startSpeed: Float) {
+        if this.VInCrewCar() {
+            return;
+        }
         let chase: ref<AIVehicleChaseCommand> = new AIVehicleChaseCommand();
         chase.target = player;
         chase.distanceMin = 8.0;
         chase.distanceMax = 20.0;
-        chase.forcedStartSpeed = 15.0;
+        chase.forcedStartSpeed = MaxF(15.0, startSpeed); // m/s
         chase.ignoreChaseVehiclesLimit = true;
         chase.boostDrivingStats = true;
         let chaseEvt: ref<AICommandEvent> = new AICommandEvent();
         chaseEvt.command = chase;
         vehicle.QueueEvent(chaseEvt);
         vehicle.GetAIComponent().SetInitCmd(chase);
-        GRDebugLog(this.GetGameInstance(), "Vehiculo: persiguiendo a V", "Spawner");
+        this.m_chaseDriverSince = 0.0;
+        GRDebugLog(this.GetGameInstance(), "Vehiculo: persiguiendo a V, arranca a " + IntToString(Cast<Int32>(chase.forcedStartSpeed * 3.6)) + " km/h", "Spawner");
     }
 
     // Drive-up vehicle ambush -> vehicle chase, while the crew is still in the car (see TickVehicle). Same hostility
@@ -3827,6 +4204,9 @@ public class GRSpawner extends ScriptableSystem {
     // "vehicle gone for 3 s" fallback ends the chase as evaded.
     private func ConvertAmbushToChase(player: ref<PlayerPuppet>, vehicle: ref<VehicleObject>, now: Float) {
         this.m_vehicleChaseMode = true;
+        this.m_chaseRescued = false;
+        this.m_chaseWake = false;
+        this.m_chaseRescueTries = 0;
         this.m_playerFarOnFoot = false;
         this.m_ambushCalmSince = 0.0;
         this.m_lastSeenAt = 0.0;
@@ -3958,10 +4338,19 @@ public class GRSpawner extends ScriptableSystem {
                 }
             }
         } else {
-            if this.m_vehicleState == 2 && elapsed > 2.0 {
+            // a chase waits up to 1 s more for the crew to be seated, so the car can be moved up with everyone in it
+            if this.m_vehicleState == 2 && elapsed > 2.0 && (!this.m_vehicleChaseMode || elapsed > 3.0 || this.ChaseCrewSeated()) {
                 if IsDefined(vehicle) {
                     if this.m_vehicleChaseMode {
-                        this.SendChaseCommand(vehicle, player);
+                        this.ChaseCloseUp(vehicle, player);
+                        // starts at V's speed (RedFalcon: "can you try to start it matching my current speed?")
+                        let vCar: ref<VehicleObject> = GetMountedVehicle(player) as VehicleObject;
+                        let vSpeed: Float = 0.0;
+                        if IsDefined(vCar) {
+                            let vel: Vector4 = vCar.GetLinearVelocity();
+                            vSpeed = Vector4.Length(vel);
+                        }
+                        this.SendChaseCommand(vehicle, player, vSpeed);
                     } else if this.m_vehicleOffRoad && StrLen(this.m_devDriveGang) == 0 {
                         // 2026-12-11 (RedFalcon, Badlands: "the car spawn did not work this time"): from an open-field spot
                         // the road-following drive order headed for the nearest road, away from V (69 -> 139 m in 10 s),
@@ -4065,7 +4454,8 @@ public class GRSpawner extends ScriptableSystem {
                         // doesn't flood the overlay.
                         if now - this.m_vehicleDebugAt > 1.0 {
                             this.m_vehicleDebugAt = now;
-                            GRDebugLog(this.GetGameInstance(), "Persecucion debug: definido=" + ToString(IsDefined(vehicle)) + " dist=" + FloatToString(dist) + " perdido_desde=" + FloatToString(this.m_vehicleLostSince) + " transcurrido=" + FloatToString(elapsed) + " montado=" + ToString(anyMounted), "Spawner");
+                            GRDebugLog(this.GetGameInstance(), "Persecucion debug: definido=" + ToString(IsDefined(vehicle)) + " dist=" + FloatToString(dist) + " perdido_desde=" + FloatToString(this.m_vehicleLostSince) + " transcurrido=" + FloatToString(elapsed) + " montado=" + ToString(anyMounted)
+                                + (IsDefined(vehicle) ? " | " + this.ChaseCarHeight(vehicle) : ""), "Spawner");
                         }
                         // 2026-11-24, user's call: if V outruns the chase car, give up and despawn it
                         // cleanly instead of leaving it active forever, with a dedicated "evaded" message
@@ -4124,6 +4514,7 @@ public class GRSpawner extends ScriptableSystem {
                         // still resume normally if V comes back), since at that point it's functionally no
                         // different from an ordinary on-foot fight next to a dead car.
                         if IsDefined(vehicle) {
+                            this.TickChaseFrozen(vehicle, player, now);
                             let vPosNow: Vector4 = vehicle.GetWorldPosition();
                             if this.m_vehicleStuckSince == 0.0 || Vector4.Distance(vPosNow, this.m_vehicleLastPos) > 3.0 {
                                 this.m_vehicleStuckSince = now;
@@ -4231,7 +4622,7 @@ public class GRSpawner extends ScriptableSystem {
         }
         if this.m_carReturnState == 1 {
             this.TickRemountDriver();
-            if VehicleComponent.HasActiveDriverMounted(gi, this.m_vehicleID) {
+            if this.CrewDriving() {
                 this.m_carReturnState = 0;
                 this.m_approachNearest = 9999.0;
                 this.m_approachStillSince = 0.0;
@@ -4325,7 +4716,7 @@ public class GRSpawner extends ScriptableSystem {
         let chaseCar: ref<VehicleObject> = this.GetVehicle();
         // 2026-12-01: only a V in a vehicle gets the (live-target) chase order back; V on foot is TickFootDrive's job.
         let resumeChase: Bool = VehicleComponent.IsMountedToVehicle(gi, player);
-        if IsDefined(chaseCar) && resumeChase && VehicleComponent.HasActiveDriverMounted(gi, this.m_vehicleID) {
+        if IsDefined(chaseCar) && resumeChase && this.CrewDriving() {
             this.m_footDrivePending = false;
             this.m_footDriveActive = false;
             GRLog("Persecucion: hay conductor de nuevo con V en un vehiculo, se retoma la persecucion");
@@ -4356,7 +4747,23 @@ public class GRSpawner extends ScriptableSystem {
         let anchor: Vector4;
         let haveAnchor: Bool = false;
         let vehicle: ref<VehicleObject> = this.GetVehicle();
-        if IsDefined(vehicle) {
+        if this.VInCrewCar() {
+            // V drives their car: measured from the nearest living crew member, or where they last were if unloaded.
+            let nearest: Float = -1.0;
+            for id in this.m_entityIDs {
+                let member: ref<ScriptedPuppet> = GameInstance.FindEntityByID(gi, id) as ScriptedPuppet;
+                if IsDefined(member) && !GRDetection.IsNeutralized(member) {
+                    let memberPos: Vector4 = member.GetWorldPosition();
+                    let d: Float = Vector4.Distance(memberPos, player.GetWorldPosition());
+                    if nearest < 0.0 || d < nearest {
+                        nearest = d;
+                        this.m_crewLastPos = memberPos;
+                    }
+                }
+            }
+            anchor = this.m_crewLastPos;
+            haveAnchor = !Vector4.IsZero(anchor);
+        } else if IsDefined(vehicle) {
             anchor = vehicle.GetWorldPosition();
             haveAnchor = true;
         } else {
@@ -4400,7 +4807,9 @@ public class GRSpawner extends ScriptableSystem {
         for id in this.m_entityIDs {
             des.DeleteEntity(id);
         }
-        if EntityID.IsDefined(this.m_vehicleID) {
+        if this.VInCrewCar() {
+            this.AddLeftover(this.m_vehicleID, 0, "");
+        } else if EntityID.IsDefined(this.m_vehicleID) {
             des.DeleteEntity(this.m_vehicleID);
         }
         GRDebugLog(this.GetGameInstance(), "Persecucion: se evade la persecucion y se despawnea", "Spawner");
@@ -5760,6 +6169,36 @@ public class GRSpawner extends ScriptableSystem {
         }
         out.Z = 0.0;
         return this.SpawnAt(nemesisId, recordID, appearance, pos, EulerAngles.ToQuat(Vector4.ToRotation(out)), "", speaker);
+    }
+
+    // 2026-12-28: moves a guard sunk in the floor up to dest (GRStronghold.CheckLowered). A posed one leaves his pose first,
+    // gets no new pose for 3 s, and his home spot is raised too. False while V holds him or a takedown is playing.
+    public func LiftGuard(npc: ref<NPCPuppet>, dest: Vector4) -> Bool {
+        if !IsDefined(npc) || !IsDefined(npc.GetAIControllerComponent()) || npc.HasWorkspotTag(n"FinisherWorkspot")
+            || StatusEffectSystem.ObjectHasStatusEffect(npc, t"WorkspotStatus.SyncAnimation")
+            || StatusEffectSystem.ObjectHasStatusEffect(npc, t"BaseStatusEffect.Grappled") {
+            return false;
+        }
+        let k: Int32 = 0;
+        while k < ArraySize(this.m_workspotGuardIDs) {
+            if this.m_workspotGuardIDs[k] == npc.GetEntityID() {
+                this.m_workspotRetryAt[k] = this.Now() + 3.0;
+                if Vector4.Distance2D(this.m_workspotHomePos[k], dest) < 1.0 {
+                    this.m_workspotHomePos[k] = dest;
+                }
+            }
+            k += 1;
+        }
+        let ws: ref<WorkspotGameSystem> = GameInstance.GetWorkspotSystem(this.GetGameInstance());
+        if ws.IsActorInWorkspot(npc) {
+            ws.StopNpcInWorkspot(npc);
+        }
+        let tp: ref<AITeleportCommand> = new AITeleportCommand();
+        tp.position = dest;
+        tp.rotation = npc.GetWorldYaw();
+        tp.doNavTest = false;
+        npc.GetAIControllerComponent().SendCommand(tp);
+        return true;
     }
 
     public func GroundBelow(pos: Vector4, out groundZ: Float) -> Bool {
@@ -7644,6 +8083,9 @@ public class GRSpawner extends ScriptableSystem {
             this.TickConvoy(player, now);
             return;
         }
+        if this.m_chaseWake {
+            this.TickChaseWake(player, now);
+        }
         if this.m_vehicleState >= 1 && this.m_vehicleState <= 3 {
             this.TickVehicle(player, now);
             return;
@@ -8174,16 +8616,27 @@ public class GRSpawner extends ScriptableSystem {
                     this.m_leftCarried[i] = carried;
                     GRLog("Sobrante: " + EntityID.ToDebugString(id) + (this.m_leftNemesis[i] > 0 ? " (Nemesis #" + IntToString(this.m_leftNemesis[i]) + ")" : "")
                         + (carried ? " lo carga V: no se borra mientras lo lleve" : " V lo suelta"));
+                    // 2026-12-24 (RedFalcon: the body vanished during the load-into-trunk animation): the age kept running
+                    // while V carried it, and vanilla takes the body off V about 2 s before the trunk closes, so a long
+                    // carry got it deleted before OnBodyTrunked could record it. The clocks restart on release.
+                    if !carried {
+                        this.m_leftSince[i] = now;
+                        this.m_leftUnseen[i] = 0.0;
+                        age = 0.0;
+                    }
                 }
+                let npc: ref<ScriptedPuppet> = entity as ScriptedPuppet;
                 if carried {
                     seen = true;
+                } else if !seen && IsDefined(npc) && GRDetection.IsNeutralized(npc) {
+                    // 2026-12-24: a body's position is at ground level, where a kerb can block the sight line.
+                    seen = this.PlayerSeesPos(player, entity.GetWorldPosition() + new Vector4(0.0, 0.0, 0.6, 0.0));
                 }
                 if seen {
                     this.m_leftUnseen[i] = 0.0;
                 } else {
                     this.m_leftUnseen[i] += 1.0;
                 }
-                let npc: ref<ScriptedPuppet> = entity as ScriptedPuppet;
                 if IsDefined(npc) {
                     if GRDetection.IsNeutralized(npc) {
                         if this.m_leftNemesis[i] > 0 {
@@ -8330,6 +8783,7 @@ public class GRSpawner extends ScriptableSystem {
         this.m_lastSeenAt = 0.0;
         let none: EntityID;
         this.m_vehicleID = none;
+        this.m_crewLastPos = new Vector4(0.0, 0.0, 0.0, 0.0);
         this.ConvoyClear();
     }
 
@@ -8529,6 +8983,21 @@ public class GRSpawner extends ScriptableSystem {
                     if StrLen(this.m_lines[index]) > 0 {
                         GRSpeech.Say(npc, this.m_speakers[index], this.m_lines[index], 5.0);
                     }
+                } else if this.m_vehicleChaseMode && this.m_vehicleState >= 2 && !GRDetection.IsNeutralized(npc) {
+                    // 2026-12-28 (#520, 22:11:56: "despite being next to the car, the VDB dont seem to be aggressive with me"):
+                    // with V ~180 m off the game unloaded the crew and loaded it back, no longer hostile (that was only set
+                    // when they got in), and 30 s without combat then ended the chase as "V hid". Hostile again, and the
+                    // 30 s start over. V on foot: no stim, it would give V's position away.
+                    if IsDefined(npc.GetAttitudeAgent()) && IsDefined(player.GetAttitudeAgent()) {
+                        npc.GetAttitudeAgent().SetAttitudeTowards(player.GetAttitudeAgent(), EAIAttitude.AIA_Hostile);
+                        if VehicleComponent.IsMountedToVehicle(this.GetGameInstance(), player) {
+                            StimBroadcasterComponent.SendStimDirectly(player, gamedataStimType.CombatHit, npc);
+                        }
+                    }
+                    this.m_ambushCalmSince = 0.0;
+                    this.m_chaseWakeTries = 0;
+                    this.m_chaseWake = true;
+                    GRLog("Persecucion: un ocupante se recargo en plena persecucion, vuelve a ser hostil a V");
                 }
                 if this.m_nemesisIDs[index] > 0 && !this.m_hasMappin[index] {
                     ArrayPush(this.m_appearanceReports, IntToString(this.m_nemesisIDs[index]) + ":" + NameToString(npc.GetCurrentAppearanceName()));

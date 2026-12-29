@@ -294,7 +294,7 @@ local function createNemesis(evt)
     end
     -- 2026-12-04 roster step 4: gender from the record body (_wa/_wb female); the game's value (often "None") only
     -- for a record without one. Fixes female Nemeses getting male names.
-    local gender = Looks.genderOf(evt.recordID)
+    local gender = Looks.genderOf(evt.recordID, evt.appearance)
     if not gender then gender = (evt.gender == "Female" or evt.gender == "Male") and evt.gender or "Male" end
     local name, titleEn, titleEs = Names.generate(gang, gender, evt.origin, taken)
     local nemesis = Store.addNemesis(GR.campaignId, {
@@ -1490,7 +1490,7 @@ local function checkRaid()
                 msg = string.format(text("GR-SmsRaidBounty", "Thanks for the assist, citizen. %d eurodollars have been wired to your account."), amount)
             end
             local phone = getSystem("GangRetaliation.GRPhone")
-            if not phone or not phone:SendBounty(deducted, msg) then notify(msg) end
+            if not phone or not phone:SendBounty(deducted, msg, amount) then notify(msg) end
             debugLog("Redada: recompensa NCPD " .. amount .. (deducted and " (con descuento)" or ""))
         end
     end

@@ -7,12 +7,26 @@
 #### Fixed
 - **Street Sense:** stronghold guards and other Gang Retaliation enemies now notice V at normal range, instead of letting V walk right up to them. Disguises still help.
 - **Night City Remembers:** its optional Spawn Culling no longer removes Gang Retaliation's enemies.
+- **Combat Evolved:** its body cleanup no longer removes Gang Retaliation's dead or knocked-out enemies, even while V is carrying them.
+- **Combat Evolved:** gang members it scares off now count as fled when they get away, so they can become Nemeses.
+- A body V has carried for a while no longer vanishes while being loaded into a trunk, so the arrest counts.
+- Stronghold guards no longer stay sunk in the floor when they spawn before it has loaded.
+- Chase cars no longer spawn in mid air, and one that freezes where it spawned is moved to another spot on the road.
+- Female Nemeses made from named characters no longer get men's names.
+- NCPD reward texts now show how much V was paid, instead of "None".
 
 ### Español
 
 #### Corregido
 - **Street Sense:** los guardias de las guaridas y los demás enemigos de Gang Retaliation ahora detectan a V a la distancia normal, en vez de dejar que se acerque hasta ellos. Los disfraces siguen ayudando.
 - **Night City Remembers:** su opción de reducir las apariciones (Spawn Culling) ya no elimina a los enemigos de Gang Retaliation.
+- **Combat Evolved:** su limpieza de cuerpos ya no elimina a los enemigos muertos o inconscientes de Gang Retaliation, ni siquiera mientras V los lleva en brazos.
+- **Combat Evolved:** los pandilleros a los que asusta ahora cuentan como huidos si logran escapar, así que pueden convertirse en Nemeses.
+- Un cuerpo que V ha llevado un buen rato ya no desaparece al meterlo en el maletero, así que el arresto cuenta.
+- Los guardias de las guaridas ya no se quedan hundidos en el suelo cuando aparecen antes de que cargue.
+- Los autos de persecución ya no aparecen en el aire, y el que se queda congelado donde apareció se lleva a otro punto de la carretera.
+- Las Nemeses creadas a partir de personajes con nombre propio ya no reciben nombres de hombre.
+- Los mensajes de recompensa de la NCPD ahora muestran cuánto se le pagó a V, en vez de "None".
 
 ## [1.7.7] - 2026-12-23
 

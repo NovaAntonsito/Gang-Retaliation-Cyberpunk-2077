@@ -83,6 +83,12 @@ public class GRStronghold extends ScriptableSystem {
     private let m_groundlessZ: array<Float>;
     private let m_groundlessTicks: array<Int32>;
     private let m_groundlessPosts: array<ref<GRPendingPost>>;
+    // 2026-12-28 (RedFalcon: two Tyger Claws guards in the floor): guards moved down onto found ground (over 0.3 m), checked
+    // until V is near in case that ground was only what had loaded so far. See CheckLowered.
+    private let m_loweredIDs: array<EntityID>;
+    private let m_loweredPos: array<Vector4>;
+    private let m_loweredTicks: array<Int32>;
+    private let m_loweredLifts: array<Int32>;
 
     private let m_events: array<String>;
 
@@ -1527,6 +1533,7 @@ public class GRStronghold extends ScriptableSystem {
                 }
             }
             this.CheckGroundless();
+            this.CheckLowered(spawner, player);
             if this.m_hunt > 0 {
                 if !this.m_populating && !this.m_cleared && spawner.CountStanding() == 0 {
                     this.m_cleared = true;
@@ -1756,12 +1763,80 @@ public class GRStronghold extends ScriptableSystem {
         }
     }
 
+    // 2026-12-28 (RedFalcon: "one guy spawn half into the floor the other is full in the floor"): guards spawn while V is
+    // 100 m+ away, and two were moved 0.70 m down onto something under a floor that most likely hadn't loaded. Every second
+    // the ground at his feet is looked up again. A surface over 0.15 m above his feet that agrees with the navmesh (so not
+    // a table or a crate) = sunk: lifted onto it, at once from 0.6 m, otherwise when V isn't looking. With V within 30 m and
+    // no such surface the gap was real, and he is left alone.
+    private func CheckLowered(spawner: ref<GRSpawner>, player: ref<PlayerPuppet>) {
+        let i: Int32 = ArraySize(this.m_loweredIDs) - 1;
+        while i >= 0 {
+            this.m_loweredTicks[i] += 1;
+            let finished: Bool = false;
+            let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(this.GetGameInstance(), this.m_loweredIDs[i]) as ScriptedPuppet;
+            if !IsDefined(npc) {
+                finished = this.m_loweredTicks[i] > 60;
+            } else if GRDetection.IsNeutralized(npc) {
+                finished = true;
+            } else {
+                let npcPos: Vector4 = npc.GetWorldPosition();
+                // Right after a spawn the position can read 0 or garbage (see CheckGroundless).
+                if AbsF(npcPos.Z) > 0.01 && AbsF(npcPos.Z) < 100000.0 {
+                    let who: String = NameToString(npc.GetCurrentAppearanceName());
+                    let post: Vector4 = this.m_loweredPos[i];
+                    let navZ: Float = post.Z;
+                    if Vector4.Distance2D(npcPos, post) > 1.0 {
+                        let nav: Vector4 = GameInstance.GetNavigationSystem(this.GetGameInstance())
+                            .GetNearestNavmeshPointBelowOnlyHumanNavmesh(npcPos + new Vector4(0.0, 0.0, 2.0, 0.0), 1.0, 5);
+                        navZ = Vector4.IsZero(nav) ? npcPos.Z : nav.Z;
+                    }
+                    let probe: Vector4 = npcPos;
+                    probe.Z = navZ;
+                    let floorZ: Float = 0.0;
+                    let ground: Bool = spawner.GroundBelow(probe, floorZ);
+                    let depth: Float = floorZ - npcPos.Z;
+                    let near: Bool = Vector4.Distance(npcPos, player.GetWorldPosition()) < 30.0;
+                    if ground && depth > 0.15 && depth < 2.0 && AbsF(floorZ - navZ) < 0.5 {
+                        let dest: Vector4 = npcPos;
+                        dest.Z = floorZ;
+                        if this.m_loweredLifts[i] >= 5 {
+                            this.Log(this.ActiveLabel() + ": guardia hundido (" + who + ") sigue " + FloatToStringPrec(depth, 2) + " m bajo el suelo tras 5 intentos, se deja");
+                            finished = true;
+                        } else if (depth >= 0.6 || !spawner.IsSeenInCone(player, dest, 80.0)) && spawner.LiftGuard(npc as NPCPuppet, dest) {
+                            this.m_loweredLifts[i] += 1;
+                            this.Log(this.ActiveLabel() + ": guardia hundido (" + who + ") " + FloatToStringPrec(depth, 2) + " m bajo el suelo, se sube (Z "
+                                + FloatToStringPrec(npcPos.Z, 2) + " -> " + FloatToStringPrec(floorZ, 2) + ", intento " + IntToString(this.m_loweredLifts[i]) + ")");
+                        }
+                    } else if this.m_loweredLifts[i] > 0 {
+                        this.Log(this.ActiveLabel() + ": guardia hundido (" + who + ") ya esta sobre el suelo (Z " + FloatToStringPrec(npcPos.Z, 2) + ")");
+                        finished = true;
+                    } else if ground && near {
+                        this.Log(this.ActiveLabel() + ": guardia bajado (" + who + ") bien colocado (Z " + FloatToStringPrec(npcPos.Z, 2)
+                            + ", suelo " + FloatToStringPrec(floorZ, 2) + ")");
+                        finished = true;
+                    }
+                }
+            }
+            if finished {
+                ArrayErase(this.m_loweredIDs, i);
+                ArrayErase(this.m_loweredPos, i);
+                ArrayErase(this.m_loweredTicks, i);
+                ArrayErase(this.m_loweredLifts, i);
+            }
+            i -= 1;
+        }
+    }
+
     private func StopPopulating() {
         ArrayClear(this.m_pending);
         ArrayClear(this.m_groundlessIDs);
         ArrayClear(this.m_groundlessZ);
         ArrayClear(this.m_groundlessTicks);
         ArrayClear(this.m_groundlessPosts);
+        ArrayClear(this.m_loweredIDs);
+        ArrayClear(this.m_loweredPos);
+        ArrayClear(this.m_loweredTicks);
+        ArrayClear(this.m_loweredLifts);
         this.m_populating = false;
         this.m_hunt = 0;
         ArrayClear(this.m_origins);
@@ -2141,6 +2216,12 @@ public class GRStronghold extends ScriptableSystem {
                         }
                         if snap {
                             this.m_fillStats[4] += 1;
+                            if drop > 0.15 {
+                                ArrayPush(this.m_loweredIDs, spawner.LastSpawnedID());
+                                ArrayPush(this.m_loweredPos, post.pos);
+                                ArrayPush(this.m_loweredTicks, 0);
+                                ArrayPush(this.m_loweredLifts, 0);
+                            }
                             if AbsF(drop) > 0.3 {
                                 this.Log(this.ActiveLabel() + ": puesto con el navmesh a " + FloatToStringPrec(drop, 2) + " m del suelo real (Z "
                                     + FloatToStringPrec(post.pos.Z, 2) + " -> " + FloatToStringPrec(groundZ, 2) + "): aparece en el suelo");
