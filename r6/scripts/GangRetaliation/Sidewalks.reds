@@ -27,6 +27,12 @@ public class GRRouteWalker {
     public let skips: Int32;
     public let lastLog: Float;
     public let routeLen: Float;
+    public let turnAt: Float;       // last check for a runner coming back at V (TurnedBack)
+    public let turnPos: Vector4;
+    public let turnRun: Float;      // metres closed on V in a row
+    public let turnBacks: Int32;
+    public let awayUntil: Float;    // > 0 = running straight away from V, then the route is planned again
+    public let awayPos: Vector4;
 }
 
 public class GRWalkRoutes extends ScriptableSystem {
@@ -511,6 +517,19 @@ public class GRWalkRoutes extends ScriptableSystem {
             this.Straight(w, npc.GetWorldPosition(), "la ruta por acera daba " + IntToString(Cast<Int32>(w.routeLen)) + " m, demasiado rodeo");
             return;
         }
+        let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance());
+        if IsDefined(npc) && this.RoutePassesV(w, npc.GetWorldPosition(), player) {
+            w.awayPos = w.turnBacks < 4 ? GRAwayFrom(npc, player, 40.0) : Vector4.EmptyVector();
+            if Vector4.IsZero(w.awayPos) {
+                this.Straight(w, npc.GetWorldPosition(), "la acera pasa por V"); // the target itself is never past V
+                return;
+            }
+            w.turnBacks += 1;
+            w.awayUntil = this.Now() + 5.0;
+            this.Log(w.tag + ": la ruta empieza hacia V (a " + IntToString(Cast<Int32>(Vector4.Distance2D(npc.GetWorldPosition(), player.GetWorldPosition())))
+                + " m), corre antes lejos de V (" + IntToString(w.turnBacks) + "/4)");
+            return;
+        }
         this.Log(w.tag + ": ruta de " + IntToString(Cast<Int32>(w.routeLen)) + " m por acera (en linea recta " + IntToString(Cast<Int32>(straight)) + " m), "
             + IntToString(ArraySize(w.points)) + " tramos, " + IntToString(this.m_expanded) + " nodos probados, acera final a "
             + IntToString(Cast<Int32>(Vector4.Distance2D(raw[last], w.dest))) + " m del destino");
@@ -581,12 +600,124 @@ public class GRWalkRoutes extends ScriptableSystem {
 
     // ---- walking ----
 
+    // 2026-12-29 (RedFalcon: "he ran a little ways away stopped, ran towards me, stopped again then ran away", #649): the
+    // nearest sidewalk was back past V. True when the first 100 m of the route come within 25 m of V and 3 m closer than now.
+    private func RoutePassesV(w: ref<GRRouteWalker>, from: Vector4, player: ref<PlayerPuppet>) -> Bool {
+        if !IsDefined(player) || !StrBeginsWith(w.tag, "Huida") {
+            return false;
+        }
+        let vPos: Vector4 = player.GetWorldPosition();
+        let limit: Float = MinF(Vector4.Distance2D(from, vPos) - 3.0, 25.0);
+        // 2026-12-29 (Dottie Granger #656, 3 m from V, brushed past him): right next to V "3 m closer" can't happen, so
+        // within 10 m the first 10 m of the route must not lead to V's side.
+        let away: Vector4 = from - vPos;
+        away.Z = 0.0;
+        let pointBlank: Bool = Vector4.Length(away) < 10.0;
+        let a: Vector4 = from;
+        let walked: Float = 0.0;
+        for b in w.points {
+            let len: Float = Vector4.Distance2D(a, b);
+            let steps: Int32 = Max(1, Cast<Int32>(len / 4.0));
+            let k: Int32 = 1;
+            while k <= steps {
+                let t: Float = Cast<Float>(k) / Cast<Float>(steps);
+                if walked + len * t > 100.0 {
+                    return false;
+                }
+                let spot: Vector4 = a + (b - a) * t;
+                if Vector4.Distance2D(spot, vPos) < limit {
+                    return true;
+                }
+                if pointBlank && walked + len * t <= 10.0 && Vector4.Dot2D(spot - from, away) < 0.0 {
+                    return true;
+                }
+                k += 1;
+            }
+            walked += len;
+            a = b;
+        }
+        return false;
+    }
+
+    // Our order goes out again on the next tick (GRDetection, after calming a runner who was searching for V).
+    public func Resend(id: EntityID) {
+        let w: ref<GRRouteWalker> = this.FindWalker(id);
+        if IsDefined(w) {
+            w.sentAt = 0.0;
+        }
+    }
+
+    // 2026-12-29 (RedFalcon: "he ran a short distance and then limped back until i turned around", Bubba Jennings #649,
+    // 11 m -> 0.5 m from V in 14 s): something else moves the runner (the game's search for V, or Combat Evolved sending
+    // a disarmed enemy to a gun) and our move order loses. Measured on the runner's own movement, so V chasing him doesn't
+    // count. 3 m closer to V within 25 m of V = every move order is cancelled, he's calmed and runs away from V for 5 s;
+    // then the route is planned again from there. At most 4 times.
+    private func TurnedBack(w: ref<GRRouteWalker>, npc: ref<NPCPuppet>, player: ref<PlayerPuppet>, pos: Vector4, now: Float) -> Bool {
+        if w.turnBacks >= 4 || !IsDefined(player) || !StrBeginsWith(w.tag, "Huida") {
+            return false;
+        }
+        if w.turnAt == 0.0 {
+            w.turnAt = now;
+            w.turnPos = pos;
+            return false;
+        }
+        if now - w.turnAt < 1.0 {
+            return false;
+        }
+        let vPos: Vector4 = player.GetWorldPosition();
+        let near: Float = Vector4.Distance2D(pos, vPos);
+        let closed: Float = Vector4.Distance2D(w.turnPos, vPos) - near;
+        w.turnAt = now;
+        w.turnPos = pos;
+        if closed < 0.3 || near > 25.0 {
+            w.turnRun = 0.0;
+            return false;
+        }
+        w.turnRun += closed;
+        if w.turnRun < 3.0 {
+            return false;
+        }
+        w.turnRun = 0.0;
+        w.turnBacks += 1;
+        let ai: ref<AIHumanComponent> = npc.GetAIControllerComponent();
+        let orders: Int32 = IsDefined(ai) ? ai.GetActiveCommandsCount() : -1;
+        if IsDefined(ai) {
+            ai.CancelOrInterruptCommand(n"AIMoveToCommand", true, false);
+        }
+        let diag: String = "";
+        let det: ref<GRDetection> = GRDetection.Get(this.GetGameInstance());
+        if IsDefined(det) {
+            diag = det.ReCalmFleer(npc, player);
+        }
+        w.awayPos = GRAwayFrom(npc, player, 40.0);
+        w.awayUntil = Vector4.IsZero(w.awayPos) ? 0.0 : now + 5.0;
+        w.sentAt = 0.0;
+        this.Log(w.tag + ": volvia hacia V (a " + IntToString(Cast<Int32>(near)) + " m), se cancela su orden y corre lejos de V ("
+            + IntToString(w.turnBacks) + "/4) | antes: " + diag + ", ordenes activas " + IntToString(orders));
+        return true;
+    }
+
     // Returns true when the walk is over (arrived or gave up).
     private func Follow(w: ref<GRRouteWalker>, npc: ref<NPCPuppet>, player: ref<PlayerPuppet>, now: Float) -> Bool {
         let pos: Vector4 = npc.GetWorldPosition();
         let last: Int32 = ArraySize(w.points) - 1;
         if last < 0 {
             return true;
+        }
+        this.TurnedBack(w, npc, player, pos, now);
+        if w.awayUntil > 0.0 {
+            if now < w.awayUntil && Vector4.Distance2D(pos, w.awayPos) > 3.0 {
+                if w.sentAt == 0.0 || now - w.sentAt >= 3.0 {
+                    GRMoveTo(npc, w.awayPos, w.move, 1.0);
+                    w.sentAt = now;
+                }
+                return false;
+            }
+            w.awayUntil = 0.0;
+            w.sampleAt = 0.0;
+            w.stillSince = 0.0;
+            w.state = 0; // planned again from here on the next tick
+            return false;
         }
         let ahead: Float = 3.5;
         if Equals(w.move, moveMovementType.Sprint) {

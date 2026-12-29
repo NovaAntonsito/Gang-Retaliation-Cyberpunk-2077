@@ -418,6 +418,33 @@ public class GRWar extends ScriptableSystem {
         }
     }
 
+    // Fighters of his own gang still up, besides him (GRDetection's last-one-standing check). Empty if he isn't in the skirmish.
+    public func GetStandingAllies(id: EntityID) -> array<EntityID> {
+        let up: array<EntityID>;
+        let side: Int32 = -1;
+        let i: Int32 = 0;
+        while this.m_active && i < ArraySize(this.m_entityIDs) {
+            if this.m_entityIDs[i] == id {
+                side = this.m_sides[i];
+            }
+            i += 1;
+        }
+        if side < 0 {
+            return up;
+        }
+        i = 0;
+        while i < ArraySize(this.m_entityIDs) {
+            if this.m_sides[i] == side && this.m_entityIDs[i] != id {
+                let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(this.GetGameInstance(), this.m_entityIDs[i]) as ScriptedPuppet;
+                if !GRDetection.IsNeutralized(npc) {
+                    ArrayPush(up, this.m_entityIDs[i]);
+                }
+            }
+            i += 1;
+        }
+        return up;
+    }
+
     private func Alive(side: Int32) -> Int32 {
         let count: Int32 = 0;
         let i: Int32 = 0;

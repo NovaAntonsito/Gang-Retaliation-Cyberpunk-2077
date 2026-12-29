@@ -7443,6 +7443,20 @@ public class GRSpawner extends ScriptableSystem {
         }
     }
 
+    // Crew members present and still up (GRDetection's last-one-standing check).
+    public func GetStandingCrew() -> array<EntityID> {
+        let up: array<EntityID>;
+        for id in this.m_entityIDs {
+            if !ArrayContains(this.m_confirmedDead, id) {
+                let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(this.GetGameInstance(), id) as ScriptedPuppet;
+                if !GRDetection.IsNeutralized(npc) {
+                    ArrayPush(up, id);
+                }
+            }
+        }
+        return up;
+    }
+
     public func CountStanding() -> Int32 {
         let alive: Int32 = 0;
         let i: Int32 = 0;

@@ -4,6 +4,9 @@ module GangRetaliation
 @if(ModuleExists("StreetSense"))
 import StreetSense.*
 
+@if(ModuleExists("GangBattlePower"))
+import GangBattlePower.*
+
 public abstract class GRCompat {
     // 2026-12-24 (RedFalcon walked up to a Tyger Claws stronghold in plain sight, yellow eye until ~3 m): Street Sense's
     // "One of the Crowd" makes hostile gangers on a public street recognise V before they react. GR's strongholds are
@@ -23,6 +26,58 @@ public abstract class GRCompat {
 
     @if(!ModuleExists("StreetSense"))
     public static func HasStreetSense() -> Bool { return false; }
+
+    // 2026-12-29: Combat Evolved's limited ammo (see GRDetection.CheckOutOfAmmo). InItsFight = it still counts him as
+    // fighting (Combat, Alerted, Fear, or running from its own panic).
+    @if(ModuleExists("GangBattlePower"))
+    public static func IsOutOfAmmo(npc: ref<ScriptedPuppet>) -> Bool { return GBPAmmo.IsDryNpc(npc); }
+
+    @if(!ModuleExists("GangBattlePower"))
+    public static func IsOutOfAmmo(npc: ref<ScriptedPuppet>) -> Bool { return false; }
+
+    @if(ModuleExists("GangBattlePower"))
+    public static func InItsFight(npc: ref<ScriptedPuppet>) -> Bool { return GBPInTheFight(npc); }
+
+    @if(!ModuleExists("GangBattlePower"))
+    public static func InItsFight(npc: ref<ScriptedPuppet>) -> Bool { return true; }
+
+    // Combat Evolved is sending him to a gun on the ground.
+    @if(ModuleExists("GangBattlePower"))
+    public static func IsGoingForGun(npc: ref<ScriptedPuppet>) -> Bool {
+        let scavenge: ref<GBPScavenge> = GBPScavenge.Get(npc.GetGame());
+        return IsDefined(scavenge) && scavenge.IsBusy(npc.GetEntityID());
+    }
+
+    @if(!ModuleExists("GangBattlePower"))
+    public static func IsGoingForGun(npc: ref<ScriptedPuppet>) -> Bool { return false; }
+
+    // Its own search for a gun within reach (GBPAmmo.Decide does the same), which it stops doing once he leaves the Combat
+    // state. True = he is on his way to one.
+    @if(ModuleExists("GangBattlePower"))
+    public static func SendForGun(npc: ref<ScriptedPuppet>) -> Bool {
+        let puppet: ref<NPCPuppet> = npc as NPCPuppet;
+        let config: ref<GBPConfig> = GBPConfig.Get(npc.GetGame());
+        let scavenge: ref<GBPScavenge> = GBPScavenge.Get(npc.GetGame());
+        if !IsDefined(puppet) || !IsDefined(config) || !IsDefined(scavenge) || !config.scavengeGuns || !scavenge.Start(puppet, 1) {
+            return false;
+        }
+        GBPEnsureState(puppet).GBP_ammoMode = GBPAmmo.ModeScavenge();
+        return true;
+    }
+
+    @if(!ModuleExists("GangBattlePower"))
+    public static func SendForGun(npc: ref<ScriptedPuppet>) -> Bool { return false; }
+
+    // 2026-12-29 (RedFalcon: "there was a one armed person who didnt run until the others were down"): while his gang still
+    // fights, Combat Evolved lets a squad mate radio anyone who isn't fighting back in (GBPPressure.Propagate/Recruit:
+    // hostile again, V's position given), our runners too. This keeps them off its list for the next seconds.
+    @if(ModuleExists("GangBattlePower"))
+    public static func LeaveAlone(npc: ref<ScriptedPuppet>, now: Float) {
+        GBPEnsureState(npc).GBP_recruitRetryAt = now + 3.0;
+    }
+
+    @if(!ModuleExists("GangBattlePower"))
+    public static func LeaveAlone(npc: ref<ScriptedPuppet>, now: Float) {}
 }
 
 // Some mods leave quest NPCs alone at the one moment they decide something, so ours carry the quest mark for that frame

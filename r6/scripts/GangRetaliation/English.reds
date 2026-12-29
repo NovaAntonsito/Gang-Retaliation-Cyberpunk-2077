@@ -294,7 +294,7 @@ public class GREnglish extends ModLocalizationPackage {
         this.Text("GR-SetFleeHealth", "Health to flee (%)");
         this.Text("GR-SetFleeHealthDesc", "The last ganger standing flees at or below this health.");
         this.Text("GR-SetLimbLossFlees", "Flee after losing an arm");
-        this.Text("GR-SetLimbLossFleesDesc", "Gangers who lose an arm or hand and can no longer use a weapon run away, even while others are still fighting. If they get away, they become a Nemesis.");
+        this.Text("GR-SetLimbLossFleesDesc", "Gangers who lose an arm or hand and can no longer use a weapon run away, even while others are still fighting. If they get away, they become a Nemesis. With Combat Evolved, gangers who run out of ammo and drop out of the fight run away too, but they don't become a Nemesis.");
         this.Text("GR-SetCorpseRemoval", "Nemesis corpse removal (seconds)");
         this.Text("GR-SetCorpseRemovalDesc", "How long a dead or unconscious Nemesis body from an ambush/escort sticks around once you're not looking at it, before it's cleared away.");
         this.Text("GR-UiFleeTarget", "Debug: make target flee");

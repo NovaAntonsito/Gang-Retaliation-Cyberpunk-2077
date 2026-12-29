@@ -292,7 +292,7 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-SetFleeHealth", "Vida para huir (%)");
         this.Text("GR-SetFleeHealthDesc", "El último pandillero en pie huye con esta vida o menos.");
         this.Text("GR-SetLimbLossFlees", "Huir al perder un brazo");
-        this.Text("GR-SetLimbLossFleesDesc", "Los pandilleros que pierden un brazo o una mano y ya no pueden usar un arma huyen, aunque otros sigan peleando. Si consiguen escapar, se convierten en Némesis.");
+        this.Text("GR-SetLimbLossFleesDesc", "Los pandilleros que pierden un brazo o una mano y ya no pueden usar un arma huyen, aunque otros sigan peleando. Si consiguen escapar, se convierten en Némesis. Con Combat Evolved también huyen los que se quedan sin munición y dejan de pelear, pero esos no se convierten en Némesis.");
         this.Text("GR-SetCorpseRemoval", "Eliminación de cadáveres Némesis (segundos)");
         this.Text("GR-SetCorpseRemovalDesc", "Cuánto tarda en desaparecer el cuerpo muerto o inconsciente de un Némesis de emboscada/escolta una vez que no lo estás mirando.");
         this.Text("GR-UiFleeTarget", "Debug: hacer huir al objetivo");

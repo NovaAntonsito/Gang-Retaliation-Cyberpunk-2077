@@ -7,6 +7,7 @@
 #### Added
 - New setting **Flee after losing an arm**, separate from **Last one standing flees**: turning one off no longer turns off the other. It is on by default.
 - **Combat Evolved:** the first time it is found, **Last one standing flees** is turned off, because Combat Evolved has its own panic. This happens once, so you can turn it back on. **Flee after losing an arm** stays as it is.
+- **Combat Evolved:** enemies who run out of ammo and drop out of the fight now run away instead of standing around unarmed, unless there is a gun nearby to pick up. They don't become Nemeses. **Flee after losing an arm** turns this on or off.
 - **Night City Remembers:** gang size and gang wars now affect each other. A gang V has thinned out fights its wars with less strength, wars cost both sides members, and turf brings new recruits. The Territory screen shows how many members a weakened gang has left. Larger gangs also get more of the bounties. New setting in the War section, on by default; needs Night City Remembers 3.10.0 or newer.
 
 #### Changed
@@ -19,13 +20,18 @@
 - **Night City Remembers:** its optional Spawn Culling no longer removes Gang Retaliation's enemies.
 - **Combat Evolved:** its body cleanup no longer removes Gang Retaliation's dead or knocked-out enemies, even while V is carrying them.
 - **Combat Evolved:** gang members it scares off now count as fled when they get away, so they can become Nemeses.
+- **Combat Evolved:** fleeing enemies are no longer called back into the fight by their gang.
 - A body V has carried for a while no longer vanishes while being loaded into a trunk, so the arrest counts.
 - Stronghold guards no longer stay sunk in the floor when they spawn before it has loaded.
 - Chase cars no longer spawn in mid air, and one that freezes where it spawned is moved to another spot on the road.
 - Chase crews keep fighting if the game unloads them and loads them back in.
 - V can take a chase crew's car without the chase breaking: the crew carries on on foot, and V keeps the car after getting away.
 - Survivors of an ambush who recognize V again now fight, instead of vanishing.
-- Enemies who escaped no longer reappear nearby after the game unloads them.
+- Enemies who escaped no longer reappear nearby after the game unloads them, or after loading a save.
+- A fleeing enemy no longer turns around and walks back to V.
+- An enemy in an ambush or street skirmish no longer flees as the last one standing while others in the group are still up.
+- A knocked-out enemy no longer becomes a Nemesis as if they had escaped.
+- Enemies who lose an arm and only have a melee weapon left now run away, instead of standing in front of V without attacking.
 - Female Nemeses made from named characters no longer get men's names.
 - NCPD reward texts now show how much V was paid, instead of "None".
 
@@ -34,6 +40,7 @@
 #### Añadido
 - Nuevo ajuste **Huir al perder un brazo**, separado de **El último en pie huye**: desactivar uno ya no desactiva el otro. Está activado por defecto.
 - **Combat Evolved:** la primera vez que se detecta, **El último en pie huye** se desactiva, porque Combat Evolved ya tiene su propio pánico. Ocurre una sola vez, así que puedes volver a activarlo. **Huir al perder un brazo** se queda como está.
+- **Combat Evolved:** los enemigos que se quedan sin munición y dejan de pelear ahora huyen, en vez de quedarse parados sin arma, salvo que haya un arma cerca que recoger. No se convierten en Nemeses. **Huir al perder un brazo** lo activa o desactiva.
 - **Night City Remembers:** el tamaño de las bandas y las guerras ahora se afectan entre sí. Una banda diezmada por V libra sus guerras con menos fuerza, las guerras cuestan miembros a ambos bandos y el territorio atrae nuevos reclutas. La pantalla de Territorio muestra cuántos miembros le quedan a una banda debilitada. Las bandas más grandes también reciben más de las recompensas. Nuevo ajuste en la sección Guerra, activado por defecto; requiere Night City Remembers 3.10.0 o posterior.
 
 #### Cambiado
@@ -46,13 +53,18 @@
 - **Night City Remembers:** su opción de reducir las apariciones (Spawn Culling) ya no elimina a los enemigos de Gang Retaliation.
 - **Combat Evolved:** su limpieza de cuerpos ya no elimina a los enemigos muertos o inconscientes de Gang Retaliation, ni siquiera mientras V los lleva en brazos.
 - **Combat Evolved:** los pandilleros a los que asusta ahora cuentan como huidos si logran escapar, así que pueden convertirse en Nemeses.
+- **Combat Evolved:** su banda ya no llama de vuelta a la pelea a los enemigos que huyen.
 - Un cuerpo que V ha llevado un buen rato ya no desaparece al meterlo en el maletero, así que el arresto cuenta.
 - Los guardias de las guaridas ya no se quedan hundidos en el suelo cuando aparecen antes de que cargue.
 - Los autos de persecución ya no aparecen en el aire, y el que se queda congelado donde apareció se lleva a otro punto de la carretera.
 - Las bandas de una persecución siguen peleando si el juego las descarga y las vuelve a cargar.
 - Se puede tomar el auto de la banda que persigue a V sin romper la persecución: la banda sigue a pie y el auto se conserva al escapar.
 - Los supervivientes de una emboscada que vuelven a reconocer a V ahora pelean, en vez de desaparecer.
-- Los enemigos que escaparon ya no reaparecen cerca después de que el juego los descargue.
+- Los enemigos que escaparon ya no reaparecen cerca después de que el juego los descargue, ni al cargar una partida.
+- Un enemigo que huye ya no da la vuelta y camina de regreso hacia V.
+- Un enemigo en una emboscada o escaramuza callejera ya no huye como último en pie mientras quedan otros del grupo en pie.
+- Un enemigo inconsciente ya no se convierte en Némesis como si hubiera escapado.
+- Los enemigos que pierden un brazo y solo tienen un arma cuerpo a cuerpo ahora huyen, en vez de quedarse delante de V sin atacar.
 - Las Nemeses creadas a partir de personajes con nombre propio ya no reciben nombres de hombre.
 - Los mensajes de recompensa de la NCPD ahora muestran cuánto se le pagó a V, en vez de "None".
 
