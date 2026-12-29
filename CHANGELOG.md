@@ -4,6 +4,15 @@
 
 ### English
 
+#### Added
+- New setting **Flee after losing an arm**, separate from **Last one standing flees**: turning one off no longer turns off the other. It is on by default.
+- **Combat Evolved:** the first time it is found, **Last one standing flees** is turned off, because Combat Evolved has its own panic. This happens once, so you can turn it back on. **Flee after losing an arm** stays as it is.
+- **Night City Remembers:** gang size and gang wars now affect each other. A gang V has thinned out fights its wars with less strength, wars cost both sides members, and turf brings new recruits. The Territory screen shows how many members a weakened gang has left. Larger gangs also get more of the bounties. New setting in the War section, on by default; needs Night City Remembers 3.10.0 or newer.
+
+#### Changed
+- A ganger who runs after losing an arm no longer stops the last one standing from fleeing in the same fight.
+- Gang wars and Nemesis changes now update as soon as a new day starts. Before, skipping time several times in a row could count as a single day.
+
 #### Fixed
 - **Street Sense:** stronghold guards and other Gang Retaliation enemies now notice V at normal range, instead of letting V walk right up to them. Disguises still help.
 - **Night City Remembers:** its optional Spawn Culling no longer removes Gang Retaliation's enemies.
@@ -16,6 +25,15 @@
 - NCPD reward texts now show how much V was paid, instead of "None".
 
 ### Español
+
+#### Añadido
+- Nuevo ajuste **Huir al perder un brazo**, separado de **El último en pie huye**: desactivar uno ya no desactiva el otro. Está activado por defecto.
+- **Combat Evolved:** la primera vez que se detecta, **El último en pie huye** se desactiva, porque Combat Evolved ya tiene su propio pánico. Ocurre una sola vez, así que puedes volver a activarlo. **Huir al perder un brazo** se queda como está.
+- **Night City Remembers:** el tamaño de las bandas y las guerras ahora se afectan entre sí. Una banda diezmada por V libra sus guerras con menos fuerza, las guerras cuestan miembros a ambos bandos y el territorio atrae nuevos reclutas. La pantalla de Territorio muestra cuántos miembros le quedan a una banda debilitada. Las bandas más grandes también reciben más de las recompensas. Nuevo ajuste en la sección Guerra, activado por defecto; requiere Night City Remembers 3.10.0 o posterior.
+
+#### Cambiado
+- Un pandillero que huye tras perder un brazo ya no impide que el último en pie huya en la misma pelea.
+- Las guerras de bandas y los cambios de los Némesis se actualizan en cuanto empieza un nuevo día. Antes, saltar el tiempo varias veces seguidas podía contar como un solo día.
 
 #### Corregido
 - **Street Sense:** los guardias de las guaridas y los demás enemigos de Gang Retaliation ahora detectan a V a la distancia normal, en vez de dejar que se acerque hasta ellos. Los disfraces siguen ayudando.

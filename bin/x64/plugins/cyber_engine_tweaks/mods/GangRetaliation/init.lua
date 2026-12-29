@@ -1137,6 +1137,20 @@ local function warEvent(kind, a, d, key)
     Store.dirty = true
 end
 
+-- 2026-12-29: gang headcount from Night City Remembers for the wars (war.lua, War.population); nil without it.
+War.population = {
+    percent = function(gang)
+        local settings, warSys = getSettings(), getSystem("GangRetaliation.GRWar")
+        if not settings or not settings.warHeadcount or not warSys then return nil end
+        local value = warSys:PopulationPercent(gang)
+        return value and value >= 0 and value or nil
+    end,
+    adjust = function(gang, share)
+        local warSys = getSystem("GangRetaliation.GRWar")
+        if warSys then warSys:AdjustPopulation(gang, share) end
+    end,
+}
+
 local function warContext(campaign, settings)
     return {
         day = gameDay(),
@@ -1905,6 +1919,10 @@ local function pushTerritory(sys, campaign)
         if losses > 0 then
             note = string.format(text("GR-MenuWeakNote", "-%d: V killed %d Nemeses"), losses * War.weakPenalty, losses)
         end
+        local left = War.populationPercent(r.gang)
+        if left and left < 99.5 then
+            note = note .. (note ~= "" and ", " or "") .. string.format(text("GR-MenuHeadcountNote", "%d%% of members left"), math.floor(left + 0.5))
+        end
         sys:AddGangStrength(r.gang, Names.gangLabel(r.gang), r.value, note)
     end
     for _, m in ipairs(w.rumors or {}) do
@@ -2224,9 +2242,29 @@ local function update(delta)
             if changed then print("[GangRetaliation] Ajustes: guerra nueva 30% -> 70%") end
         end
     end
+    -- 2026-12-28: the first time Combat Evolved is found, "Last one standing flees" is turned off, once (Settings.reds)
+    if tick and maxSettings and Store.data and not Store.data.ceLastMan then
+        local ok, res = pcall(function() return maxSettings:LastManForCombatEvolved() end)
+        if ok and res and res > 0 then
+            Store.data.ceLastMan = true
+            Store.dirty = true
+            if res == 2 then print("[GangRetaliation] Ajustes: Combat Evolved detectado, el ultimo en pie ya no huye") end
+        end
+    end
     if maxSettings and maxSettings.maxPerGang ~= GR.lastMaxPerGang then
         if GR.lastMaxPerGang then GR.hierarchyNow = true end
         GR.lastMaxPerGang = maxSettings.maxPerGang
+    end
+    -- 2026-12-29 (RedFalcon: "link war days with the 24 hour cycle ... if time is skipped it should still check it"): a new
+    -- game day runs the Nemesis + war check at once instead of at the next 60 s mark, so back-to-back time skips each
+    -- count (one skip is 24 h at most, so it crosses midnight once).
+    if tick and not GR.paused then
+        local day = math.floor(gameDay())
+        if day ~= GR.checkedDay then
+            if GR.checkedDay then debugLog("Dia nuevo " .. day .. ": se revisan Nemesis y guerras") end
+            GR.checkedDay = day
+            GR.hierarchyNow = true
+        end
     end
     if GR.hierarchyNow then
         GR.hierarchyNow = false

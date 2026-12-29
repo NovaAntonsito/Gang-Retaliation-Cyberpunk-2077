@@ -9,6 +9,9 @@ import TheyWillRemember.Factions.*
 @if(ModuleExists("DrugDealer.State"))
 import DrugDealer.State.*
 
+@if(ModuleExists("NightCityRemembers.Api3_10_0"))
+import NightCityRemembers.*
+
 @if(ModuleExists("TheyWillRemember.Redemption"))
 import TheyWillRemember.Retaliation
 
@@ -344,6 +347,64 @@ public abstract class GRIntegrations {
         }
         return gamedataDistrict.Invalid;
     }
+
+    // 2026-12-29 (RedFalcon): Night City Remembers keeps a headcount per gang (only V's kills lower it). Our wars read it
+    // and move it (war.lua, War.population). Guarded on 3.10.0, the version its functions were checked against, so an older
+    // one can't stop our scripts from compiling. -1 = not installed, or its headcount is switched off.
+    @if(ModuleExists("NightCityRemembers.Api3_10_0"))
+    public static func NCRPercent(gi: GameInstance, gang: String) -> Float {
+        let ncr: ref<NCRSystem> = NCRSystem.Get(gi);
+        let index: Int32 = GRIntegrations.TWRIndexOf(gang);   // same faction numbers in both mods
+        if index < 0 || !IsDefined(ncr) || !ncr.IsEnabled() || !ncr.IsExtinctionEnabled() || ncr.GetFactionPopulationCap(index) <= 0 {
+            return -1.0;
+        }
+        return ncr.GetFactionPopulationPercent(index);
+    }
+
+    @if(!ModuleExists("NightCityRemembers.Api3_10_0"))
+    public static func NCRPercent(gi: GameInstance, gang: String) -> Float {
+        return -1.0;
+    }
+
+    // 2026-12-29 (RedFalcon: "have bounties appear more often for larger gangs"): how much a gang's size counts in the
+    // bounty draw, 100 = a gang of 1,000. Square root of the members left, so the biggest gang (6,000) comes up about 4
+    // times as often as the smallest (350), not 17. Never below 5% of its full size. Always 100 without the headcount.
+    @if(ModuleExists("NightCityRemembers.Api3_10_0"))
+    public static func BountySizeWeight(gi: GameInstance, gang: String) -> Int32 {
+        let settings: ref<GRSettings> = GRSettings.Get(gi);
+        let percent: Float = GRIntegrations.NCRPercent(gi, gang);
+        if percent < 0.0 || !IsDefined(settings) || !settings.warHeadcount {
+            return 100;
+        }
+        let ncr: ref<NCRSystem> = NCRSystem.Get(gi);
+        let size: Float = Cast<Float>(ncr.GetFactionPopulationCap(GRIntegrations.TWRIndexOf(gang)));
+        return Max(1, RoundF(100.0 * SqrtF(size * MaxF(percent, 5.0) / 100.0 / 1000.0)));
+    }
+
+    @if(!ModuleExists("NightCityRemembers.Api3_10_0"))
+    public static func BountySizeWeight(gi: GameInstance, gang: String) -> Int32 {
+        return 100;
+    }
+
+    // `share` = percent of the gang's full size; the fraction of a member left over is rolled, so small gangs count too.
+    @if(ModuleExists("NightCityRemembers.Api3_10_0"))
+    public static func NCRAdjust(gi: GameInstance, gang: String, share: Float) -> Void {
+        if GRIntegrations.NCRPercent(gi, gang) < 0.0 {
+            return;
+        }
+        let ncr: ref<NCRSystem> = NCRSystem.Get(gi);
+        let index: Int32 = GRIntegrations.TWRIndexOf(gang);
+        let members: Float = Cast<Float>(ncr.GetFactionPopulationCap(index)) * AbsF(share) / 100.0;
+        let count: Int32 = FloorF(members + RandF());
+        if count > 0 {
+            ncr.AdjustPopulation(index, share < 0.0 ? -count : count, "Gang Retaliation");
+            GRLog("Guerra: NCR " + gang + (share < 0.0 ? " pierde " : " recluta ") + IntToString(count) + ", queda "
+                + FloatToStringPrec(ncr.GetFactionPopulationPercent(index), 1) + "%");
+        }
+    }
+
+    @if(!ModuleExists("NightCityRemembers.Api3_10_0"))
+    public static func NCRAdjust(gi: GameInstance, gang: String, share: Float) -> Void {}
 
     public static func TWRIndexOf(gang: String) -> Int32 {
         switch gang {

@@ -64,6 +64,12 @@ protected cb func OnGameAttached() -> Bool {
     return wrappedMethod();
 }
 
+@if(ModuleExists("GangBattlePower"))
+public func GRHasCombatEvolved() -> Bool { return true; }
+
+@if(!ModuleExists("GangBattlePower"))
+public func GRHasCombatEvolved() -> Bool { return false; }
+
 // 2026-12-24 (RedFalcon carried a knocked-out sniper and she vanished): Combat Evolved deletes every Codeware spawn 180 s
 // after its death or knockout, even in V's arms. It starts that timer inside OnDeath / OnDefeated and skips quest NPCs.
 // Our bodies are left to our own cleanup (GRSpawner.TickLeftovers), which keeps a carried one.

@@ -161,6 +161,8 @@ public class GRThai extends GRTranslation {
         this.Text("GR-SetWarIncursionDesc", "Share of new wars where a gang pushes into a district it already has a foothold in. The rest are power grabs: a gang, picked more often the stronger it is, attacks a weaker gang's district next to its own turf. Higher keeps wars in the few shared districts; lower spreads them across the city.");
         this.Text("GR-SetWarScavAnywhere", "Scavengers strike anywhere (% of their power grabs)");
         this.Text("GR-SetWarScavAnywhereDesc", "Power grabs only hit districts next to the attacking gang's own turf. Scavengers have no real turf, only small bands spread across the city, so this share of their power grabs ignores borders and can hit any district.");
+        this.Text("GR-SetWarHeadcount", "Gang size affects wars and bounties (Night City Remembers)");
+        this.Text("GR-SetWarHeadcountDesc", "Needs Night City Remembers. A gang V has thinned out fights its wars with less strength. Wars cost both sides members, and turf brings new recruits. Larger gangs get more of the bounties.");
         this.Text("GR-SetSkirmishChance", "Street shootouts (% per minute)");
         this.Text("GR-SetSkirmishChanceDesc", "In a district at war, chance per minute that two groups of the warring gangs shoot it out near you. 0 turns them off.");
         this.Text("GR-SetStreetGangs", "Street gangs follow territory");
@@ -270,6 +272,7 @@ public class GRThai extends GRTranslation {
         this.Text("GR-MenuDDDetailContested", "Drug Dealer: V is fighting for this zone (%d%). Its gangs are on edge and ambush a bit more.");
         this.Text("GR-MenuDDLost", "Territory lost to V:");
         this.Text("GR-MenuWeakNote", "-%d: V killed %d Nemeses");
+        this.Text("GR-MenuHeadcountNote", "%d%% of members left");
         this.Text("GR-MenuRumors", "Recent rumors");
         this.Text("GR-MenuNoRumors", "Nothing new on the streets yet.");
         this.Text("GR-MenuDay", "DAY %d");
@@ -295,9 +298,11 @@ public class GRThai extends GRTranslation {
         this.Text("GR-UiDespawnAll", "Despawn all");
         this.Text("GR-UiDead", "dead");
         this.Text("GR-SetLastManFlees", "Last one standing flees");
-        this.Text("GR-SetLastManFleesDesc", "When only one wounded ganger is left in a fight, they run away shouting. If they get away, they become a Nemesis.");
+        this.Text("GR-SetLastManFleesDesc", "When only one wounded ganger is left in a fight, they run away shouting. If they get away, they become a Nemesis. Turned off once when Combat Evolved is first found, because it has its own panic; you can turn it back on.");
         this.Text("GR-SetFleeHealth", "Health to flee (%)");
         this.Text("GR-SetFleeHealthDesc", "The last ganger standing flees at or below this health.");
+        this.Text("GR-SetLimbLossFlees", "Flee after losing an arm");
+        this.Text("GR-SetLimbLossFleesDesc", "Gangers who lose an arm or hand and can no longer use a weapon run away, even while others are still fighting. If they get away, they become a Nemesis.");
         this.Text("GR-SetCorpseRemoval", "Nemesis corpse removal (seconds)");
         this.Text("GR-SetCorpseRemovalDesc", "How long a dead or unconscious Nemesis body from an ambush/escort sticks around once you're not looking at it, before it's cleared away.");
         this.Text("GR-UiFleeTarget", "Debug: make target flee");

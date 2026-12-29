@@ -556,7 +556,8 @@ public class GRDetection extends ScriptableSystem {
 
     private func CheckLastStanding() {
         let settings: ref<GRSettings> = GRSettings.Get(this.GetGameInstance());
-        if this.m_someoneFled || !IsDefined(settings) || !settings.lastManFlees {
+        // m_hasPendingFlee: a limb-loss passenger still getting out of his car owns the one pending slot.
+        if this.m_someoneFled || this.m_hasPendingFlee || !IsDefined(settings) || !settings.lastManFlees {
             return;
         }
         let spawner: ref<GRSpawner> = GRSpawner.Get(this.GetGameInstance());
@@ -571,12 +572,14 @@ public class GRDetection extends ScriptableSystem {
         let alive: Int32 = 0;
         for combatant in this.m_combatants {
             let npc: ref<ScriptedPuppet> = this.FindPuppet(combatant);
-            if !GRDetection.IsNeutralized(npc) {
+            // 2026-12-28: someone already running (limb loss) is not standing any more. One scared by Combat Evolved still
+            // counts, as before.
+            if !GRDetection.IsNeutralized(npc) && (!this.IsRunningAway(combatant) || this.IsScared(combatant)) {
                 alive += 1;
                 last = npc;
             }
         }
-        if alive != 1 {
+        if alive != 1 || this.HasFled(last.GetEntityID()) {
             return;
         }
         if this.IsScared(last.GetEntityID()) {
@@ -842,22 +845,24 @@ public class GRDetection extends ScriptableSystem {
         return spawner.IsBodySeen(player, npc.GetWorldPosition());
     }
 
-    // ignoreRaid: 2026-11-22, user's call - a disarmed/dismembered NPC should still try to flee even
+    // limbLoss (was ignoreRaid): 2026-11-22, user's call - a disarmed/dismembered NPC should still try to flee even
     // during a raid (the alternative was cowering uselessly in place, which looked broken even though the
     // raid-wide no-flee rule is intentional for the ordinary last-man-standing case). Only the two
     // disarmed-flee call sites below pass true; CheckLastStanding and the HUD's cosmetic "can flee"
     // indicator keep the raid block as-is.
-    public func GetFleeBlocker(npc: ref<ScriptedPuppet>, opt ignoreRaid: Bool) -> String {
+    // 2026-12-28 (RedFalcon: "separate the dismember flee from last one standing"): limbLoss also picks the setting, so
+    // each kind of run has its own switch.
+    public func GetFleeBlocker(npc: ref<ScriptedPuppet>, opt limbLoss: Bool) -> String {
         let gi: GameInstance = this.GetGameInstance();
         let settings: ref<GRSettings> = GRSettings.Get(gi);
-        if !IsDefined(settings) || !settings.enabled || !settings.lastManFlees {
+        if !IsDefined(settings) || !settings.enabled || !(limbLoss ? settings.limbLossFlees : settings.lastManFlees) {
             return "disabled";
         }
         if !GRDetection.IsEligible(npc) || GRDetection.IsNeutralized(npc) {
             return "not eligible";
         }
         let spawner: ref<GRSpawner> = GRSpawner.Get(gi);
-        if !ignoreRaid && IsDefined(spawner) && spawner.IsRaidActive() {
+        if !limbLoss && IsDefined(spawner) && spawner.IsRaidActive() {
             return "raid";
         }
         // 2026-12-01 (RedFalcon: "if i'm in my car and they arent in one, it should still count. Also if they are the
@@ -958,6 +963,8 @@ public class GRDetection extends ScriptableSystem {
             return;
         }
         let gi: GameInstance = this.GetGameInstance();
+        // 2026-12-28: a limb-loss run doesn't use up the fight's one last-standing run.
+        let limbLoss: Bool = Equals(reason, "desarmado y mutilado");
         if VehicleComponent.IsMountedToVehicle(gi, npc) {
             // A passenger gets out first, then flees 2.5 s later (one try - if still seated then, give up). A driver never
             // gets here (GetFleeBlocker).
@@ -976,7 +983,7 @@ public class GRDetection extends ScriptableSystem {
             unmount.mountData = data;
             npc.GetAIControllerComponent().SendCommand(unmount);
             this.m_fleeUnmountID = npc.GetEntityID();
-            this.m_someoneFled = true;
+            this.m_someoneFled = this.m_someoneFled || !limbLoss;
             this.m_pendingFlee = npc.GetEntityID();
             this.m_pendingFleeMode = forcedMode;
             this.m_pendingFleeReason = reason;
@@ -985,7 +992,7 @@ public class GRDetection extends ScriptableSystem {
             this.Debug("Huida: pasajero se baja del vehiculo primero (" + reason + ")");
             return;
         }
-        this.m_someoneFled = true;
+        this.m_someoneFled = this.m_someoneFled || !limbLoss;
         let candidate: ref<GRCandidate> = this.UpsertCandidate(npc);
         candidate.fleeing = true;
         candidate.fled = true;

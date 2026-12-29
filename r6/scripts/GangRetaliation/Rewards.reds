@@ -2569,6 +2569,7 @@ public class GRBounties extends ScriptableSystem {
             if !entry.dead && entry.known && entry.id > 0 && entry.rank < 3 && this.OpenIndex(entry.id) < 0 && IsDefined(strongholdRef) && strongholdRef.IsMember(entry.id) && strongholdRef.HasHuntCandidates(entry.gangKey)
                 && (this.m_devFixerP1 == 0 || GRBounties.FixerOfGang(entry.gangKey) == this.m_devFixerP1 - 1) {
                 let weight: Int32 = 1 + Max(0, entry.renown) + 2 * Max(0, entry.escapes) + 4 * Max(0, entry.rank - 1);
+                weight *= GRIntegrations.BountySizeWeight(this.GetGameInstance(), entry.gangKey);
                 ArrayPush(candidates, entry);
                 ArrayPush(weights, weight);
                 total += weight;
@@ -2628,7 +2629,21 @@ public class GRBounties extends ScriptableSystem {
         if count == 0 {
             return "sin candidatos: ningun Jefe vivo que conozca a V, sin contrato y en su guarida";
         }
-        let pick: ref<GRMenuEntry> = candidates[Min(RandRange(0, count), count - 1)];
+        // Drawn by gang size too (BountySizeWeight; all equal without Night City Remembers).
+        let weights: array<Int32>;
+        let total: Int32 = 0;
+        for candidate in candidates {
+            let weight: Int32 = GRIntegrations.BountySizeWeight(this.GetGameInstance(), candidate.gangKey);
+            ArrayPush(weights, weight);
+            total += weight;
+        }
+        let roll: Int32 = RandRange(0, total);
+        let at: Int32 = 0;
+        while at < count - 1 && roll >= weights[at] {
+            roll -= weights[at];
+            at += 1;
+        }
+        let pick: ref<GRMenuEntry> = candidates[at];
         return this.PushOffer(pick, GRBounties.LairCond(), today + RandRange(5, 9), today);
     }
 

@@ -84,6 +84,15 @@ public class GRWar extends ScriptableSystem {
         return false;
     }
 
+    // Lua-facing: Night City Remembers' headcount (GRIntegrations.NCRPercent / NCRAdjust).
+    public func PopulationPercent(gang: String) -> Float {
+        return GRIntegrations.NCRPercent(this.GetGameInstance(), gang);
+    }
+
+    public func AdjustPopulation(gang: String, share: Float) {
+        GRIntegrations.NCRAdjust(this.GetGameInstance(), gang, share);
+    }
+
     public func GetAllDistricts() -> String {
         let records: array<ref<TweakDBRecord>> = TweakDBInterface.GetRecords(n"District");
         let parents: array<TweakDBID>;
