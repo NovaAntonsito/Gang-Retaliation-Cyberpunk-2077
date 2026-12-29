@@ -78,6 +78,17 @@ public abstract class GRCompat {
 
     @if(!ModuleExists("GangBattlePower"))
     public static func LeaveAlone(npc: ref<ScriptedPuppet>, now: Float) {}
+
+    // 2026-12-29 (RedFalcon: "if they go down at full health they should be treated as knocked out"): Combat Evolved puts
+    // someone with crippled limbs straight into the game's "defeated" state, without lethal damage.
+    @if(ModuleExists("GangBattlePower"))
+    public static func IsCrippledDown(npc: ref<ScriptedPuppet>) -> Bool {
+        let puppet: ref<NPCPuppet> = npc as NPCPuppet;
+        return IsDefined(puppet) && GBPStateOf(puppet).GBP_incapacitated;
+    }
+
+    @if(!ModuleExists("GangBattlePower"))
+    public static func IsCrippledDown(npc: ref<ScriptedPuppet>) -> Bool { return false; }
 }
 
 // Some mods leave quest NPCs alone at the one moment they decide something, so ours carry the quest mark for that frame

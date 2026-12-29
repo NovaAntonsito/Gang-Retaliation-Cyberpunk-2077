@@ -224,6 +224,7 @@ public class GRDetection extends ScriptableSystem {
     }
 
     // A real knockout: the Unconscious effect, or Defeated from a non-lethal hit. Defeated from lethal damage is a kill.
+    // Crippled by Combat Evolved with health left is a knockout too (lethal damage leaves 0.1%).
     public static func IsKnockedOut(npc: ref<ScriptedPuppet>) -> Bool {
         if !IsDefined(npc) || npc.IsDead() {
             return false;
@@ -235,7 +236,10 @@ public class GRDetection extends ScriptableSystem {
             return false;
         }
         let det: ref<GRDetection> = GRDetection.Get(npc.GetGame());
-        return IsDefined(det) && det.IsNonLethalDefeat(npc.GetEntityID());
+        if !IsDefined(det) {
+            return false;
+        }
+        return det.IsNonLethalDefeat(npc.GetEntityID()) || (GRCompat.IsCrippledDown(npc) && det.GetHealthPercent(npc) > 1.0);
     }
 
     private func OnAttach() {
@@ -2646,7 +2650,11 @@ public class GRDetection extends ScriptableSystem {
                     msg += " (derribado con arma letal: cuenta como muerto)";
                 }
                 if unconscious {
-                    msg += ScriptedPuppet.IsUnconscious(npc) ? " (inconsciente: efecto Unconscious)" : " (inconsciente: derribado por golpe no letal)";
+                    if ScriptedPuppet.IsUnconscious(npc) {
+                        msg += " (inconsciente: efecto Unconscious)";
+                    } else {
+                        msg += this.IsNonLethalDefeat(candidate.entityID) ? " (inconsciente: derribado por golpe no letal)" : " (inconsciente: extremidades inutilizadas, Combat Evolved)";
+                    }
                     if !candidate.wasAware {
                         msg += " (sigiloso, no vio a V)";
                     }

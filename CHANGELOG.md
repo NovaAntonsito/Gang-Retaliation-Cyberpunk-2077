@@ -1,6 +1,6 @@
 # Changelog - Gang Retaliation
 
-## [Unreleased]
+## [1.7.8] - unreleased
 
 ### English
 
@@ -21,9 +21,11 @@
 - **Combat Evolved:** its body cleanup no longer removes Gang Retaliation's dead or knocked-out enemies, even while V is carrying them.
 - **Combat Evolved:** gang members it scares off now count as fled when they get away, so they can become Nemeses.
 - **Combat Evolved:** fleeing enemies are no longer called back into the fight by their gang.
+- **Combat Evolved:** enemies who go down from crippled limbs with health left now count as knocked out, not killed.
 - A body V has carried for a while no longer vanishes while being loaded into a trunk, so the arrest counts.
 - Stronghold guards no longer stay sunk in the floor when they spawn before it has loaded.
 - Chase cars no longer spawn in mid air, and one that freezes where it spawned is moved to another spot on the road.
+- Car hunts and gang wars by car: a crew member who ends up stuck inside a wall, cut off from the fight, is now moved to open ground.
 - Chase crews keep fighting if the game unloads them and loads them back in.
 - V can take a chase crew's car without the chase breaking: the crew carries on on foot, and V keeps the car after getting away.
 - Survivors of an ambush who recognize V again now fight, instead of vanishing.
@@ -54,9 +56,11 @@
 - **Combat Evolved:** su limpieza de cuerpos ya no elimina a los enemigos muertos o inconscientes de Gang Retaliation, ni siquiera mientras V los lleva en brazos.
 - **Combat Evolved:** los pandilleros a los que asusta ahora cuentan como huidos si logran escapar, así que pueden convertirse en Nemeses.
 - **Combat Evolved:** su banda ya no llama de vuelta a la pelea a los enemigos que huyen.
+- **Combat Evolved:** los enemigos que caen por tener las extremidades inutilizadas y aún con vida ahora cuentan como inconscientes, no como muertos.
 - Un cuerpo que V ha llevado un buen rato ya no desaparece al meterlo en el maletero, así que el arresto cuenta.
 - Los guardias de las guaridas ya no se quedan hundidos en el suelo cuando aparecen antes de que cargue.
 - Los autos de persecución ya no aparecen en el aire, y el que se queda congelado donde apareció se lleva a otro punto de la carretera.
+- Cacerías y guerras de bandas en auto: un miembro de la banda que queda atrapado dentro de una pared, aislado de la pelea, ahora se lleva a terreno libre.
 - Las bandas de una persecución siguen peleando si el juego las descarga y las vuelve a cargar.
 - Se puede tomar el auto de la banda que persigue a V sin romper la persecución: la banda sigue a pie y el auto se conserva al escapar.
 - Los supervivientes de una emboscada que vuelven a reconocer a V ahora pelean, en vez de desaparecer.

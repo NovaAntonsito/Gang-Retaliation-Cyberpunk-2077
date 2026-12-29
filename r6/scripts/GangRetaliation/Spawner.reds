@@ -349,6 +349,10 @@ public class GRSpawner extends ScriptableSystem {
     private let m_retreatRiderSeat: array<CName>;
     private let m_convoyWakeStep: Int32;
     private let m_raidRefreshAt: Float;
+    // Convoy crew on foot cut off from the fight (RescueStranded): last position and checks in a row, per NPC.
+    private let m_strandIDs: array<EntityID>;
+    private let m_strandPos: array<Vector4>;
+    private let m_strandCount: array<Int32>;
     private let m_convoyActive: Bool;
     private let m_convoyStart: Float;
     private let m_convoyGangCars: String;
@@ -5907,6 +5911,219 @@ public class GRSpawner extends ScriptableSystem {
         return false;
     }
 
+    // 2026-12-29 (RedFalcon, convoy war #642 vs #661: "a car or its passengers ended up inside the wall"): three Wraiths got
+    // out of their car into a wall and stood there, in combat but unreachable, until the fight was over. FlipRescue only
+    // helps people still seated. Every raid refresh (6 s), only while both sides have someone up: a fighter on foot who
+    // hasn't moved for two checks in a row, has no walkable path to any living enemy and no line to one either is put on
+    // open ground by the own side's car or the meeting point. Never within 12 m of V; in view of V only when inside a wall.
+    private func RescueStranded() {
+        let gi: GameInstance = this.GetGameInstance();
+        let player: ref<PlayerPuppet> = GetPlayer(gi);
+        if !IsDefined(player) || this.SideAlive(0) == 0 || this.SideAlive(1) == 0 {
+            return;
+        }
+        let det: ref<GRDetection> = GRDetection.Get(gi);
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_entityIDs) {
+            let id: EntityID = this.m_entityIDs[i];
+            let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(gi, id) as ScriptedPuppet;
+            if IsDefined(npc) && !GRDetection.IsNeutralized(npc) && !VehicleComponent.IsMountedToVehicle(gi, npc)
+                && !(IsDefined(det) && det.IsRunningAway(id)) {
+                let pos: Vector4 = npc.GetWorldPosition();
+                let k: Int32 = -1;
+                let j: Int32 = 0;
+                while j < ArraySize(this.m_strandIDs) && k < 0 {
+                    if this.m_strandIDs[j] == id {
+                        k = j;
+                    }
+                    j += 1;
+                }
+                if k < 0 {
+                    ArrayPush(this.m_strandIDs, id);
+                    ArrayPush(this.m_strandPos, pos);
+                    ArrayPush(this.m_strandCount, 0);
+                } else {
+                    let still: Bool = Vector4.Distance(pos, this.m_strandPos[k]) < 1.5;
+                    this.m_strandPos[k] = pos;
+                    if still && this.IsCutOff(i, pos) {
+                        this.m_strandCount[k] += 1;
+                        if this.m_strandCount[k] >= 2 {
+                            this.MoveStranded(i, k, npc, player);
+                        }
+                    } else {
+                        this.m_strandCount[k] = 0;
+                    }
+                }
+            }
+            i += 1;
+        }
+    }
+
+    // No line to and no walkable path to any living enemy of the other side. The line runs from the enemy to the NPC: a
+    // ray that starts inside a wall doesn't hit that wall.
+    private func IsCutOff(index: Int32, pos: Vector4) -> Bool {
+        let gi: GameInstance = this.GetGameInstance();
+        let spatial: ref<SpatialQueriesSystem> = GameInstance.GetSpatialQueriesSystem(gi);
+        let up: Vector4 = new Vector4(0.0, 0.0, 1.5, 0.0);
+        let enemies: array<Vector4>;
+        let j: Int32 = 0;
+        while j < ArraySize(this.m_entityIDs) {
+            if this.m_sides[j] != this.m_sides[index] {
+                let enemy: ref<ScriptedPuppet> = GameInstance.FindEntityByID(gi, this.m_entityIDs[j]) as ScriptedPuppet;
+                if IsDefined(enemy) && !GRDetection.IsNeutralized(enemy) {
+                    let at: Vector4 = enemy.GetWorldPosition();
+                    let hit: TraceResult;
+                    if !spatial.SyncRaycastByCollisionGroup(at + up, pos + up, n"Static", hit, true, false) {
+                        return false;
+                    }
+                    ArrayPush(enemies, at);
+                }
+            }
+            j += 1;
+        }
+        if ArraySize(enemies) == 0 {
+            return false;
+        }
+        for target in enemies {
+            if this.CanWalkTo(pos, target) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // A path that ends by the target and starts where the NPC really is: from inside a wall the path starts at the nearest
+    // walkable point, on the other side of that wall.
+    private func CanWalkTo(from: Vector4, to: Vector4) -> Bool {
+        let gi: GameInstance = this.GetGameInstance();
+        let path: ref<NavigationPath> = GameInstance.GetNavigationSystem(gi).CalculatePathOnlyHumanNavmesh(from, to, NavGenAgentSize.Human, 1.0);
+        if !IsDefined(path) || ArraySize(path.path) < 2 {
+            return false;
+        }
+        let last: Vector4 = path.path[ArraySize(path.path) - 1];
+        if Vector4.Distance(last, to) >= 3.0 {
+            return false;
+        }
+        let first: Vector4 = path.path[0];
+        let chest: Vector4 = new Vector4(0.0, 0.0, 1.2, 0.0);
+        let hit: TraceResult;
+        return Vector4.Distance2D(first, from) < 0.2
+            || !GameInstance.GetSpatialQueriesSystem(gi).SyncRaycastByCollisionGroup(first + chest, from + chest, n"Static", hit, true, false);
+    }
+
+    // Inside geometry: rays from 1.5 m out back to the chest are blocked on 3+ sides, while rays going out from the chest
+    // are not (they don't hit the wall they start in). In a tight corner both kinds are blocked.
+    private func IsInsideWall(pos: Vector4) -> Bool {
+        let spatial: ref<SpatialQueriesSystem> = GameInstance.GetSpatialQueriesSystem(this.GetGameInstance());
+        let chest: Vector4 = pos + new Vector4(0.0, 0.0, 1.2, 0.0);
+        let dirs: array<Vector4> = [new Vector4(1.5, 0.0, 0.0, 0.0), new Vector4(-1.5, 0.0, 0.0, 0.0), new Vector4(0.0, 1.5, 0.0, 0.0), new Vector4(0.0, -1.5, 0.0, 0.0)];
+        let into: Int32 = 0;
+        let out: Int32 = 0;
+        for dir in dirs {
+            let a: TraceResult;
+            if spatial.SyncRaycastByCollisionGroup(chest + dir, chest, n"Static", a, true, false) {
+                into += 1;
+            }
+            let b: TraceResult;
+            if spatial.SyncRaycastByCollisionGroup(chest, chest + dir, n"Static", b, true, false) {
+                out += 1;
+            }
+        }
+        return into >= 3 && out <= 1;
+    }
+
+    private func MoveStranded(index: Int32, k: Int32, npc: ref<ScriptedPuppet>, player: ref<PlayerPuppet>) {
+        let gi: GameInstance = this.GetGameInstance();
+        let pos: Vector4 = npc.GetWorldPosition();
+        let inWall: Bool = this.IsInsideWall(pos);
+        let who: String = TDBID.ToStringDEBUG(npc.GetRecordID()) + " (bando " + IntToString(this.m_sides[index]) + ", a "
+            + IntToString(Cast<Int32>(Vector4.Distance(pos, player.GetWorldPosition()))) + " m de V, en pared=" + ToString(inWall) + ")";
+        if !inWall && this.PlayerSeesPos(player, pos) {
+            GRDebugLog(gi, "Redada: aislado " + who + ", V lo ve, se espera", "Spawner");
+            return;
+        }
+        let spot: Vector4 = this.StrandedSpot(index, player, inWall);
+        if Vector4.IsZero(spot) {
+            GRDebugLog(gi, "Redada: aislado " + who + ", sin sitio libre, se reintenta", "Spawner");
+            return;
+        }
+        GameInstance.GetTeleportationFacility(gi).Teleport(npc, spot, Quaternion.ToEulerAngles(npc.GetWorldOrientation()));
+        this.m_strandPos[k] = spot;
+        this.m_strandCount[k] = 0;
+        // Our own move, not a jump to report (DetectRaidJumps).
+        let j: Int32 = 0;
+        while j < ArraySize(this.m_jumpIDs) {
+            if this.m_jumpIDs[j] == this.m_entityIDs[index] {
+                this.m_jumpPos[j] = spot;
+            }
+            j += 1;
+        }
+        GRDebugLog(gi, "Redada: aislado " + who + ", movido " + IntToString(Cast<Int32>(Vector4.Distance(pos, spot))) + " m a terreno libre, a "
+            + IntToString(Cast<Int32>(Vector4.Distance(spot, player.GetWorldPosition()))) + " m de V", "Spawner");
+    }
+
+    // Walkable ground by one of the own side's cars, else by the meeting point, from which a living enemy can be reached.
+    private func StrandedSpot(index: Int32, player: ref<PlayerPuppet>, inWall: Bool) -> Vector4 {
+        let gi: GameInstance = this.GetGameInstance();
+        let nav: ref<NavigationSystem> = GameInstance.GetNavigationSystem(gi);
+        let side: Int32 = this.m_sides[index] == 0 ? 0 : 1;
+        let centers: array<Vector4>;
+        let c: Int32 = 0;
+        while c < ArraySize(this.m_convoyCars) {
+            let car: ref<VehicleObject> = this.ConvoyCar(c);
+            if this.m_convoyCarSide[c] == side && IsDefined(car) {
+                ArrayPush(centers, car.GetWorldPosition());
+            }
+            c += 1;
+        }
+        if !Vector4.IsZero(this.m_convoyMarkerPos) {
+            ArrayPush(centers, this.m_convoyMarkerPos);
+        }
+        let taken: array<Vector4>;
+        let enemies: array<Vector4>;
+        let j: Int32 = 0;
+        while j < ArraySize(this.m_entityIDs) {
+            let other: ref<ScriptedPuppet> = GameInstance.FindEntityByID(gi, this.m_entityIDs[j]) as ScriptedPuppet;
+            if IsDefined(other) {
+                ArrayPush(taken, other.GetWorldPosition());
+                if this.m_sides[j] != this.m_sides[index] && !GRDetection.IsNeutralized(other) {
+                    ArrayPush(enemies, other.GetWorldPosition());
+                }
+            }
+            j += 1;
+        }
+        let seenSpot: Vector4 = Vector4.EmptyVector();
+        for center in centers {
+            let t: Int32 = 0;
+            while t < 12 {
+                let angle: Float = Cast<Float>(t) * 0.5236;
+                let radius: Float = t % 2 == 0 ? 3.0 : 5.0;
+                let raw: Vector4 = center + new Vector4(CosF(angle) * radius, SinF(angle) * radius, 1.0, 0.0);
+                let spot: Vector4 = nav.GetNearestNavmeshPointBelowOnlyHumanNavmesh(raw, 1.0, 5);
+                if !Vector4.IsZero(spot) && AbsF(spot.Z - center.Z) <= 1.5 && Vector4.Distance(spot, player.GetWorldPosition()) >= 12.0
+                    && this.IsSpaced(spot, taken) && this.IsClearSpot(spot) && !this.IsInsideWall(spot) {
+                    let seen: Bool = this.PlayerSeesPos(player, spot);
+                    if !seen || (inWall && Vector4.IsZero(seenSpot)) {
+                        let reaches: Bool = false;
+                        for target in enemies {
+                            if !reaches && this.CanWalkTo(spot, target) {
+                                reaches = true;
+                            }
+                        }
+                        if reaches {
+                            if !seen {
+                                return spot;
+                            }
+                            seenSpot = spot;
+                        }
+                    }
+                }
+                t += 1;
+            }
+        }
+        return seenSpot;
+    }
+
     private func TickRaid(now: Float) {
         // 2026-12-15 (RedFalcon: "one side is still friendly to V ... in a war, both sides should be aggressive"):
         // a gang convoy war has no friendly force.
@@ -5956,6 +6173,7 @@ public class GRSpawner extends ScriptableSystem {
                 }
                 ci += 1;
             }
+            this.RescueStranded();
             this.RaidWakeAll(4);
         }
         this.ProvokeRaid(now);
@@ -12784,6 +13002,9 @@ public class GRSpawner extends ScriptableSystem {
         this.m_convoyOutAt = 0.0;
         this.m_convoyWakeStep = 0;
         this.m_raidRefreshAt = 0.0;
+        ArrayClear(this.m_strandIDs);
+        ArrayClear(this.m_strandPos);
+        ArrayClear(this.m_strandCount);
         this.m_ambushActive = true;
         this.m_ambushSawCombat = true;
         this.m_ambushStart = this.Now();
