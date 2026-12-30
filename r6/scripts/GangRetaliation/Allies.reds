@@ -214,7 +214,8 @@ public class GRAllies extends ScriptableSystem {
         let r: Int32 = 0;
         while r < ArraySize(this.m_recruits) {
             let recruit: ref<ScriptedPuppet> = GameInstance.FindEntityByID(gi, this.m_recruits[r]) as ScriptedPuppet;
-            if IsDefined(recruit) && !GRDetection.IsNeutralized(recruit) && IsDefined(recruit.GetAttitudeAgent()) {
+            if IsDefined(recruit) && !GRDetection.IsNeutralized(recruit) && IsDefined(recruit.GetAttitudeAgent())
+                && !GRDetection.Runs(gi, this.m_recruits[r]) {
                 let mySide: Int32 = this.m_recruitSides[r];
                 let enemies: array<ref<ScriptedPuppet>>;
                 let j: Int32 = 0;
@@ -237,7 +238,7 @@ public class GRAllies extends ScriptableSystem {
                 let nearest: ref<ScriptedPuppet>;
                 let best: Float = 9999.0;
                 for enemy in enemies {
-                    if IsDefined(enemy.GetAttitudeAgent()) {
+                    if IsDefined(enemy.GetAttitudeAgent()) && !GRDetection.RunsForGood(gi, enemy.GetEntityID()) {
                         recruit.GetAttitudeAgent().SetAttitudeTowards(enemy.GetAttitudeAgent(), EAIAttitude.AIA_Hostile);
                         enemy.GetAttitudeAgent().SetAttitudeTowards(recruit.GetAttitudeAgent(), EAIAttitude.AIA_Hostile);
                         let d: Float = Vector4.Distance(recruit.GetWorldPosition(), enemy.GetWorldPosition());

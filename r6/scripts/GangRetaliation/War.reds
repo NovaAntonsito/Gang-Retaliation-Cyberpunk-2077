@@ -501,7 +501,7 @@ public class GRWar extends ScriptableSystem {
         let i: Int32 = 0;
         while i < ArraySize(this.m_entityIDs) {
             let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(gi, this.m_entityIDs[i]) as ScriptedPuppet;
-            if IsDefined(npc) && !GRDetection.IsNeutralized(npc) {
+            if IsDefined(npc) && !GRDetection.IsNeutralized(npc) && !GRDetection.Runs(gi, this.m_entityIDs[i]) {
                 alive += 1;
                 if NPCPuppet.IsInCombat(npc) {
                     fighting += 1;
@@ -512,7 +512,7 @@ public class GRWar extends ScriptableSystem {
                     while j < ArraySize(this.m_entityIDs) {
                         if this.m_sides[j] != this.m_sides[i] {
                             let enemy: ref<ScriptedPuppet> = GameInstance.FindEntityByID(gi, this.m_entityIDs[j]) as ScriptedPuppet;
-                            if IsDefined(enemy) && !GRDetection.IsNeutralized(enemy) {
+                            if IsDefined(enemy) && !GRDetection.IsNeutralized(enemy) && !GRDetection.RunsForGood(gi, this.m_entityIDs[j]) {
                                 if IsDefined(npc.GetAttitudeAgent()) && IsDefined(enemy.GetAttitudeAgent()) {
                                     npc.GetAttitudeAgent().SetAttitudeTowards(enemy.GetAttitudeAgent(), EAIAttitude.AIA_Hostile);
                                     enemy.GetAttitudeAgent().SetAttitudeTowards(npc.GetAttitudeAgent(), EAIAttitude.AIA_Hostile);

@@ -33,6 +33,9 @@ public class GRRouteWalker {
     public let turnBacks: Int32;
     public let awayUntil: Float;    // > 0 = running straight away from V, then the route is planned again
     public let awayPos: Vector4;
+    public let legIdx: Int32;       // closest he has come to the current point, and since when (NoProgress)
+    public let legBest: Float;
+    public let legBestAt: Float;
 }
 
 public class GRWalkRoutes extends ScriptableSystem {
@@ -539,6 +542,8 @@ public class GRWalkRoutes extends ScriptableSystem {
     // finds the walkable way (a far order covers ~150 m, dev walk test). 2026-12-11 (RedFalcon, Badlands: "the nemesis
     // didnt run away"): this used to be 100 m legs along the straight line - out there a leg point on a slope / rock is
     // unreachable, the order fails and he stood still (Fritz Occident #402, stuck on legs 1-2, 1-24 m from V).
+    // 2026-12-29: a far target without a path made the game teleport him there. GRMoveTo now sends him to reachable ground
+    // up to 60 m off toward the target instead, again every 3 s.
     private func Straight(w: ref<GRRouteWalker>, from: Vector4, why: String) {
         ArrayClear(w.points);
         let total: Float = Vector4.Distance2D(from, w.dest);
@@ -697,6 +702,40 @@ public class GRWalkRoutes extends ScriptableSystem {
         return true;
     }
 
+    // 2026-12-29 (ambush #685, RedFalcon: "one of the scavs ran off but then just kept going back and forth"): with no walkable
+    // way to the next point GRMoveTo picks reachable ground toward it, anew every 3 s from wherever he is, so he paced up and
+    // down, always moving. 12 s without getting 3 m closer (25 s if there is a way, it may wind) = he runs to one fixed
+    // point away from V for up to 20 s and the route is planned again from there.
+    private func NoProgress(w: ref<GRRouteWalker>, npc: ref<NPCPuppet>, player: ref<PlayerPuppet>, pos: Vector4, now: Float) -> Bool {
+        let left: Float = Vector4.Distance2D(pos, w.points[w.idx]);
+        if w.legBestAt == 0.0 || w.legIdx != w.idx || left < w.legBest - 3.0 {
+            w.legIdx = w.idx;
+            w.legBest = left;
+            w.legBestAt = now;
+            return false;
+        }
+        let stuck: Float = now - w.legBestAt;
+        if stuck < 12.0 || !IsDefined(player) {
+            return false;
+        }
+        let gi: GameInstance = this.GetGameInstance();
+        if stuck < 25.0 && GRCanWalk(gi, pos, w.points[w.idx]) {
+            return false;
+        }
+        w.legBestAt = 0.0;
+        let away: Vector4 = GRAwayFrom(npc, player, 150.0);
+        if Vector4.IsZero(away) || !GRCanWalk(gi, pos, away) {
+            this.Log(w.tag + ": no avanza en el tramo " + IntToString(w.idx + 1) + " y no hay a donde alejarse");
+            return false;
+        }
+        w.awayPos = away;
+        w.awayUntil = now + 20.0;
+        w.sentAt = 0.0;
+        this.Log(w.tag + ": no avanza en el tramo " + IntToString(w.idx + 1) + " (faltan " + IntToString(Cast<Int32>(left)) + " m), se aleja de V "
+            + IntToString(Cast<Int32>(Vector4.Distance2D(pos, away))) + " m y busca otra ruta");
+        return true;
+    }
+
     // Returns true when the walk is over (arrived or gave up).
     private func Follow(w: ref<GRRouteWalker>, npc: ref<NPCPuppet>, player: ref<PlayerPuppet>, now: Float) -> Bool {
         let pos: Vector4 = npc.GetWorldPosition();
@@ -714,6 +753,7 @@ public class GRWalkRoutes extends ScriptableSystem {
                 return false;
             }
             w.awayUntil = 0.0;
+            w.legBestAt = 0.0;
             w.sampleAt = 0.0;
             w.stillSince = 0.0;
             w.state = 0; // planned again from here on the next tick
@@ -736,6 +776,9 @@ public class GRWalkRoutes extends ScriptableSystem {
         while w.idx < last && Vector4.Distance2D(pos, w.points[w.idx]) < ahead {
             w.idx += 1;
             send = true;
+        }
+        if this.NoProgress(w, npc, player, pos, now) {
+            return false;
         }
         if w.sampleAt == 0.0 {
             w.samplePos = pos;

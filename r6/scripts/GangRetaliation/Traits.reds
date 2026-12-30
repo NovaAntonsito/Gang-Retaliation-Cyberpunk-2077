@@ -541,3 +541,35 @@ protected cb func OnGRTraitsSpawned(widget: ref<inkWidget>, userData: ref<IScrip
     GRScanTraits.Fill(this, widget);
     return true;
 }
+
+// 2026-12-29: V shoots a crew's car (GRSpawner.OnCarHitByV). OnHit is the real hit only, not the aim preview; ramming
+// doesn't count.
+@wrapMethod(VehicleObject)
+protected cb func OnHit(evt: ref<gameHitEvent>) -> Bool {
+    let result: Bool = wrappedMethod(evt);
+    if IsDefined(evt) && IsDefined(evt.attackData) && !IsDefined(evt as gameVehicleHitEvent) {
+        let instigator: wref<GameObject> = evt.attackData.GetInstigator();
+        if IsDefined(instigator) && instigator.IsPlayer() {
+            let spawner: ref<GRSpawner> = GRSpawner.Get(this.GetGame());
+            if IsDefined(spawner) {
+                spawner.OnCarHitByV(this.GetEntityID());
+            }
+        }
+    }
+    return result;
+}
+
+// A shot tire, in case the game sends no hit on the car for it.
+@wrapMethod(DamageDigitsGameController)
+protected cb func OnVehicleTirePuncturedEvent(evt: ref<VehicleTirePuncturedEvent>) -> Bool {
+    let result: Bool = wrappedMethod(evt);
+    let shooter: wref<GameObject> = evt.GetInstigator();
+    let car: wref<GameObject> = evt.GetPuncturedTire();
+    if IsDefined(shooter) && shooter.IsPlayer() && IsDefined(car) {
+        let spawner: ref<GRSpawner> = GRSpawner.Get(car.GetGame());
+        if IsDefined(spawner) {
+            spawner.OnCarHitByV(car.GetEntityID());
+        }
+    }
+    return result;
+}

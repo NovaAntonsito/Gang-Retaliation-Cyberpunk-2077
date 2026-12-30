@@ -612,6 +612,36 @@ local function processDeaths()
     end
 end
 
+-- 2026-12-29 (RedFalcon: "yes, as it can get a bit much"): a quiet gap shared by every random event (ambush, texted ambush,
+-- chase, skirmish, raid): none starts within GR.eventGap s of the last one ending, on top of GRSpawner.GetEventHold.
+-- campaign.lastEvent is saved, like lastAmbush / lastSkirmish / lastRaid. "" = go.
+GR.eventGap = 300
+-- 2026-12-29 (RedFalcon: "i would check BEFORE the text"): tryAmbush checks this before it sends the text; from then on
+-- the text reserves the next event, so nothing slips in ahead of the ambush. Let go 2 min after it was due, if the ambush
+-- itself is still blocked (V driving, in a safe zone...). forText = the texted ambush's own check.
+function GR.eventHold(forText)
+    local spawner = getSpawner()
+    local p = GR.pendingAmbush
+    if p and not forText and spawner and spawner:GetTime() < p.giveUp - 1800 + 120 then return "waiting: texted ambush on its way" end
+    local hold = spawner and spawner:GetEventHold() or ""
+    if hold ~= "" then return "waiting: " .. hold end
+    local left = GR.eventGap - (os.time() - (Store.campaign(GR.campaignId).lastEvent or 0))
+    if left > 0 then return string.format("quiet gap (%.0f s left)", left) end
+    return ""
+end
+
+-- Once a second: stamps lastEvent when an event starts and when it ends. Strongholds are places, not events.
+function GR.trackEvents()
+    local spawner, warSys = getSpawner(), getSystem("GangRetaliation.GRWar")
+    local active = (spawner and spawner:IsAmbushActive() and not spawner:IsStrongholdActive()) or (warSys and warSys:IsActive()) or false
+    if active ~= (GR.eventActive or false) then
+        GR.eventActive = active
+        Store.ensureCampaign(GR.campaignId).lastEvent = os.time()
+        Store.dirty = true
+        if not active then debugLog(string.format("Eventos: termino uno, %d s de calma", GR.eventGap)) end
+    end
+end
+
 local function launchAmbush(n, forceVehicle)
     local settings = getSettings()
     local spawner = getSpawner()
@@ -626,7 +656,10 @@ local function launchAmbush(n, forceVehicle)
     local nearRoad = not forceVehicle and spawner:IsPlayerNearRoad(Vehicles.roadRadius)
     local useVehicle = forceVehicle or nearRoad or math.random(100) <= Vehicles.chancePercent
     debugLog(string.format("Emboscada: #%d cerca de carretera = %s, vehiculo = %s", n.id, tostring(nearRoad), tostring(useVehicle)))
-    local vehicle = useVehicle and Vehicles.pick(n.gang) or nil
+    local crew = 1
+    for _ in escorts:gmatch("[^,]+") do crew = crew + 1 end
+    crew = math.min(crew, 4) -- StartVehicleAmbush brings 3 escorts at most
+    local vehicle = useVehicle and Vehicles.pickFor(n.gang, crew, function(rec) return spawner:CarSeats(rec) end) or nil
     local started = vehicle and spawner:StartVehicleAmbush(n.id, n.recordID, n.appearance or "", escorts, line, speaker, vehicle)
     local vehicleFailReason = (vehicle and not started) and tostring(spawner:GetLastSpawnFailReason()) or nil
     if started then
@@ -672,6 +705,8 @@ local function tryAmbush(force, warnSeconds, forceVehicle)
     if blocker ~= "" then return "blocked: " .. blocker end
 
     if not force then
+        local hold = GR.eventHold()
+        if hold ~= "" then return hold end
         local safe, distance = Ambush.nearHome(campaign, settings.homeSafeDistance)
         if safe then return string.format("near home (%.0f m)", distance) end
         local waited = os.time() - (campaign.lastAmbush or 0)
@@ -738,6 +773,8 @@ local function tryVehicleChase(force)
     if blocker ~= "" then return "blocked: " .. blocker end
 
     if not force then
+        local hold = GR.eventHold()
+        if hold ~= "" then return hold end
         local safe, distance = Ambush.nearHome(campaign, settings.homeSafeDistance)
         if safe then return string.format("near home (%.0f m)", distance) end
         local waited = os.time() - (campaign.lastAmbush or 0)
@@ -800,6 +837,7 @@ local function updatePendingAmbush()
         return
     end
     local blocker = spawner:GetAmbushBlocker()
+    if blocker == "" then blocker = GR.eventHold(true) end
 
     local result = blocker == "" and launchAmbush(n, pending.vehicle) or ("blocked: " .. blocker)
     if not result:match("^spawn failed") and blocker == "" then
@@ -1226,7 +1264,9 @@ local function trySkirmish(force)
             if sorted[2] then a, d = sorted[1], sorted[2] end
         end
     elseif not force then
-        if os.time() - (GR.lastSkirmish or 0) < 300 then return "cooldown" end
+        local hold = GR.eventHold()
+        if hold ~= "" then return hold end
+        if os.time() - (campaign.lastSkirmish or 0) < 300 then return "cooldown" end
         if math.random(100) > settings.skirmishChancePercent then return "roll failed" end
     end
     -- 2026-12-15 (RedFalcon: "Vehicular Gang Wars: NC - default is 5% / Dogtown - 10% / Badlands - 100%"): roll the
@@ -1241,7 +1281,8 @@ local function trySkirmish(force)
             local okC, resC = pcall(tryConvoyWar, a, d)
             debugLog("Skirmish: vehicular (" .. region .. " " .. tostring(pct) .. "%): " .. tostring(resC))
             if okC and type(resC) == "string" and resC:find("^convoy war") then
-                GR.lastSkirmish = os.time()
+                Store.ensureCampaign(GR.campaignId).lastSkirmish = os.time()
+                Store.dirty = true
                 return resC
             end
         else
@@ -1251,7 +1292,8 @@ local function trySkirmish(force)
     local ra, rd = groupRecords(a, 3), groupRecords(d, 3)
     if not ra or not rd then return "no records for " .. tostring(a) .. "/" .. tostring(d) end
     if not warSys:Start(ra, rd) then return "spawn failed: " .. tostring(warSys:GetLastError()) end
-    GR.lastSkirmish = os.time()
+    Store.ensureCampaign(GR.campaignId).lastSkirmish = os.time()
+    Store.dirty = true
     do
         local key = "GR-MsgSkirmish"
         local msg = string.format(text(key, "The %s and the %s are shooting it out nearby!"), Names.gangLabel(a), Names.gangLabel(d))
@@ -1273,9 +1315,11 @@ local function tryRaid(force)
     if blocker ~= "" then return "blocked: " .. blocker end
 
     if not force then
+        local hold = GR.eventHold()
+        if hold ~= "" then return hold end
         local safe, distance = Ambush.nearHome(Store.campaign(GR.campaignId), settings.homeSafeDistance)
         if safe then return string.format("near home (%.0f m)", distance) end
-        if os.time() - (GR.lastRaid or 0) < 900 then return "cooldown" end
+        if os.time() - (Store.campaign(GR.campaignId).lastRaid or 0) < 900 then return "cooldown" end
         local halfChance = spawner:IsAmbushRaidHalfChanceHere()
         local half = halfChance and 0.5 or 1.0
         if math.random(100) > settings.raidChancePercent * half then
@@ -1364,7 +1408,8 @@ local function tryRaid(force)
     if not spawner:StartRaid(n.id, n.recordID, n.appearance or "", raidEscorts, fullName(n), Ambush.police(n)) then
         return "spawn failed: " .. tostring(spawner:GetLastSpawnFailReason())
     end
-    GR.lastRaid = os.time()
+    Store.ensureCampaign(GR.campaignId).lastRaid = os.time()
+    Store.dirty = true
     GR.raidId = n.id
     GR.raidForce = raidForce
     if raidForce == "Barghest" then
@@ -2214,9 +2259,9 @@ local function update(delta)
         GR.lastSim = sim
         if GR.paused then
             local c = Store.campaign(GR.campaignId)
-            if c and c.lastAmbush then c.lastAmbush = c.lastAmbush + GR.pauseAcc end
-            if GR.lastSkirmish then GR.lastSkirmish = GR.lastSkirmish + GR.pauseAcc end
-            if GR.lastRaid then GR.lastRaid = GR.lastRaid + GR.pauseAcc end
+            for _, key in ipairs({ "lastAmbush", "lastSkirmish", "lastRaid", "lastEvent" }) do
+                if c and c[key] then c[key] = c[key] + GR.pauseAcc end
+            end
         end
         GR.pauseAcc = 0
     end
@@ -2313,6 +2358,7 @@ local function update(delta)
         if spawner then prof("Spawner:Tick", function() spawner:Tick() end) end
         local warSys = getSystem("GangRetaliation.GRWar")
         if warSys then prof("War:Tick", function() warSys:Tick() end) end
+        prof("trackEvents", pcall, GR.trackEvents)
         -- 2026-12-05: stronghold events (crew losses) before the stronghold sync, so a guard just promoted to Nemesis
         -- frees its crew place before the sync sees "a Nemesis wears this guard's face".
         prof("strongholdEvents", pcall, strongholdEvents)

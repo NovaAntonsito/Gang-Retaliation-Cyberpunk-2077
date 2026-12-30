@@ -46,6 +46,7 @@ OUT_INDEX = HERE / "roster_index.json"
 GANG_KEY = {"Animals": "animals", "Barghest": "barghest", "Maelstrom": "maelstrom", "Scavengers": "scavengers",
             "SixthStreet": "sixthstreet", "TygerClaws": "tygerclaws", "Valentinos": "valentinos", "VoodooBoys": "voodooboys",
             "Wraiths": "wraiths"}
+ATTITUDE_GROUP = {"Animals": "animals", "Barghest": "kurtz_army", "Maelstrom": "maelstrom", "Scavengers": "scavenger", "SixthStreet": "6thStreet", "TygerClaws": "tygerClaws", "Valentinos": "valentinos", "VoodooBoys": "voodooBoys", "Wraiths": "wraiths"}
 # Boss = Elite rarity + BOSS_EXTRAS, not Boss rarity (RedFalcon 2026-12-04): Boss rarity zeroes the wound / dismember
 # thresholds and adds knockdown / wounded immunity; we keep those and add only Boss's stat difference over Elite
 # (measured in game at level 58: accuracy 1.40 vs 1.25, hacking resistance 3 vs 1, stamina x1.25) plus health x1.5 over
@@ -178,6 +179,9 @@ def main():
         # Ganger_Aggressive), and ScriptedPuppet.IsCharacterPolice() is just reaction group == "Police".
         if o["source"].startswith("Character.prevention_"):
             lines.append("  reactionPreset: ReactionPresets.Ganger_Aggressive")
+        # 2026-12-30: one attitude group per gang. Some sources carry another (voodoo_ow, which the game never defines;
+        # police on Barghest's prevention_*; an Arasaka child group), so gang mates weren't friendly and shot each other.
+        lines.append(f"  baseAttitudeGroup: {ATTITUDE_GROUP[o['gang']]}")
         for letter, rarity in TIERS[1:]:
             lines.append(f"Character.{o['stem']}_{letter}_{o['body']}:")
             lines.append(f"  $base: {base_name}")

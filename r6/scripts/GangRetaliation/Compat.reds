@@ -41,6 +41,26 @@ public abstract class GRCompat {
     @if(!ModuleExists("GangBattlePower"))
     public static func InItsFight(npc: ref<ScriptedPuppet>) -> Bool { return true; }
 
+    // 2026-12-29 (RedFalcon: "she was also kinda just standing in place doing nothing"): out of ammo, and Combat Evolved has
+    // him wait for a gun instead of switching him to melee.
+    @if(ModuleExists("GangBattlePower"))
+    public static func WaitsUnarmed(npc: ref<ScriptedPuppet>) -> Bool {
+        let mode: Int32 = GBPEnsureState(npc).GBP_ammoMode;
+        return mode != GBPAmmo.ModeMelee() && mode != GBPAmmo.ModePanic();
+    }
+
+    @if(!ModuleExists("GangBattlePower"))
+    public static func WaitsUnarmed(npc: ref<ScriptedPuppet>) -> Bool { return false; }
+
+    // Its panic because he is alone and out of ammo, not because he is scared.
+    @if(ModuleExists("GangBattlePower"))
+    public static func PanicsOutOfAmmo(npc: ref<ScriptedPuppet>) -> Bool {
+        return GBPAmmo.IsDryNpc(npc) && GBPEnsureState(npc).GBP_ammoMode == GBPAmmo.ModePanic();
+    }
+
+    @if(!ModuleExists("GangBattlePower"))
+    public static func PanicsOutOfAmmo(npc: ref<ScriptedPuppet>) -> Bool { return false; }
+
     // Combat Evolved is sending him to a gun on the ground.
     @if(ModuleExists("GangBattlePower"))
     public static func IsGoingForGun(npc: ref<ScriptedPuppet>) -> Bool {
@@ -78,6 +98,21 @@ public abstract class GRCompat {
 
     @if(!ModuleExists("GangBattlePower"))
     public static func LeaveAlone(npc: ref<ScriptedPuppet>, now: Float) {}
+
+    // 2026-12-30: an enemy an unfinished minor activity needs dead or down (GRDetection.ActivityOf). Uses Combat Evolved's own
+    // "never panics" switch, and ends a panic that has already started.
+    @if(ModuleExists("GangBattlePower"))
+    public static func NeverPanic(npc: ref<ScriptedPuppet>) {
+        let state: ref<GBPNpcState> = GBPEnsureState(npc);
+        state.GBP_unbreakable = true;
+        if state.GBP_shouldFlee || state.GBP_gone {
+            state.GBP_gone = false;
+            GBPEndPanic(npc, GetPlayer(npc.GetGame()));
+        }
+    }
+
+    @if(!ModuleExists("GangBattlePower"))
+    public static func NeverPanic(npc: ref<ScriptedPuppet>) {}
 
     // 2026-12-29 (RedFalcon: "if they go down at full health they should be treated as knocked out"): Combat Evolved puts
     // someone with crippled limbs straight into the game's "defeated" state, without lethal damage.
