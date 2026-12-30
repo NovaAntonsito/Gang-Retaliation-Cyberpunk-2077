@@ -10,6 +10,15 @@ War.maxWars = 2
 War.maxRumors = 8
 -- 2026-12-21: power grabs only reach districts next to the attacker's base (owned, or >= this much influence)
 War.baseInfluence = 15
+-- 2026-12-29 (RedFalcon: "i like the first 3"): with Night City Remembers installed, its gang headcount and our wars
+-- affect each other. War.population (set by init.lua, nil without it) = { percent = f(gang) -> 0-100 or nil,
+-- adjust = f(gang, percent of the gang's full size) }. All shares are percent of a gang's full size, so big gangs don't win on size.
+War.population = nil
+War.popFloor = 25        -- a gang never counts for less than this share of its strength, and wars alone never take it lower
+War.popLossWinner = 0.5  -- lost per war day by the side that gained ground that day
+War.popLossLoser = 1.0   -- ... and by the side that lost it
+War.popRecruit = 0.08    -- won back per day for each full district's worth of influence
+War.popRecruitBase = 0.2  -- ... on top of this, which every gang gets, so one without turf can come back
 
 -- 2026-11-30: influence data (district.inf, per-gang 0-100) moved out of this table into the new native
 -- GRTerritory system (persistent, save-scoped automatically, unlike this module's own on-disk Store which
@@ -153,7 +162,36 @@ function War.strength(campaign, gang, day)
         end
     end
     value = value - War.recentLosses(campaign, gang, day) * War.weakPenalty
+    local percent = War.populationPercent(gang)
+    if percent then value = math.floor(value * math.max(War.popFloor, percent) / 100 + 0.5) end
     return math.max(1, value)
+end
+
+-- Members left (0-100) according to Night City Remembers, nil without it.
+function War.populationPercent(gang)
+    return War.population and War.population.percent(gang) or nil
+end
+
+local function warLosses(gang, share)
+    local percent = War.populationPercent(gang)
+    if percent and percent > War.popFloor then War.population.adjust(gang, -math.min(share, percent - War.popFloor)) end
+end
+
+-- Once a day: every gang wins members back by the turf it holds (influence added up over all districts).
+local function recruit(w, gangs)
+    local t = territory()
+    if not War.population or not t then return end
+    for _, gang in ipairs(gangs) do
+        local percent = War.populationPercent(gang)
+        if percent and percent < 100 then
+            local turf = 0
+            for _, key in ipairs(w.order) do
+                local index = t:FindDistrictIndex(key)
+                if index >= 0 then turf = turf + t:GetInfluence(index, gang) / 100 end
+            end
+            War.population.adjust(gang, War.popRecruitBase + War.popRecruit * turf)
+        end
+    end
 end
 
 function War.activeWarAt(campaign, key)
@@ -210,6 +248,8 @@ local function advanceWars(campaign, w, today, ctx)
             t:AdjustInfluence(index, war.a, shift)
             t:AdjustInfluence(index, war.d, -shift)
             t:Normalize(index)
+            warLosses(war.a, shift > 0 and War.popLossWinner or War.popLossLoser)
+            warLosses(war.d, shift > 0 and War.popLossLoser or War.popLossWinner)
             if today >= war.finish then
                 table.remove(w.wars, i)
                 if War.owner(war.district) == war.a then
@@ -353,6 +393,7 @@ function War.update(campaign, ctx)
     if w.lastDay == today then return end
     w.lastDay = today
     advanceWars(campaign, w, today, ctx)
+    recruit(w, ctx.gangs or {})
     if #w.wars < War.maxWars and ctx.random() * 100 < (ctx.settings.warChancePercent or 70) then
         startWar(campaign, w, today, ctx, ctx.gangs or {})
     end

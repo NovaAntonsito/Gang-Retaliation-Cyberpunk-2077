@@ -13,7 +13,7 @@ local RosterData = require("modules/rosterdata")
 
 -- Keep in sync with build/build_release.py's VERSION whenever it changes (that script's check_version()
 -- enforces this, along with CHANGELOG.md/README.md/Localization.reds's "Gang Retaliation vX.X.X" strings).
-local VERSION = "1.7.7"
+local VERSION = "1.7.8"
 
 local GR = {
     -- 2026-12-15 (RedFalcon: GR Spawn Studio's car sets): the convoy car lists, read-only, for GRS. Unused by GR.
@@ -22,7 +22,6 @@ local GR = {
     overlayOpen = false,
     campaignId = 0,
     sessionToken = 0,
-    saveTimer = 0,
     lastAction = "",
 
     messages = {},
@@ -44,6 +43,18 @@ local function getSystem(name)
 end
 
 local function text(key, fallback)
+    -- GR.textCache is only set while pushMenu runs: it asks for the same ~200 texts thousands of times
+    local cache = GR.textCache
+    if cache then
+        local value = cache[key]
+        if value == nil then
+            local sys = getSystem("GangRetaliation.GRSystem")
+            value = sys and sys:GetText(key) or ""
+            cache[key] = value
+        end
+        if value ~= "" and value ~= key then return value end
+        return fallback or key
+    end
     local sys = getSystem("GangRetaliation.GRSystem")
     if sys then
         local value = sys:GetText(key)
@@ -80,6 +91,12 @@ local function debugLog(msg)
         local sys = getSystem("GangRetaliation.GRSystem")
         if sys then sys:PushDebugLine(msg) end
     end
+end
+
+-- One debug line per save of the campaign file: how long the game waited for it (2026-12-30).
+Store.onSaved = function(job, writeMs, bytes)
+    debugLog(string.format("Guardado: %.1f ms en %d cuadros (el peor %.1f), escribir %.1f, %d KB%s", job.ms, job.frames, job.peak, writeMs,
+        math.floor(bytes / 1024), job.restarts > 0 and (", empezado de nuevo " .. job.restarts) or ""))
 end
 
 -- Roster step 2 test aid (2026-12-04): one debug line per ordinary member picked (record + look).
@@ -288,13 +305,10 @@ local function createNemesis(evt)
         return
     end
 
-    local taken = {}
-    for _, other in ipairs(Store.campaign(GR.campaignId).nemeses) do
-        if other.gang == gang and other.name then taken[other.name] = true end
-    end
+    local taken = Hierarchy.takenNames(Store.campaign(GR.campaignId), gang)
     -- 2026-12-04 roster step 4: gender from the record body (_wa/_wb female); the game's value (often "None") only
     -- for a record without one. Fixes female Nemeses getting male names.
-    local gender = Looks.genderOf(evt.recordID)
+    local gender = Looks.genderOf(evt.recordID, evt.appearance)
     if not gender then gender = (evt.gender == "Female" or evt.gender == "Male") and evt.gender or "Male" end
     local name, titleEn, titleEs = Names.generate(gang, gender, evt.origin, taken)
     local nemesis = Store.addNemesis(GR.campaignId, {
@@ -612,6 +626,36 @@ local function processDeaths()
     end
 end
 
+-- 2026-12-29 (RedFalcon: "yes, as it can get a bit much"): a quiet gap shared by every random event (ambush, texted ambush,
+-- chase, skirmish, raid): none starts within GR.eventGap s of the last one ending, on top of GRSpawner.GetEventHold.
+-- campaign.lastEvent is saved, like lastAmbush / lastSkirmish / lastRaid. "" = go.
+GR.eventGap = 300
+-- 2026-12-29 (RedFalcon: "i would check BEFORE the text"): tryAmbush checks this before it sends the text; from then on
+-- the text reserves the next event, so nothing slips in ahead of the ambush. Let go 2 min after it was due, if the ambush
+-- itself is still blocked (V driving, in a safe zone...). forText = the texted ambush's own check.
+function GR.eventHold(forText)
+    local spawner = getSpawner()
+    local p = GR.pendingAmbush
+    if p and not forText and spawner and spawner:GetTime() < p.giveUp - 1800 + 120 then return "waiting: texted ambush on its way" end
+    local hold = spawner and spawner:GetEventHold() or ""
+    if hold ~= "" then return "waiting: " .. hold end
+    local left = GR.eventGap - (os.time() - (Store.campaign(GR.campaignId).lastEvent or 0))
+    if left > 0 then return string.format("quiet gap (%.0f s left)", left) end
+    return ""
+end
+
+-- Once a second: stamps lastEvent when an event starts and when it ends. Strongholds are places, not events.
+function GR.trackEvents()
+    local spawner, warSys = getSpawner(), getSystem("GangRetaliation.GRWar")
+    local active = (spawner and spawner:IsAmbushActive() and not spawner:IsStrongholdActive()) or (warSys and warSys:IsActive()) or false
+    if active ~= (GR.eventActive or false) then
+        GR.eventActive = active
+        Store.ensureCampaign(GR.campaignId).lastEvent = os.time()
+        Store.dirty = true
+        if not active then debugLog(string.format("Eventos: termino uno, %d s de calma", GR.eventGap)) end
+    end
+end
+
 local function launchAmbush(n, forceVehicle)
     local settings = getSettings()
     local spawner = getSpawner()
@@ -626,7 +670,10 @@ local function launchAmbush(n, forceVehicle)
     local nearRoad = not forceVehicle and spawner:IsPlayerNearRoad(Vehicles.roadRadius)
     local useVehicle = forceVehicle or nearRoad or math.random(100) <= Vehicles.chancePercent
     debugLog(string.format("Emboscada: #%d cerca de carretera = %s, vehiculo = %s", n.id, tostring(nearRoad), tostring(useVehicle)))
-    local vehicle = useVehicle and Vehicles.pick(n.gang) or nil
+    local crew = 1
+    for _ in escorts:gmatch("[^,]+") do crew = crew + 1 end
+    crew = math.min(crew, 4) -- StartVehicleAmbush brings 3 escorts at most
+    local vehicle = useVehicle and Vehicles.pickFor(n.gang, crew, function(rec) return spawner:CarSeats(rec) end) or nil
     local started = vehicle and spawner:StartVehicleAmbush(n.id, n.recordID, n.appearance or "", escorts, line, speaker, vehicle)
     local vehicleFailReason = (vehicle and not started) and tostring(spawner:GetLastSpawnFailReason()) or nil
     if started then
@@ -672,6 +719,8 @@ local function tryAmbush(force, warnSeconds, forceVehicle)
     if blocker ~= "" then return "blocked: " .. blocker end
 
     if not force then
+        local hold = GR.eventHold()
+        if hold ~= "" then return hold end
         local safe, distance = Ambush.nearHome(campaign, settings.homeSafeDistance)
         if safe then return string.format("near home (%.0f m)", distance) end
         local waited = os.time() - (campaign.lastAmbush or 0)
@@ -715,7 +764,7 @@ local function tryAmbush(force, warnSeconds, forceVehicle)
     end
     local now = spawner:GetTime()
 
-    GR.pendingAmbush = { id = n.id, due = now + delay, giveUp = now + delay + 1800, vehicle = forceVehicle }
+    GR.pendingAmbush = { id = n.id, due = now + delay, giveUp = now + delay + 1800, vehicle = forceVehicle, forced = force }
     return "sms #" .. n.id .. ", ambush in " .. delay .. " s"
 end
 
@@ -738,6 +787,8 @@ local function tryVehicleChase(force)
     if blocker ~= "" then return "blocked: " .. blocker end
 
     if not force then
+        local hold = GR.eventHold()
+        if hold ~= "" then return hold end
         local safe, distance = Ambush.nearHome(campaign, settings.homeSafeDistance)
         if safe then return string.format("near home (%.0f m)", distance) end
         local waited = os.time() - (campaign.lastAmbush or 0)
@@ -800,6 +851,8 @@ local function updatePendingAmbush()
         return
     end
     local blocker = spawner:GetAmbushBlocker()
+    -- 2026-12-30: a dev-button ambush skips the hold here too, not only before its text.
+    if blocker == "" and not pending.forced then blocker = GR.eventHold(true) end
 
     local result = blocker == "" and launchAmbush(n, pending.vehicle) or ("blocked: " .. blocker)
     if not result:match("^spawn failed") and blocker == "" then
@@ -1137,6 +1190,20 @@ local function warEvent(kind, a, d, key)
     Store.dirty = true
 end
 
+-- 2026-12-29: gang headcount from Night City Remembers for the wars (war.lua, War.population); nil without it.
+War.population = {
+    percent = function(gang)
+        local settings, warSys = getSettings(), getSystem("GangRetaliation.GRWar")
+        if not settings or not settings.warHeadcount or not warSys then return nil end
+        local value = warSys:PopulationPercent(gang)
+        return value and value >= 0 and value or nil
+    end,
+    adjust = function(gang, share)
+        local warSys = getSystem("GangRetaliation.GRWar")
+        if warSys then warSys:AdjustPopulation(gang, share) end
+    end,
+}
+
 local function warContext(campaign, settings)
     return {
         day = gameDay(),
@@ -1212,7 +1279,9 @@ local function trySkirmish(force)
             if sorted[2] then a, d = sorted[1], sorted[2] end
         end
     elseif not force then
-        if os.time() - (GR.lastSkirmish or 0) < 300 then return "cooldown" end
+        local hold = GR.eventHold()
+        if hold ~= "" then return hold end
+        if os.time() - (campaign.lastSkirmish or 0) < 300 then return "cooldown" end
         if math.random(100) > settings.skirmishChancePercent then return "roll failed" end
     end
     -- 2026-12-15 (RedFalcon: "Vehicular Gang Wars: NC - default is 5% / Dogtown - 10% / Badlands - 100%"): roll the
@@ -1227,7 +1296,8 @@ local function trySkirmish(force)
             local okC, resC = pcall(tryConvoyWar, a, d)
             debugLog("Skirmish: vehicular (" .. region .. " " .. tostring(pct) .. "%): " .. tostring(resC))
             if okC and type(resC) == "string" and resC:find("^convoy war") then
-                GR.lastSkirmish = os.time()
+                Store.ensureCampaign(GR.campaignId).lastSkirmish = os.time()
+                Store.dirty = true
                 return resC
             end
         else
@@ -1237,7 +1307,8 @@ local function trySkirmish(force)
     local ra, rd = groupRecords(a, 3), groupRecords(d, 3)
     if not ra or not rd then return "no records for " .. tostring(a) .. "/" .. tostring(d) end
     if not warSys:Start(ra, rd) then return "spawn failed: " .. tostring(warSys:GetLastError()) end
-    GR.lastSkirmish = os.time()
+    Store.ensureCampaign(GR.campaignId).lastSkirmish = os.time()
+    Store.dirty = true
     do
         local key = "GR-MsgSkirmish"
         local msg = string.format(text(key, "The %s and the %s are shooting it out nearby!"), Names.gangLabel(a), Names.gangLabel(d))
@@ -1259,9 +1330,11 @@ local function tryRaid(force)
     if blocker ~= "" then return "blocked: " .. blocker end
 
     if not force then
+        local hold = GR.eventHold()
+        if hold ~= "" then return hold end
         local safe, distance = Ambush.nearHome(Store.campaign(GR.campaignId), settings.homeSafeDistance)
         if safe then return string.format("near home (%.0f m)", distance) end
-        if os.time() - (GR.lastRaid or 0) < 900 then return "cooldown" end
+        if os.time() - (Store.campaign(GR.campaignId).lastRaid or 0) < 900 then return "cooldown" end
         local halfChance = spawner:IsAmbushRaidHalfChanceHere()
         local half = halfChance and 0.5 or 1.0
         if math.random(100) > settings.raidChancePercent * half then
@@ -1350,7 +1423,8 @@ local function tryRaid(force)
     if not spawner:StartRaid(n.id, n.recordID, n.appearance or "", raidEscorts, fullName(n), Ambush.police(n)) then
         return "spawn failed: " .. tostring(spawner:GetLastSpawnFailReason())
     end
-    GR.lastRaid = os.time()
+    Store.ensureCampaign(GR.campaignId).lastRaid = os.time()
+    Store.dirty = true
     GR.raidId = n.id
     GR.raidForce = raidForce
     if raidForce == "Barghest" then
@@ -1490,7 +1564,7 @@ local function checkRaid()
                 msg = string.format(text("GR-SmsRaidBounty", "Thanks for the assist, citizen. %d eurodollars have been wired to your account."), amount)
             end
             local phone = getSystem("GangRetaliation.GRPhone")
-            if not phone or not phone:SendBounty(deducted, msg) then notify(msg) end
+            if not phone or not phone:SendBounty(deducted, msg, amount) then notify(msg) end
             debugLog("Redada: recompensa NCPD " .. amount .. (deducted and " (con descuento)" or ""))
         end
     end
@@ -1877,14 +1951,15 @@ local function pushTerritory(sys, campaign)
     local today = gameDay()
     for _, key in ipairs(w.order) do
         local district = w.districts[key]
-        local gangs = {}
+        local gangs, share = {}, {}
         for gang in pairs(Names.gangLabels) do
-            if War.influence(key, gang) > 0 then table.insert(gangs, gang) end
+            share[gang] = War.influence(key, gang)
+            if share[gang] > 0 then table.insert(gangs, gang) end
         end
-        table.sort(gangs, function(x, y) return War.influence(key, x) > War.influence(key, y) end)
+        table.sort(gangs, function(x, y) return share[x] > share[y] end)
         local parts = {}
         for _, gang in ipairs(gangs) do
-            table.insert(parts, gang .. "|" .. Names.gangLabel(gang) .. "|" .. tostring(War.influence(key, gang)))
+            table.insert(parts, gang .. "|" .. Names.gangLabel(gang) .. "|" .. tostring(share[gang]))
         end
         local war = War.activeWarAt(campaign, key)
         local warText = ""
@@ -1905,6 +1980,10 @@ local function pushTerritory(sys, campaign)
         if losses > 0 then
             note = string.format(text("GR-MenuWeakNote", "-%d: V killed %d Nemeses"), losses * War.weakPenalty, losses)
         end
+        local left = War.populationPercent(r.gang)
+        if left and left < 99.5 then
+            note = note .. (note ~= "" and ", " or "") .. string.format(text("GR-MenuHeadcountNote", "%d%% of members left"), math.floor(left + 0.5))
+        end
         sys:AddGangStrength(r.gang, Names.gangLabel(r.gang), r.value, note)
     end
     for _, m in ipairs(w.rumors or {}) do
@@ -1917,14 +1996,19 @@ local function pushTerritory(sys, campaign)
     end
 end
 
-local function pushMenu()
-    local sys = getSystem("GangRetaliation.GRMenuData")
-    if not sys then return end
-    sys:Clear()
-    Names.refreshLabels()
+-- 2026-12-30: sends only the Nemeses whose shown data changed since the last time (GR.menuRows: id -> what was sent);
+-- everything again after a campaign change or when the game made a new GRMenuData (its stamp isn't ours).
+-- The rows are compared a slice per frame; what the game sees changes in one frame, in rosterSend.
+local function rosterNeedsAll(sys)
+    return GR.menuRows == nil or GR.menuRowsCampaign ~= GR.campaignId or sys:GetStamp() ~= GR.menuStamp
+end
 
-    local campaign = Store.campaign(GR.campaignId)
+local function rosterStart(sys, campaign, job)
+    job.full = rosterNeedsAll(sys)
+    job.known = job.full and {} or GR.menuRows
+    job.rows, job.order, job.changed, job.at = {}, {}, {}, 1
     local list = {}
+    job.list = list
     for _, n in ipairs(campaign.nemeses) do
         -- Still counts toward the gang's roster cap (Store.countAlive) and exists in the Store, but stays
         -- off this list - and the player's awareness - until processPendingReveals() reveals them.
@@ -1938,8 +2022,15 @@ local function pushMenu()
         return (a.renown or 0) > (b.renown or 0)
     end)
 
-    local l = lang()
-    for _, n in ipairs(list) do
+    job.lang = lang()
+end
+
+local function rosterRows(job, budgetMs)
+    local started = os.clock()
+    local l, known, rows, order = job.lang, job.known, job.rows, job.order
+    while job.at <= #job.list do
+        local n = job.list[job.at]
+        job.at = job.at + 1
         local cause = ""
         if n.status == "dead" then
             if n.diedBy == "feud" then
@@ -1957,22 +2048,98 @@ local function pushMenu()
         local title = Names.title(n, l)
 
         local escapes = (n.escapes or 0) + ((n.origin == "escaped" or n.origin == "fled" or n.origin == "escapeddismembered" or n.origin == "fleddismembered") and 1 or 0)
-        sys:Add(n.gang, Names.gangLabel(n.gang), n.rank or 1, n.status == "dead", n.name or "?", title or "",
-            Ambush.hasMetV(n), n.renown or 0)
-        sys:AddDetail(menuTraits(n), renownHint(n), text("GR-Origin-" .. (n.origin or "escaped"), n.origin or ""), cause)
-        sys:AddStats(n.encounters or 1, escapes, n.ambushes or 0, n.gigs or 0)
-        sys:AddIds(n.id, Traits.csv(n))
+        local label, known_v, traits, hint = Names.gangLabel(n.gang), Ambush.hasMetV(n), menuTraits(n), renownHint(n)
+        local origin, keys = text("GR-Origin-" .. (n.origin or "escaped"), n.origin or ""), Traits.csv(n)
         -- look + look history for the optional portrait addon (GR itself never reads these back)
         local past = {}
         for _, h in ipairs(n.lookHistory or {}) do
             table.insert(past, (h.app or "") .. "|" .. (h.set or "") .. "|" .. (h.why or "first"))
         end
-        sys:AddLook(n.appearance or "", Looks.templateOf(n), n.lookWhy or "first", table.concat(past, ";"))
+        local look, set, why, looks = n.appearance or "", Looks.templateOf(n), n.lookWhy or "first", table.concat(past, ";")
+        local row = table.concat({ n.gang, label, n.rank or 1, tostring(n.status == "dead"), n.name or "?", title or "", tostring(known_v),
+            n.renown or 0, traits, hint, origin, cause, n.encounters or 1, escapes, n.ambushes or 0, n.gigs or 0, keys, look,
+            tostring(set), why, looks }, "\1")
+        rows[n.id] = row
+        order[#order + 1] = n.id
+        if known[n.id] ~= row then
+            local gang, rank, dead, name, renown = n.gang, n.rank or 1, n.status == "dead", n.name or "?", n.renown or 0
+            local met, ambushes, gigs, id = n.encounters or 1, n.ambushes or 0, n.gigs or 0, n.id
+            table.insert(job.changed, function(sys)
+                sys:Add(gang, label, rank, dead, name, title or "", known_v, renown)
+                sys:AddDetail(traits, hint, origin, cause)
+                sys:AddStats(met, escapes, ambushes, gigs)
+                sys:AddIds(id, keys)
+                sys:AddLook(look, set, why, looks)
+            end)
+        end
+        if budgetMs and (os.clock() - started) * 1000 >= budgetMs then return false end
     end
+    return true
+end
+
+local function rosterSend(sys, job)
+    local full, rows, sent = job.full, job.rows, #job.changed
+    GR.menuRows = nil -- an error below = everything again next time
+    if full then sys:Clear() end
+    for _, add in ipairs(job.changed) do add(sys) end
+    local ids = table.concat(job.order, ",")
+    if full or sent > 0 or ids ~= GR.menuOrder then sys:Arrange(ids) end
+    if full then
+        GR.menuStamp = (GR.menuStamp or 0) + 1
+        sys:SetStamp(GR.menuStamp)
+        debugLog("Menu: lista completa enviada (" .. sent .. " Nemesis)")
+    end
+    GR.menuRows, GR.menuOrder, GR.menuRowsCampaign = rows, ids, GR.campaignId
+end
+
+-- One step of the menu refresh; true = finished. budgetMs = nil does the whole refresh at once.
+-- job.roster = false: only the territory, vacancy and rumour texts (they change with time).
+local menuStep
+menuStep = function(job, budgetMs)
+    local sys = getSystem("GangRetaliation.GRMenuData")
+    if not sys then return true end
+    local campaign = Store.campaign(GR.campaignId)
+    if not job.started then
+        job.started = true
+        Names.refreshLabels()
+        if job.roster or GR.menuRows == nil then
+            rosterStart(sys, campaign, job)
+            if budgetMs then return false end
+        end
+    end
+    if job.list then
+        if not rosterRows(job, budgetMs) then return false end
+        if not job.checked then
+            job.checked = true
+            if budgetMs then return false end
+        end
+        -- The game made a new GRMenuData meanwhile: only the changed rows wouldn't be enough.
+        if not job.full and rosterNeedsAll(sys) then
+            job.started, job.checked, job.list, job.roster = nil, nil, nil, true
+            return menuStep(job, budgetMs)
+        end
+        rosterSend(sys, job)
+        job.list = nil
+        if budgetMs then return false end
+    end
+    sys:ClearInfo()
     for _, gang in ipairs(Hierarchy.knownGangs(campaign)) do
         sys:SetVacancy(gang, vacancyNote(campaign, gang, 3), vacancyNote(campaign, gang, 2))
     end
     pushTerritory(sys, campaign)
+    return true
+end
+
+local function stepMenu(job, budgetMs)
+    job.texts = job.texts or {}
+    GR.textCache = job.texts
+    local ok, done = pcall(menuStep, job, budgetMs)
+    GR.textCache = nil
+    if not ok then
+        GR.menuRows = nil
+        error(done, 0)
+    end
+    return done
 end
 
 local function processReveals()
@@ -2048,6 +2215,25 @@ local function purgeMachines()
     end
 end
 
+-- Once a minute of play: "Fallen Nemeses kept per gang". The data file is copied once before the first removal.
+function GR.trimFallen()
+    local settings, bounties, rewards = getSettings(), getSystem("GangRetaliation.GRBounties"), getSystem("GangRetaliation.GRRewards")
+    if not settings or not settings.enabled or not bounties or not rewards then return end
+    local campaign = Store.campaign(GR.campaignId)
+    local removed = Hierarchy.trimFallen(campaign, settings.maxFallen, gameDay(), War.weakDays, function(n)
+        -- a contract still on the Bounties screen or a weapon of theirs V got: both show their name
+        return bounties:HasAnyBounty(n.id) or rewards:HasGiven(n.id)
+    end, function()
+        local ok = Store.backupOnce(".before_fallen_cleanup")
+        if not ok then print("[GangRetaliation] Caidos: no se pudo guardar la copia, no se borra nada") end
+        return ok
+    end)
+    if removed > 0 then
+        Store.dirty = true
+        debugLog(string.format("Caidos: %d Nemesis antiguos borrados (limite %d por banda), quedan %d", removed, settings.maxFallen, #campaign.nemeses))
+    end
+end
+
 local function refreshCampaign()
     if not Game.GetPlayer() then
         GR.campaignId = 0
@@ -2072,7 +2258,14 @@ local function refreshCampaign()
         GR.encounterId = nil
         GR.strongholdVersion = nil
         GR.rewardsVersion = nil
+        GR.menuVersion = nil
+        GR.passes, GR.passLog = {}, nil -- what was still waiting belongs to the session before
         debugLog("Campana activa: " .. tostring(id))
+        if Store.loadMs then
+            debugLog(string.format("Lectura del archivo al iniciar el juego: %.1f ms, %d KB%s", Store.loadMs, math.floor(Store.loadBytes / 1024),
+                Store.loadNote and (" | " .. Store.loadNote) or ""))
+            Store.loadMs = nil
+        end
 
         GR.warmup = 15
 
@@ -2091,6 +2284,15 @@ local function onDismemberment(self, bodyPart, woundType, strength, isCritical)
             if entity and spawner then
                 spawner:MarkHeadRemoved(entity:GetEntityID())
                 debugLog("Decapitacion detectada, marcada para muerte confirmada")
+            end
+        -- 2026-12-30 (RedFalcon: "treat it the same", Dieudonné Louis #667): BODY + COARSE + critical = blown apart.
+        -- An ordinary bullet hole in the torso is BODY + HOLE, not critical.
+        elseif isCritical and label:find("BODY", 1, true) and tostring(woundType):find("COARSE", 1, true) then
+            local entity = self:GetEntity()
+            local spawner = getSpawner()
+            if entity and spawner then
+                spawner:MarkBlownApart(entity:GetEntityID())
+                debugLog("Cuerpo destrozado detectado, marcado para muerte confirmada")
             end
         end
     end)
@@ -2148,7 +2350,8 @@ registerForEvent("onInit", function()
 end)
 
 registerForEvent("onShutdown", function()
-    if Store.dirty then Store.save() end
+    Store.onSaved = nil -- its log line calls into the game, which is closing
+    if Store.pending() then Store.saveNow() end
     if debugLogFile then
         debugLogFile:close()
         debugLogFile = nil
@@ -2175,6 +2378,44 @@ local function prof(name, fn, ...)
     return a, b
 end
 
+-- The passes over the whole Nemesis list that run after a change get a frame each instead of all landing on the same
+-- tick (2026-12-30). Each entry is { key, name for prof, label for the log, fn }; fn returns false while it isn't done.
+GR.passes = {}
+GR.passSliceMs = 2
+local function notePass(label, ms)
+    local t = GR.passLog or { ms = 0, frames = 0, peak = 0, order = {}, by = {} }
+    GR.passLog = t
+    t.ms, t.frames, t.peak = t.ms + ms, t.frames + 1, math.max(t.peak, ms)
+    if not t.by[label] then table.insert(t.order, label) end
+    t.by[label] = (t.by[label] or 0) + ms
+end
+
+local function queuePass(key, name, label, fn)
+    table.insert(GR.passes, { key = key, name = name, label = label, fn = fn })
+end
+
+local function hasPass(key)
+    for _, pass in ipairs(GR.passes) do if pass.key == key then return true end end
+    return false
+end
+
+local function runPass()
+    local pass = GR.passes[1]
+    if not pass then return end
+    local started = os.clock()
+    local ok, done = prof(pass.name, pcall, pass.fn)
+    if pass.label then notePass(pass.label, (os.clock() - started) * 1000) end
+    if not ok then print("[GangRetaliation] Error en " .. pass.name .. ": " .. tostring(done)) end
+    if not ok or done ~= false then table.remove(GR.passes, 1) end
+    local t = GR.passLog
+    if #GR.passes == 0 and t then
+        GR.passLog = nil
+        local parts = {}
+        for _, label in ipairs(t.order) do table.insert(parts, string.format("%s %.1f", label, t.by[label])) end
+        debugLog(string.format("Repaso de Nemesis: %.1f ms en %d cuadros (el peor %.1f): %s", t.ms, t.frames, t.peak, table.concat(parts, ", ")))
+    end
+end
+
 local function update(delta)
     GR.fleeTimer = (GR.fleeTimer or 0) + delta
     local tick = GR.fleeTimer >= 1
@@ -2196,9 +2437,9 @@ local function update(delta)
         GR.lastSim = sim
         if GR.paused then
             local c = Store.campaign(GR.campaignId)
-            if c and c.lastAmbush then c.lastAmbush = c.lastAmbush + GR.pauseAcc end
-            if GR.lastSkirmish then GR.lastSkirmish = GR.lastSkirmish + GR.pauseAcc end
-            if GR.lastRaid then GR.lastRaid = GR.lastRaid + GR.pauseAcc end
+            for _, key in ipairs({ "lastAmbush", "lastSkirmish", "lastRaid", "lastEvent" }) do
+                if c and c[key] then c[key] = c[key] + GR.pauseAcc end
+            end
         end
         GR.pauseAcc = 0
     end
@@ -2207,7 +2448,14 @@ local function update(delta)
     if GR.routeTimer >= 0.25 then
         GR.routeTimer = 0
         local routes = getSystem("GangRetaliation.GRWalkRoutes")
-        if routes then prof("WalkRoutes:Tick", function() routes:Tick() end) end
+        if routes then
+            prof("WalkRoutes:Tick", function() routes:Tick() end)
+            GR.routePlanning = routes:IsPlanning()
+        end
+    elseif GR.routePlanning then
+        -- 2026-12-30: the route search itself runs a little every frame instead of ~25 ms at once
+        local routes = getSystem("GangRetaliation.GRWalkRoutes")
+        GR.routePlanning = routes ~= nil and routes:PlanFrame()
     end
     if (GR.warmup or 0) > 0 then
         GR.warmup = GR.warmup - delta
@@ -2224,9 +2472,29 @@ local function update(delta)
             if changed then print("[GangRetaliation] Ajustes: guerra nueva 30% -> 70%") end
         end
     end
+    -- 2026-12-28: the first time Combat Evolved is found, "Last one standing flees" is turned off, once (Settings.reds)
+    if tick and maxSettings and Store.data and not Store.data.ceLastMan then
+        local ok, res = pcall(function() return maxSettings:LastManForCombatEvolved() end)
+        if ok and res and res > 0 then
+            Store.data.ceLastMan = true
+            Store.dirty = true
+            if res == 2 then print("[GangRetaliation] Ajustes: Combat Evolved detectado, el ultimo en pie ya no huye") end
+        end
+    end
     if maxSettings and maxSettings.maxPerGang ~= GR.lastMaxPerGang then
         if GR.lastMaxPerGang then GR.hierarchyNow = true end
         GR.lastMaxPerGang = maxSettings.maxPerGang
+    end
+    -- 2026-12-29 (RedFalcon: "link war days with the 24 hour cycle ... if time is skipped it should still check it"): a new
+    -- game day runs the Nemesis + war check at once instead of at the next 60 s mark, so back-to-back time skips each
+    -- count (one skip is 24 h at most, so it crosses midnight once).
+    if tick and not GR.paused then
+        local day = math.floor(gameDay())
+        if day ~= GR.checkedDay then
+            if GR.checkedDay then debugLog("Dia nuevo " .. day .. ": se revisan Nemesis y guerras") end
+            GR.checkedDay = day
+            GR.hierarchyNow = true
+        end
     end
     if GR.hierarchyNow then
         GR.hierarchyNow = false
@@ -2236,11 +2504,15 @@ local function update(delta)
         if not ok then print("[GangRetaliation] Error en jerarquia: " .. tostring(err)) end
     end
 
+    runPass()
+
     if tick then
         if Store.version ~= GR.rosterVersion or GR.campaignId ~= GR.rosterCampaign then
             GR.rosterVersion = Store.version
             GR.rosterCampaign = GR.campaignId
+            local looksAt = os.clock()
             local okR, errR = prof("realignRecords", pcall, realignRecords)
+            notePass("aspectos", (os.clock() - looksAt) * 1000)
             if not okR then print("[GangRetaliation] Error al ajustar records: " .. tostring(errR)) end
         end
         prof("processPending", processPending)
@@ -2275,19 +2547,27 @@ local function update(delta)
         if spawner then prof("Spawner:Tick", function() spawner:Tick() end) end
         local warSys = getSystem("GangRetaliation.GRWar")
         if warSys then prof("War:Tick", function() warSys:Tick() end) end
+        prof("trackEvents", pcall, GR.trackEvents)
         -- 2026-12-05: stronghold events (crew losses) before the stronghold sync, so a guard just promoted to Nemesis
         -- frees its crew place before the sync sees "a Nemesis wears this guard's face".
         prof("strongholdEvents", pcall, strongholdEvents)
         -- 2026-12-04 (RedFalcon): accepting / closing a hunt contract changes who is posted, so re-send then too.
         local huntBounties = getSystem("GangRetaliation.GRBounties")
         local huntStamp = huntBounties and huntBounties:HuntStamp() or 0
-        if Store.version ~= GR.strongholdVersion or GR.campaignId ~= GR.strongholdCampaign or huntStamp ~= GR.strongholdHunts
-            or (GR.strongholdRestUntil and gameDay() >= GR.strongholdRestUntil) then
-            GR.strongholdVersion = Store.version
-            GR.strongholdHunts = huntStamp
-            GR.strongholdCampaign = GR.campaignId
-            local okS, errS = prof("pushStronghold", pcall, pushStronghold)
-            if not okS then print("[GangRetaliation] Error en guarida: " .. tostring(errS)) end
+        -- Both go before a menu refresh that is still under way. A push still waiting (very low fps) = next tick.
+        if not hasPass("strongholdTick") then
+            -- Always right after the sync below: its tick must not see the members from before the change.
+            table.insert(GR.passes, 1, { key = "strongholdTick", name = "Stronghold:Tick", fn = function()
+                local stronghold = getSystem("GangRetaliation.GRStronghold")
+                if stronghold then stronghold:Tick() end
+            end })
+            if Store.version ~= GR.strongholdVersion or GR.campaignId ~= GR.strongholdCampaign or huntStamp ~= GR.strongholdHunts
+                or (GR.strongholdRestUntil and gameDay() >= GR.strongholdRestUntil) then
+                GR.strongholdVersion = Store.version
+                GR.strongholdHunts = huntStamp
+                GR.strongholdCampaign = GR.campaignId
+                table.insert(GR.passes, 1, { key = "stronghold", name = "pushStronghold", label = "guaridas", fn = pushStronghold })
+            end
         end
         -- 2026-12-22: names pushed right after a load stay English until the next push (the texts aren't there yet), so
         -- push them again as soon as the texts arrive or change language.
@@ -2296,23 +2576,23 @@ local function update(delta)
             GR.textsStamp = textsStamp
             GR.menuVersion, GR.rewardsVersion = nil, nil
         end
-        if Store.version ~= GR.rewardsVersion or GR.campaignId ~= GR.rewardsCampaign then
+        if (Store.version ~= GR.rewardsVersion or GR.campaignId ~= GR.rewardsCampaign) and not hasPass("rewards") then
             GR.rewardsVersion = Store.version
             GR.rewardsCampaign = GR.campaignId
-            local okR, errR = prof("pushRewardNames", pcall, pushRewardNames)
-            if not okR then print("[GangRetaliation] Error en nombres de armas: " .. tostring(errR)) end
+            queuePass("rewards", "pushRewardNames", "armas", pushRewardNames)
         end
-        local stronghold = getSystem("GangRetaliation.GRStronghold")
-        if stronghold then prof("Stronghold:Tick", function() stronghold:Tick() end) end
         prof("updatePendingAmbush", pcall, updatePendingAmbush)
         prof("updateHomes", pcall, updateHomes)
         GR.menuTimer = (GR.menuTimer or 0) + 1
-        if Store.version ~= GR.menuVersion or GR.campaignId ~= GR.menuCampaign or GR.menuTimer >= 30 then
+        local menuSys = getSystem("GangRetaliation.GRMenuData")
+        local roster = Store.version ~= GR.menuVersion or GR.campaignId ~= GR.menuCampaign
+            or (menuSys ~= nil and menuSys:GetStamp() ~= GR.menuStamp)
+        if (roster or GR.menuTimer >= 30) and not hasPass("menu") then
             GR.menuTimer = 0
             GR.menuVersion = Store.version
             GR.menuCampaign = GR.campaignId
-            local okM, errM = prof("pushMenu", pcall, pushMenu)
-            if not okM then print("[GangRetaliation] Error en datos del menu: " .. tostring(errM)) end
+            local job = { roster = roster }
+            queuePass("menu", "pushMenu", "menu", function() return stepMenu(job, GR.passSliceMs) end)
         end
         -- 2026-12-06 (RedFalcon): GR Spawn Studio's "No Gang Retaliation events" sets GR.holdEvents (not saved).
         if not GR.holdEvents and not GR.paused then
@@ -2336,6 +2616,8 @@ local function update(delta)
         end
         local okH, errH = prof("updateHierarchy", pcall, updateHierarchy)
         if not okH then print("[GangRetaliation] Error en jerarquia: " .. tostring(errH)) end
+        local okT, errT = prof("trimFallen", pcall, GR.trimFallen)
+        if not okT then print("[GangRetaliation] Error al borrar caidos: " .. tostring(errT)) end
         if not GR.holdEvents then
             local okS, resultS = prof("trySkirmish", pcall, trySkirmish, false)
             debugLog("Escaramuza: " .. tostring(resultS))
@@ -2353,13 +2635,6 @@ local function update(delta)
 
     flushMessages(delta)
 
-    if Store.dirty then
-        GR.saveTimer = GR.saveTimer + delta
-        if GR.saveTimer >= 5 then
-            GR.saveTimer = 0
-            prof("Store.save (JSON)", Store.save)
-        end
-    end
 end
 
 GR.perf = { sum = 0, frames = 0, peak = 0, time = 0, avgMs = 0, peakMs = 0 }
@@ -2695,6 +2970,7 @@ local function statSheetStart()
 end
 
 registerForEvent("onUpdate", function(delta)
+    prof("Store.step (JSON)", Store.step, delta, GR.campaignId)
     pcall(pollLookDump)
     if GR.statSheetAt and os.clock() >= GR.statSheetAt then
         GR.statSheetAt = nil
@@ -3426,7 +3702,7 @@ registerForEvent("onDraw", function()
                 ImGui.SameLine()
                 if ImGui.Button("TWR: fake payment refused") then GR.lastAction = ddSpawner:DebugTWR(1) end
             end
-            if ImGui.Button("Save now") then Store.save() end
+            if ImGui.Button("Save now") then Store.saveNow() end
             ImGui.SameLine()
             if ImGui.Button("Clear campaign") then Store.clearCampaign(GR.campaignId) end
             if ImGui.Button("Clear history log (this campaign, cannot be undone)") then

@@ -15,7 +15,17 @@ public class GRCandidate {
     public let ddSpawn: Bool;
     public let fleeOrigin: Vector4;
     public let unseen: Float;
+    // Where Combat Evolved scared him (NoteScared); how far he has run counts from here.
+    public let scaredFrom: Vector4;
     public let discovered: Bool;
+    // 2026-12-24 (RedFalcon: Chop II #597 recognised V while walking off and despawned at once): walkedOff = he was
+    // sent off neutral at least once, so hostile again means he turned on V. reengaged = left to fight, see UpdateHiding.
+    public let walkedOff: Bool;
+    public let reengaged: Bool;
+    // Survivor of an ambush V slipped out of: walks off hostile to V, fights if he notices V (GRSpawner.StartAmbushGrudge).
+    public let grudge: Bool;
+    public let grudgeUnseen: Float;
+    public let lostTime: Float;
     public let nativeFlee: Bool;
     public let nativeFleePulse: Float;
     // 2026-12-04 stalled-flee check (RedFalcon: a one-armed fleer stopped dead in the middle of the street): best
@@ -45,6 +55,10 @@ public class GRCandidate {
     // retreat uses the directed run (sidewalk sprint + re-calm + removal rules) but no panic, no voice line, no
     // promotion when it's removed, and keeps a preset target.
     public let calmRetreat: Bool;
+    // When this crew member calmed down and started leaving (0 = fleeing, no grace). See InGrace.
+    public let graceAt: Float;
+    // 2026-12-29: knocked out or down when last seen (TrackDowned), so an unloaded body isn't taken for an escape.
+    public let downed: Bool;
     public let routeCombatSince: Float;
     public let routeWiped: Bool;
     public let routeCombatLogs: Int32;
@@ -53,6 +67,8 @@ public class GRCandidate {
     public let hostileFlipLogged: Bool;
     public let limbsMissing: Bool;
     public let wasAware: Bool;
+    // Place in GRActivityData, -1 = not a minor activity's enemy (GRDetection.ActivityOf).
+    public let activity: Int32;
     // 2026-11-30 (user's call: "let's change the wording of it for a stronghold though, as its not an
     // actual escape") - set once, at the moment OnPlayerCombatEnded() first queues this survivor into
     // m_hiding (the only path that leads to a "escaped"/"escapeddismembered" promotion), so the wording
@@ -62,8 +78,21 @@ public class GRCandidate {
     // 2026-12-01: set by QueueChasedOff (V hid out of an ambush/chase) - Lua uses "chased you off" wording for
     // both an existing and a brand-new Nemesis (RedFalcon: "scared you off should apply to both").
     public let chasedOff: Bool;
+    // 2026-12-25 (see NoteScared): seconds in combat without running from V, or neither afraid nor in combat.
+    public let scaredCombat: Float;
+    public let scaredIdle: Float;
     // Seconds until the next "walk away" order for a survivor limping off (UpdateHiding).
     public let walkPulse: Float;
+}
+
+// An enemy Combat Evolved left without ammo (GRDetection.CheckOutOfAmmo).
+public class GRDryFighter {
+    public let entityID: EntityID;
+    public let knowsV: Bool;
+    public let idle: Float;
+    public let still: Float;
+    public let position: Vector4;
+    public let lastState: String;
 }
 
 public class GRNemesisEvent {
@@ -112,17 +141,44 @@ public class GRDetection extends ScriptableSystem {
     private let m_trunkedNemesisIds: array<Int32>;
 
     private let m_combatants: array<EntityID>;
+    // 2026-12-29 (Semyon Orlov #653): knocked out, his 40% roll failed, then the rest of the same burst hit the body and
+    // put him back on the list for the NEXT fight: he counted as a combatant there (Helga Horvat #654 fled as "last one
+    // standing" with her Nemesis still up) and was promoted as escaped once unloaded. Bodies already judged stay out.
+    private let m_judgedDown: array<EntityID>;
+
+    // 2026-12-25 (RedFalcon: "Either way we'd want to capture the fleer for nemesis creation"): fighters Combat Evolved
+    // panicked (running or hands up). It moves and removes them; we only watch, and one who gets away counts as fled.
+    private let m_scared: array<ref<GRCandidate>>;
+
+    private let m_dry: array<ref<GRDryFighter>>;
+    // One-armed enemies in the fight with nothing they can use (CheckMaimedIdle).
+    private let m_maimedIdle: array<ref<GRDryFighter>>;
+    // Ran because they were out of ammo: never promoted for getting away (RedFalcon, 2026-12-29).
+    private let m_dryFledIds: array<EntityID>;
+    // Out-of-ammo runners whose run is on hold while Combat Evolved sends them to a gun (UpdateGunRuns).
+    private let m_gunRuns: array<ref<GRCandidate>>;
 
     private let m_someoneFled: Bool;
+
+    // Which unfinished-activity group each enemy belongs to (see ActivityOf); -1 = none.
+    private let m_activityGroups: array<Uint64>;
+    private let m_activityFacts: array<CName>;
+    private let m_activityIds: array<EntityID>;
+    private let m_activityIndex: array<Int32>;
 
     private let m_fleeing: array<ref<GRCandidate>>;
     // 2026-12-05: game spawns to remove with Entity.Dispose(), done by Lua right after UpdateFleeing (see RemoveEscaped).
     private let m_disposeQueue: array<EntityID>;
     // 2026-12-05 (RedFalcon: a disposed hurt survivor was back on the same spot with the same 15% health after V left
     // the area and came back; a console Dispose + the same trip brought him back again): Dispose() only lasts until
-    // the game streams the area back in. Every game spawn we disposed this play session is remembered here (not
-    // saved: a load brings everyone back anyway) and disposed again whenever it shows up (CheckDisposedReturn).
-    private let m_disposedIds: array<EntityID>;
+    // the game streams the area back in. Every game spawn we disposed is remembered here and disposed again whenever it
+    // shows up (CheckDisposedReturn).
+    // 2026-12-29 (RedFalcon: "after loading back in 6th street gang members are back" / "one is still slightly injured"):
+    // saved with the game, since a load brings a runner back alive with the same EntityID and health. Kept for one
+    // in-game day only: the game reuses the ids when it refills a street group. The record guards against a reused id.
+    private persistent let m_disposedIds: array<EntityID>;
+    private persistent let m_disposedRecords: array<TweakDBID>;
+    private persistent let m_disposedDays: array<Float>;
     private let m_redisposeLogged: array<EntityID>;
     private let m_fleeStart: array<Float>;
     private let m_lastFleeTickAt: Float;
@@ -185,6 +241,7 @@ public class GRDetection extends ScriptableSystem {
     }
 
     // A real knockout: the Unconscious effect, or Defeated from a non-lethal hit. Defeated from lethal damage is a kill.
+    // Crippled by Combat Evolved with health left is a knockout too (lethal damage leaves 0.1%).
     public static func IsKnockedOut(npc: ref<ScriptedPuppet>) -> Bool {
         if !IsDefined(npc) || npc.IsDead() {
             return false;
@@ -196,7 +253,10 @@ public class GRDetection extends ScriptableSystem {
             return false;
         }
         let det: ref<GRDetection> = GRDetection.Get(npc.GetGame());
-        return IsDefined(det) && det.IsNonLethalDefeat(npc.GetEntityID());
+        if !IsDefined(det) {
+            return false;
+        }
+        return det.IsNonLethalDefeat(npc.GetEntityID()) || (GRCompat.IsCrippledDown(npc) && det.GetHealthPercent(npc) > 1.0);
     }
 
     private func OnAttach() {
@@ -283,6 +343,10 @@ public class GRDetection extends ScriptableSystem {
     }
 
     public static func HasMissingLimb(npc: ref<ScriptedPuppet>) -> Bool {
+        // 2026-12-29: the arm's status effect survives a load (checked in game); the component's count may not.
+        if GRDetection.HasMissingArm(npc) {
+            return true;
+        }
         if !IsDefined(npc) || !IsDefined(npc.GetDismembermentComponent()) {
             return false;
         }
@@ -361,7 +425,100 @@ public class GRDetection extends ScriptableSystem {
         candidate.position = npc.GetWorldPosition();
         candidate.limbsMissing = GRDetection.HasMissingLimb(npc);
         candidate.wasAware = GRDetection.IsAwareOfPlayer(npc, GetPlayer(this.GetGameInstance()));
+        candidate.activity = this.ActivityOf(npc);
+        if this.IsActivityOpen(candidate.activity) {
+            GRCompat.NeverPanic(npc);
+        }
         return candidate;
+    }
+
+    // 2026-12-30 (RedFalcon: "one person ran away and now i cant complete the activity"): a minor activity counts its own
+    // spawn group as killed, defeated or unconscious, so one who gets away can leave it unfinishable. The game remembers
+    // which group an NPC came from.
+    private func ActivityOf(npc: ref<ScriptedPuppet>) -> Int32 {
+        let id: EntityID = npc.GetEntityID();
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_activityIds) {
+            if this.m_activityIds[i] == id {
+                return this.m_activityIndex[i];
+            }
+            i += 1;
+        }
+        if ArraySize(this.m_activityGroups) == 0 {
+            this.m_activityGroups = GRActivityData.Groups();
+            this.m_activityFacts = GRActivityData.Facts();
+        }
+        let found: Int32 = -1;
+        let group: Uint64 = 0ul;
+        let how: String = "grupo";
+        let psID: PersistentID = CreatePersistentID(id, gameEntityStubComponentPS.GetPSComponentName());
+        let stub: ref<gameEntityStubComponentPS> = GameInstance.GetPersistencySystem(this.GetGameInstance())
+            .GetConstAccessToPSObject(psID, n"gameEntityStubComponentPS") as gameEntityStubComponentPS;
+        if IsDefined(stub) {
+            // 2026-12-30 (ma_std_rcr_14, two one-armed enemies ran): ToHash straight on the call result never matched. It takes a
+            // reference, and redscript hands those garbage for a call result (as with ArraySize), so a local first.
+            let spawnerID: EntityID = stub.GetSpawnerID();
+            group = EntityID.ToHash(spawnerID);
+            i = 0;
+            while i < ArraySize(this.m_activityGroups) && found < 0 {
+                if this.m_activityGroups[i] == group {
+                    found = i;
+                }
+                i += 1;
+            }
+        }
+        // Second way: ask each activity's group for its people.
+        if found < 0 && NotEquals(GRDetection.GetGang(npc), "") && !GRDetection.IsOwnSpawnID(this.GetGameInstance(), id) {
+            let world: ref<WorldStateSystem> = GameInstance.GetWorldStateSystem();
+            i = 0;
+            while IsDefined(world) && i < ArraySize(this.m_activityGroups) && found < 0 {
+                let community: ref<CommunityWrapper> = world.GetCommunity(HashToNodeRef(this.m_activityGroups[i]));
+                if IsDefined(community) {
+                    let people: array<EntityID> = community.GetActiveEntityIDs();
+                    if ArrayContains(people, id) {
+                        found = i;
+                        how = "lista";
+                    }
+                }
+                i += 1;
+            }
+            if found < 0 {
+                this.Debug("Actividad: " + this.Tag(id, npc.GetRecordID()) + " no es de ninguna (grupo " + ToString(group) + ", dato=" + ToString(IsDefined(stub)) + ")");
+            }
+        }
+        if ArraySize(this.m_activityIds) >= 64 {
+            ArrayErase(this.m_activityIds, 0);
+            ArrayErase(this.m_activityIndex, 0);
+        }
+        ArrayPush(this.m_activityIds, id);
+        ArrayPush(this.m_activityIndex, found);
+        if found >= 0 {
+            this.Debug("Actividad: " + this.Tag(id, npc.GetRecordID()) + " es de " + this.ActivityName(found) + " (por " + how + ")"
+                + (this.IsActivityOpen(found) ? " (sin terminar): no huye ni se retira" : " (terminada)"));
+        }
+        return found;
+    }
+
+    private static func IsOwnSpawnID(gi: GameInstance, id: EntityID) -> Bool {
+        let spawner: ref<GRSpawner> = GRSpawner.Get(gi);
+        return IsDefined(spawner) && spawner.IsOwnSpawn(id);
+    }
+
+    private func ActivityName(index: Int32) -> String {
+        let names: array<String> = GRActivityData.Names();
+        return index >= 0 && index < ArraySize(names) ? names[index] : "?";
+    }
+
+    private func IsActivityOpen(index: Int32) -> Bool {
+        if index < 0 || index >= ArraySize(this.m_activityFacts) {
+            return false;
+        }
+        let fact: CName = this.m_activityFacts[index];
+        return !IsNameValid(fact) || GameInstance.GetQuestsSystem(this.GetGameInstance()).GetFact(fact) <= 0;
+    }
+
+    private func IsNeededForActivity(npc: ref<ScriptedPuppet>) -> Bool {
+        return this.IsActivityOpen(this.ActivityOf(npc));
     }
 
     // 2026-12-01 (RedFalcon: "hiding should end with the same messages as running from a stronghold" / "chase you off is
@@ -376,12 +533,14 @@ public class GRDetection extends ScriptableSystem {
         if IsDefined(existing) {
             existing.atStronghold = true;
             existing.chasedOff = true;
+            existing.graceAt = existing.nativeFlee ? 0.0 : this.Now();
             return;
         }
         let candidate: ref<GRCandidate> = this.UpsertCandidate(npc);
         candidate.atStronghold = true;
         candidate.chasedOff = true;
         candidate.unseen = 0.0;
+        candidate.graceAt = this.Now();
         ArrayPush(this.m_hiding, candidate);
         this.Debug("V se escondio: " + this.TagCandidate(candidate) + " queda en seguimiento hasta perderse de vista (te hizo huir)");
     }
@@ -434,6 +593,7 @@ public class GRDetection extends ScriptableSystem {
         if !IsDefined(candidate) {
             candidate = new GRCandidate();
             candidate.entityID = id;
+            candidate.activity = -1;
             candidate.health = 100.0;
             candidate.position = pos;
             candidate.wasAware = true;
@@ -491,6 +651,7 @@ public class GRDetection extends ScriptableSystem {
                     } else if !IsDefined(this.FindHiding(candidate.entityID)) {
                         candidate.unseen = 0.0;
                         candidate.atStronghold = false;
+                        candidate.graceAt = candidate.nativeFlee ? 0.0 : this.Now();
                         ArrayPush(this.m_hiding, candidate);
                         this.Debug("Fin de encuentro: " + this.TagCandidate(candidate) + " queda en seguimiento hasta perderse de vista de verdad");
                     }
@@ -544,7 +705,8 @@ public class GRDetection extends ScriptableSystem {
 
     private func CheckLastStanding() {
         let settings: ref<GRSettings> = GRSettings.Get(this.GetGameInstance());
-        if this.m_someoneFled || !IsDefined(settings) || !settings.lastManFlees {
+        // m_hasPendingFlee: a limb-loss passenger still getting out of his car owns the one pending slot.
+        if this.m_someoneFled || this.m_hasPendingFlee || !IsDefined(settings) || !settings.lastManFlees {
             return;
         }
         let spawner: ref<GRSpawner> = GRSpawner.Get(this.GetGameInstance());
@@ -559,13 +721,36 @@ public class GRDetection extends ScriptableSystem {
         let alive: Int32 = 0;
         for combatant in this.m_combatants {
             let npc: ref<ScriptedPuppet> = this.FindPuppet(combatant);
-            if !GRDetection.IsNeutralized(npc) {
+            // 2026-12-28: someone already running (limb loss) is not standing any more. One scared by Combat Evolved still
+            // counts, as before.
+            if !GRDetection.IsNeutralized(npc) && (!this.IsRunningAway(combatant) || this.IsScared(combatant)) {
                 alive += 1;
                 last = npc;
             }
         }
-        if alive != 1 {
+        if alive != 1 || this.HasFled(last.GetEntityID()) {
             return;
+        }
+        if this.IsScared(last.GetEntityID()) {
+            return; // Combat Evolved is already moving him
+        }
+        // 2026-12-29: a crew member V hasn't fought yet isn't a combatant or a threat, but he is still standing.
+        // Same in a street skirmish, for his own gang (Riku Miura #659 ran while a Tyger Claws ally was up at full health).
+        let skirmish: ref<GRWar> = GRWar.Get(this.GetGameInstance());
+        let crewFight: Bool = IsDefined(spawner) && spawner.IsRunningEncounterCrew(last.GetEntityID());
+        if crewFight || (IsDefined(skirmish) && skirmish.IsWarCrew(last.GetEntityID())) {
+            let crew: array<EntityID>;
+            if crewFight {
+                crew = spawner.GetStandingCrew();
+            } else {
+                crew = skirmish.GetStandingAllies(last.GetEntityID());
+            }
+            for member in crew {
+                if member != last.GetEntityID() && (!this.IsRunningAway(member) || this.IsScared(member)) {
+                    this.Debug("Huida esperada: queda en pie otro del grupo (" + EntityID.ToDebugString(member) + ")");
+                    return;
+                }
+            }
         }
         let others: Int32 = this.CountOtherThreats(last);
         if others > 0 {
@@ -634,12 +819,12 @@ public class GRDetection extends ScriptableSystem {
         // 2026-12-05 (RedFalcon): with an arm (or hand) gone, a two-handed weapon (shotgun, rifle, SMG, katana...)
         // can't really be used, so it doesn't count as armed - a one-armed shotgunner flees like a disarmed one.
         // Matches Cazanu Limb Survival, which only lets a one-armed NPC shoot handguns / revolvers.
-        let twoHandedOneArm: Bool = !isFistsLike && GRDetection.HasMissingArm(npc) && !GRDetection.IsOneHanded(itemType);
+        let uselessOneArm: Bool = !isFistsLike && GRDetection.HasMissingArm(npc) && !GRDetection.WorksWithOneArm(itemType);
         if !this.m_quietWeaponCheck {
         this.Debug("Chequeo de arma (" + TDBID.ToStringDEBUG(slot) + "): " + EnumValueToString("gamedataItemType", Cast<Int64>(EnumInt(itemType)))
-            + (isFistsLike ? " (punos/cyberware, no cuenta como arma)" : twoHandedOneArm ? " (arma a dos manos con un brazo menos, no cuenta)" : " (arma real)"));
+            + (isFistsLike ? " (punos/cyberware, no cuenta como arma)" : uselessOneArm ? " (no le sirve con un brazo menos, no cuenta)" : " (arma real)"));
         }
-        return !isFistsLike && !twoHandedOneArm;
+        return !isFistsLike && !uselessOneArm;
     }
 
     public static func HasMissingArm(npc: ref<ScriptedPuppet>) -> Bool {
@@ -652,11 +837,11 @@ public class GRDetection extends ScriptableSystem {
             || StatusEffectSystem.ObjectHasStatusEffect(npc, t"BaseStatusEffect.DismemberedHandRight");
     }
 
-    public static func IsOneHanded(itemType: gamedataItemType) -> Bool {
-        return Equals(itemType, gamedataItemType.Wea_Handgun) || Equals(itemType, gamedataItemType.Wea_Revolver)
-            || Equals(itemType, gamedataItemType.Wea_Knife) || Equals(itemType, gamedataItemType.Wea_ShortBlade)
-            || Equals(itemType, gamedataItemType.Wea_OneHandedClub) || Equals(itemType, gamedataItemType.Wea_Machete)
-            || Equals(itemType, gamedataItemType.Wea_Axe);
+    // 2026-12-29 (RedFalcon: a one-armed Sixth Street fighter "never swings the crowbar when aggressive"): the game's melee
+    // attacks, blocks and parries all need both hands (Condition.MeleeAttackCondition: AbilityCanUseRightHand AND
+    // AbilityCanUseLeftHand), so knives, clubs, machetes and axes no longer count here either. Only pistols are left.
+    public static func WorksWithOneArm(itemType: gamedataItemType) -> Bool {
+        return Equals(itemType, gamedataItemType.Wea_Handgun) || Equals(itemType, gamedataItemType.Wea_Revolver);
     }
 
     // "Real weapon" means more than just occupying the weapon slot - bare fists, innate melee cyberware
@@ -771,24 +956,69 @@ public class GRDetection extends ScriptableSystem {
         this.MakeFlee(npc, "desarmado y mutilado");
     }
 
-    private func CountOtherThreats(last: ref<ScriptedPuppet>) -> Int32 {
+    private func CountOtherThreats(last: ref<ScriptedPuppet>, opt quiet: Bool) -> Int32 {
         let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance());
         if !IsDefined(player) || !IsDefined(player.GetTargetTrackerComponent()) {
             return 0;
         }
         let tracked: array<TrackedLocation> = player.GetTargetTrackerComponent().GetHostileThreats(true);
+        // 2026-12-29 (Sixth Street, 10:52:57: ran as last one standing with two of his gang still up, out of V's sight, once
+        // the skirmish itself was over): his own gang counts seen or not, rivals only when V can see them.
+        let gang: String = GRDetection.GetGang(last);
+        let all: array<TrackedLocation> = player.GetTargetTrackerComponent().GetHostileThreats(false);
+        for hidden in all {
+            let mate: ref<ScriptedPuppet> = hidden.entity as ScriptedPuppet;
+            if IsDefined(mate) && Equals(GRDetection.GetGang(mate), gang) && !this.IsRunningAway(mate.GetEntityID()) {
+                let seen: Bool = false;
+                for location in tracked {
+                    if IsDefined(location.entity) && location.entity.GetEntityID() == mate.GetEntityID() {
+                        seen = true;
+                    }
+                }
+                if !seen {
+                    ArrayPush(tracked, hidden);
+                }
+            }
+        }
         let count: Int32 = 0;
         let names: String = "";
+        let counted: array<EntityID>;
         for location in tracked {
             let npc: ref<ScriptedPuppet> = location.entity as ScriptedPuppet;
             if IsDefined(npc) && npc.GetEntityID() != last.GetEntityID() && !GRDetection.IsNeutralized(npc)
                 && NPCPuppet.IsInCombat(npc)
                 && Vector4.Distance(npc.GetWorldPosition(), player.GetWorldPosition()) < 40.0 {
                 count += 1;
+                ArrayPush(counted, npc.GetEntityID());
                 names += " " + TDBID.ToStringDEBUG(npc.GetRecordID());
             }
         }
-        if count > 0 {
+        // 2026-12-29 (Sixth Street, 12:54:32: ran as last one standing with #9008882 in combat about 14 m from V): V's
+        // tracker doesn't know a mate V hasn't noticed yet, so look for them in the world (same query as CountPoliceNear).
+        let query: TargetSearchQuery;
+        query.testedSet = TargetingSet.Complete;
+        query.searchFilter = TSF_NPC();
+        query.maxDistance = 40.0;
+        query.filterObjectByDistance = true;
+        query.includeSecondaryTargets = false;
+        query.ignoreInstigator = true;
+        let parts: array<TS_TargetPartInfo>;
+        GameInstance.GetTargetingSystem(this.GetGameInstance()).GetTargetParts(player, query, parts);
+        for part in parts {
+            let component: wref<TargetingComponent> = TS_TargetPartInfo.GetComponent(part);
+            if IsDefined(component) {
+                let near: ref<ScriptedPuppet> = component.GetEntity() as ScriptedPuppet;
+                if IsDefined(near) && near.GetEntityID() != last.GetEntityID() && !GRDetection.HasId(counted, near.GetEntityID())
+                    && !GRDetection.IsNeutralized(near) && Equals(GRDetection.GetGang(near), gang) && NPCPuppet.IsInCombat(near)
+                    && Equals(GameObject.GetAttitudeTowards(near, player), EAIAttitude.AIA_Hostile)
+                    && !this.IsRunningAway(near.GetEntityID()) {
+                    count += 1;
+                    ArrayPush(counted, near.GetEntityID());
+                    names += " " + this.Tag(near.GetEntityID(), near.GetRecordID()) + " (V aun no lo ha visto)";
+                }
+            }
+        }
+        if count > 0 && !quiet {
             this.Debug("Amenazas que frenan la huida:" + names);
         }
         return count;
@@ -813,6 +1043,17 @@ public class GRDetection extends ScriptableSystem {
         ArrayPush(this.m_fledIds, id);
     }
 
+    // 2026-12-29 (RedFalcon: "can we also set the despawn timer to start after the calming"): crew leaving after an event
+    // stays at least GRSpawner.GraceSeconds from when it calmed down, seen or not.
+    private func InGrace(candidate: ref<GRCandidate>) -> Bool {
+        return candidate.graceAt > 0.0 && this.Now() - candidate.graceAt < GRSpawner.GraceSeconds();
+    }
+
+    private func UnseenNeed(npc: ref<ScriptedPuppet>) -> Float {
+        let spawner: ref<GRSpawner> = GRSpawner.Get(this.GetGameInstance());
+        return IsDefined(spawner) ? spawner.UnseenNeed(GetPlayer(this.GetGameInstance()), npc.GetWorldPosition()) : 5.0;
+    }
+
     private func PlayerSees(npc: ref<ScriptedPuppet>) -> Bool {
         let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance());
         let spawner: ref<GRSpawner> = GRSpawner.Get(this.GetGameInstance());
@@ -827,22 +1068,27 @@ public class GRDetection extends ScriptableSystem {
         return spawner.IsBodySeen(player, npc.GetWorldPosition());
     }
 
-    // ignoreRaid: 2026-11-22, user's call - a disarmed/dismembered NPC should still try to flee even
+    // limbLoss (was ignoreRaid): 2026-11-22, user's call - a disarmed/dismembered NPC should still try to flee even
     // during a raid (the alternative was cowering uselessly in place, which looked broken even though the
     // raid-wide no-flee rule is intentional for the ordinary last-man-standing case). Only the two
     // disarmed-flee call sites below pass true; CheckLastStanding and the HUD's cosmetic "can flee"
     // indicator keep the raid block as-is.
-    public func GetFleeBlocker(npc: ref<ScriptedPuppet>, opt ignoreRaid: Bool) -> String {
+    // 2026-12-28 (RedFalcon: "separate the dismember flee from last one standing"): limbLoss also picks the setting, so
+    // each kind of run has its own switch.
+    public func GetFleeBlocker(npc: ref<ScriptedPuppet>, opt limbLoss: Bool) -> String {
         let gi: GameInstance = this.GetGameInstance();
         let settings: ref<GRSettings> = GRSettings.Get(gi);
-        if !IsDefined(settings) || !settings.enabled || !settings.lastManFlees {
+        if !IsDefined(settings) || !settings.enabled || !(limbLoss ? settings.limbLossFlees : settings.lastManFlees) {
             return "disabled";
         }
         if !GRDetection.IsEligible(npc) || GRDetection.IsNeutralized(npc) {
             return "not eligible";
         }
+        if this.IsNeededForActivity(npc) {
+            return "unfinished activity";
+        }
         let spawner: ref<GRSpawner> = GRSpawner.Get(gi);
-        if !ignoreRaid && IsDefined(spawner) && spawner.IsRaidActive() {
+        if !limbLoss && IsDefined(spawner) && spawner.IsRaidActive() {
             return "raid";
         }
         // 2026-12-01 (RedFalcon: "if i'm in my car and they arent in one, it should still count. Also if they are the
@@ -900,6 +1146,329 @@ public class GRDetection extends ScriptableSystem {
         }
     }
 
+    // 2026-12-29 (RedFalcon: "the one already injured isnt fighting"): Sixth Street nova woman #9008915 lost an arm and her
+    // gun, was loaded back in with a save and stood in the fight unarmed. The checks above only start with a hit from V.
+    // Once a second: a one-armed enemy fighting V with nothing usable in hand for 3 s runs like any other (the wait
+    // leaves time to draw a pistol).
+    private func CheckMaimedIdle() {
+        let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance());
+        if !this.IsEnabled() || !IsDefined(player) || !IsDefined(player.GetTargetTrackerComponent()) {
+            return;
+        }
+        let threats: array<TrackedLocation> = player.GetTargetTrackerComponent().GetHostileThreats(false);
+        for threat in threats {
+            let npc: ref<ScriptedPuppet> = threat.entity as ScriptedPuppet;
+            if this.IsMaimedAndIdle(npc, player) {
+                let known: Bool = false;
+                for listed in this.m_maimedIdle {
+                    if listed.entityID == npc.GetEntityID() {
+                        known = true;
+                    }
+                }
+                if !known {
+                    let entry: ref<GRDryFighter> = new GRDryFighter();
+                    entry.entityID = npc.GetEntityID();
+                    ArrayPush(this.m_maimedIdle, entry);
+                }
+            }
+        }
+        let i: Int32 = ArraySize(this.m_maimedIdle) - 1;
+        while i >= 0 {
+            let idle: ref<GRDryFighter> = this.m_maimedIdle[i];
+            let fighter: ref<ScriptedPuppet> = this.FindPuppet(idle.entityID);
+            if !this.IsMaimedAndIdle(fighter, player) {
+                ArrayErase(this.m_maimedIdle, i);
+            } else {
+                idle.idle += 1.0;
+                if idle.idle >= 3.0 {
+                    // Tried again in 10 s if something blocks the run (story quest nearby, at the wheel...).
+                    idle.idle = -7.0;
+                    this.Debug("Huida por desarme: sin un brazo y sin arma en la pelea, se revisa la huida (" + this.Tag(idle.entityID, fighter.GetRecordID()) + ")");
+                    this.RunDisarmedFlee(idle.entityID);
+                }
+            }
+            i -= 1;
+        }
+    }
+
+    private func IsMaimedAndIdle(npc: ref<ScriptedPuppet>, player: ref<PlayerPuppet>) -> Bool {
+        if !IsDefined(npc) || !GRDetection.HasMissingArm(npc) || !GRDetection.IsEligible(npc) || GRDetection.IsNeutralized(npc)
+            || GRDetection.HasDismemberedLeg(npc) || !NPCPuppet.IsInCombat(npc)
+            || NotEquals(GameObject.GetAttitudeTowards(npc, player), EAIAttitude.AIA_Hostile) {
+            return false;
+        }
+        let id: EntityID = npc.GetEntityID();
+        if GRDetection.IsPlayerAlly(npc) || GRIntegrations.IsDDAlly(id) || this.HasFled(id) || this.IsRunningAway(id)
+            || this.IsScared(id) || IsDefined(this.FindHiding(id)) {
+            return false;
+        }
+        this.m_quietWeaponCheck = true;
+        let armed: Bool = this.HasWeaponEquipped(npc);
+        this.m_quietWeaponCheck = false;
+        return !armed;
+    }
+
+    // 2026-12-29 (Sixth Street genericmelee_004: knocked out at 10:15:13, unloaded before combat ended, judged on his last
+    // hit's 14.5% health and counted as escaped). Once a second, while he can still be checked.
+    private func TrackDowned() {
+        for candidate in this.m_candidates {
+            this.NoteDowned(candidate);
+        }
+        for waiting in this.m_deferred {
+            this.NoteDowned(waiting);
+        }
+    }
+
+    private func NoteDowned(candidate: ref<GRCandidate>) {
+        if !IsDefined(candidate) {
+            return;
+        }
+        let npc: ref<ScriptedPuppet> = this.FindPuppet(candidate.entityID);
+        if IsDefined(npc) {
+            candidate.downed = GRDetection.IsNeutralized(npc);
+        }
+    }
+
+    // 2026-12-29 (RedFalcon: "can we make it if they drop out of the fight like that, they flee as well?" / "the flee
+    // shouldnt end in nemesis creation or promotion"): Combat Evolved's limited ammo leaves an enemy with empty hands, and
+    // one who then drops out of the fight just stands there, hostile, until V attacks him. After 5 s of that he runs. One
+    // still fighting (holding in cover, looking for a gun) is left to Combat Evolved. Same switch as the limb-loss run.
+    private func CheckOutOfAmmo() {
+        let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance());
+        if !GRHasCombatEvolved() || !this.IsEnabled() || !IsDefined(player) {
+            return;
+        }
+        for combatant in this.m_combatants {
+            this.NoteOutOfAmmo(this.FindPuppet(combatant));
+        }
+        if IsDefined(player.GetTargetTrackerComponent()) {
+            let threats: array<TrackedLocation> = player.GetTargetTrackerComponent().GetHostileThreats(false);
+            for threat in threats {
+                this.NoteOutOfAmmo(threat.entity as ScriptedPuppet);
+            }
+        }
+        let i: Int32 = ArraySize(this.m_dry) - 1;
+        while i >= 0 {
+            if this.UpdateOutOfAmmo(this.m_dry[i], player) {
+                ArrayErase(this.m_dry, i);
+            }
+            i -= 1;
+        }
+    }
+
+    private func NoteOutOfAmmo(npc: ref<ScriptedPuppet>) {
+        if !IsDefined(npc) || !GRCompat.IsOutOfAmmo(npc) || !GRDetection.IsEligible(npc) || GRDetection.IsNeutralized(npc)
+            || GRDetection.IsPlayerAlly(npc) || GRIntegrations.IsDDAlly(npc.GetEntityID()) || this.HasFled(npc.GetEntityID()) {
+            return;
+        }
+        for known in this.m_dry {
+            if known.entityID == npc.GetEntityID() {
+                return;
+            }
+        }
+        let dry: ref<GRDryFighter> = new GRDryFighter();
+        dry.entityID = npc.GetEntityID();
+        ArrayPush(this.m_dry, dry);
+    }
+
+    // 2026-12-29 (RedFalcon: "if he saw a gun we should allow it unless the last man standing or lost limb rule applies").
+    private func MayGoForGun(npc: ref<ScriptedPuppet>) -> Bool {
+        return !GRDetection.HasMissingLimb(npc) && !this.LastStandingApplies(npc);
+    }
+
+    // The last-one-standing rule fits him right now: switched on, hurt enough, not in a raid, nobody else up.
+    private func LastStandingApplies(npc: ref<ScriptedPuppet>) -> Bool {
+        let settings: ref<GRSettings> = GRSettings.Get(this.GetGameInstance());
+        let spawner: ref<GRSpawner> = GRSpawner.Get(this.GetGameInstance());
+        let id: EntityID = npc.GetEntityID();
+        if !IsDefined(settings) || !settings.lastManFlees || (IsDefined(spawner) && spawner.IsRaidActive())
+            || this.GetHealthPercent(npc) > GRIntegrations.GetFleePercent(settings.fleeHealthPercent) {
+            return false;
+        }
+        for combatant in this.m_combatants {
+            if combatant != id && !GRDetection.IsNeutralized(this.FindPuppet(combatant)) && !this.IsRunningAway(combatant) {
+                return false;
+            }
+        }
+        let crew: array<EntityID>;
+        let skirmish: ref<GRWar> = GRWar.Get(this.GetGameInstance());
+        if IsDefined(spawner) && spawner.IsRunningEncounterCrew(id) {
+            crew = spawner.GetStandingCrew();
+        } else if IsDefined(skirmish) && skirmish.IsWarCrew(id) {
+            crew = skirmish.GetStandingAllies(id);
+        }
+        for member in crew {
+            if member != id && !this.IsRunningAway(member) {
+                return false;
+            }
+        }
+        return this.CountOtherThreats(npc, true) == 0;
+    }
+
+    // Someone already running because he was out of ammo, whom Combat Evolved then sends to a gun: his run waits. Gun in
+    // hand = back to the fight, as if he had never run; no gun, an arm lost or last one standing = he runs on.
+    private func UpdateGunRuns() {
+        let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance());
+        if !IsDefined(player) {
+            return;
+        }
+        let routes: ref<GRWalkRoutes> = GRWalkRoutes.Get(this.GetGameInstance());
+        let i: Int32 = ArraySize(this.m_fleeing) - 1;
+        while i >= 0 {
+            let runner: ref<GRCandidate> = this.m_fleeing[i];
+            let npc: ref<ScriptedPuppet> = this.FindPuppet(runner.entityID);
+            if IsDefined(npc) && GRDetection.HasId(this.m_dryFledIds, runner.entityID) && !GRDetection.IsNeutralized(npc)
+                && GRCompat.IsGoingForGun(npc) && this.MayGoForGun(npc) {
+                ArrayErase(this.m_fleeing, i);
+                ArrayErase(this.m_fleeStart, i);
+                ArrayPush(this.m_gunRuns, runner);
+                if IsDefined(routes) {
+                    routes.Stop(runner.entityID);
+                }
+                if !runner.directed {
+                    // Still in the panic, which ignores move orders.
+                    let reactions: ref<ReactionManagerComponent> = npc.GetStimReactionComponent();
+                    if IsDefined(reactions) {
+                        reactions.GRStopFlee();
+                    }
+                    NPCPuppet.ChangeHighLevelState(npc, gamedataNPCHighLevelState.Relaxed);
+                }
+                this.Debug("Huida en pausa: va a por un arma (" + this.TagCandidate(runner) + ")");
+            }
+            i -= 1;
+        }
+        i = ArraySize(this.m_gunRuns) - 1;
+        while i >= 0 {
+            if this.UpdateGunRun(this.m_gunRuns[i], player) {
+                ArrayErase(this.m_gunRuns, i);
+            }
+            i -= 1;
+        }
+    }
+
+    // True = no longer on his way to a gun.
+    private func UpdateGunRun(runner: ref<GRCandidate>, player: ref<PlayerPuppet>) -> Bool {
+        let id: EntityID = runner.entityID;
+        let npc: ref<ScriptedPuppet> = this.FindPuppet(id);
+        if !IsDefined(npc) {
+            runner.fleeing = false;
+            if !runner.ddSpawn {
+                this.ForgetUnloaded(runner);
+                this.PromoteGone(runner);
+            }
+            return true;
+        }
+        if GRDetection.IsNeutralized(npc) {
+            runner.fleeing = false;
+            return true;
+        }
+        if !GRCompat.IsOutOfAmmo(npc) {
+            ArrayRemove(this.m_dryFledIds, id);
+            ArrayRemove(this.m_fledIds, id);
+            runner.fled = false;
+            let index: Int32 = this.FindCandidate(id);
+            if index >= 0 {
+                this.m_candidates[index].fled = false;
+                this.m_candidates[index].fleeing = false;
+            }
+            let senses: ref<SenseComponent> = npc.GetSensesComponent();
+            if IsDefined(senses) {
+                senses.Toggle(true);
+                senses.SetDetectionMultiplier(player.GetEntityID(), 1.0);
+            }
+            this.StopFlee(npc, runner, "cogio un arma, vuelve a pelear");
+            return true;
+        }
+        if GRCompat.IsGoingForGun(npc) && this.MayGoForGun(npc) {
+            return false;
+        }
+        let puppet: ref<NPCPuppet> = npc as NPCPuppet;
+        let ai: ref<AIHumanComponent> = IsDefined(puppet) ? puppet.GetAIControllerComponent() : null;
+        if IsDefined(ai) {
+            ai.CancelOrInterruptCommand(n"AIMoveToCommand", true, false);
+        }
+        runner.directed = false;
+        runner.nativeFlee = true;
+        runner.unseen = 0.0;
+        ArrayPush(this.m_fleeing, runner);
+        ArrayPush(this.m_fleeStart, this.Now());
+        this.Debug("Huida: se queda sin arma, sigue huyendo (" + this.TagCandidate(runner) + ")");
+        this.DirectFlee(npc, runner, player);
+        return true;
+    }
+
+    // True = stop watching him.
+    private func UpdateOutOfAmmo(dry: ref<GRDryFighter>, player: ref<PlayerPuppet>) -> Bool {
+        let id: EntityID = dry.entityID;
+        let npc: ref<ScriptedPuppet> = this.FindPuppet(id);
+        if !IsDefined(npc) || GRDetection.IsNeutralized(npc) || !GRCompat.IsOutOfAmmo(npc) || this.HasFled(id)
+            || this.IsRunningAway(id) || IsDefined(this.FindHiding(id)) {
+            return true;
+        }
+        let tracked: TrackedLocation;
+        dry.knowsV = dry.knowsV || TargetTrackingExtension.GetTrackedLocation(npc, player, tracked);
+        this.m_quietWeaponCheck = true;
+        let armed: Bool = this.HasWeaponEquipped(npc);
+        this.m_quietWeaponCheck = false;
+        let fighting: Bool = GRCompat.InItsFight(npc);
+        let hostile: Bool = Equals(GameObject.GetAttitudeTowards(npc, player), EAIAttitude.AIA_Hostile);
+        let state: String = "estado " + EnumValueToString("gamedataNPCHighLevelState", Cast<Int64>(EnumInt(npc.GetHighLevelStateFromBlackboard())))
+            + ", con arma " + (armed ? "si" : "no") + ", en la pelea " + (fighting ? "si" : "no")
+            + ", hostil " + (hostile ? "si" : "no") + ", sabe de V " + (dry.knowsV ? "si" : "no");
+        if NotEquals(state, dry.lastState) {
+            dry.lastState = state;
+            this.Debug("Sin municion (Combat Evolved): " + this.Tag(id, npc.GetRecordID()) + " " + state);
+        }
+        let position: Vector4 = npc.GetWorldPosition();
+        let moved: Float = Vector4.Distance(position, dry.position);
+        dry.position = position;
+        if armed || !hostile || !dry.knowsV || this.IsScared(id) || GRDetection.HasDismemberedLeg(npc) {
+            dry.idle = 0.0;
+            dry.still = 0.0;
+            return false;
+        }
+        // 2026-12-29 (Sixth Street #12197390 stood unarmed for 40 s): Combat Evolved has him "hold in cover" while a mate still
+        // fights, so he stays in Combat. 10 s without moving, and no gun he is being sent to = he runs too.
+        if fighting {
+            dry.idle = 0.0;
+            dry.still = moved < 1.0 && GRCompat.WaitsUnarmed(npc) ? dry.still + 1.0 : 0.0;
+            if dry.still < 10.0 || GRCompat.IsGoingForGun(npc) {
+                return false;
+            }
+        } else {
+            dry.still = 0.0;
+        }
+        if !fighting && this.MayGoForGun(npc) {
+            if GRCompat.IsGoingForGun(npc) {
+                dry.idle = 0.0;
+                return false;
+            }
+            if GRCompat.SendForGun(npc) {
+                dry.idle = 0.0;
+                this.Debug("Sin municion: hay un arma a su alcance, va a por ella (" + this.Tag(id, npc.GetRecordID()) + ")");
+                return false;
+            }
+        }
+        if !fighting {
+            dry.idle += 1.0;
+            if dry.idle < 5.0 {
+                return false;
+            }
+        }
+        let blocker: String = this.GetFleeBlocker(npc, true);
+        if StrLen(blocker) > 0 {
+            if dry.idle < 6.0 && dry.still < 11.0 {
+                this.Debug("Huida sin municion cancelada: " + blocker + " (" + this.Tag(id, npc.GetRecordID()) + ")");
+            }
+            return false;
+        }
+        if fighting {
+            this.Debug("Sin municion: 10 s parado y sin arma en plena pelea, huye (" + this.Tag(id, npc.GetRecordID()) + ")");
+        }
+        this.MakeFlee(npc, "sin municion");
+        return true;
+    }
+
     public static func IsDrivingVehicle(gi: GameInstance, npc: ref<GameObject>) -> Bool {
         let car: ref<VehicleObject> = GetMountedVehicle(npc);
         if !IsDefined(car) {
@@ -923,6 +1492,7 @@ public class GRDetection extends ScriptableSystem {
         let candidate: ref<GRCandidate> = this.UpsertCandidate(npc);
         candidate.fleeing = true;
         candidate.calmRetreat = true;
+        candidate.graceAt = this.Now();
         candidate.fleeOrigin = npc.GetWorldPosition();
         candidate.unseen = 0.0;
         candidate.discovered = false;
@@ -934,6 +1504,47 @@ public class GRDetection extends ScriptableSystem {
         this.DirectFlee(npc, candidate, player);
     }
 
+    // V hit his side on the way home (GRSpawner.TurnLeavers). True = he was on a calm retreat, now over.
+    public func EndCalmRetreat(id: EntityID) -> Bool {
+        let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance());
+        let npc: ref<ScriptedPuppet> = this.FindPuppet(id);
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_fleeing) {
+            let runner: ref<GRCandidate> = this.m_fleeing[i];
+            if runner.entityID == id && runner.calmRetreat {
+                if !IsDefined(npc) || !IsDefined(player) {
+                    return false;
+                }
+                ArrayErase(this.m_fleeing, i);
+                ArrayErase(this.m_fleeStart, i);
+                let index: Int32 = this.FindCandidate(id);
+                if index >= 0 {
+                    this.m_candidates[index].calmRetreat = false;
+                    this.m_candidates[index].fleeing = false;
+                }
+                runner.calmRetreat = false;
+                runner.directed = false;
+                let routes: ref<GRWalkRoutes> = GRWalkRoutes.Get(this.GetGameInstance());
+                if IsDefined(routes) {
+                    routes.Stop(id);
+                }
+                let puppet: ref<NPCPuppet> = npc as NPCPuppet;
+                if IsDefined(puppet) && IsDefined(puppet.GetAIControllerComponent()) {
+                    puppet.GetAIControllerComponent().CancelOrInterruptCommand(n"AIMoveToCommand", true, false);
+                }
+                let senses: ref<SenseComponent> = npc.GetSensesComponent();
+                if IsDefined(senses) {
+                    senses.Toggle(true);
+                    senses.SetDetectionMultiplier(player.GetEntityID(), 1.0);
+                }
+                this.StopFlee(npc, runner, "V ataco a su bando de vuelta a casa");
+                return true;
+            }
+            i += 1;
+        }
+        return false;
+    }
+
     private func MakeFlee(npc: ref<ScriptedPuppet>, reason: String) {
         this.MakeFleeMode(npc, -1, reason);
     }
@@ -942,7 +1553,12 @@ public class GRDetection extends ScriptableSystem {
         if !IsDefined(npc) || !npc.IsAttached() {
             return;
         }
+        GRCompat.LeaveAlone(npc, this.Now());
         let gi: GameInstance = this.GetGameInstance();
+        // 2026-12-28: a limb-loss run doesn't use up the fight's one last-standing run.
+        // Nor does one who is out of ammo (2026-12-29).
+        let outOfAmmo: Bool = Equals(reason, "sin municion");
+        let limbLoss: Bool = outOfAmmo || Equals(reason, "desarmado y mutilado");
         if VehicleComponent.IsMountedToVehicle(gi, npc) {
             // A passenger gets out first, then flees 2.5 s later (one try - if still seated then, give up). A driver never
             // gets here (GetFleeBlocker).
@@ -961,7 +1577,7 @@ public class GRDetection extends ScriptableSystem {
             unmount.mountData = data;
             npc.GetAIControllerComponent().SendCommand(unmount);
             this.m_fleeUnmountID = npc.GetEntityID();
-            this.m_someoneFled = true;
+            this.m_someoneFled = this.m_someoneFled || !limbLoss;
             this.m_pendingFlee = npc.GetEntityID();
             this.m_pendingFleeMode = forcedMode;
             this.m_pendingFleeReason = reason;
@@ -970,7 +1586,10 @@ public class GRDetection extends ScriptableSystem {
             this.Debug("Huida: pasajero se baja del vehiculo primero (" + reason + ")");
             return;
         }
-        this.m_someoneFled = true;
+        this.m_someoneFled = this.m_someoneFled || !limbLoss;
+        if outOfAmmo {
+            this.MarkDryFled(npc.GetEntityID());
+        }
         let candidate: ref<GRCandidate> = this.UpsertCandidate(npc);
         candidate.fleeing = true;
         candidate.fled = true;
@@ -1085,6 +1704,7 @@ public class GRDetection extends ScriptableSystem {
     }
 
     private func Hide(npc: ref<ScriptedPuppet>, candidate: ref<GRCandidate>) {
+        candidate.graceAt = 0.0;
         candidate.fleeing = false;
         candidate.unseen = 0.0;
         let puppet: ref<NPCPuppet> = npc as NPCPuppet;
@@ -1113,6 +1733,7 @@ public class GRDetection extends ScriptableSystem {
             let done: Bool = false;
             if !IsDefined(npc) {
                 if !candidate.ddSpawn {
+                    this.ForgetUnloaded(candidate);
                     this.PromoteGone(candidate);
                 }
                 done = true;
@@ -1137,7 +1758,9 @@ public class GRDetection extends ScriptableSystem {
                     } else {
                         if this.WasPromoted(candidate.entityID) && this.DistanceToPlayer(npc) > 100.0 {
                             done = true;
-                        } else {
+                        } else if this.RidesOff(npc) {
+                            candidate.unseen = 0.0;
+                        } else if !this.UpdateReengaged(npc, candidate) && !this.IsBoardingCar(npc) {
                             // 2026-12-01 (RedFalcon: "As long as they have both legs we could have them limp away"): an
                             // own-spawn survivor with both legs walks away from V (re-ordered every 8 s) and goes by the
                             // flee rules - gone once unseen 5 s past 40 m, or past 200 m. A leg-dismembered one stays put
@@ -1145,11 +1768,12 @@ public class GRDetection extends ScriptableSystem {
                             // 2026-12-05 (RedFalcon): game spawns too, now that Dispose() can remove them (RemoveEscaped).
                             let walker: Bool = !GRDetection.HasDismemberedLeg(npc);
                             let distance: Float = this.DistanceToPlayer(npc);
-                            if walker {
+                            if walker && !VehicleComponent.IsMountedToVehicle(this.GetGameInstance(), npc) {
                                 candidate.walkPulse -= 1.0;
                                 if candidate.walkPulse <= 0.0 {
                                     candidate.walkPulse = 8.0;
-                                    this.WalkAway(npc);
+                                    candidate.walkedOff = true;
+                                    this.WalkAway(npc, candidate.grudge);
                                 }
                             }
                             if this.PlayerSees(npc) {
@@ -1160,8 +1784,8 @@ public class GRDetection extends ScriptableSystem {
                             // 2026-12-05 (RedFalcon: "let's use the same 40m distance"): a non-walker also needs 40 m+, now that
                             // "unseen" includes V just turning away (PlayerSees view cone).
                             let gone: Bool = walker
-                                ? ((candidate.unseen >= 5.0 && distance > 40.0) || distance > 200.0)
-                                : (candidate.unseen >= 3.0 && distance > 40.0);
+                                ? ((candidate.unseen >= this.UnseenNeed(npc) && distance > 40.0 && !this.InGrace(candidate)) || distance > 200.0)
+                                : (candidate.unseen >= this.UnseenNeed(npc) && distance > 40.0 && (distance > 200.0 || !this.InGrace(candidate)));
                             if gone {
                                 if this.VanishHiding(npc, candidate) {
                                     done = true;
@@ -1180,17 +1804,143 @@ public class GRDetection extends ScriptableSystem {
         }
     }
 
-    private func WalkAway(npc: ref<ScriptedPuppet>) {
+    // 2026-12-24 (RedFalcon): a survivor walking off who turns hostile again (Street Sense: he works out who V is) fights:
+    // no more calming, no removal. Only being aware of V doesn't count, or V could never slip away. Once he has been out of
+    // combat without seeing V for 10 s he walks off again, still tracked, so the usual ending comes then. True while fighting.
+    private func IsBoardingCar(npc: ref<ScriptedPuppet>) -> Bool {
+        let spawner: ref<GRSpawner> = GRSpawner.Get(this.GetGameInstance());
+        return IsDefined(spawner) && spawner.IsBoarding(npc.GetEntityID());
+    }
+
+    // Sitting in the crew's car: neutral so the car leaves, and nothing else to do until V loses sight of him.
+    private func RidesOff(npc: ref<ScriptedPuppet>) -> Bool {
+        if !VehicleComponent.IsMountedToVehicle(this.GetGameInstance(), npc) {
+            return false;
+        }
+        let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance());
+        if IsDefined(player) && IsDefined(npc.GetAttitudeAgent()) && IsDefined(player.GetAttitudeAgent())
+            && Equals(GameObject.GetAttitudeBetween(npc, player), EAIAttitude.AIA_Hostile) {
+            npc.GetAttitudeAgent().SetAttitudeTowards(player.GetAttitudeAgent(), EAIAttitude.AIA_Neutral);
+        }
+        return this.IsBoardingCar(npc) || this.PlayerSees(npc) || this.DistanceToPlayer(npc) <= 40.0;
+    }
+
+    private func UpdateReengaged(npc: ref<ScriptedPuppet>, candidate: ref<GRCandidate>) -> Bool {
+        let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance());
+        if !candidate.walkedOff || !IsDefined(player) {
+            return false;
+        }
+        let aware: Bool = GRDetection.IsAwareOfPlayer(npc, player);
+        if !candidate.reengaged {
+            let hostile: Bool = IsDefined(npc.GetAttitudeAgent()) && IsDefined(player.GetAttitudeAgent())
+                && Equals(GameObject.GetAttitudeBetween(npc, player), EAIAttitude.AIA_Hostile);
+            // One who walks off hostile is hostile anyway: only the game's own detection (combat) counts.
+            if !hostile || !((aware && !candidate.grudge) || NPCPuppet.IsInCombat(npc))
+                || (GRDetection.HasMissingLimb(npc) && !this.HasWeaponEquipped(npc)) {
+                return false;
+            }
+            // 2026-12-29: combat alone isn't enough, it can be someone else's fight. He must see V or have been hit by V.
+            let gs: ref<GRSpawner> = GRSpawner.Get(this.GetGameInstance());
+            if candidate.grudge && IsDefined(gs) && !(aware && gs.HasLineOfSight(player, npc.GetWorldPosition())) && !gs.HitByVLately(candidate.entityID) {
+                return false;
+            }
+            candidate.reengaged = true;
+            candidate.grudgeUnseen = 0.0;
+            candidate.lostTime = 0.0;
+            candidate.unseen = 0.0;
+            if IsDefined(gs) {
+                gs.RestartLeftClock(candidate.entityID);
+                gs.StopRunHome(candidate.entityID);
+            }
+            // Cancels the walk-away order, or he would keep walking.
+            let puppet: ref<NPCPuppet> = npc as NPCPuppet;
+            if IsDefined(gs) && gs.IsBoarding(candidate.entityID) {
+                gs.StopBoarding(npc);
+            }
+            if IsDefined(puppet) {
+                GRMoveTo(puppet, npc.GetWorldPosition(), moveMovementType.Walk, 1.0);
+            }
+            this.Debug("Superviviente reconoce a V y vuelve a pelear: " + this.TagCandidate(candidate) + " a "
+                + FloatToStringPrec(this.DistanceToPlayer(npc), 0) + " m de V");
+            return true;
+        }
+        // The game can keep him in combat with V long gone: 60 s without seeing V calms him, as in GRSpawner.TickGrudge.
+        let spawner: ref<GRSpawner> = GRSpawner.Get(this.GetGameInstance());
+        candidate.grudgeUnseen = aware && IsDefined(spawner) && spawner.HasLineOfSight(player, npc.GetWorldPosition()) ? 0.0 : candidate.grudgeUnseen + 1.0;
+        if candidate.grudge && candidate.grudgeUnseen >= GRSpawner.HideSeconds() {
+            if NPCPuppet.IsInCombat(npc) {
+                StatusEffectHelper.ApplyStatusEffect(npc, t"BaseStatusEffect.MemoryWipeExitCombat");
+            }
+            if IsDefined(npc.GetTargetTrackerComponent()) {
+                npc.GetTargetTrackerComponent().ClearThreats();
+            }
+            NPCPuppet.ChangeHighLevelState(npc, gamedataNPCHighLevelState.Relaxed);
+            candidate.lostTime = 10.0;
+        } else if aware || NPCPuppet.IsInCombat(npc) {
+            candidate.lostTime = 0.0;
+            return true;
+        }
+        candidate.lostTime += 1.0;
+        if candidate.lostTime < 10.0 {
+            return true;
+        }
+        candidate.reengaged = false;
+        candidate.unseen = 0.0;
+        candidate.graceAt = this.Now();
+        candidate.walkPulse = 0.0;
+        let toCar: Bool = IsDefined(spawner) && this.MayBoard(candidate.entityID) && spawner.BoardOwnCar(npc);
+        this.Debug("Superviviente pierde a V y se retira otra vez" + (toCar ? " (a su auto): " : ": ") + this.TagCandidate(candidate));
+        return false;
+    }
+
+    // True = he is one of the survivors walking off (m_hiding), from now on hostile to V.
+    // Only walking off after an ambush, not fleeing: he may go back to the crew's car (GRSpawner.BoardAmbushCar).
+    public func MayBoard(id: EntityID) -> Bool {
+        let c: ref<GRCandidate> = this.FindHiding(id);
+        return IsDefined(c) && !c.nativeFlee && !c.fleeing && !this.IsScared(id) && !GRDetection.HasMissingLimb(this.FindPuppet(id));
+    }
+
+    // Counts as walked off, so noticing V on the way to the car starts the fight again (UpdateReengaged).
+    public func NoteBoarding(id: EntityID) {
+        let c: ref<GRCandidate> = this.FindHiding(id);
+        if IsDefined(c) {
+            c.walkedOff = true;
+            c.walkPulse = 0.0;
+            c.unseen = 0.0;
+        }
+    }
+
+    public func KeepGrudge(id: EntityID) -> Bool {
+        let candidate: ref<GRCandidate> = this.FindHiding(id);
+        if !IsDefined(candidate) {
+            return false;
+        }
+        candidate.grudge = true;
+        return true;
+    }
+
+    private func WalkAway(npc: ref<ScriptedPuppet>, grudge: Bool) {
         let puppet: ref<NPCPuppet> = npc as NPCPuppet;
         let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance());
         if !IsDefined(puppet) || !IsDefined(player) {
             return;
         }
+        // Crew that came by car and has to leave on foot runs home. 2026-12-29 (Irina Kiselyov #685, RedFalcon: "irina didnt run
+        // at all"): the plain run order below doesn't calm him first and nothing checks that he moves.
+        let spawner: ref<GRSpawner> = GRSpawner.Get(this.GetGameInstance());
+        let runsHome: Bool = IsDefined(spawner) && spawner.RunsOffOnFoot(npc.GetEntityID());
+        if runsHome {
+            spawner.KeepRunningHome(npc);
+        }
         if IsDefined(npc.GetAttitudeAgent()) && IsDefined(player.GetAttitudeAgent())
             && NotEquals(GameObject.GetAttitudeBetween(npc, player), EAIAttitude.AIA_Friendly) {
-            npc.GetAttitudeAgent().SetAttitudeTowards(player.GetAttitudeAgent(), EAIAttitude.AIA_Neutral);
+            // Unarmed with an arm gone he can't fight: neutral.
+            let hostile: Bool = grudge && !(GRDetection.HasMissingLimb(npc) && !this.HasWeaponEquipped(npc));
+            npc.GetAttitudeAgent().SetAttitudeTowards(player.GetAttitudeAgent(), hostile ? EAIAttitude.AIA_Hostile : EAIAttitude.AIA_Neutral);
         }
-        GRMoveTo(puppet, GRAwayFrom(npc, player, 60.0), moveMovementType.Walk, 2.0);
+        if !runsHome {
+            GRMoveTo(puppet, GRAwayFrom(npc, player, 60.0), moveMovementType.Walk, 2.0);
+        }
     }
 
     private func VanishHiding(npc: ref<ScriptedPuppet>, candidate: ref<GRCandidate>) -> Bool {
@@ -1221,7 +1971,156 @@ public class GRDetection extends ScriptableSystem {
                 return true;
             }
         }
+        return this.IsScared(id);
+    }
+
+    // 2026-12-29 (convoy war #653 vs #672: a one-armed Scavenger who ran was sent back at V for 50 s): the passes that keep a
+    // fight going must leave these alone. Runs = anyone running, GR's or Combat Evolved's; RunsForGood = GR's only.
+    public static func Runs(gi: GameInstance, id: EntityID) -> Bool {
+        let det: ref<GRDetection> = GRDetection.Get(gi);
+        return IsDefined(det) && det.IsRunningAway(id);
+    }
+
+    public static func RunsForGood(gi: GameInstance, id: EntityID) -> Bool {
+        let det: ref<GRDetection> = GRDetection.Get(gi);
+        return IsDefined(det) && det.IsRunningAway(id) && !det.IsScared(id);
+    }
+
+    public func IsScared(id: EntityID) -> Bool {
+        for candidate in this.m_scared {
+            if candidate.entityID == id {
+                return true;
+            }
+        }
         return false;
+    }
+
+    // Ran because he was out of ammo: getting away makes no Nemesis (PromoteGone).
+    private func MarkDryFled(id: EntityID) {
+        ArrayRemove(this.m_dryFledIds, id);
+        if ArraySize(this.m_dryFledIds) >= 64 {
+            ArrayErase(this.m_dryFledIds, 0);
+        }
+        ArrayPush(this.m_dryFledIds, id);
+    }
+
+    // Combat Evolved put this fighter in Fear (Compat.reds). One of our own fleers is already tracked.
+    private func NoteScared(id: EntityID) {
+        let npc: ref<ScriptedPuppet> = this.FindPuppet(id);
+        // Combat Evolved deletes its runners itself (60 m, off screen), so an activity's enemy has to stop running.
+        if this.IsEnabled() && GRDetection.IsEligible(npc) && !GRDetection.IsNeutralized(npc) && !GRDetection.IsPlayerAlly(npc)
+            && this.IsNeededForActivity(npc) {
+            this.Debug("Actividad: Combat Evolved asusta a " + this.Tag(id, npc.GetRecordID()) + ", vuelve a pelear");
+            GRCompat.NeverPanic(npc);
+            return;
+        }
+        if !this.IsEnabled() || !GRDetection.IsEligible(npc) || GRDetection.IsNeutralized(npc) || GRDetection.IsPlayerAlly(npc)
+            || this.IsRunningAway(id) || this.WasPromoted(id)
+            || !Equals(npc.GetHighLevelStateFromBlackboard(), gamedataNPCHighLevelState.Fear) {
+            return;
+        }
+        let candidate: ref<GRCandidate> = this.UpsertCandidate(npc);
+        candidate.scaredCombat = 0.0;
+        candidate.scaredIdle = 0.0;
+        candidate.unseen = 0.0;
+        candidate.scaredFrom = npc.GetWorldPosition();
+        ArrayPush(this.m_scared, candidate);
+        // 2026-12-29 (Darla Abbott #688 and Troy Pruitt #689 ran because they were alone and out of ammo; RedFalcon: "the flee
+        // shouldnt end in nemesis creation or promotion").
+        let outOfAmmo: Bool = GRCompat.PanicsOutOfAmmo(npc);
+        if outOfAmmo {
+            this.MarkDryFled(id);
+        } else {
+            ArrayRemove(this.m_dryFledIds, id);
+        }
+        this.Debug("Combat Evolved asusta a " + this.TagCandidate(candidate) + " (vida " + FloatToStringPrec(candidate.health, 0) + "%, a "
+            + FloatToStringPrec(this.DistanceToPlayer(npc), 0) + " m de V): se vigila por si escapa" + (outOfAmmo ? " (sin municion: no sera Nemesis)" : ""));
+    }
+
+    private func UpdateScared() {
+        let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance());
+        if !IsDefined(player) {
+            return;
+        }
+        let i: Int32 = ArraySize(this.m_scared) - 1;
+        while i >= 0 {
+            let candidate: ref<GRCandidate> = this.m_scared[i];
+            let npc: ref<ScriptedPuppet> = this.FindPuppet(candidate.entityID);
+            let distance: Float = Vector4.Distance(IsDefined(npc) ? npc.GetWorldPosition() : candidate.position, player.GetWorldPosition());
+            let done: Bool = false;
+            if !IsDefined(npc) {
+                // Removed by Combat Evolved (60 m, off screen) or unloaded by the game.
+                if distance >= 40.0 {
+                    this.ScaredGone(null, candidate, "ya no esta en el mundo", distance);
+                } else {
+                    this.Debug("Asustado desaparece a " + FloatToStringPrec(distance, 0) + " m de V, no cuenta como huida: " + this.TagCandidate(candidate));
+                }
+                done = true;
+            } else if GRDetection.IsNeutralized(npc) {
+                this.Debug("Asustado neutralizado: " + this.TagCandidate(candidate));
+                done = true;
+            } else {
+                // Combat Evolved's runners sprint in the Combat state (seen in its log), so the state alone can't tell a run from
+                // a return to the fight: moving away from V since the last tick is still running.
+                let step: Vector4 = npc.GetWorldPosition() - candidate.position;
+                let away: Vector4 = npc.GetWorldPosition() - player.GetWorldPosition();
+                step.Z = 0.0;
+                away.Z = 0.0;
+                let running: Bool = Vector4.Length2D(step) >= 1.5 && Vector4.Dot2D(step, away) > 0.0;
+                candidate.health = this.GetHealthPercent(npc);
+                candidate.position = npc.GetWorldPosition();
+                candidate.limbsMissing = GRDetection.HasMissingLimb(npc);
+                let state: gamedataNPCHighLevelState = npc.GetHighLevelStateFromBlackboard();
+                candidate.scaredCombat = Equals(state, gamedataNPCHighLevelState.Combat) && !running && distance < 60.0
+                    ? candidate.scaredCombat + 1.0 : 0.0;
+                candidate.scaredIdle = Equals(state, gamedataNPCHighLevelState.Fear) || Equals(state, gamedataNPCHighLevelState.Combat)
+                    ? 0.0 : candidate.scaredIdle + 1.0;
+                // 2026-12-29 (Tyger Claws woman #12191582: ran to 109 m, came back 19 s later and threw a grenade): the same
+                // escape rule as our own runners. 15 m of running first, so one cowering out of sight doesn't count.
+                candidate.unseen = this.PlayerSees(npc) ? 0.0 : candidate.unseen + 1.0;
+                if candidate.unseen >= this.UnseenNeed(npc) && distance > 40.0 && Vector4.Distance2D(candidate.position, candidate.scaredFrom) >= 15.0 {
+                    done = this.ScaredGone(npc, candidate, "5 s sin ser visto a mas de 40 m", distance);
+                } else if distance > 200.0 {
+                    done = this.ScaredGone(npc, candidate, "a mas de 200 m de V", distance);
+                } else if candidate.scaredCombat >= 8.0 {
+                    this.Debug("Asustado vuelve a pelear: " + this.TagCandidate(candidate));
+                    ArrayRemove(this.m_dryFledIds, candidate.entityID);
+                    done = true;
+                } else if candidate.scaredIdle >= 30.0 {
+                    // Calmed down without fighting. After the fight he gets the usual wounded-survivor ending.
+                    this.Debug("Asustado se calma: " + this.TagCandidate(candidate));
+                    let settings: ref<GRSettings> = GRSettings.Get(this.GetGameInstance());
+                    if !player.IsInCombat() && IsDefined(settings) && candidate.health <= Cast<Float>(settings.escapeHealthPercent) {
+                        candidate.unseen = 0.0;
+                        candidate.graceAt = 0.0;
+                        ArrayPush(this.m_hiding, candidate);
+                    }
+                    done = true;
+                }
+            }
+            if done {
+                ArrayErase(this.m_scared, i);
+            }
+            i -= 1;
+        }
+    }
+
+    private func ScaredGone(npc: ref<ScriptedPuppet>, candidate: ref<GRCandidate>, how: String, distance: Float) -> Bool {
+        if candidate.ddSpawn {
+            return true;
+        }
+        if !this.RemoveEscaped(npc, candidate) {
+            return false;
+        }
+        candidate.fled = true;
+        this.MarkFled(candidate.entityID);
+        this.Debug("Asustado por Combat Evolved escapa (" + how + ", " + FloatToStringPrec(distance, 0) + " m): " + this.TagCandidate(candidate));
+        this.PromoteGone(candidate);
+        let war: ref<GRWar> = GRWar.Get(this.GetGameInstance());
+        if IsDefined(war) {
+            war.ForgetEscaped(candidate.entityID);
+        }
+        return true;
     }
 
     private func FindHiding(id: EntityID) -> ref<GRCandidate> {
@@ -1381,8 +2280,19 @@ public class GRDetection extends ScriptableSystem {
         }
         this.m_lastFleeTickAt = tickAt;
         this.CheckDisposedReturn();
+        for runner in this.m_fleeing {
+            let running: ref<ScriptedPuppet> = this.FindPuppet(runner.entityID);
+            if IsDefined(running) {
+                GRCompat.LeaveAlone(running, tickAt);
+            }
+        }
         this.RunPendingFlee();
         this.CheckMaimedArmed();
+        this.CheckMaimedIdle();
+        this.TrackDowned();
+        this.UpdateScared();
+        this.CheckOutOfAmmo();
+        this.UpdateGunRuns();
         let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance());
         let i: Int32 = ArraySize(this.m_fleeing) - 1;
         while i >= 0 {
@@ -1393,6 +2303,7 @@ public class GRDetection extends ScriptableSystem {
                 if candidate.ddSpawn {
                     this.Debug("Huida descartada: Drug Dealer borro a su NPC (" + this.TagCandidate(candidate) + ")");
                 } else {
+                    this.ForgetUnloaded(candidate);
                     this.PromoteGone(candidate);
                 }
                 done = true;
@@ -1475,6 +2386,7 @@ public class GRDetection extends ScriptableSystem {
                             // route never advanced); our move order every 3 s lost to it. Alerted on a route -> calm again.
                             if IsDefined(routePuppet) && Equals(routePuppet.GetHighLevelStateFromBlackboard(), gamedataNPCHighLevelState.Alerted) {
                                 let alertDiag: String = this.ReCalmFleer(routePuppet, player);
+                                fleeRoutes.Resend(candidate.entityID); // or the search walks on until the next 3 s order
                                 if candidate.routeAlertLogs < 5 {
                                     candidate.routeAlertLogs += 1;
                                     this.Debug("Huida por acera: en alerta (buscando a V), se calma de nuevo (" + this.TagCandidate(candidate) + ") | antes: " + alertDiag);
@@ -1613,7 +2525,7 @@ public class GRDetection extends ScriptableSystem {
                     // 2026-12-05 (RedFalcon: "yup sounds good"): game spawns now go by the same rule. They used to hide
                     // and turn invisible in place (we couldn't delete them; the dismemberment stump stayed visible
                     // through every hide); Entity.Dispose() removes them, tested in CET on living NPCs and corpses.
-                    let outOfSight: Bool = candidate.unseen >= 5.0 && distance > 40.0;
+                    let outOfSight: Bool = candidate.unseen >= this.UnseenNeed(npc) && distance > 40.0 && !(candidate.calmRetreat && this.InGrace(candidate));
                     if distance > 200.0 || outOfSight {
                         if this.RemoveEscaped(npc, candidate) {
                             this.Debug("Huida completa: " + (outOfSight ? "5 s sin ser visto a mas de 40 m" : "a mas de 200 m de V") + ", se retira ("
@@ -1653,6 +2565,7 @@ public class GRDetection extends ScriptableSystem {
             return true;
         }
         if !IsDefined(npc) {
+            this.RememberGone(candidate);
             return true;
         }
         if npc.IsQuest() || (IsDefined(spawner) && (spawner.IsInScene() || spawner.IsStoryQuestNearby())) {
@@ -1666,10 +2579,29 @@ public class GRDetection extends ScriptableSystem {
         // unarmed; CET's Dispose() on him removed him for good): the redscript-declared native compiled and loaded
         // without errors but did nothing, so the call is made from Lua (init.lua, right after UpdateFleeing).
         ArrayPush(this.m_disposeQueue, candidate.entityID);
-        if !GRDetection.HasId(this.m_disposedIds, candidate.entityID) {
-            ArrayPush(this.m_disposedIds, candidate.entityID);
-        }
+        this.KeepAway(candidate);
         return true;
+    }
+
+    // 2026-12-25 (Felipe Figueroa #620): the game unloaded our runner 159 m off, he counted as escaped, and 14 s later he
+    // was loaded back in and stood around until the ambush closed. One of ours is deleted for good instead.
+    private func ForgetUnloaded(candidate: ref<GRCandidate>) {
+        if this.IsOwnSpawn(candidate.entityID) {
+            this.RemoveEscaped(null, candidate);
+            this.Debug("Huida: el juego lo descargo, se borra para que no reaparezca (" + this.TagCandidate(candidate) + ")");
+        } else {
+            this.RememberGone(candidate);
+        }
+    }
+
+    // 2026-12-28 (RedFalcon: Scavenger who became Igor Ilyin #635 had already left the world, so nothing kept him from being
+    // loaded back in): a game spawn that got away while unloaded goes on the same list as the ones we removed ourselves.
+    private func RememberGone(candidate: ref<GRCandidate>) {
+        if candidate.ddSpawn || this.IsActivityOpen(candidate.activity) || GRDetection.HasId(this.m_disposedIds, candidate.entityID) {
+            return;
+        }
+        this.KeepAway(candidate);
+        this.Debug("Escapo ya descargado: si el juego lo vuelve a cargar, se elimina (" + this.TagCandidate(candidate) + ")");
     }
 
     // Manual loop: ArrayContains is unreliable for some types in redscript (silently never matches String).
@@ -1682,17 +2614,65 @@ public class GRDetection extends ScriptableSystem {
         return false;
     }
 
+    // Adds an escaped game spawn to the saved list, or refreshes his entry if he was already on it.
+    private func KeepAway(candidate: ref<GRCandidate>) {
+        let i: Int32 = ArraySize(this.m_disposedIds) - 1;
+        while i >= 0 {
+            if this.m_disposedIds[i] == candidate.entityID {
+                this.ForgetDisposed(i);
+            }
+            i -= 1;
+        }
+        ArrayPush(this.m_disposedIds, candidate.entityID);
+        ArrayPush(this.m_disposedRecords, candidate.recordID);
+        ArrayPush(this.m_disposedDays, this.GameDay());
+    }
+
+    private func ForgetDisposed(index: Int32) {
+        ArrayRemove(this.m_redisposeLogged, this.m_disposedIds[index]);
+        ArrayErase(this.m_disposedIds, index);
+        ArrayErase(this.m_disposedRecords, index);
+        ArrayErase(this.m_disposedDays, index);
+    }
+
+    private func GameDay() -> Float {
+        return GameInstance.GetTimeSystem(this.GetGameInstance()).GetGameTimeStamp() / 86400.0;
+    }
+
     // Re-queues any game spawn we already disposed that the game has loaded back in (see m_disposedIds). Runs once per
     // flee tick; re-streams happen far from V, so he's never seen. Also covers a Dispose that didn't take.
     private func CheckDisposedReturn() {
-        for id in this.m_disposedIds {
-            if IsDefined(this.FindPuppet(id)) && !GRDetection.HasId(this.m_disposeQueue, id) {
+        let count: Int32 = ArraySize(this.m_disposedIds);
+        if count == 0 {
+            return;
+        }
+        if ArraySize(this.m_disposedRecords) != count || ArraySize(this.m_disposedDays) != count {
+            ArrayClear(this.m_disposedIds);
+            ArrayClear(this.m_disposedRecords);
+            ArrayClear(this.m_disposedDays);
+            return;
+        }
+        let today: Float = this.GameDay();
+        let i: Int32 = count - 1;
+        while i >= 0 {
+            let id: EntityID = this.m_disposedIds[i];
+            // Never a quest NPC: one that was already unloaded when he got away couldn't be checked then (RememberGone).
+            let npc: ref<ScriptedPuppet> = this.FindPuppet(id);
+            if today - this.m_disposedDays[i] >= 1.0 {
+                this.ForgetDisposed(i);
+            } else if IsDefined(npc) && npc.GetRecord().GetID() == this.m_disposedRecords[i] && this.IsNeededForActivity(npc) {
+                // Got away before 2026-12-30: his activity can't be finished without him.
+                this.Debug("Actividad: vuelve uno que habia escapado, se queda (" + this.Tag(id, npc.GetRecordID()) + ")");
+                this.ForgetDisposed(i);
+            } else if IsDefined(npc) && !npc.IsQuest() && npc.GetRecord().GetID() == this.m_disposedRecords[i]
+                && !GRDetection.HasId(this.m_disposeQueue, id) {
                 ArrayPush(this.m_disposeQueue, id);
                 if !GRDetection.HasId(this.m_redisposeLogged, id) {
                     ArrayPush(this.m_redisposeLogged, id);
-                    this.Debug("Reaparece un NPC ya eliminado (el juego lo volvio a cargar), se vuelve a eliminar (" + EntityID.ToDebugString(id) + ")");
+                    this.Debug("Reaparece un NPC ya eliminado (el juego lo volvio a cargar), se vuelve a eliminar (" + this.Tag(id, npc.GetRecordID()) + ")");
                 }
             }
+            i -= 1;
         }
     }
 
@@ -1715,6 +2695,7 @@ public class GRDetection extends ScriptableSystem {
             ArrayErase(this.m_fleeStart, index);
             candidate.fleeing = false;
             if !candidate.ddSpawn {
+                this.ForgetUnloaded(candidate);
                 this.PromoteGone(candidate);
             }
             return;
@@ -1761,6 +2742,10 @@ public class GRDetection extends ScriptableSystem {
         }
         if kind == GRDetectionCall.RunFlee() {
             this.RunPendingFlee();
+            return;
+        }
+        if kind == GRDetectionCall.Scared() {
+            this.NoteScared(id);
             return;
         }
         if kind == GRDetectionCall.RunDisarmedFlee() {
@@ -1847,6 +2832,12 @@ public class GRDetection extends ScriptableSystem {
             || GRIntegrations.IsDDAlly(npc.GetEntityID()) {
             return;
         }
+        if ArrayContains(this.m_judgedDown, npc.GetEntityID()) {
+            if GRDetection.IsNeutralized(npc) {
+                return;
+            }
+            ArrayRemove(this.m_judgedDown, npc.GetEntityID()); // back on his feet
+        }
         this.AddCombatant(npc.GetEntityID());
         let intel: ref<GRIntelSystem> = GRIntelSystem.Get(this.GetGameInstance());
         if IsDefined(intel) {
@@ -1875,6 +2866,7 @@ public class GRDetection extends ScriptableSystem {
             if byPlayer && nemesisId > 0 {
                 spawner.RecordHitBy(nemesisId, "v");
             }
+            spawner.MarkFinishedOff(id);
             spawner.MarkDead(id);
         }
         let intel: ref<GRIntelSystem> = GRIntelSystem.Get(this.GetGameInstance());
@@ -1950,6 +2942,8 @@ public class GRDetection extends ScriptableSystem {
             if IsDefined(candidate) && IsDefined(spawner) && spawner.WillBecomeChaser(candidate.entityID) {
                 ArrayPush(keptChasers, candidate);
                 this.Debug("Fin de combate: " + this.TagCandidate(candidate) + " pasa a perseguidor, se evalua cuando termine su persecucion");
+            } else if IsDefined(candidate) && this.IsScared(candidate.entityID) && !GRDetection.IsNeutralized(npc) {
+                this.Debug("Fin de combate: " + this.TagCandidate(candidate) + " sigue asustado (Combat Evolved), se evalua cuando escape o se calme");
             } else if IsDefined(npc) && !npc.IsDead() && !GRDetection.IsPlayerAlly(npc) {
                 candidate.health = this.GetHealthPercent(npc);
                 candidate.position = npc.GetWorldPosition();
@@ -1960,6 +2954,12 @@ public class GRDetection extends ScriptableSystem {
                 // leaving the NPC downed at 0.1%) counts as dead: no knockout promotion and no survivor promotion.
                 let unconscious: Bool = GRDetection.IsKnockedOut(npc);
                 let defeated: Bool = !unconscious && ScriptedPuppet.IsDefeated(npc);
+                if (unconscious || defeated) && !ArrayContains(this.m_judgedDown, candidate.entityID) {
+                    if ArraySize(this.m_judgedDown) >= 64 {
+                        ArrayErase(this.m_judgedDown, 0);
+                    }
+                    ArrayPush(this.m_judgedDown, candidate.entityID);
+                }
 
                 let msg: String = "Fin de combate: ";
                 msg += this.TagCandidate(candidate);
@@ -1973,7 +2973,11 @@ public class GRDetection extends ScriptableSystem {
                     msg += " (derribado con arma letal: cuenta como muerto)";
                 }
                 if unconscious {
-                    msg += ScriptedPuppet.IsUnconscious(npc) ? " (inconsciente: efecto Unconscious)" : " (inconsciente: derribado por golpe no letal)";
+                    if ScriptedPuppet.IsUnconscious(npc) {
+                        msg += " (inconsciente: efecto Unconscious)";
+                    } else {
+                        msg += this.IsNonLethalDefeat(candidate.entityID) ? " (inconsciente: derribado por golpe no letal)" : " (inconsciente: extremidades inutilizadas, Combat Evolved)";
+                    }
                     if !candidate.wasAware {
                         msg += " (sigiloso, no vio a V)";
                     }
@@ -2009,6 +3013,9 @@ public class GRDetection extends ScriptableSystem {
                     }
                 } else if defeated {
                     // counted as dead (see above): nothing to promote
+                } else if this.IsActivityOpen(candidate.activity) {
+                    this.Debug("Fin de combate: " + this.TagCandidate(candidate) + " se queda, su actividad no esta terminada ("
+                        + this.ActivityName(candidate.activity) + ")");
                 } else if !pacified && !candidate.fleeing && candidate.health > 0.0 && (candidate.health <= threshold || candidate.fled) {
                     // 2026-11-24: used to promote right here, regardless of whether V could still see
                     // them - "escaped"/"fled" has finality but the NPC (and their map marker) could be
@@ -2026,6 +3033,7 @@ public class GRDetection extends ScriptableSystem {
                         // 2026-12-05: game spawns too (they used to be sent running, as we couldn't remove them).
                         if !IsDefined(this.FindHiding(candidate.entityID)) {
                             candidate.unseen = 0.0;
+                            candidate.graceAt = 0.0;
                             candidate.atStronghold = IsDefined(spawner) && spawner.IsStrongholdActive();
                             ArrayPush(this.m_hiding, candidate);
                             this.Debug("Fin de combate: " + this.TagCandidate(candidate) + " queda en seguimiento hasta perderse de vista de verdad");
@@ -2042,6 +3050,8 @@ public class GRDetection extends ScriptableSystem {
                 if candidate.health <= 0.2 {
                     this.Debug("Fin de combate: " + this.TagCandidate(candidate) + " ya descargado con vida " + FloatToStringPrec(candidate.health, 1)
                         + "% (probablemente derribado), se omite");
+                } else if this.IsActivityOpen(candidate.activity) {
+                    this.Debug("Fin de combate: " + this.TagCandidate(candidate) + " ya descargado, su actividad no esta terminada: no cuenta como huida");
                 } else if candidate.health <= threshold || candidate.fled {
                     this.Debug("Fin de combate: " + this.TagCandidate(candidate) + " ya descargado por el juego con vida " + FloatToStringPrec(candidate.health, 1)
                         + "%: se escapo, se asciende");
@@ -2127,6 +3137,14 @@ public class GRDetection extends ScriptableSystem {
     private func PromoteGone(candidate: ref<GRCandidate>) {
         if candidate.calmRetreat {
             this.Debug("Retirada completa, sin promocion: " + this.TagCandidate(candidate));
+            return;
+        }
+        if GRDetection.HasId(this.m_dryFledIds, candidate.entityID) {
+            this.Debug("Escapo sin municion, sin promocion: " + this.TagCandidate(candidate));
+            return;
+        }
+        if candidate.downed {
+            this.Debug("Sin promocion: estaba derribado cuando el juego lo descargo (" + this.TagCandidate(candidate) + ")");
             return;
         }
         if candidate.fled {
@@ -2319,6 +3337,7 @@ public class GRDetectionCall extends DelayCallback {
     public static func RunDisarmedFlee() -> Int32 { return 9; }
     public static func DespawnVanished() -> Int32 { return 10; }
     public static func VerifyVanished() -> Int32 { return 11; }
+    public static func Scared() -> Int32 { return 12; }
 
     public static func Send(gi: GameInstance, kind: Int32, id: EntityID) {
         GRDetectionCall.SendDelayed(gi, kind, id, 0.0);
@@ -2431,8 +3450,67 @@ public func GRStopFlee() -> Void {
     }
 }
 
-public func GRMoveTo(puppet: ref<NPCPuppet>, pos: Vector4, type: moveMovementType, distance: Float) {
-    if !IsDefined(puppet) || !IsDefined(puppet.GetAIControllerComponent()) || Vector4.IsZero(pos) {
+// True if the game's walking map has a path from `from` that ends by `to`.
+public func GRCanWalk(gi: GameInstance, from: Vector4, to: Vector4) -> Bool {
+    let nav: ref<NavigationSystem> = GameInstance.GetNavigationSystem(gi);
+    if !IsDefined(nav) {
+        return true;
+    }
+    let path: ref<NavigationPath> = nav.CalculatePathOnlyHumanNavmesh(from, to, NavGenAgentSize.Human, 1.0);
+    if !IsDefined(path) || ArraySize(path.path) < 2 {
+        return false;
+    }
+    let last: Vector4 = path.path[ArraySize(path.path) - 1];
+    return Vector4.Distance(last, to) < 3.0;
+}
+
+// 2026-12-29 (convoy war #655, RedFalcon: "that did not go well"): a move order to a point the NPC can't walk to makes the
+// game TELEPORT him there after a few seconds (runner sent 999 m "straight" stood exactly there 4 s later; crews sent 25 m
+// away landed 25 m off behind walls; ~20 cases in the log since 2026-12-11). So an order of 10+ m only goes to a point he can
+// reach: the target itself, else walkable ground up to 60 m off toward it, else no order (zero vector).
+public func GRReachableToward(npc: ref<GameObject>, to: Vector4) -> Vector4 {
+    let gi: GameInstance = npc.GetGame();
+    let from: Vector4 = npc.GetWorldPosition();
+    let total: Float = Vector4.Distance2D(from, to);
+    if total < 10.0 {
+        return to;
+    }
+    let nav: ref<NavigationSystem> = GameInstance.GetNavigationSystem(gi);
+    if !IsDefined(nav) {
+        return to;
+    }
+    let ground: Vector4 = nav.GetNearestNavmeshPointBelowOnlyHumanNavmesh(to + new Vector4(0.0, 0.0, 2.0, 0.0), 2.0, 6);
+    if GRCanWalk(gi, from, Vector4.IsZero(ground) ? to : ground) {
+        return to;
+    }
+    let ahead: Vector4 = to - from;
+    ahead.Z = 0.0;
+    ahead.W = 0.0;
+    ahead = Vector4.Normalize(ahead);
+    let steps: array<Float> = [60.0, 35.0, 18.0, 9.0];
+    let angles: array<Float> = [0.0, 25.0, -25.0, 50.0, -50.0, 75.0, -75.0];
+    for step in steps {
+        if step < total {
+            for angle in angles {
+                let dir: Vector4 = Vector4.RotateAxis(ahead, new Vector4(0.0, 0.0, 1.0, 0.0), angle / 180.0 * Pi());
+                let pos: Vector4 = nav.GetNearestNavmeshPointBelowOnlyHumanNavmesh(from + dir * step + new Vector4(0.0, 0.0, 2.0, 0.0), 2.0, 6);
+                if !Vector4.IsZero(pos) && AbsF(pos.Z - from.Z) < 6.0 && Vector4.Distance2D(pos, from) > 5.0 && GRCanWalk(gi, from, pos) {
+                    return pos;
+                }
+            }
+        }
+    }
+    return Vector4.EmptyVector();
+}
+
+public func GRMoveTo(puppet: ref<NPCPuppet>, goal: Vector4, type: moveMovementType, distance: Float) {
+    if !IsDefined(puppet) || !IsDefined(puppet.GetAIControllerComponent()) || Vector4.IsZero(goal) {
+        return;
+    }
+    let pos: Vector4 = GRReachableToward(puppet, goal);
+    if Vector4.IsZero(pos) {
+        GRLog("Orden de moverse sin destino alcanzable a pie, no se envia: " + TDBID.ToStringDEBUG(puppet.GetRecordID()) + " (destino a "
+            + IntToString(Cast<Int32>(Vector4.Distance2D(puppet.GetWorldPosition(), goal))) + " m)");
         return;
     }
     let wp: WorldPosition;
@@ -2459,6 +3537,9 @@ public func GRAwayFrom(npc: ref<GameObject>, player: ref<GameObject>, distance: 
     let nav: ref<NavigationSystem> = GameInstance.GetNavigationSystem(npc.GetGame());
     let scales: array<Float> = [1.0, 0.7, 0.45];
     let angles: array<Float> = [0.0, 30.0, -30.0, 60.0, -60.0];
+    // On foot: the first point he can walk to; if none, the first one on the walking map (GRMoveTo then shortens it).
+    let onFoot: Bool = IsDefined(npc as ScriptedPuppet);
+    let unreached: Vector4 = Vector4.EmptyVector();
     if IsDefined(nav) {
         for scale in scales {
             for angle in angles {
@@ -2466,10 +3547,18 @@ public func GRAwayFrom(npc: ref<GameObject>, player: ref<GameObject>, distance: 
                 let raw: Vector4 = from + dir * (distance * scale);
                 let pos: Vector4 = nav.GetNearestNavmeshPointBelowOnlyHumanNavmesh(raw + new Vector4(0.0, 0.0, 2.0, 0.0), 2.0, 6);
                 if !Vector4.IsZero(pos) && AbsF(pos.Z - from.Z) < 6.0 {
-                    return pos;
+                    if !onFoot || GRCanWalk(npc.GetGame(), from, pos) {
+                        return pos;
+                    }
+                    if Vector4.IsZero(unreached) {
+                        unreached = pos;
+                    }
                 }
             }
         }
+    }
+    if !Vector4.IsZero(unreached) {
+        return unreached;
     }
     GRLog("Alejarse de V: sin destino valido en el navmesh, no se mueve (a " + FloatToString(Vector4.Distance(from, player.GetWorldPosition())) + " m de V)");
     return Vector4.EmptyVector();

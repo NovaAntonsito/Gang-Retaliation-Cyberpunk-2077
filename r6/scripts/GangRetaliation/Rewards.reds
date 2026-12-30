@@ -2041,13 +2041,8 @@ public class GRBounties extends ScriptableSystem {
     }
 
     public func FindEntry(nemesisId: Int32) -> ref<GRMenuEntry> {
-        let entries: array<ref<GRMenuEntry>> = this.Entries();
-        for entry in entries {
-            if entry.id == nemesisId {
-                return entry;
-            }
-        }
-        return null;
+        let data: ref<GRMenuData> = GRMenuData.Get(this.GetGameInstance());
+        return IsDefined(data) ? data.FindEntry(nemesisId) : null;
     }
 
     private func NameOf(nemesisId: Int32) -> String {
@@ -2230,6 +2225,11 @@ public class GRBounties extends ScriptableSystem {
     // Public analog of OpenIndex for the Nemesis/GANGS screen's bounty badge (Menu.reds AddCard/FillDetailInfo).
     public func HasOpenBounty(nemesisId: Int32) -> Bool {
         return this.OpenIndex(nemesisId) >= 0;
+    }
+
+    // Any contract on them still listed, open or closed: GR.trimFallen (init.lua) keeps those, the list shows their name.
+    public func HasAnyBounty(nemesisId: Int32) -> Bool {
+        return ArrayContains(this.m_ids, nemesisId);
     }
 
     // 2026-12-10 (RedFalcon): a Nemesis culled by a lowered "Max Nemeses per gang" (init.lua, "culled" event): every
@@ -2569,6 +2569,7 @@ public class GRBounties extends ScriptableSystem {
             if !entry.dead && entry.known && entry.id > 0 && entry.rank < 3 && this.OpenIndex(entry.id) < 0 && IsDefined(strongholdRef) && strongholdRef.IsMember(entry.id) && strongholdRef.HasHuntCandidates(entry.gangKey)
                 && (this.m_devFixerP1 == 0 || GRBounties.FixerOfGang(entry.gangKey) == this.m_devFixerP1 - 1) {
                 let weight: Int32 = 1 + Max(0, entry.renown) + 2 * Max(0, entry.escapes) + 4 * Max(0, entry.rank - 1);
+                weight *= GRIntegrations.BountySizeWeight(this.GetGameInstance(), entry.gangKey);
                 ArrayPush(candidates, entry);
                 ArrayPush(weights, weight);
                 total += weight;
@@ -2628,7 +2629,21 @@ public class GRBounties extends ScriptableSystem {
         if count == 0 {
             return "sin candidatos: ningun Jefe vivo que conozca a V, sin contrato y en su guarida";
         }
-        let pick: ref<GRMenuEntry> = candidates[Min(RandRange(0, count), count - 1)];
+        // Drawn by gang size too (BountySizeWeight; all equal without Night City Remembers).
+        let weights: array<Int32>;
+        let total: Int32 = 0;
+        for candidate in candidates {
+            let weight: Int32 = GRIntegrations.BountySizeWeight(this.GetGameInstance(), candidate.gangKey);
+            ArrayPush(weights, weight);
+            total += weight;
+        }
+        let roll: Int32 = RandRange(0, total);
+        let at: Int32 = 0;
+        while at < count - 1 && roll >= weights[at] {
+            roll -= weights[at];
+            at += 1;
+        }
+        let pick: ref<GRMenuEntry> = candidates[at];
         return this.PushOffer(pick, GRBounties.LairCond(), today + RandRange(5, 9), today);
     }
 

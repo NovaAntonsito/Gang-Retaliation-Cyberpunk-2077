@@ -37,6 +37,43 @@ public func GRMigrateWarChance(settings: ref<GRSettings>) -> Bool {
     return false;
 }
 
+// 2026-12-28 (RedFalcon: "can we have the last man flee disable itself the first time it detects CE is installed but keep
+// dismember on?"): Combat Evolved has its own panic, so "Last one standing flees" is turned off once through Mod Settings.
+// Returns 0 = nothing to remember (no Combat Evolved), 1 = seen, nothing to change, 2 = turned off. Lua calls it until
+// it returns 1 or 2, then never again (flag ceLastMan in gang_retaliation.json), so a player can turn it back on.
+@if(ModuleExists("ModSettingsModule"))
+public func GRLastManForCombatEvolved(settings: ref<GRSettings>) -> Int32 {
+    if !GRHasCombatEvolved() {
+        return 0;
+    }
+    if !settings.lastManFlees {
+        return 1;
+    }
+    for category in ModSettings.GetCategories(n"GR-ModName") {
+        for v in ModSettings.GetVars(n"GR-ModName", category) {
+            let bv: ref<ModConfigVarBool> = v as ModConfigVarBool;
+            if IsDefined(bv) && Equals(bv.GetName(), n"lastManFlees") {
+                bv.SetValue(false);
+                ModSettings.AcceptChanges();
+                settings.lastManFlees = false;
+                GRLog("Ajustes: Combat Evolved detectado, \"el ultimo en pie huye\" desactivado (una sola vez)");
+                return 2;
+            }
+        }
+    }
+    GRLog("Ajustes: no se encontro lastManFlees en Mod Settings");
+    return 1;
+}
+
+// Without Mod Settings nothing is saved and the player has no switch: off for this session, every session.
+@if(!ModuleExists("ModSettingsModule"))
+public func GRLastManForCombatEvolved(settings: ref<GRSettings>) -> Int32 {
+    if GRHasCombatEvolved() {
+        settings.lastManFlees = false;
+    }
+    return 0;
+}
+
 @if(!ModuleExists("ModSettingsModule"))
 public func GRRegisterSettingsListener(listener: ref<IScriptable>) {}
 
@@ -73,6 +110,10 @@ public class GRSettings extends ScriptableSystem {
         GRLog("Ajustes actualizados");
     }
 
+    public func LastManForCombatEvolved() -> Int32 {
+        return GRLastManForCombatEvolved(this);
+    }
+
     public func MigrateWarChance() -> Bool {
         return GRMigrateWarChance(this);
     }
@@ -93,6 +134,17 @@ public class GRSettings extends ScriptableSystem {
     @runtimeProperty("ModSettings.min", "3")
     @runtimeProperty("ModSettings.max", "12")
     public let maxPerGang: Int32 = 8;
+
+    // 2026-12-30: dead Nemeses kept per gang (init.lua GR.trimFallen); 0 = all of them.
+    @runtimeProperty("ModSettings.mod", "GR-ModName")
+    @runtimeProperty("ModSettings.category", "GR-CatGeneral")
+    @runtimeProperty("ModSettings.category.order", "10")
+    @runtimeProperty("ModSettings.displayName", "GR-SetMaxFallen")
+    @runtimeProperty("ModSettings.description", "GR-SetMaxFallenDesc")
+    @runtimeProperty("ModSettings.step", "1")
+    @runtimeProperty("ModSettings.min", "0")
+    @runtimeProperty("ModSettings.max", "30")
+    public let maxFallen: Int32 = 20;
 
     @runtimeProperty("ModSettings.mod", "GR-ModName")
     @runtimeProperty("ModSettings.category", "GR-CatGeneral")
@@ -239,6 +291,13 @@ public class GRSettings extends ScriptableSystem {
     @runtimeProperty("ModSettings.min", "10")
     @runtimeProperty("ModSettings.max", "60")
     public let fleeHealthPercent: Int32 = 35;
+
+    @runtimeProperty("ModSettings.mod", "GR-ModName")
+    @runtimeProperty("ModSettings.category", "GR-CatTriggers")
+    @runtimeProperty("ModSettings.category.order", "20")
+    @runtimeProperty("ModSettings.displayName", "GR-SetLimbLossFlees")
+    @runtimeProperty("ModSettings.description", "GR-SetLimbLossFleesDesc")
+    public let limbLossFlees: Bool = true;
 
     @runtimeProperty("ModSettings.mod", "GR-ModName")
     @runtimeProperty("ModSettings.category", "GR-CatTriggers")
@@ -449,6 +508,14 @@ public class GRSettings extends ScriptableSystem {
     @runtimeProperty("ModSettings.min", "0")
     @runtimeProperty("ModSettings.max", "100")
     public let warScavAnywherePercent: Int32 = 10;
+
+    // 2026-12-29: only does something with Night City Remembers installed (War.population in war.lua).
+    @runtimeProperty("ModSettings.mod", "GR-ModName")
+    @runtimeProperty("ModSettings.category", "GR-CatWar")
+    @runtimeProperty("ModSettings.category.order", "60")
+    @runtimeProperty("ModSettings.displayName", "GR-SetWarHeadcount")
+    @runtimeProperty("ModSettings.description", "GR-SetWarHeadcountDesc")
+    public let warHeadcount: Bool = true;
 
     @runtimeProperty("ModSettings.mod", "GR-ModName")
     @runtimeProperty("ModSettings.category", "GR-CatWar")

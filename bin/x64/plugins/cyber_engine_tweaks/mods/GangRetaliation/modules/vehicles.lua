@@ -96,4 +96,18 @@ function Vehicles.pick(gang)
     return list[math.random(#list)]
 end
 
+-- 2026-12-29 (RedFalcon: "that was a 2 seater"): a car with a seat for everyone in a drive-up ambush. crew = Nemesis +
+-- escorts, seatsOf(record) = its real seats. One of the gang's own cars if any fits, else the gang's raid four-seater
+-- ("record|appearance"; Wraiths and Tyger Claws only own two-seaters), else any own car (Spawner.reds trims the crew).
+function Vehicles.pickFor(gang, crew, seatsOf)
+    local fits = {}
+    for _, rec in ipairs(Vehicles[gang] or generic) do
+        if seatsOf(rec) >= crew then table.insert(fits, rec) end
+    end
+    if #fits > 0 then return fits[math.random(#fits)] end
+    local r = Vehicles.raid[gang]
+    if r and seatsOf(r[1]) >= crew then return r[1] .. "|" .. r[2] end
+    return Vehicles.pick(gang)
+end
+
 return Vehicles

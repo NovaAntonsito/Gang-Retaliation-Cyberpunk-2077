@@ -29,9 +29,10 @@ local function bodyOf(recordID)
     return string.match(recordID or "", "_([mw][ab])$")
 end
 
--- "Female" / "Male" from the record body, or nil when the record name doesn't end in one.
-function Looks.genderOf(recordID)
-    local body = bodyOf(recordID)
+-- "Female" / "Male" from the record body, else from the body in the look's name when one is passed (named characters such
+-- as ma_std_arr_02_alma have no body ending; she became "Joaquin" #638, 2026-12-28), or nil when neither has one.
+function Looks.genderOf(recordID, appearance)
+    local body = bodyOf(recordID) or string.match(appearance or "", "_([mw][ab])_")
     if not body then return nil end
     return FEMALE[body] and "Female" or "Male"
 end
@@ -364,7 +365,7 @@ function Looks.reconcile(campaign, day, log, label)
             local newWhy = nil -- why the look below was taken on (look history only)
 
             -- gender from the record body (game value only for a record without one)
-            local g = Looks.genderOf(n.recordID)
+            local g = Looks.genderOf(n.recordID, n.appearance)
             if g and n.gender ~= g then
                 table.insert(events, "genero " .. tostring(n.gender) .. " -> " .. g)
                 n.gender = g

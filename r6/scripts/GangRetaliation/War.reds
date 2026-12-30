@@ -84,6 +84,15 @@ public class GRWar extends ScriptableSystem {
         return false;
     }
 
+    // Lua-facing: Night City Remembers' headcount (GRIntegrations.NCRPercent / NCRAdjust).
+    public func PopulationPercent(gang: String) -> Float {
+        return GRIntegrations.NCRPercent(this.GetGameInstance(), gang);
+    }
+
+    public func AdjustPopulation(gang: String, share: Float) {
+        GRIntegrations.NCRAdjust(this.GetGameInstance(), gang, share);
+    }
+
     public func GetAllDistricts() -> String {
         let records: array<ref<TweakDBRecord>> = TweakDBInterface.GetRecords(n"District");
         let parents: array<TweakDBID>;
@@ -409,6 +418,33 @@ public class GRWar extends ScriptableSystem {
         }
     }
 
+    // Fighters of his own gang still up, besides him (GRDetection's last-one-standing check). Empty if he isn't in the skirmish.
+    public func GetStandingAllies(id: EntityID) -> array<EntityID> {
+        let up: array<EntityID>;
+        let side: Int32 = -1;
+        let i: Int32 = 0;
+        while this.m_active && i < ArraySize(this.m_entityIDs) {
+            if this.m_entityIDs[i] == id {
+                side = this.m_sides[i];
+            }
+            i += 1;
+        }
+        if side < 0 {
+            return up;
+        }
+        i = 0;
+        while i < ArraySize(this.m_entityIDs) {
+            if this.m_sides[i] == side && this.m_entityIDs[i] != id {
+                let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(this.GetGameInstance(), this.m_entityIDs[i]) as ScriptedPuppet;
+                if !GRDetection.IsNeutralized(npc) {
+                    ArrayPush(up, this.m_entityIDs[i]);
+                }
+            }
+            i += 1;
+        }
+        return up;
+    }
+
     private func Alive(side: Int32) -> Int32 {
         let count: Int32 = 0;
         let i: Int32 = 0;
@@ -465,7 +501,7 @@ public class GRWar extends ScriptableSystem {
         let i: Int32 = 0;
         while i < ArraySize(this.m_entityIDs) {
             let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(gi, this.m_entityIDs[i]) as ScriptedPuppet;
-            if IsDefined(npc) && !GRDetection.IsNeutralized(npc) {
+            if IsDefined(npc) && !GRDetection.IsNeutralized(npc) && !GRDetection.Runs(gi, this.m_entityIDs[i]) {
                 alive += 1;
                 if NPCPuppet.IsInCombat(npc) {
                     fighting += 1;
@@ -476,7 +512,7 @@ public class GRWar extends ScriptableSystem {
                     while j < ArraySize(this.m_entityIDs) {
                         if this.m_sides[j] != this.m_sides[i] {
                             let enemy: ref<ScriptedPuppet> = GameInstance.FindEntityByID(gi, this.m_entityIDs[j]) as ScriptedPuppet;
-                            if IsDefined(enemy) && !GRDetection.IsNeutralized(enemy) {
+                            if IsDefined(enemy) && !GRDetection.IsNeutralized(enemy) && !GRDetection.RunsForGood(gi, this.m_entityIDs[j]) {
                                 if IsDefined(npc.GetAttitudeAgent()) && IsDefined(enemy.GetAttitudeAgent()) {
                                     npc.GetAttitudeAgent().SetAttitudeTowards(enemy.GetAttitudeAgent(), EAIAttitude.AIA_Hostile);
                                     enemy.GetAttitudeAgent().SetAttitudeTowards(npc.GetAttitudeAgent(), EAIAttitude.AIA_Hostile);

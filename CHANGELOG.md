@@ -1,5 +1,113 @@
 # Changelog - Gang Retaliation
 
+## [1.7.8] - 2026-12-30
+
+### English
+
+#### Added
+- New setting **Fallen Nemeses kept per gang** (0 to 30, default 20): each gang keeps only its most recently fallen Nemeses, and older ones are removed for good. Set it to 0 to keep all of them, but larger lists can cause slowness and stutter. **To keep every fallen Nemesis from an existing campaign, set it to 0 right after updating.** A copy of the data file is saved before the first cleanup.
+- New setting **Flee after losing an arm**, separate from **Last one standing flees**: turning one off no longer turns off the other. It is on by default.
+- **Combat Evolved support:**
+  - Gang members it scares off count as fled when they get away, so they can become Nemeses. Their gang doesn't call them back into the fight, and they are gone after a few seconds out of sight.
+  - Enemies who run out of ammo and drop out of the fight, or stand still unarmed for 10 seconds, run away unless there is a gun nearby to pick up. They don't become Nemeses. **Flee after losing an arm** turns this on or off.
+  - Enemies who go down from crippled limbs with health left count as knocked out, not killed.
+  - Its body cleanup leaves Gang Retaliation's dead and knocked-out enemies alone, even while V is carrying them.
+  - The first time it is found, **Last one standing flees** is turned off, because Combat Evolved has its own panic. This happens once, so you can turn it back on.
+- **Night City Remembers support:**
+  - Gang size and gang wars affect each other. A gang V has thinned out fights its wars with less strength, wars cost both sides members, and turf brings new recruits. The Territory screen shows how many members a weakened gang has left. Larger gangs also get more of the bounties. New setting in the War section, on by default; needs Night City Remembers 3.10.0 or newer.
+  - Its optional Spawn Culling leaves Gang Retaliation's enemies alone.
+- **Street Sense support:** stronghold guards and other Gang Retaliation enemies notice V at normal range. Disguises still help.
+
+#### Changed
+- **Performance:** gang wars and car hunts by car no longer freeze the game for several seconds when they start. Car ambushes, chases and fleeing Nemeses also cause less stutter, and so does the Nemesis list, which used to be rebuilt every 30 seconds.
+- **Safer saving:** Nemesis data is now saved in small steps, which avoids a short stutter, and a second copy is kept. If a crash ever damages the main file, the mod loads the copy instead of starting over.
+- A Nemesis whose body is blown apart is now dead for good, even if they were already down. The return chance setting's description now also says correctly which deaths are permanent.
+- A ganger who runs after losing an arm no longer stops the last one standing from fleeing in the same fight.
+- Gang wars and Nemesis changes now update as soon as a new day starts. Before, skipping time several times in a row could count as a single day.
+- Car chases start better: the crew starts closer, on the same road level as V, and already at speed.
+- Gang wars and car hunts: if V attacked a side, even while it was already leaving, its survivors no longer turn neutral once the fight is over. They keep fighting while they can see V, and turn on V if they notice V on their way home. V can still hide from them, and they then go back to their car or leave on foot.
+- Ambushes and chases: hiding now works once nobody has seen V for 60 seconds (was 30 seconds out of combat), even if the game still counts V as in combat. The crew then leaves, but stays hostile and turns on V if they notice V again.
+- Random ambushes, chases, shootouts and raids no longer start on top of a street shootout, or while the last crew is still leaving nearby. There are now also at least 5 quiet minutes between them, and reloading or restarting the game no longer resets the wait after a shootout or raid.
+- Crews who come by car for an ambush or chase now run back to it and drive home once it is over, instead of walking off. If they can't, they run home on foot, and still fight if they notice V. Shooting their car makes them stop, get out and fight.
+
+#### Fixed
+- A body V has carried for a while no longer vanishes while being loaded into a trunk, so the arrest counts.
+- Stronghold guards no longer stay sunk in the floor when they spawn before it has loaded.
+- Chase cars no longer spawn in mid air, and one that freezes where it spawned is moved to another spot on the road.
+- Ambushes and chases by car: the crew now matches the car's real seats. Nobody is left standing where they spawned because the car was full, four-seaters can bring a full crew to a chase, and a Nemesis without escorts drives.
+- Survivors and fleeing enemies no longer vanish while V is looking at them.
+- Car hunts and gang wars by car: a crew member who ends up stuck inside a wall, cut off from the fight, is now moved to open ground.
+- Chase crews keep fighting if the game unloads them and loads them back in.
+- V can take a chase crew's car without the chase breaking: the crew carries on on foot, and V keeps the car after getting away.
+- Survivors of an ambush who recognize V again now fight, instead of vanishing.
+- Enemies who escaped no longer reappear nearby after the game unloads them, or after loading a save.
+- A fleeing enemy no longer turns around and walks back to V.
+- Gang members told to run no longer teleport, sometimes into walls or buildings, when they can't walk to where they were sent. The same goes for crew members sent back to a car they can't walk to while V is watching, and nobody is put on a roof they can't get down from.
+- An enemy who flees while the survivors of a car hunt are leaving is no longer sent back to the car.
+- A fleeing enemy is no longer sent back into the fight during gang wars, car hunts and street skirmishes.
+- Gang members driving off in the middle of a car hunt or gang war by car are no longer pulled out of the moving car.
+- An enemy in an ambush or street skirmish no longer flees as the last one standing while others in the group are still up.
+- Some Barghest and Voodoo Boys members no longer hurt their own crew: the game didn't count them as part of their gang.
+- A knocked-out enemy no longer becomes a Nemesis as if they had escaped.
+- A Nemesis who is knocked out and then killed now counts as killed, so their return is no longer guaranteed.
+- Enemies who lose an arm and only have a melee weapon left now run away, instead of standing in front of V without attacking.
+- Female Nemeses made from named characters no longer get men's names.
+- Minor activities that need every enemy taken out can no longer get stuck because one ran away: their enemies don't flee until the activity is finished.
+- NCPD reward texts now show how much V was paid, instead of "None".
+
+### Español
+
+#### Añadido
+- Nuevo ajuste **Némesis caídos por banda** (de 0 a 30, por defecto 20): cada banda conserva solo sus Némesis caídos más recientes, y los más antiguos se eliminan para siempre. Con 0 se conservan todos, pero las listas más grandes pueden causar lentitud y tirones. **Para conservar todos los Némesis caídos de una campaña existente, hay que ponerlo en 0 justo después de actualizar.** Se guarda una copia del archivo de datos antes de la primera limpieza.
+- Nuevo ajuste **Huir al perder un brazo**, separado de **El último en pie huye**: desactivar uno ya no desactiva el otro. Está activado por defecto.
+- **Compatibilidad con Combat Evolved:**
+  - Los pandilleros a los que asusta cuentan como huidos si logran escapar, así que pueden convertirse en Nemeses. Su banda no los llama de vuelta a la pelea, y desaparecen tras unos segundos fuera de la vista.
+  - Los enemigos que se quedan sin munición y dejan de pelear, o pasan 10 segundos quietos y sin arma, huyen, salvo que haya un arma cerca que recoger. No se convierten en Nemeses. **Huir al perder un brazo** lo activa o desactiva.
+  - Los enemigos que caen por tener las extremidades inutilizadas y aún con vida cuentan como inconscientes, no como muertos.
+  - Su limpieza de cuerpos no toca a los enemigos muertos o inconscientes de Gang Retaliation, ni siquiera mientras V los lleva en brazos.
+  - La primera vez que se detecta, **El último en pie huye** se desactiva, porque Combat Evolved ya tiene su propio pánico. Ocurre una sola vez, así que puedes volver a activarlo.
+- **Compatibilidad con Night City Remembers:**
+  - El tamaño de las bandas y las guerras se afectan entre sí. Una banda diezmada por V libra sus guerras con menos fuerza, las guerras cuestan miembros a ambos bandos y el territorio atrae nuevos reclutas. La pantalla de Territorio muestra cuántos miembros le quedan a una banda debilitada. Las bandas más grandes también reciben más de las recompensas. Nuevo ajuste en la sección Guerra, activado por defecto; requiere Night City Remembers 3.10.0 o posterior.
+  - Su opción de reducir las apariciones (Spawn Culling) no toca a los enemigos de Gang Retaliation.
+- **Compatibilidad con Street Sense:** los guardias de las guaridas y los demás enemigos de Gang Retaliation detectan a V a la distancia normal. Los disfraces siguen ayudando.
+
+#### Cambiado
+- **Rendimiento:** las guerras de bandas y cacerías en auto ya no congelan el juego varios segundos al empezar. Las emboscadas en auto, las persecuciones y los Némesis que huyen también causan menos tirones, igual que la lista de Némesis, que antes se rehacía cada 30 segundos.
+- **Guardado más seguro:** los datos de los Némesis ahora se guardan en pasos pequeños, lo que evita un tirón breve, y se conserva una segunda copia. Si un cierre inesperado daña el archivo principal, el mod carga la copia en vez de empezar de cero.
+- Un Némesis cuyo cuerpo queda destrozado ahora muere para siempre, aunque ya estuviera en el suelo. La descripción de la probabilidad de regreso también indica bien qué muertes son definitivas.
+- Un pandillero que huye tras perder un brazo ya no impide que el último en pie huya en la misma pelea.
+- Las guerras de bandas y los cambios de los Némesis se actualizan en cuanto empieza un nuevo día. Antes, saltar el tiempo varias veces seguidas podía contar como un solo día.
+- Las persecuciones en auto empiezan mejor: la banda aparece más cerca, al mismo nivel de la calle que V y ya en marcha.
+- Guerras de bandas y cacerías en auto: si V atacó a un bando, aunque ya se estuviera yendo, sus supervivientes ya no se vuelven neutrales al terminar la pelea. Siguen peleando mientras vean a V, y atacan si detectan a V de camino a casa. V todavía puede esconderse de ellos, y entonces vuelven a su auto o se van a pie.
+- Emboscadas y persecuciones: esconderse ahora funciona cuando nadie ha visto a V durante 60 segundos (antes, 30 segundos fuera de combate), aunque el juego siga contando a V en combate. La banda se va, pero sigue hostil y ataca a V si vuelve a detectarle.
+- Las emboscadas, persecuciones, tiroteos y redadas al azar ya no empiezan encima de un tiroteo callejero, ni mientras la última banda aún se está yendo cerca. Además, ahora hay al menos 5 minutos de calma entre ellos, y cargar partida o reiniciar el juego ya no borra la espera tras un tiroteo o una redada.
+- Las bandas que llegan en auto para una emboscada o persecución ahora vuelven corriendo al auto y se van a casa cuando termina, en vez de irse andando. Si no pueden, se van corriendo a pie, y siguen peleando si notan a V. Si V dispara a su auto, paran, se bajan y pelean.
+
+#### Corregido
+- Un cuerpo que V ha llevado un buen rato ya no desaparece al meterlo en el maletero, así que el arresto cuenta.
+- Los guardias de las guaridas ya no se quedan hundidos en el suelo cuando aparecen antes de que cargue.
+- Los autos de persecución ya no aparecen en el aire, y el que se queda congelado donde apareció se lleva a otro punto de la carretera.
+- Emboscadas y persecuciones en auto: el grupo ahora corresponde a los asientos reales del auto. Nadie se queda plantado donde apareció por falta de asiento, los autos de cuatro plazas pueden llevar un grupo completo a una persecución, y un Némesis sin escoltas conduce.
+- Los supervivientes y los enemigos que huyen ya no desaparecen mientras V los está mirando.
+- Cacerías y guerras de bandas en auto: un miembro de la banda que queda atrapado dentro de una pared, aislado de la pelea, ahora se lleva a terreno libre.
+- Las bandas de una persecución siguen peleando si el juego las descarga y las vuelve a cargar.
+- Se puede tomar el auto de la banda que persigue a V sin romper la persecución: la banda sigue a pie y el auto se conserva al escapar.
+- Los supervivientes de una emboscada que vuelven a reconocer a V ahora pelean, en vez de desaparecer.
+- Los enemigos que escaparon ya no reaparecen cerca después de que el juego los descargue, ni al cargar una partida.
+- Un enemigo que huye ya no da la vuelta y camina de regreso hacia V.
+- Los pandilleros a los que se manda correr ya no se teletransportan, a veces dentro de paredes o edificios, cuando no pueden llegar a pie a su destino. Lo mismo vale para quienes vuelven a un auto al que no pueden llegar a pie mientras V los mira, y ya nadie acaba en un techo del que no puede bajar.
+- Un enemigo que huye mientras los supervivientes de una cacería en auto se marchan ya no es enviado de vuelta al auto.
+- Un enemigo que huye ya no es enviado de vuelta a la pelea en guerras de bandas, cacerías en auto y escaramuzas callejeras.
+- A los miembros de una banda que se van en auto en plena cacería o guerra de bandas ya no se les saca del auto en marcha.
+- Un enemigo en una emboscada o escaramuza callejera ya no huye como último en pie mientras quedan otros del grupo en pie.
+- Algunos miembros de Barghest y Voodoo Boys ya no hieren a su propio grupo: el juego no los contaba como parte de su banda.
+- Un enemigo inconsciente ya no se convierte en Némesis como si hubiera escapado.
+- Un Némesis noqueado y luego asesinado ahora cuenta como muerto, así que su regreso ya no está garantizado.
+- Los enemigos que pierden un brazo y solo tienen un arma cuerpo a cuerpo ahora huyen, en vez de quedarse delante de V sin atacar.
+- Las Nemeses creadas a partir de personajes con nombre propio ya no reciben nombres de hombre.
+- Las actividades menores que exigen acabar con todos los enemigos ya no se quedan bloqueadas porque uno huyó: sus enemigos no huyen hasta que la actividad termina.
+- Los mensajes de recompensa de la NCPD ahora muestran cuánto se le pagó a V, en vez de "None".
+
 ## [1.7.7] - 2026-12-23
 
 ### English

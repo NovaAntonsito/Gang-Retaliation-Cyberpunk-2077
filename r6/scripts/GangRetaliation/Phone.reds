@@ -1,5 +1,7 @@
 module GangRetaliation
 
+import Codeware.Localization.*
+
 public class GRPhone extends ScriptableSystem {
     private let m_queue: wref<JournalNotificationQueue>;
     // 2026-11-30: reverted the title-retitle approach (back to native "Unknown Caller"/"NCPD" - simpler,
@@ -156,7 +158,8 @@ public class GRPhone extends ScriptableSystem {
         let i: Int32 = 0;
         while i < ArraySize(this.m_sigHashes) {
             if this.m_sigHashes[i] == hash {
-                return NameToString(this.m_sigNames[i]);
+                // "" is saved as the CName None, which reads back as the text "None" (it showed under every NCPD text)
+                return IsNameValid(this.m_sigNames[i]) ? NameToString(this.m_sigNames[i]) : "";
             }
             i += 1;
         }
@@ -246,11 +249,16 @@ public class GRPhone extends ScriptableSystem {
         return this.SendJournalSms("gr_unknown", "gr_threats", first, first + 2, "TWR", "", fallbackText);
     }
 
-    public func SendBounty(deducted: Bool, fallbackText: String) -> Bool {
-        if deducted {
-            return this.SendJournalSms("gr_ncpd", "gr_bounty", 7, 9, "NCPD", "", fallbackText);
+    // The journal texts are fixed, so the amount paid goes on the signature line. (fallbackText already has it.)
+    public func SendBounty(deducted: Bool, fallbackText: String, amount: Int32) -> Bool {
+        let gi: GameInstance = this.GetGameInstance();
+        let sep: String = LocalizationSystem.GetInstance(gi).GetText("GR-BountySep");
+        let paid: String = "+" + GRBounties.Money(amount, sep);
+        let first: Int32 = deducted ? 7 : 1;
+        if !IsDefined(GameInstance.GetJournalManager(gi).GetEntryByString("contacts/gr_ncpd", "gameJournalContact")) {
+            paid = "";
         }
-        return this.SendJournalSms("gr_ncpd", "gr_bounty", 1, 6, "NCPD", "", fallbackText);
+        return this.SendJournalSms("gr_ncpd", "gr_bounty", first, deducted ? 9 : 6, "NCPD", paid, fallbackText);
     }
 
     // "   - Rico Alvarez (Maelstrom)" - appended to the message body as the personal touch, since the

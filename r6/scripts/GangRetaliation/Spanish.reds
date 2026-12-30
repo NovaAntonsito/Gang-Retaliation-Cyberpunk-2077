@@ -29,6 +29,8 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-MenuPlaceBottom", "Ambos junto a Base de datos");
         this.Text("GR-SetMaxPerGang", "Máximo de Némesis por banda");
         this.Text("GR-SetMaxPerGangDesc", "Cuántos enemigos con nombre puede tener la jerarquía de cada banda.");
+        this.Text("GR-SetMaxFallen", "Némesis caídos por banda (0 = todos)");
+        this.Text("GR-SetMaxFallenDesc", "Cuántos de sus Némesis caídos más recientes conserva cada banda. Los más antiguos se eliminan para siempre: subir este valor después no los recupera. Con 0 se conservan todos. Las listas de Némesis más grandes pueden causar lentitud y tirones, sobre todo en campañas largas.");
         this.Text("GR-SetIntelDropChance", "Probabilidad de fragmento de información (%)");
         this.Text("GR-SetIntelDropChanceDesc", "Probabilidad de que un fragmento de información caiga de un miembro de banda común derribado, muerto o inconsciente. Los Némesis con nombre siempre lo dejan.");
         this.Text("GR-SetBossBar", "Barra de jefe de los Némesis");
@@ -58,7 +60,7 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-SetDebugOnScreenStronghold", "En pantalla: Guaridas");
         this.Text("GR-SetDebugOnScreenStrongholdDesc", "Mensajes de colocación/escaneo de guaridas (elección de ubicación, mudanzas, revalidación). Estos siempre se escriben en gamelog.log sin importar el log de depuración - esto solo controla si también se muestran en pantalla.");
         this.Text("GR-CatAbout", "Acerca de");
-        this.Text("GR-SetVersion", "Gang Retaliation v1.7.7");
+        this.Text("GR-SetVersion", "Gang Retaliation v1.7.8");
         this.Text("GR-SetVersionDesc", "Solo informativo. Activarlo o desactivarlo no hace nada.");
         this.Text("GR-CatHud", "HUD");
         this.Text("GR-SetNameplateScale", "Tamaño de la barra de vida enemiga");
@@ -150,6 +152,8 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-SetWarIncursionDesc", "Parte de las guerras nuevas en las que una banda entra en un distrito donde ya tiene presencia. El resto son golpes de poder: una banda, elegida más a menudo cuanto más fuerte es, ataca un distrito de una banda más débil junto a su propio territorio. Más alto mantiene las guerras en los pocos distritos compartidos; más bajo las reparte por la ciudad.");
         this.Text("GR-SetWarScavAnywhere", "Los Chatarreros atacan en cualquier sitio (% de sus golpes de poder)");
         this.Text("GR-SetWarScavAnywhereDesc", "Los golpes de poder solo alcanzan distritos junto al territorio de la banda atacante. Los Chatarreros no tienen territorio real, solo pequeñas bandas repartidas por la ciudad, así que esta parte de sus golpes de poder ignora las fronteras y puede caer en cualquier distrito.");
+        this.Text("GR-SetWarHeadcount", "El tamaño de la banda afecta a las guerras y recompensas (Night City Remembers)");
+        this.Text("GR-SetWarHeadcountDesc", "Requiere Night City Remembers. Una banda diezmada por V libra sus guerras con menos fuerza. Las guerras cuestan miembros a ambos bandos y el territorio atrae nuevos reclutas. Las bandas más grandes reciben más recompensas por sus miembros.");
         this.Text("GR-SetSkirmishChance", "Tiroteos en la calle (% por minuto)");
         this.Text("GR-SetSkirmishChanceDesc", "En un distrito en guerra, probabilidad por minuto de que dos grupos de las bandas enfrentadas se tiroteen cerca de ti. 0 los desactiva.");
         this.Text("GR-SetStreetGangs", "Las bandas callejeras siguen el territorio");
@@ -259,6 +263,7 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-MenuDDDetailContested", "Drug Dealer: V le disputa esta zona a las bandas (%d%). Están nerviosas y emboscan un poco más.");
         this.Text("GR-MenuDDLost", "Territorio perdido ante V:");
         this.Text("GR-MenuWeakNote", "-%d: V mató %d Némesis");
+        this.Text("GR-MenuHeadcountNote", "queda el %d%% de sus miembros");
         this.Text("GR-MenuRumors", "Rumores recientes");
         this.Text("GR-MenuNoRumors", "Todavía no hay novedades en la calle.");
         this.Text("GR-MenuDay", "DÍA %d");
@@ -266,7 +271,7 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-MenuNoTerritory", "El mapa de territorio aparece unos segundos después de cargar la partida.");
         this.Text("GR-MenuHintView", "CAMBIAR VISTA");
         this.Text("GR-SetReturnChance", "Volver de la muerte (%)");
-        this.Text("GR-SetReturnChanceDesc", "Probabilidad de que un Némesis muerto vuelva reconstruido con cyberware. Los disparos a la cabeza, las explosiones y el desmembramiento lo matan para siempre; si lo dejas inconsciente, vuelve siempre.");
+        this.Text("GR-SetReturnChanceDesc", "Probabilidad de que un Némesis muerto vuelva reconstruido con cyberware. Las muertes por disparo a la cabeza o explosión, perder la cabeza o quedar destrozado son definitivas. Perder un brazo o una pierna no. Si lo dejas inconsciente, vuelve siempre.");
         this.Text("GR-MsgNemesisConfirmed", "%s ha muerto. Esta vez de verdad.");
         this.Text("GR-MsgReturned", "%s ha vuelto de la muerte, reconstruido con cyberware. Va a por ti.");
         this.Text("GR-MsgReturnedKnockedOut", "%s fue recuperado y mejorado con cyberware. Cuídate las espaldas.");
@@ -285,9 +290,11 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-UiDead", "muerto");
 
         this.Text("GR-SetLastManFlees", "El último en pie huye");
-        this.Text("GR-SetLastManFleesDesc", "Cuando solo queda un pandillero herido en la pelea, huye gritando. Si consigue escapar, se convierte en Némesis.");
+        this.Text("GR-SetLastManFleesDesc", "Cuando solo queda un pandillero herido en la pelea, huye gritando. Si consigue escapar, se convierte en Némesis. Se desactiva una vez al detectar Combat Evolved, porque ya tiene su propio pánico; puedes volver a activarlo.");
         this.Text("GR-SetFleeHealth", "Vida para huir (%)");
         this.Text("GR-SetFleeHealthDesc", "El último pandillero en pie huye con esta vida o menos.");
+        this.Text("GR-SetLimbLossFlees", "Huir al perder un brazo");
+        this.Text("GR-SetLimbLossFleesDesc", "Los pandilleros que pierden un brazo o una mano y ya no pueden usar un arma huyen, aunque otros sigan peleando. Si consiguen escapar, se convierten en Némesis. Con Combat Evolved también huyen los que se quedan sin munición y dejan de pelear, pero esos no se convierten en Némesis.");
         this.Text("GR-SetCorpseRemoval", "Eliminación de cadáveres Némesis (segundos)");
         this.Text("GR-SetCorpseRemovalDesc", "Cuánto tarda en desaparecer el cuerpo muerto o inconsciente de un Némesis de emboscada/escolta una vez que no lo estás mirando.");
         this.Text("GR-UiFleeTarget", "Debug: hacer huir al objetivo");
