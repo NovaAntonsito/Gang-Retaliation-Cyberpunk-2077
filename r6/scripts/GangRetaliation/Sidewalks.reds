@@ -3,7 +3,7 @@ module GangRetaliation
 // 2026-12-11 (RedFalcon: "if someone tries to follow them, it'll keep going and i'd like it to be somewhat realistic"):
 // walking routes along the game's own sidewalks, crossings and footpaths. The walk graph is baked by
 // build/build_lanes.py into r6/tweaks/GangRetaliation/lanes.yaml (GRLanes.walk*). A route is planned with A* a few
-// thousand steps per tick, then walked as short legs (each leg is a normal navmesh move, so the walker still steps
+// hundred steps per frame, then walked as short legs (each leg is a normal navmesh move, so the walker still steps
 // around people and props). Ticked from init.lua four times a second. Dev tests only for now.
 
 public class GRRouteWalker {
@@ -40,6 +40,17 @@ public class GRRouteWalker {
 
 public class GRWalkRoutes extends ScriptableSystem {
     private let m_loaded: Bool;
+    // 2026-12-30 (RedProfiler: 90-160 ms on the first route, 25 ms per planning step): loaded a block at a time in the
+    // background, nodes by 50 m square (build_lanes.py), and the route search runs a little each frame (PlanFrame).
+    private let m_loadGroup: Int32;
+    private let m_loadBlock: Int32;
+    private let m_cell: array<Int32>;
+    private let m_cellNode: array<Int32>;
+    private let m_cols: Int32;
+    private let m_rows: Int32;
+    private let m_cellSize: Float;
+    private let m_minX: Float;
+    private let m_minY: Float;
     private let m_nodeCount: Int32;
     private let m_nodes: array<Float>;
     private let m_adj: array<Float>;
@@ -78,88 +89,102 @@ public class GRWalkRoutes extends ScriptableSystem {
         GRDebugLog(this.GetGameInstance(), "Ruta acera: " + msg, "Spawner");
     }
 
-    private func ReadGroup(name: String) -> array<Float> {
-        let into: array<Float>;
-        let blocks: Int32 = TweakDBInterface.GetInt(TDBID.Create("GRLanes." + name + "Blocks"), 0);
-        let b: Int32 = 0;
-        while b < blocks {
-            let part: array<Float> = TweakDBInterface.GetFloatArray(TDBID.Create("GRLanes." + name + "_" + IntToString(b)));
-            for v in part {
-                ArrayPush(into, v);
-            }
-            b += 1;
+    private func Load() -> Bool {
+        while !this.m_loaded {
+            this.LoadStep();
         }
-        return into;
+        return this.m_nodeCount > 0;
     }
 
-    private func Load() -> Bool {
-        if this.m_loaded {
-            return this.m_nodeCount > 0;
+    private static func GroupName(group: Int32) -> String {
+        switch group {
+            case 0: return "walkNode";
+            case 1: return "walkAdj";
+            case 2: return "walkEdge";
+            case 3: return "walkComp";
+            case 4: return "walkCell";
+            case 5: return "walkCellNode";
         }
-        this.m_loaded = true;
-        this.m_nodes = this.ReadGroup("walkNode");
-        this.m_adj = this.ReadGroup("walkAdj");
-        this.m_edges = this.ReadGroup("walkEdge");
+        return "";
+    }
+
+    // One block of the walk graph; then where each node's links and each edge's points start; then the last checks.
+    private func LoadStep() {
+        if this.m_loaded {
+            return;
+        }
+        if this.m_loadGroup < 6 {
+            let name: String = GRWalkRoutes.GroupName(this.m_loadGroup);
+            let blocks: Int32 = TweakDBInterface.GetInt(TDBID.Create("GRLanes." + name + "Blocks"), 0);
+            if this.m_loadBlock >= blocks {
+                this.m_loadBlock = 0;
+                this.m_loadGroup += 1;
+                return;
+            }
+            let part: array<Float> = TweakDBInterface.GetFloatArray(TDBID.Create("GRLanes." + name + "_" + IntToString(this.m_loadBlock)));
+            this.m_loadBlock += 1;
+            if this.m_loadGroup == 0 {
+                for v in part {
+                    ArrayPush(this.m_nodes, v);
+                }
+            } else if this.m_loadGroup == 1 {
+                for v in part {
+                    ArrayPush(this.m_adj, v);
+                }
+            } else if this.m_loadGroup == 2 {
+                for v in part {
+                    ArrayPush(this.m_edges, v);
+                }
+            } else if this.m_loadGroup == 3 {
+                for v in part {
+                    ArrayPush(this.m_comp, Cast<Int32>(v));
+                }
+            } else if this.m_loadGroup == 4 {
+                for v in part {
+                    ArrayPush(this.m_cell, Cast<Int32>(v));
+                }
+            } else {
+                for v in part {
+                    ArrayPush(this.m_cellNode, Cast<Int32>(v));
+                }
+            }
+            return;
+        }
         let nodeCount: Int32 = ArraySize(this.m_nodes) / 3;
         let edgeCount: Int32 = TweakDBInterface.GetInt(t"GRLanes.walkEdgeCount", 0);
+        if this.m_loadGroup == 6 {
+            this.m_loadGroup = 7;
+            let o: Int32 = 0;
+            while o < ArraySize(this.m_adj) {
+                ArrayPush(this.m_adjOff, o);
+                o += 1 + 2 * Cast<Int32>(this.m_adj[o]);
+            }
+            return;
+        }
+        if this.m_loadGroup == 7 {
+            this.m_loadGroup = 8;
+            let o: Int32 = 0;
+            while o + 3 < ArraySize(this.m_edges) {
+                ArrayPush(this.m_edgeOff, o);
+                o += 4 + 3 * Cast<Int32>(this.m_edges[o + 3]);
+            }
+            return;
+        }
+        this.m_loaded = true;
         if nodeCount == 0 || nodeCount != TweakDBInterface.GetInt(t"GRLanes.walkNodeCount", -1) {
             this.Log("sin datos de aceras (lanes.yaml viejo o sin TweakXL)");
-            return false;
+            return;
         }
-        ArrayResize(this.m_adjOff, nodeCount);
-        let o: Int32 = 0;
-        let n: Int32 = 0;
-        while n < nodeCount && o < ArraySize(this.m_adj) {
-            this.m_adjOff[n] = o;
-            o += 1 + 2 * Cast<Int32>(this.m_adj[o]);
-            n += 1;
-        }
-        ArrayResize(this.m_edgeOff, edgeCount);
-        o = 0;
-        let e: Int32 = 0;
-        while e < edgeCount && o + 3 < ArraySize(this.m_edges) {
-            this.m_edgeOff[e] = o;
-            o += 4 + 3 * Cast<Int32>(this.m_edges[o + 3]);
-            e += 1;
-        }
-        if n < nodeCount || e < edgeCount {
-            this.Log("datos de aceras incompletos (" + IntToString(n) + "/" + IntToString(nodeCount) + " nodos, " + IntToString(e) + "/" + IntToString(edgeCount) + " tramos)");
-            return false;
-        }
-        // connected pieces, so a route never searches a piece it can't reach
-        ArrayResize(this.m_comp, nodeCount);
-        let k: Int32 = 0;
-        while k < nodeCount {
-            this.m_comp[k] = -1;
-            k += 1;
-        }
-        let comps: Int32 = 0;
-        let queue: array<Int32>;
-        let s: Int32 = 0;
-        while s < nodeCount {
-            if this.m_comp[s] < 0 {
-                this.m_comp[s] = comps;
-                ArrayClear(queue);
-                ArrayPush(queue, s);
-                let head: Int32 = 0;
-                while head < ArraySize(queue) {
-                    let u: Int32 = queue[head];
-                    head += 1;
-                    let off: Int32 = this.m_adjOff[u];
-                    let deg: Int32 = Cast<Int32>(this.m_adj[off]);
-                    let j: Int32 = 0;
-                    while j < deg {
-                        let v: Int32 = Cast<Int32>(this.m_adj[off + 1 + 2 * j]);
-                        if this.m_comp[v] < 0 {
-                            this.m_comp[v] = comps;
-                            ArrayPush(queue, v);
-                        }
-                        j += 1;
-                    }
-                }
-                comps += 1;
-            }
-            s += 1;
+        this.m_cols = TweakDBInterface.GetInt(t"GRLanes.gridCols", 0);
+        this.m_rows = TweakDBInterface.GetInt(t"GRLanes.gridRows", 0);
+        this.m_cellSize = Cast<Float>(TweakDBInterface.GetInt(t"GRLanes.gridCell", 50));
+        this.m_minX = Cast<Float>(TweakDBInterface.GetInt(t"GRLanes.gridMinX", 0));
+        this.m_minY = Cast<Float>(TweakDBInterface.GetInt(t"GRLanes.gridMinY", 0));
+        if ArraySize(this.m_adjOff) != nodeCount || ArraySize(this.m_edgeOff) != edgeCount || ArraySize(this.m_comp) != nodeCount
+            || this.m_cols == 0 || ArraySize(this.m_cell) != this.m_cols * this.m_rows + 1 || ArraySize(this.m_cellNode) != nodeCount {
+            this.Log("datos de aceras incompletos (" + IntToString(ArraySize(this.m_adjOff)) + "/" + IntToString(nodeCount) + " nodos, " + IntToString(ArraySize(this.m_edgeOff)) + "/"
+                + IntToString(edgeCount) + " tramos, " + IntToString(ArraySize(this.m_cell)) + " cuadros)");
+            return;
         }
         ArrayResize(this.m_seen, nodeCount);
         ArrayResize(this.m_closed, nodeCount);
@@ -167,8 +192,7 @@ public class GRWalkRoutes extends ScriptableSystem {
         ArrayResize(this.m_came, nodeCount);
         ArrayResize(this.m_cameEdge, nodeCount);
         this.m_nodeCount = nodeCount;
-        this.Log("aceras cargadas: " + IntToString(nodeCount) + " nodos, " + IntToString(edgeCount) + " tramos, " + IntToString(comps) + " zonas");
-        return true;
+        this.Log("aceras cargadas: " + IntToString(nodeCount) + " nodos, " + IntToString(edgeCount) + " tramos");
     }
 
     private func NodePos(n: Int32) -> Vector4 {
@@ -178,24 +202,49 @@ public class GRWalkRoutes extends ScriptableSystem {
 
     // Closest node by flat distance plus 3x the height difference (so the street below beats a walkway above).
     // comp >= 0 limits it to one connected piece.
+    // The score is never below the flat distance, so once the best one is within the radius searched, no node outside
+    // it can win.
     private func NearestNode(p: Vector4, comp: Int32) -> Int32 {
-        let best: Int32 = -1;
-        let bestScore: Float = 0.0;
-        let n: Int32 = 0;
-        while n < this.m_nodeCount {
-            if comp < 0 || this.m_comp[n] == comp {
-                let o: Int32 = n * 3;
-                let dx: Float = this.m_nodes[o] - p.X;
-                let dy: Float = this.m_nodes[o + 1] - p.Y;
-                let score: Float = SqrtF(dx * dx + dy * dy) + 3.0 * AbsF(this.m_nodes[o + 2] - p.Z);
-                if best < 0 || score < bestScore {
-                    best = n;
-                    bestScore = score;
+        let radius: Float = 50.0;
+        while true {
+            let r: Float = radius + 1.0;
+            let x0: Int32 = Max(0, FloorF((p.X - r - this.m_minX) / this.m_cellSize));
+            let x1: Int32 = Min(this.m_cols - 1, FloorF((p.X + r - this.m_minX) / this.m_cellSize));
+            let y0: Int32 = Max(0, FloorF((p.Y - r - this.m_minY) / this.m_cellSize));
+            let y1: Int32 = Min(this.m_rows - 1, FloorF((p.Y + r - this.m_minY) / this.m_cellSize));
+            let best: Int32 = -1;
+            let bestScore: Float = 0.0;
+            let y: Int32 = y0;
+            while y <= y1 {
+                let x: Int32 = x0;
+                while x <= x1 {
+                    let square: Int32 = y * this.m_cols + x;
+                    let k: Int32 = this.m_cell[square];
+                    let end: Int32 = this.m_cell[square + 1];
+                    while k < end {
+                        let n: Int32 = this.m_cellNode[k];
+                        if comp < 0 || this.m_comp[n] == comp {
+                            let o: Int32 = n * 3;
+                            let dx: Float = this.m_nodes[o] - p.X;
+                            let dy: Float = this.m_nodes[o + 1] - p.Y;
+                            let score: Float = SqrtF(dx * dx + dy * dy) + 3.0 * AbsF(this.m_nodes[o + 2] - p.Z);
+                            if best < 0 || score < bestScore || (score == bestScore && n < best) {
+                                best = n;
+                                bestScore = score;
+                            }
+                        }
+                        k += 1;
+                    }
+                    x += 1;
                 }
+                y += 1;
             }
-            n += 1;
+            if (best >= 0 && bestScore <= radius) || radius > 30000.0 {
+                return best;
+            }
+            radius *= 3.0;
         }
-        return best;
+        return -1;
     }
 
     // ---- public API ----
@@ -256,6 +305,7 @@ public class GRWalkRoutes extends ScriptableSystem {
     }
 
     public func Tick() {
+        this.LoadStep();
         if ArraySize(this.m_walkers) == 0 {
             return;
         }
@@ -289,9 +339,6 @@ public class GRWalkRoutes extends ScriptableSystem {
                     this.BeginPlan(w);
                 }
             }
-        }
-        if this.m_planning {
-            this.StepPlan(2500);
         }
         let player: ref<PlayerPuppet> = GetPlayer(gi);
         let i: Int32 = ArraySize(this.m_walkers) - 1;
@@ -347,6 +394,18 @@ public class GRWalkRoutes extends ScriptableSystem {
     }
 
     // ---- planning ----
+
+    // Called from init.lua every frame while a route is being planned. False once there is nothing left to do.
+    public func PlanFrame() -> Bool {
+        if this.m_planning {
+            this.StepPlan(350);
+        }
+        return this.m_planning;
+    }
+
+    public func IsPlanning() -> Bool {
+        return this.m_planning;
+    }
 
     private func BeginPlan(w: ref<GRRouteWalker>) {
         let npc: ref<GameObject> = GameInstance.FindEntityByID(this.GetGameInstance(), w.id) as GameObject;

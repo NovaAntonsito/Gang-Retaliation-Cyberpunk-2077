@@ -1126,7 +1126,7 @@ public class GRSpawner extends ScriptableSystem {
         // 2026-12-11 (RedFalcon: "let's get near a road create"; a Badlands ambush next to an empty road came on foot):
         // no moving traffic -> a real car lane from the lane map (lanes.yaml) within `radius` m flat and 6 m of height.
         if this.LoadCarLanes() {
-            let laneDist: Float = this.LaneDistance2D(playerPos, 6.0);
+            let laneDist: Float = this.LaneDistance2D(playerPos, 6.0, radius);
             if laneDist >= 0.0 && laneDist <= radius {
                 GRDebugLog(this.GetGameInstance(), "Carretera: sin trafico, pero hay un carril a " + IntToString(Cast<Int32>(laneDist)) + " m de V", "Spawner");
                 return true;
@@ -1135,17 +1135,15 @@ public class GRSpawner extends ScriptableSystem {
         return false;
     }
 
-    // Flat distance from p to the nearest car-lane segment whose closest point is within maxDZ of p's height, or -1.
-    private func LaneDistance2D(p: Vector4, maxDZ: Float) -> Float {
+    // Flat distance from p to the nearest car-lane segment whose closest point is within maxDZ of p's height, or -1. Only
+    // sure up to `radius` m: a lane further off may be missing (-1) or not be the nearest.
+    private func LaneDistance2D(p: Vector4, maxDZ: Float, radius: Float) -> Float {
         let bestD: Float = -1.0;
-        let n: Int32 = ArraySize(this.m_carLanes);
-        let i: Int32 = 0;
-        while i + 1 < n {
+        let near: array<Int32> = this.LanesNear(p, radius);
+        for i in near {
             let count: Int32 = Cast<Int32>(this.m_carLanes[i + 1]);
             let p0: Int32 = i + 2;
-            if count < 2 || p0 + count * 3 > n {
-                i = n;
-            } else {
+            if count >= 2 {
                 let k: Int32 = 0;
                 while k < count - 1 {
                     let o: Int32 = p0 + k * 3;
@@ -1171,7 +1169,6 @@ public class GRSpawner extends ScriptableSystem {
                     }
                     k += 1;
                 }
-                i = p0 + count * 3;
             }
         }
         return bestD;
@@ -1678,6 +1675,11 @@ public class GRSpawner extends ScriptableSystem {
 
     public func MarkHeadRemoved(id: EntityID) {
         this.MarkPermanentDeath(id, "decapitacion");
+    }
+
+    // 2026-12-30 (RedFalcon: "treat it the same"): a body torn apart, also when it was already down, is as final as a lost head.
+    public func MarkBlownApart(id: EntityID) {
+        this.MarkPermanentDeath(id, "cuerpo destrozado");
     }
 
     // 2026-12-11 (RedFalcon: "black wall kills... theres no saving them so potentially they should be treated like
@@ -3079,14 +3081,11 @@ public class GRSpawner extends ScriptableSystem {
         let candPos: array<Vector4>;
         let candDir: array<Vector4>;
         let candScore: array<Float>;
-        let n: Int32 = ArraySize(this.m_carLanes);
-        let i: Int32 = 0;
-        while i + 1 < n {
+        let near: array<Int32> = this.LanesNear(vPos, maxD);
+        for i in near {
             let count: Int32 = Cast<Int32>(this.m_carLanes[i + 1]);
             let p0: Int32 = i + 2;
-            if count < 2 || p0 + count * 3 > n {
-                i = n;
-            } else {
+            if count >= 2 {
                 let ownLane: Int32 = -1; // is this the lane V drives on: -1 = not checked yet
                 let k: Int32 = 0;
                 while k < count - 1 {
@@ -3138,7 +3137,6 @@ public class GRSpawner extends ScriptableSystem {
                     }
                     k += 1;
                 }
-                i = p0 + count * 3;
             }
         }
         let total: Int32 = ArraySize(candPos);
@@ -9030,6 +9028,21 @@ public class GRSpawner extends ScriptableSystem {
     // flags, pointCount, then x, y, z per point. Loaded once, on the first test.
     private let m_carLanes: array<Float>;
     private let m_carLanesLoaded: Bool;
+    // 2026-12-30 (RedProfiler: one lookup read all 15,906 lanes, ~80 ms; a car raid froze the game 6 s): the lanes by 50 m
+    // square, built by build_lanes.py. m_laneCell = where each square's list starts in m_laneCellLane (lane numbers,
+    // ascending), m_laneOff = where each lane starts in m_carLanes.
+    private let m_laneOff: array<Int32>;
+    private let m_laneCell: array<Int32>;
+    private let m_laneCellLane: array<Int32>;
+    private let m_laneSeen: array<Int32>;
+    private let m_laneStamp: Int32;
+    private let m_laneCols: Int32;
+    private let m_laneRows: Int32;
+    private let m_laneSize: Float;
+    private let m_laneMinX: Float;
+    private let m_laneMinY: Float;
+    private let m_laneLoadGroup: Int32;
+    private let m_laneLoadBlock: Int32;
     private let m_devLaneSpawn: Bool;
     private let m_devCarWatchUntil: Float;
     private let m_devCarSpawn: Vector4;
@@ -9049,15 +9062,22 @@ public class GRSpawner extends ScriptableSystem {
     // Closest point on any car lane to `target` (3D, so an overpass above doesn't win over the street below).
     // Returns the distance, or -1 if there are no lanes.
     private func NearestLanePoint(target: Vector4, out best: Vector4) -> Float {
+        let radius: Float = 100.0;
+        let d: Float = this.NearestLanePointIn(target, radius, best);
+        while (d < 0.0 || d > radius) && radius < 30000.0 {
+            radius *= 4.0;
+            d = this.NearestLanePointIn(target, radius, best);
+        }
+        return d;
+    }
+
+    private func NearestLanePointIn(target: Vector4, radius: Float, out best: Vector4) -> Float {
         let bestD: Float = -1.0;
-        let n: Int32 = ArraySize(this.m_carLanes);
-        let i: Int32 = 0;
-        while i + 1 < n {
+        let near: array<Int32> = this.LanesNear(target, radius);
+        for i in near {
             let count: Int32 = Cast<Int32>(this.m_carLanes[i + 1]);
             let p0: Int32 = i + 2;
-            if count < 2 || p0 + count * 3 > n {
-                i = n;
-            } else {
+            if count >= 2 {
                 let k: Int32 = 0;
                 while k < count - 1 {
                     let o: Int32 = p0 + k * 3;
@@ -9074,7 +9094,6 @@ public class GRSpawner extends ScriptableSystem {
                     }
                     k += 1;
                 }
-                i = p0 + count * 3;
             }
         }
         return bestD;
@@ -9149,21 +9168,127 @@ public class GRSpawner extends ScriptableSystem {
     }
 
     private func LoadCarLanes() -> Bool {
+        while !this.m_carLanesLoaded {
+            this.LoadCarLanesStep();
+        }
+        return ArraySize(this.m_carLanes) > 0;
+    }
+
+    // One block of the lane map (2026-12-30: Tick loads one a second in the background, so the first car event after a load
+    // doesn't have to read it all at once).
+    private func LoadCarLanesStep() {
         if this.m_carLanesLoaded {
-            return ArraySize(this.m_carLanes) > 0;
+            return;
+        }
+        let name: String = this.m_laneLoadGroup == 0 ? "car" : (this.m_laneLoadGroup == 1 ? "carOff" : (this.m_laneLoadGroup == 2 ? "carCell" : "carCellLane"));
+        let blocks: Int32 = TweakDBInterface.GetInt(TDBID.Create("GRLanes." + name + "Blocks"), 0);
+        if this.m_laneLoadBlock < blocks {
+            let part: array<Float> = TweakDBInterface.GetFloatArray(TDBID.Create("GRLanes." + name + "_" + IntToString(this.m_laneLoadBlock)));
+            if this.m_laneLoadGroup == 0 {
+                for v in part {
+                    ArrayPush(this.m_carLanes, v);
+                }
+            } else if this.m_laneLoadGroup == 1 {
+                for v in part {
+                    ArrayPush(this.m_laneOff, Cast<Int32>(v));
+                }
+            } else if this.m_laneLoadGroup == 2 {
+                for v in part {
+                    ArrayPush(this.m_laneCell, Cast<Int32>(v));
+                }
+            } else {
+                for v in part {
+                    ArrayPush(this.m_laneCellLane, Cast<Int32>(v));
+                }
+            }
+            this.m_laneLoadBlock += 1;
+            return;
+        }
+        this.m_laneLoadBlock = 0;
+        this.m_laneLoadGroup += 1;
+        if this.m_laneLoadGroup < 4 {
+            return;
         }
         this.m_carLanesLoaded = true;
-        let blocks: Int32 = TweakDBInterface.GetInt(t"GRLanes.carBlocks", 0);
-        let b: Int32 = 0;
-        while b < blocks {
-            let part: array<Float> = TweakDBInterface.GetFloatArray(TDBID.Create("GRLanes.car_" + IntToString(b)));
-            for v in part {
-                ArrayPush(this.m_carLanes, v);
-            }
-            b += 1;
+        this.m_laneCols = TweakDBInterface.GetInt(t"GRLanes.gridCols", 0);
+        this.m_laneRows = TweakDBInterface.GetInt(t"GRLanes.gridRows", 0);
+        this.m_laneSize = Cast<Float>(TweakDBInterface.GetInt(t"GRLanes.gridCell", 50));
+        this.m_laneMinX = Cast<Float>(TweakDBInterface.GetInt(t"GRLanes.gridMinX", 0));
+        this.m_laneMinY = Cast<Float>(TweakDBInterface.GetInt(t"GRLanes.gridMinY", 0));
+        let squares: Int32 = this.m_laneCols * this.m_laneRows;
+        if squares == 0 || ArraySize(this.m_laneCell) != squares + 1 || ArraySize(this.m_laneCellLane) != this.m_laneCell[squares] {
+            GRDebugLog(this.GetGameInstance(), "Carriles: datos incompletos (lanes.yaml viejo o sin TweakXL), no se usan", "Spawner");
+            ArrayClear(this.m_carLanes);
+            return;
         }
-        GRDebugLog(this.GetGameInstance(), "Carriles: " + IntToString(blocks) + " bloques, " + IntToString(ArraySize(this.m_carLanes)) + " valores cargados", "Spawner");
-        return ArraySize(this.m_carLanes) > 0;
+        ArrayResize(this.m_laneSeen, ArraySize(this.m_laneOff));
+        GRDebugLog(this.GetGameInstance(), "Carriles: " + IntToString(ArraySize(this.m_laneOff)) + " carriles, " + IntToString(ArraySize(this.m_carLanes)) + " valores, "
+            + IntToString(squares) + " cuadros cargados", "Spawner");
+    }
+
+    // Where each lane that comes within `radius` m of `center` (flat) starts in m_carLanes, in the lane map's own order. Goes by
+    // whole squares, so lanes a bit further off are in it too: callers still check the distance.
+    private func LanesNear(center: Vector4, radius: Float) -> array<Int32> {
+        let found: array<Int32>;
+        if ArraySize(this.m_laneSeen) == 0 {
+            return found;
+        }
+        let r: Float = radius + 1.0;
+        let x0: Int32 = Max(0, FloorF((center.X - r - this.m_laneMinX) / this.m_laneSize));
+        let x1: Int32 = Min(this.m_laneCols - 1, FloorF((center.X + r - this.m_laneMinX) / this.m_laneSize));
+        let y0: Int32 = Max(0, FloorF((center.Y - r - this.m_laneMinY) / this.m_laneSize));
+        let y1: Int32 = Min(this.m_laneRows - 1, FloorF((center.Y + r - this.m_laneMinY) / this.m_laneSize));
+        this.m_laneStamp += 1;
+        let lanes: array<Int32>;
+        let low: Int32 = ArraySize(this.m_laneSeen);
+        let high: Int32 = -1;
+        let y: Int32 = y0;
+        while y <= y1 {
+            let x: Int32 = x0;
+            while x <= x1 {
+                let square: Int32 = y * this.m_laneCols + x;
+                let k: Int32 = this.m_laneCell[square];
+                let end: Int32 = this.m_laneCell[square + 1];
+                while k < end {
+                    let lane: Int32 = this.m_laneCellLane[k];
+                    if this.m_laneSeen[lane] != this.m_laneStamp {
+                        this.m_laneSeen[lane] = this.m_laneStamp;
+                        ArrayPush(lanes, lane);
+                        low = Min(low, lane);
+                        high = Max(high, lane);
+                    }
+                    k += 1;
+                }
+                x += 1;
+            }
+            y += 1;
+        }
+        // Back in lane order, as the whole-map loops had it (it decides ties): a few by insertion, many by reading the marks.
+        if ArraySize(lanes) <= 120 {
+            let a: Int32 = 1;
+            while a < ArraySize(lanes) {
+                let v: Int32 = lanes[a];
+                let b: Int32 = a - 1;
+                while b >= 0 && lanes[b] > v {
+                    lanes[b + 1] = lanes[b];
+                    b -= 1;
+                }
+                lanes[b + 1] = v;
+                a += 1;
+            }
+            for sorted in lanes {
+                ArrayPush(found, this.m_laneOff[sorted]);
+            }
+            return found;
+        }
+        let m: Int32 = low;
+        while m <= high {
+            if this.m_laneSeen[m] == this.m_laneStamp {
+                ArrayPush(found, this.m_laneOff[m]);
+            }
+            m += 1;
+        }
+        return found;
     }
 
     // mode 0 = lane-spawned vehicle ambush (drives to V), 1 = lane-spawned car drives to `gang`'s stronghold, -1 = clear.
@@ -9209,15 +9334,12 @@ public class GRSpawner extends ScriptableSystem {
         let candFlags: array<Int32>;
         let ringHigh: Int32 = 0;
         let ringPastV: Int32 = 0;
-        let n: Int32 = ArraySize(this.m_carLanes);
-        let i: Int32 = 0;
-        while i + 1 < n {
+        let near: array<Int32> = this.LanesNear(playerPos, maxD);
+        for i in near {
             let flags: Int32 = Cast<Int32>(this.m_carLanes[i]);
             let count: Int32 = Cast<Int32>(this.m_carLanes[i + 1]);
             let p0: Int32 = i + 2;
-            if count < 2 || p0 + count * 3 > n {
-                i = n;
-            } else {
+            if count >= 2 {
                 let k: Int32 = 0;
                 while k < count - 1 {
                     let o: Int32 = p0 + k * 3;
@@ -9265,7 +9387,6 @@ public class GRSpawner extends ScriptableSystem {
                     }
                     k += 1;
                 }
-                i = p0 + count * 3;
             }
         }
         let total: Int32 = ArraySize(candPos);
@@ -9453,6 +9574,7 @@ public class GRSpawner extends ScriptableSystem {
     public func Tick() {
         let gi: GameInstance = this.GetGameInstance();
         this.TickDevWalkHome();
+        this.LoadCarLanesStep();
         let twr: ref<GRTWRWatch> = GRTWRWatch.Get(gi);
         if IsDefined(twr) {
             twr.Tick();
@@ -13660,16 +13782,13 @@ public class GRSpawner extends ScriptableSystem {
 
     // The lane segment `pos` lies on (within 3 m, heading within 45 deg of `fwd`): first point index, point count, segment.
     private func LaneFind(pos: Vector4, fwd: Vector4, out p0: Int32, out count: Int32, out seg: Int32) -> Bool {
-        let n: Int32 = ArraySize(this.m_carLanes);
         let best: Float = 3.0;
         let found: Bool = false;
-        let i: Int32 = 0;
-        while i + 1 < n {
+        let near: array<Int32> = this.LanesNear(pos, 3.0);
+        for i in near {
             let cnt: Int32 = Cast<Int32>(this.m_carLanes[i + 1]);
             let q0: Int32 = i + 2;
-            if cnt < 2 || q0 + cnt * 3 > n {
-                i = n;
-            } else {
+            if cnt >= 2 {
                 let k: Int32 = 0;
                 while k < cnt - 1 {
                     let a: Vector4 = this.LaneVertex(q0, k);
@@ -13691,7 +13810,6 @@ public class GRSpawner extends ScriptableSystem {
                     }
                     k += 1;
                 }
-                i = q0 + cnt * 3;
             }
         }
         return found;
@@ -13705,16 +13823,13 @@ public class GRSpawner extends ScriptableSystem {
     // A lane whose last point is where `cur` is (within 3 m across, 3 m up/down) and whose last segment keeps roughly the
     // same heading (within 60 deg of `dir`): the lane that feeds into this one.
     private func LaneFindPrev(cur: Vector4, dir: Vector4, skip: Int32, out p0: Int32, out count: Int32) -> Bool {
-        let n: Int32 = ArraySize(this.m_carLanes);
         let best: Float = 3.0;
         let found: Bool = false;
-        let i: Int32 = 0;
-        while i + 1 < n {
+        let near: array<Int32> = this.LanesNear(cur, 3.0);
+        for i in near {
             let cnt: Int32 = Cast<Int32>(this.m_carLanes[i + 1]);
             let q0: Int32 = i + 2;
-            if cnt < 2 || q0 + cnt * 3 > n {
-                i = n;
-            } else {
+            if cnt >= 2 {
                 if q0 != skip {
                     let last: Vector4 = this.LaneVertex(q0, cnt - 1);
                     let d: Float = Vector4.Distance2D(last, cur);
@@ -13729,7 +13844,6 @@ public class GRSpawner extends ScriptableSystem {
                         }
                     }
                 }
-                i = q0 + cnt * 3;
             }
         }
         return found;
@@ -13789,16 +13903,13 @@ public class GRSpawner extends ScriptableSystem {
     // A lane whose first point is where `cur` is (within 3 m across, 3 m up/down) and whose first segment keeps roughly
     // the same heading (within 60 deg of `dir`): the lane this one feeds into.
     private func LaneFindNext(cur: Vector4, dir: Vector4, skip: Int32, out p0: Int32, out count: Int32) -> Bool {
-        let n: Int32 = ArraySize(this.m_carLanes);
         let best: Float = 3.0;
         let found: Bool = false;
-        let i: Int32 = 0;
-        while i + 1 < n {
+        let near: array<Int32> = this.LanesNear(cur, 3.0);
+        for i in near {
             let cnt: Int32 = Cast<Int32>(this.m_carLanes[i + 1]);
             let q0: Int32 = i + 2;
-            if cnt < 2 || q0 + cnt * 3 > n {
-                i = n;
-            } else {
+            if cnt >= 2 {
                 if q0 != skip {
                     let first: Vector4 = this.LaneVertex(q0, 0);
                     let d: Float = Vector4.Distance2D(first, cur);
@@ -13813,7 +13924,6 @@ public class GRSpawner extends ScriptableSystem {
                         }
                     }
                 }
-                i = q0 + cnt * 3;
             }
         }
         return found;
@@ -13893,14 +14003,11 @@ public class GRSpawner extends ScriptableSystem {
                 pv = Vector4.Distance2D(p, vPos);
             }
             if walked && pv >= 35.0 && pv <= 75.0 {
-                let n: Int32 = ArraySize(this.m_carLanes);
-                let i: Int32 = 0;
-                while i + 1 < n {
+                let near: array<Int32> = this.LanesNear(p, 14.0);
+                for i in near {
                     let cnt: Int32 = Cast<Int32>(this.m_carLanes[i + 1]);
                     let q0: Int32 = i + 2;
-                    if cnt < 2 || q0 + cnt * 3 > n {
-                        i = n;
-                    } else {
+                    if cnt >= 2 {
                         let last: Vector4 = this.LaneVertex(q0, cnt - 1);
                         if Vector4.Distance2D(last, p) < 14.0 && AbsF(last.Z - p.Z) < 3.0 {
                             let ld: Vector4 = last - this.LaneVertex(q0, cnt - 2);
@@ -13917,7 +14024,6 @@ public class GRSpawner extends ScriptableSystem {
                                 ArrayPush(juncDirs, d);
                             }
                         }
-                        i = q0 + cnt * 3;
                     }
                 }
             }
@@ -15363,14 +15469,11 @@ public class GRSpawner extends ScriptableSystem {
     // Car-lane points (every ~5 m along each lane segment) between minD and maxD from `center` and within 6 m of its
     // height (no overpasses), from the lane data LoadCarLanes keeps (flags, count, then count x/y/z).
     private func RoadPointsNear(center: Vector4, minD: Float, maxD: Float, out pts: array<Vector4>) {
-        let n: Int32 = ArraySize(this.m_carLanes);
-        let i: Int32 = 0;
-        while i + 1 < n {
+        let near: array<Int32> = this.LanesNear(center, maxD);
+        for i in near {
             let count: Int32 = Cast<Int32>(this.m_carLanes[i + 1]);
             let p0: Int32 = i + 2;
-            if count < 2 || p0 + count * 3 > n {
-                i = n;
-            } else {
+            if count >= 2 {
                 let k: Int32 = 0;
                 while k < count - 1 {
                     let o: Int32 = p0 + k * 3;
@@ -15392,7 +15495,6 @@ public class GRSpawner extends ScriptableSystem {
                     }
                     k += 1;
                 }
-                i = p0 + count * 3;
             }
         }
     }

@@ -32,6 +32,8 @@ public class GRMenuEntry {
 
 public class GRMenuData extends ScriptableSystem {
     private let m_entries: array<ref<GRMenuEntry>>;
+    private let m_byId: array<ref<GRMenuEntry>>; // the same entries, at their Nemesis id
+    private let m_stamp: Int32;                  // set by init.lua once this holds the whole list; 0 = new system, send it all
     private let m_gangs: array<String>;
     private let m_vacancyGangs: array<String>;
     private let m_vacancyBoss: array<String>;
@@ -196,7 +198,14 @@ public class GRMenuData extends ScriptableSystem {
 
     public func Clear() {
         ArrayClear(this.m_entries);
+        ArrayClear(this.m_byId);
         ArrayClear(this.m_gangs);
+        this.m_stamp = 0;
+        this.ClearInfo();
+    }
+
+    // Everything but the Nemesis list.
+    public func ClearInfo() {
         ArrayClear(this.m_vacancyGangs);
         ArrayClear(this.m_vacancyBoss);
         ArrayClear(this.m_vacancyLieutenant);
@@ -212,6 +221,57 @@ public class GRMenuData extends ScriptableSystem {
         ArrayClear(this.m_sNotes);
         ArrayClear(this.m_rDays);
         ArrayClear(this.m_rTexts);
+    }
+
+    public func GetStamp() -> Int32 {
+        return this.m_stamp;
+    }
+
+    public func SetStamp(stamp: Int32) {
+        this.m_stamp = stamp;
+    }
+
+    // 2026-12-30 (RedProfiler: resending all 668 Nemeses every 30 s was a 70-150 ms hitch): init.lua now adds only new or
+    // changed ones (they land at the end) and then gives the whole order here, as ids separated by commas. A Nemesis added
+    // again replaces the old entry; one that isn't in the order is dropped.
+    public func Arrange(order: String) {
+        let byId: array<ref<GRMenuEntry>>;
+        for entry in this.m_entries {
+            if entry.id >= 0 {
+                if entry.id >= ArraySize(byId) {
+                    ArrayResize(byId, entry.id + 1);
+                }
+                byId[entry.id] = entry;
+            }
+        }
+        let entries: array<ref<GRMenuEntry>>;
+        let sorted: array<ref<GRMenuEntry>>;
+        let gangs: array<String>;
+        ArrayResize(sorted, ArraySize(byId));
+        let lastGang: String = "";
+        let ids: array<String> = StrSplit(order, ",");
+        for part in ids {
+            let id: Int32 = StringToInt(part, -1);
+            if id >= 0 && id < ArraySize(byId) && IsDefined(byId[id]) {
+                let entry: ref<GRMenuEntry> = byId[id];
+                ArrayPush(entries, entry);
+                sorted[id] = entry;
+                if NotEquals(entry.gangKey, lastGang) { // the list is grouped by gang
+                    lastGang = entry.gangKey;
+                    ArrayPush(gangs, lastGang);
+                }
+            }
+        }
+        this.m_entries = entries;
+        this.m_byId = sorted;
+        this.m_gangs = gangs;
+    }
+
+    public func FindEntry(id: Int32) -> ref<GRMenuEntry> {
+        if id < 0 || id >= ArraySize(this.m_byId) {
+            return null;
+        }
+        return this.m_byId[id];
     }
 
     public func Add(gangKey: String, gang: String, rank: Int32, dead: Bool, name: String, title: String, known: Bool, renown: Int32) {

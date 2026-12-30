@@ -122,10 +122,7 @@ local function recruit(campaign, gang, rank, ctx, origin)
     if not recordID then return nil end
 
     local gender = (string.match(recordID, "_[wf][a-z]$") and "Female") or "Male"
-    local taken = {}
-    for _, other in ipairs(campaign.nemeses) do
-        if other.gang == gang and other.name then taken[other.name] = true end
-    end
+    local taken = Hierarchy.takenNames(campaign, gang)
     local name, titleEn, titleEs = Names.generate(gang, gender, "promoted", taken)
     local n = ctx.addNemesis({
         name = name, titleEn = titleEn, titleEs = titleEs,
@@ -394,6 +391,63 @@ local function cullExcess(campaign, gang, ctx)
     end
     -- one notification per gang (RedFalcon 2026-12-10), History keeps a line per soldier
     if #known > 0 then ctx.event("culledGang", known[1], nil, #known) end
+end
+
+-- Names a new Nemesis of the gang can't get: everyone on the list, dead included, and the fallen removed from it
+-- (History finds people by name, so a second one would show the first one's past).
+function Hierarchy.takenNames(campaign, gang)
+    local taken = {}
+    for _, other in ipairs(campaign.nemeses) do
+        if other.gang == gang and other.name then taken[other.name] = true end
+    end
+    for _, name in ipairs(campaign.goneNames and campaign.goneNames[gang] or {}) do taken[name] = true end
+    return taken
+end
+
+-- 2026-12-30 (RedFalcon: "keep only the most recent 20 killed nemeses ... of each gang", "adjustable from 0 (all) to 30"):
+-- removes the fallen past the `max` most recent of each gang, for good. Kept anyway: one who may still come back, died in
+-- the last `recentDays` days (War.recentLosses counts them) or keep(n). before() runs once ahead of the first removal;
+-- false = remove nothing. Returns how many went.
+function Hierarchy.trimFallen(campaign, max, day, recentDays, keep, before)
+    if not max or max <= 0 then return 0 end
+    local fallen = {}
+    for _, n in ipairs(campaign.nemeses) do
+        if n.status == "dead" and n.gang then
+            fallen[n.gang] = fallen[n.gang] or {}
+            table.insert(fallen[n.gang], n)
+        end
+    end
+    local gone, count = {}, 0
+    for _, list in pairs(fallen) do
+        table.sort(list, function(a, b)
+            if (a.diedAt or 0) ~= (b.diedAt or 0) then return (a.diedAt or 0) > (b.diedAt or 0) end
+            return (a.id or 0) > (b.id or 0)
+        end)
+        for i = max + 1, #list do
+            local n = list[i]
+            if not (n.returnDay and not n.confirmed) and not (n.deathDay and day - n.deathDay <= recentDays) and not keep(n) then
+                gone[n] = true
+                count = count + 1
+            end
+        end
+    end
+    if count == 0 or not before() then return 0 end
+    local left, maxId = {}, 0
+    campaign.goneNames = campaign.goneNames or {}
+    for _, n in ipairs(campaign.nemeses) do
+        maxId = math.max(maxId, n.id or 0)
+        if gone[n] then
+            if n.name then
+                campaign.goneNames[n.gang] = campaign.goneNames[n.gang] or {}
+                table.insert(campaign.goneNames[n.gang], n.name)
+            end
+        else
+            left[#left + 1] = n
+        end
+    end
+    campaign.nextId = math.max(campaign.nextId or 0, maxId) -- ids are never reused
+    campaign.nemeses = left
+    return count
 end
 
 local function enforceCaps(campaign, gang, ctx)

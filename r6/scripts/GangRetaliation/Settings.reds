@@ -135,6 +135,17 @@ public class GRSettings extends ScriptableSystem {
     @runtimeProperty("ModSettings.max", "12")
     public let maxPerGang: Int32 = 8;
 
+    // 2026-12-30: dead Nemeses kept per gang (init.lua GR.trimFallen); 0 = all of them.
+    @runtimeProperty("ModSettings.mod", "GR-ModName")
+    @runtimeProperty("ModSettings.category", "GR-CatGeneral")
+    @runtimeProperty("ModSettings.category.order", "10")
+    @runtimeProperty("ModSettings.displayName", "GR-SetMaxFallen")
+    @runtimeProperty("ModSettings.description", "GR-SetMaxFallenDesc")
+    @runtimeProperty("ModSettings.step", "1")
+    @runtimeProperty("ModSettings.min", "0")
+    @runtimeProperty("ModSettings.max", "30")
+    public let maxFallen: Int32 = 20;
+
     @runtimeProperty("ModSettings.mod", "GR-ModName")
     @runtimeProperty("ModSettings.category", "GR-CatGeneral")
     @runtimeProperty("ModSettings.category.order", "10")

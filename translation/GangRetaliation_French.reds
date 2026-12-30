@@ -44,6 +44,8 @@ public class GRFrench extends GRTranslation {
         this.Text("GR-MenuPlaceBottom", "Both beside Database");
         this.Text("GR-SetMaxPerGang", "Max Nemeses per gang");
         this.Text("GR-SetMaxPerGangDesc", "How many named enemies each gang hierarchy can hold.");
+        this.Text("GR-SetMaxFallen", "Fallen Nemeses kept per gang (0 = all)");
+        this.Text("GR-SetMaxFallenDesc", "How many of its most recently fallen Nemeses each gang keeps. Older ones are removed for good: raising this later does not bring them back. 0 keeps all of them. Larger Nemesis lists can cause slowness and stutter, especially in long campaigns.");
         this.Text("GR-SetIntelDropChance", "Intel shard drop chance (%)");
         this.Text("GR-SetIntelDropChanceDesc", "Chance an intel shard drops on a downed rank-and-file gang member, dead or knocked out. Named Nemeses always drop one.");
         this.Text("GR-SetBossBar", "Nemesis boss bar");
@@ -280,7 +282,7 @@ public class GRFrench extends GRTranslation {
         this.Text("GR-MenuNoTerritory", "The territory map appears a few seconds after loading a save.");
         this.Text("GR-MenuHintView", "CHANGE VIEW");
         this.Text("GR-SetReturnChance", "Return from the dead (%)");
-        this.Text("GR-SetReturnChanceDesc", "Chance that a dead Nemesis comes back rebuilt with chrome. Headshots, explosions and dismemberment kill them for good; knocked-out ones always come back.");
+        this.Text("GR-SetReturnChanceDesc", "Chance that a dead Nemesis comes back rebuilt with chrome. Headshot and explosion kills, losing their head or being blown apart are permanent. Losing an arm or leg is not. Knocked-out ones always come back.");
         this.Text("GR-MsgNemesisConfirmed", "%s is dead. For good this time.");
         this.Text("GR-MsgReturned", "%s is back from the dead, rebuilt with chrome. They are coming for you.");
         this.Text("GR-MsgReturnedKnockedOut", "%s was recovered and has been upgraded with chrome. Watch your back.");

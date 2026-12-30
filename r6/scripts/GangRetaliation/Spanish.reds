@@ -29,6 +29,8 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-MenuPlaceBottom", "Ambos junto a Base de datos");
         this.Text("GR-SetMaxPerGang", "Máximo de Némesis por banda");
         this.Text("GR-SetMaxPerGangDesc", "Cuántos enemigos con nombre puede tener la jerarquía de cada banda.");
+        this.Text("GR-SetMaxFallen", "Némesis caídos por banda (0 = todos)");
+        this.Text("GR-SetMaxFallenDesc", "Cuántos de sus Némesis caídos más recientes conserva cada banda. Los más antiguos se eliminan para siempre: subir este valor después no los recupera. Con 0 se conservan todos. Las listas de Némesis más grandes pueden causar lentitud y tirones, sobre todo en campañas largas.");
         this.Text("GR-SetIntelDropChance", "Probabilidad de fragmento de información (%)");
         this.Text("GR-SetIntelDropChanceDesc", "Probabilidad de que un fragmento de información caiga de un miembro de banda común derribado, muerto o inconsciente. Los Némesis con nombre siempre lo dejan.");
         this.Text("GR-SetBossBar", "Barra de jefe de los Némesis");
@@ -269,7 +271,7 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-MenuNoTerritory", "El mapa de territorio aparece unos segundos después de cargar la partida.");
         this.Text("GR-MenuHintView", "CAMBIAR VISTA");
         this.Text("GR-SetReturnChance", "Volver de la muerte (%)");
-        this.Text("GR-SetReturnChanceDesc", "Probabilidad de que un Némesis muerto vuelva reconstruido con cyberware. Los disparos a la cabeza, las explosiones y el desmembramiento lo matan para siempre; si lo dejas inconsciente, vuelve siempre.");
+        this.Text("GR-SetReturnChanceDesc", "Probabilidad de que un Némesis muerto vuelva reconstruido con cyberware. Las muertes por disparo a la cabeza o explosión, perder la cabeza o quedar destrozado son definitivas. Perder un brazo o una pierna no. Si lo dejas inconsciente, vuelve siempre.");
         this.Text("GR-MsgNemesisConfirmed", "%s ha muerto. Esta vez de verdad.");
         this.Text("GR-MsgReturned", "%s ha vuelto de la muerte, reconstruido con cyberware. Va a por ti.");
         this.Text("GR-MsgReturnedKnockedOut", "%s fue recuperado y mejorado con cyberware. Cuídate las espaldas.");

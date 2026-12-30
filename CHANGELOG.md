@@ -5,12 +5,16 @@
 ### English
 
 #### Added
+- New setting **Fallen Nemeses kept per gang** (0 to 30, default 20): each gang keeps only its most recently fallen Nemeses, and older ones are removed for good. Set it to 0 to keep all of them, but larger lists can cause slowness and stutter. **To keep every fallen Nemesis from an existing campaign, set it to 0 right after updating.** A copy of the data file is saved before the first cleanup.
 - New setting **Flee after losing an arm**, separate from **Last one standing flees**: turning one off no longer turns off the other. It is on by default.
 - **Combat Evolved:** the first time it is found, **Last one standing flees** is turned off, because Combat Evolved has its own panic. This happens once, so you can turn it back on. **Flee after losing an arm** stays as it is.
 - **Combat Evolved:** enemies who run out of ammo and drop out of the fight, or stand still unarmed for 10 seconds, now run away, unless there is a gun nearby to pick up. They don't become Nemeses. **Flee after losing an arm** turns this on or off.
 - **Night City Remembers:** gang size and gang wars now affect each other. A gang V has thinned out fights its wars with less strength, wars cost both sides members, and turf brings new recruits. The Territory screen shows how many members a weakened gang has left. Larger gangs also get more of the bounties. New setting in the War section, on by default; needs Night City Remembers 3.10.0 or newer.
 
 #### Changed
+- **Performance:** gang wars and car hunts by car no longer freeze the game for several seconds when they start. Car ambushes, chases and fleeing Nemeses also cause less stutter, and so does the Nemesis list, which used to be rebuilt every 30 seconds.
+- **Safer saving:** Nemesis data is now saved in small steps, which avoids a short stutter, and a second copy is kept. If a crash ever damages the main file, the mod loads the copy instead of starting over.
+- A Nemesis whose body is blown apart is now dead for good, even if they were already down. The return chance setting's description now also says correctly which deaths are permanent.
 - A ganger who runs after losing an arm no longer stops the last one standing from fleeing in the same fight.
 - Gang wars and Nemesis changes now update as soon as a new day starts. Before, skipping time several times in a row could count as a single day.
 - Car chases start better: the crew starts closer, on the same road level as V, and already at speed.
@@ -54,12 +58,16 @@
 ### Español
 
 #### Añadido
+- Nuevo ajuste **Némesis caídos por banda** (de 0 a 30, por defecto 20): cada banda conserva solo sus Némesis caídos más recientes, y los más antiguos se eliminan para siempre. Con 0 se conservan todos, pero las listas más grandes pueden causar lentitud y tirones. **Para conservar todos los Némesis caídos de una campaña existente, hay que ponerlo en 0 justo después de actualizar.** Se guarda una copia del archivo de datos antes de la primera limpieza.
 - Nuevo ajuste **Huir al perder un brazo**, separado de **El último en pie huye**: desactivar uno ya no desactiva el otro. Está activado por defecto.
 - **Combat Evolved:** la primera vez que se detecta, **El último en pie huye** se desactiva, porque Combat Evolved ya tiene su propio pánico. Ocurre una sola vez, así que puedes volver a activarlo. **Huir al perder un brazo** se queda como está.
 - **Combat Evolved:** los enemigos que se quedan sin munición y dejan de pelear, o pasan 10 segundos quietos y sin arma, ahora huyen, salvo que haya un arma cerca que recoger. No se convierten en Nemeses. **Huir al perder un brazo** lo activa o desactiva.
 - **Night City Remembers:** el tamaño de las bandas y las guerras ahora se afectan entre sí. Una banda diezmada por V libra sus guerras con menos fuerza, las guerras cuestan miembros a ambos bandos y el territorio atrae nuevos reclutas. La pantalla de Territorio muestra cuántos miembros le quedan a una banda debilitada. Las bandas más grandes también reciben más de las recompensas. Nuevo ajuste en la sección Guerra, activado por defecto; requiere Night City Remembers 3.10.0 o posterior.
 
 #### Cambiado
+- **Rendimiento:** las guerras de bandas y cacerías en auto ya no congelan el juego varios segundos al empezar. Las emboscadas en auto, las persecuciones y los Némesis que huyen también causan menos tirones, igual que la lista de Némesis, que antes se rehacía cada 30 segundos.
+- **Guardado más seguro:** los datos de los Némesis ahora se guardan en pasos pequeños, lo que evita un tirón breve, y se conserva una segunda copia. Si un cierre inesperado daña el archivo principal, el mod carga la copia en vez de empezar de cero.
+- Un Némesis cuyo cuerpo queda destrozado ahora muere para siempre, aunque ya estuviera en el suelo. La descripción de la probabilidad de regreso también indica bien qué muertes son definitivas.
 - Un pandillero que huye tras perder un brazo ya no impide que el último en pie huya en la misma pelea.
 - Las guerras de bandas y los cambios de los Némesis se actualizan en cuanto empieza un nuevo día. Antes, saltar el tiempo varias veces seguidas podía contar como un solo día.
 - Las persecuciones en auto empiezan mejor: la banda aparece más cerca, al mismo nivel de la calle que V y ya en marcha.

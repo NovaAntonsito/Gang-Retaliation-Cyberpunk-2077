@@ -2041,13 +2041,8 @@ public class GRBounties extends ScriptableSystem {
     }
 
     public func FindEntry(nemesisId: Int32) -> ref<GRMenuEntry> {
-        let entries: array<ref<GRMenuEntry>> = this.Entries();
-        for entry in entries {
-            if entry.id == nemesisId {
-                return entry;
-            }
-        }
-        return null;
+        let data: ref<GRMenuData> = GRMenuData.Get(this.GetGameInstance());
+        return IsDefined(data) ? data.FindEntry(nemesisId) : null;
     }
 
     private func NameOf(nemesisId: Int32) -> String {
@@ -2230,6 +2225,11 @@ public class GRBounties extends ScriptableSystem {
     // Public analog of OpenIndex for the Nemesis/GANGS screen's bounty badge (Menu.reds AddCard/FillDetailInfo).
     public func HasOpenBounty(nemesisId: Int32) -> Bool {
         return this.OpenIndex(nemesisId) >= 0;
+    }
+
+    // Any contract on them still listed, open or closed: GR.trimFallen (init.lua) keeps those, the list shows their name.
+    public func HasAnyBounty(nemesisId: Int32) -> Bool {
+        return ArrayContains(this.m_ids, nemesisId);
     }
 
     // 2026-12-10 (RedFalcon): a Nemesis culled by a lowered "Max Nemeses per gang" (init.lua, "culled" event): every
