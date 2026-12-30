@@ -750,7 +750,7 @@ local function tryAmbush(force, warnSeconds, forceVehicle)
     end
     local now = spawner:GetTime()
 
-    GR.pendingAmbush = { id = n.id, due = now + delay, giveUp = now + delay + 1800, vehicle = forceVehicle }
+    GR.pendingAmbush = { id = n.id, due = now + delay, giveUp = now + delay + 1800, vehicle = forceVehicle, forced = force }
     return "sms #" .. n.id .. ", ambush in " .. delay .. " s"
 end
 
@@ -837,7 +837,8 @@ local function updatePendingAmbush()
         return
     end
     local blocker = spawner:GetAmbushBlocker()
-    if blocker == "" then blocker = GR.eventHold(true) end
+    -- 2026-12-30: a dev-button ambush skips the hold here too, not only before its text.
+    if blocker == "" and not pending.forced then blocker = GR.eventHold(true) end
 
     local result = blocker == "" and launchAmbush(n, pending.vehicle) or ("blocked: " .. blocker)
     if not result:match("^spawn failed") and blocker == "" then

@@ -355,6 +355,7 @@ public class GRSpawner extends ScriptableSystem {
     // The crew's car V just shot (OnCarHitByV), and who is getting out of it to fight, since when, and out since when.
     private let m_carHitID: EntityID;
     private let m_carHitPending: Bool;
+    private let m_carHitLogged: EntityID;
     private let m_carOutIDs: array<EntityID>;
     private let m_carOutAt: array<Float>;
     private let m_carOutSent: array<Bool>;
@@ -5982,6 +5983,12 @@ public class GRSpawner extends ScriptableSystem {
 
     // V shot a car (Traits.reds: OnHit and the punctured tire event). Handled in the next tick.
     public func OnCarHitByV(id: EntityID) {
+        // 2026-12-30 (war #660 vs #687): V shot a leaving car's body and nothing here reacted. No line = the hit never got here.
+        if ArraySize(this.m_retreatCars) > 0 && id != this.m_carHitLogged {
+            this.m_carHitLogged = id;
+            GRDebugLog(this.GetGameInstance(), "Auto tiroteado: V le da al auto " + EntityID.ToDebugString(id) + ", se va="
+                + ToString(ArrayContains(this.m_retreatCars, id)) + ", de los nuestros=" + ToString(ArrayContains(this.m_heldCars, id)), "Spawner");
+        }
         if ArrayContains(this.m_retreatCars, id) || (this.IsRaidActive() && ArrayContains(this.m_convoyCars, id)) {
             this.m_carHitID = id;
             this.m_carHitPending = true;
@@ -6085,6 +6092,7 @@ public class GRSpawner extends ScriptableSystem {
         }
         let side: Int32 = this.m_retreatSide[k];
         if side == 1 && !this.m_leaveRival {
+            GRDebugLog(gi, "Auto tiroteado: auto " + IntToString(k + 1) + " es de la policia o Militech, sin cambios", "Spawner");
             return;
         }
         let crew: array<EntityID>;
@@ -6097,6 +6105,7 @@ public class GRSpawner extends ScriptableSystem {
             r += 1;
         }
         if ArraySize(crew) == 0 {
+            GRDebugLog(gi, "Auto tiroteado: auto " + IntToString(k + 1) + " sin gente en la lista (estado " + IntToString(this.m_retreatState[k]) + ")", "Spawner");
             return;
         }
         let dist: Float = Vector4.Distance(car.GetWorldPosition(), player.GetWorldPosition());
@@ -6159,6 +6168,7 @@ public class GRSpawner extends ScriptableSystem {
     // combat for minutes with V out of his reach. Same rule as the first time: nobody fighting V saw V for 30 s = calm, leave.
     private func TickGrudge() {
         this.TurnLeavers();
+        this.CatchLeaverFights();
         let gi: GameInstance = this.GetGameInstance();
         let player: ref<PlayerPuppet> = GetPlayer(gi);
         if ArraySize(this.m_grudgeIDs) == 0 || !IsDefined(player) || !IsDefined(player.GetAttitudeAgent()) {
@@ -6240,6 +6250,56 @@ public class GRSpawner extends ScriptableSystem {
             }
             i -= 1;
         }
+    }
+
+    // 2026-12-30 (convoy war #660 vs #687; RedFalcon: "i hid from tyger claws and they seem stuck"): the winners, neutral and
+    // driving home, got out and fought V without a hit by V on record. On no list, so hiding from them never ended it.
+    // Whoever is on foot and really fights V joins the hostile ones; police and Militech keep their own rules.
+    private func CatchLeaverFights() {
+        let gi: GameInstance = this.GetGameInstance();
+        let player: ref<PlayerPuppet> = GetPlayer(gi);
+        if !IsDefined(player) {
+            return;
+        }
+        let i: Int32 = ArraySize(this.m_leaveIDs) - 1;
+        while i >= 0 {
+            let id: EntityID = this.m_leaveIDs[i];
+            let side: Int32 = this.m_leaveSide[i];
+            let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(gi, id) as ScriptedPuppet;
+            if (side != 1 || this.m_leaveRival) && IsDefined(npc) && !GRDetection.IsNeutralized(npc) && !GRDetection.Runs(gi, id)
+                && !ArrayContains(this.m_grudgeIDs, id) && !VehicleComponent.IsMountedToVehicle(gi, npc) && this.FightsV(npc, player) {
+                GRDebugLog(gi, "Redada: uno que ya se iba pelea con V sin que V le diera, se sigue hasta que lo pierda: "
+                    + TDBID.ToStringDEBUG(npc.GetRecordID()) + "#" + EntityID.ToDebugString(id) + " (bando " + IntToString(side) + ", a "
+                    + IntToString(Cast<Int32>(Vector4.Distance(npc.GetWorldPosition(), player.GetWorldPosition()))) + " m)", "Spawner");
+                this.StopRunHome(id);
+                this.StopBoarding(npc);
+                this.RestartLeftClock(id);
+                ArrayPush(this.m_grudgeIDs, id);
+                ArrayPush(this.m_grudgeSide, side == 3 ? -1 : side);
+                ArrayPush(this.m_grudgeCalm, 0.0);
+                this.m_grudgeSeenAt = this.Now();
+                ArrayErase(this.m_leaveIDs, i);
+                ArrayErase(this.m_leaveSide, i);
+            }
+            i -= 1;
+        }
+    }
+
+    // In combat, hostile to V and V is among his threats.
+    private func FightsV(npc: ref<ScriptedPuppet>, player: ref<PlayerPuppet>) -> Bool {
+        let tracker: ref<TargetTrackerComponent> = npc.GetTargetTrackerComponent();
+        if !IsDefined(tracker) || !NPCPuppet.IsInCombat(npc)
+            || NotEquals(GameObject.GetAttitudeBetween(npc, player), EAIAttitude.AIA_Hostile) {
+            return false;
+        }
+        let foes: array<TrackedLocation> = tracker.GetHostileThreats(false);
+        for foe in foes {
+            let target: ref<GameObject> = foe.entity as GameObject;
+            if IsDefined(target) && target.IsPlayer() {
+                return true;
+            }
+        }
+        return false;
     }
 
     private func CrewMateFights(id: EntityID) -> Bool {
