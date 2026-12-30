@@ -1,0 +1,1 @@
+READ FIRST: only the 20 most recently fallen Nemeses per gang are now kept; older ones are removed for good. To keep them all, set "Fallen Nemeses kept per gang" to 0 in Mod Settings before loading your save.

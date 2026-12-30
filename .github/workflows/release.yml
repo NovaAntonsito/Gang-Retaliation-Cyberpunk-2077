@@ -52,6 +52,7 @@ jobs:
             echo 'text<<GR_NOTES_EOF'
             cat dist/NEXUS_CHANGELOG.txt
             echo 'GR_NOTES_EOF'
+            echo "description=$(cat dist/NEXUS_DESCRIPTION.txt)"
           } >> "$GITHUB_OUTPUT"
 
       - name: Upload to Nexus Mods
@@ -65,7 +66,7 @@ jobs:
           filename: dist/Gang Retaliation V${{ env.VERSION }}.zip
           version: ${{ env.VERSION }}
           display_name: Gang Retaliation V${{ env.VERSION }}
-          description: Gang Retaliation ${{ env.VERSION }}
+          description: ${{ steps.notes.outputs.description }}
           category: main
           archive_existing_version: true
           update_mod_version: true
@@ -79,3 +80,4 @@ jobs:
           path: |
             dist/RELEASE_NOTES.md
             dist/NEXUS_CHANGELOG.txt
+            dist/NEXUS_DESCRIPTION.txt

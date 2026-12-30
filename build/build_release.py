@@ -167,6 +167,25 @@ EXTRAS = f"""### Optional downloads / Descargas opcionales
 """
 
 
+# 2026-12-30 (RedFalcon: "i want a call out in the description about the nemesis limit changes"): an optional notice per
+# version. build/notices/<version>.md goes above the changelog on GitHub; <version>.nexus.txt becomes the Nexus file
+# description (one plain line, 255 characters at most).
+NOTICES = Path(__file__).resolve().parent / "notices"
+
+
+def notice():
+    f = NOTICES / f"{VERSION}.md"
+    return f.read_text(encoding="utf-8").strip() + "\n\n" if f.is_file() else ""
+
+
+def nexus_description():
+    f = NOTICES / f"{VERSION}.nexus.txt"
+    text = f.read_text(encoding="utf-8").strip() if f.is_file() else f"Gang Retaliation {VERSION}"
+    if "\n" in text or len(text.encode("utf-8")) > 255:
+        fail("the Nexus file description must be one line of 255 characters at most")
+    return text + "\n"
+
+
 def main():
     if "--skip-checks" not in sys.argv:
         compile_check()
@@ -190,12 +209,13 @@ def main():
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(shipped_bytes(rel))
     shutil.copy2(zip_path, out / ZIP_NAME)
-    (out / "RELEASE_NOTES.md").write_text(release_notes().rstrip() + "\n\n" + EXTRAS, encoding="utf-8")
+    (out / "RELEASE_NOTES.md").write_text(notice() + release_notes().rstrip() + "\n\n" + EXTRAS, encoding="utf-8")
+    (out / "NEXUS_DESCRIPTION.txt").write_text(nexus_description(), encoding="utf-8")
     (out / "NEXUS_CHANGELOG.txt").write_text(nexus_changelog(), encoding="utf-8")
 
     with zipfile.ZipFile(out / ZIP_NAME) as z:
         names = z.namelist()
-    for bad in ("README.md", "CHANGELOG.md", "RELEASE_NOTES.md", "NEXUS_CHANGELOG.txt", "build_release.py"):
+    for bad in ("README.md", "CHANGELOG.md", "RELEASE_NOTES.md", "NEXUS_CHANGELOG.txt", "NEXUS_DESCRIPTION.txt", "build_release.py"):
         if any(n.endswith(bad) for n in names):
             fail(f"{bad} must not be inside the zip")
     if sorted(names) != sorted(f.as_posix() for f in files):

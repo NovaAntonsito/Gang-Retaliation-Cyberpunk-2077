@@ -12,7 +12,8 @@ build (rebuilt 2026-12-07, released on GitHub as v1.6.0).
 **Tags:** **[tested]** = confirmed in game by RedFalcon. **[untested]** = compiles and is deployed, but not
 confirmed in game yet. Untagged items are logging, tooling or internal changes.
 
-### After 1.7.7 (not released)
+### 1.7.8 (2026-12-30)
+- **Release notice per version:** `build/notices/<version>.md` goes above the changelog on GitHub, `<version>.nexus.txt` becomes the Nexus file description (255 characters at most, written to `NEXUS_DESCRIPTION.txt`). First used for the fallen Nemesis limit.
 - **A body blown apart is a permanent death (2026-12-30) [verified in game]:** `BODY` + `COARSE` + critical dismemberment -> `GRSpawner.MarkBlownApart`, same as a lost head, also on a body already down.
 - **List passes spread over frames (2026-12-30) [tested in game: typical worst frame 6 ms, was 17-29]:** queue `GR.passes`, one entry per frame (`runPass`): stronghold sync + `Stronghold:Tick`, boss weapon names, menu refresh in ~2 ms slices with one send at the end.
 - **Saving spread over frames + a second copy (2026-12-30) [tested in game: 30 of 32 saves at 4 ms or less per frame; a broken main file loaded from the copy]:** `Store.save()` asks, `Store.step` encodes ~2 ms per frame (whole Nemeses; any change restarts), then writes `gang_retaliation.json.copy` and the main file. A broken main file loads the copy. Passes over the Nemesis list after a change are timed (`Repaso de Nemesis`).
