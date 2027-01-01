@@ -1,5 +1,17 @@
 # Changelog - Gang Retaliation
 
+## [Unreleased]
+
+### English
+
+#### Added
+- **Killing V earns a name:** a gang member who kills V becomes a Nemesis after you reload, and a Nemesis who kills V gains renown (at most once per in-game day). New setting, on by default.
+
+### Español
+
+#### Añadido
+- **Matar a V da fama:** un pandillero que mata a V se convierte en Némesis cuando vuelves a cargar la partida, y un Némesis que mata a V gana renombre (como máximo una vez por día del juego). Ajuste nuevo, activado por defecto.
+
 ## [1.7.8] - 2026-12-30
 
 ### English

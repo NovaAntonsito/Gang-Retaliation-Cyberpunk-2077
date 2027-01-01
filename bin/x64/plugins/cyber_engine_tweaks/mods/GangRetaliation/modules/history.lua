@@ -73,6 +73,7 @@ History.KIND = {
     ["GR-MsgAgainKnockedOutDismembered"] = "ESCAPED",
     ["GR-MsgPromoted"] = "PROMOTED",
     ["GR-MsgRecruited"] = "NEWFACE",
+    ["GR-MsgKilledV"] = "NEWFACE",
     ["GR-MsgFeudKill"] = "FEUD",
     ["GR-MsgFeudDemote"] = "FEUD",
     ["GR-MsgFeudFail"] = "FEUD",

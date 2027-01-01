@@ -340,6 +340,12 @@ local function createNemesis(evt)
     end
 
     local label = Names.display(nemesis, lang()) .. " (" .. Names.gangLabel(gang) .. ")"
+    if evt.origin == "killedv" then
+        local key = "GR-MsgKilledV"
+        notify(string.format(text(key, "%s flatlined you, and their gang took notice. Now they have a name."), label))
+        History.record(key, { gang }, { nemesis.name }, { label })
+        return nemesis
+    end
     if evt.origin == "fled" or evt.origin == "fleddismembered" then
         if evt.limbsMissing then
             local key = "GR-MsgFledDismembered"
@@ -397,6 +403,83 @@ local function createNemesis(evt)
             History.record(key, { gang }, { nemesis.name }, { label })
         end
     end
+end
+
+-- 2027-01-01 (RedFalcon): whoever kills V is recruited at the normal renown ("being recruited is their reward"), or
+-- gains 3 renown if already a Nemesis, at most once per game day. The death is written to the data file at once, because
+-- V is about to load a save from before it; applyKilledBy rewards it after that load, with the loaded save's day.
+local KILLED_V_RENOWN = 3
+local KILLED_V_KEYS = 200 -- newest kept: people already recruited for it, so a reload can't recruit them twice
+
+local function noteKilledBy()
+    local det = getDetection()
+    local evt = det and det:TakeKilledV()
+    if not evt then return end
+    local campaign = Store.ensureCampaign(GR.campaignId)
+    campaign.killedBy = campaign.killedBy or {}
+    table.insert(campaign.killedBy, {
+        origin = "killedv", nemesisId = evt.nemesisId, gang = evt.gang, recordID = evt.recordID, appearance = evt.appearance,
+        gender = evt.gender, health = evt.health, posX = evt.posX, posY = evt.posY, posZ = evt.posZ,
+        key = evt.entityKey, session = GR.sessionToken,
+    })
+    Store.dirty = true
+    local saved = Store.saveNow()
+    debugLog(string.format("V ha muerto: anotado %s %s (Nemesis #%d), se aplica al cargar (guardado=%s)", evt.gang, evt.recordID, evt.nemesisId, tostring(saved)))
+end
+
+local function rewardKiller(campaign, note)
+    if (note.nemesisId or 0) > 0 then
+        local n = findNemesis(note.nemesisId)
+        if not n or n.status == "dead" then
+            debugLog("V ha muerto: el Nemesis #" .. tostring(note.nemesisId) .. " ya no vive, sin renombre")
+            return
+        end
+        local today = math.floor(gameDay())
+        if n.killedVDay == today then
+            debugLog(string.format("V ha muerto: %s ya gano renombre por esto hoy (dia %d)", labelOf(n), today))
+            return
+        end
+        n.killedVDay = today
+        Hierarchy.addRenown(n, KILLED_V_RENOWN)
+        GR.hierarchyNow = true -- the new renown may be enough for an open seat
+        local label = labelOf(n)
+        local key = "GR-MsgAgainKilledV"
+        notify(string.format(text(key, "%s flatlined you. Their name carries more weight now."), label))
+        History.record(key, { n.gang }, { n.name }, { label })
+        debugLog(string.format("V ha muerto: %s +%d renombre (ahora %d)", label, KILLED_V_RENOWN, n.renown))
+        return
+    end
+    campaign.killedByKeys = campaign.killedByKeys or {}
+    for _, key in ipairs(campaign.killedByKeys) do
+        if key == note.key then
+            debugLog("V ha muerto: " .. note.key .. " ya fue reclutado por esto, no se repite")
+            return
+        end
+    end
+    local n = createNemesis(note)
+    if not n then return end -- the gang is full
+    table.insert(campaign.killedByKeys, note.key)
+    while #campaign.killedByKeys > KILLED_V_KEYS do table.remove(campaign.killedByKeys, 1) end
+    debugLog(string.format("V ha muerto: reclutado %s #%d (%s)", labelOf(n), n.id, note.key))
+end
+
+local function applyKilledBy()
+    local campaign = Store.campaign(GR.campaignId)
+    local notes = campaign.killedBy
+    if not notes or #notes == 0 then return end
+    local waiting = {}
+    local due = {}
+    for _, note in ipairs(notes) do
+        table.insert(note.session == GR.sessionToken and waiting or due, note)
+    end
+    if #due == 0 then return end
+    campaign.killedBy = #waiting > 0 and waiting or nil
+    for _, note in ipairs(due) do
+        local ok, err = pcall(rewardKiller, campaign, note)
+        if not ok then print("[GangRetaliation] Error con quien mato a V: " .. tostring(err)) end
+    end
+    Store.dirty = true
+    Store.save()
 end
 
 local function processPending()
@@ -2457,6 +2540,7 @@ local function update(delta)
         local routes = getSystem("GangRetaliation.GRWalkRoutes")
         GR.routePlanning = routes ~= nil and routes:PlanFrame()
     end
+    if tick then prof("noteKilledBy", noteKilledBy) end -- also during the warm-up: V can die right after loading
     if (GR.warmup or 0) > 0 then
         GR.warmup = GR.warmup - delta
         return
@@ -2515,6 +2599,7 @@ local function update(delta)
             notePass("aspectos", (os.clock() - looksAt) * 1000)
             if not okR then print("[GangRetaliation] Error al ajustar records: " .. tostring(errR)) end
         end
+        prof("applyKilledBy", applyKilledBy)
         prof("processPending", processPending)
         prof("processPendingReveals", processPendingReveals)
         prof("processDeaths", processDeaths)

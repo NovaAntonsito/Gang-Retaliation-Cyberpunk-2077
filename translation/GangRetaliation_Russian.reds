@@ -128,6 +128,8 @@ public class GRRussian extends GRTranslation {
         this.Text("GR-MsgAgainEscapedStrongholdDismembered", "%s has forced you to turn tail. They have earned more chrome and more accolades. They vow to tear you to pieces.");
         this.Text("GR-MsgChasedOff", "%s ran you out of town. They look forward to running you through next time.");
         this.Text("GR-MsgChasedOffDismembered", "Despite losing a limb, %s chased you away. They have earned new chrome and a seat at the table.");
+        this.Text("GR-MsgKilledV", "%s flatlined you, and their gang took notice. Now they have a name.");
+        this.Text("GR-MsgAgainKilledV", "%s flatlined you. Their name carries more weight now.");
         this.Text("GR-MsgAgainFled", "%s ran from you again. They will come back for you.");
         this.Text("GR-MsgAgainFledDismembered", "%s ran from you again, injured. They will come back for you.");
         this.Text("GR-MsgAgainKnockedOut", "%s came to again, vowing revenge.");
@@ -305,6 +307,8 @@ public class GRRussian extends GRTranslation {
         this.Text("GR-SetFleeHealthDesc", "The last ganger standing flees at or below this health.");
         this.Text("GR-SetLimbLossFlees", "Flee after losing an arm");
         this.Text("GR-SetLimbLossFleesDesc", "Gangers who lose an arm or hand and can no longer use a weapon run away, even while others are still fighting. If they get away, they become a Nemesis. With Combat Evolved, gangers who run out of ammo and drop out of the fight run away too, but they don't become a Nemesis.");
+        this.Text("GR-SetKillers", "Killing V earns a name");
+        this.Text("GR-SetKillersDesc", "A gang member who kills V becomes a Nemesis after you reload. A Nemesis who kills V gains renown, at most once per in-game day.");
         this.Text("GR-SetCorpseRemoval", "Nemesis corpse removal (seconds)");
         this.Text("GR-SetCorpseRemovalDesc", "How long a dead or unconscious Nemesis body from an ambush/escort sticks around once you're not looking at it, before it's cleared away.");
         this.Text("GR-UiFleeTarget", "Debug: make target flee");
@@ -390,6 +394,7 @@ public class GRRussian extends GRTranslation {
         this.Text("GR-Origin-fled", "ran from a fight with you");
         this.Text("GR-Origin-fleddismembered", "ran from a fight with you missing a limb");
         this.Text("GR-Origin-knockedout", "knocked unconscious by you");
+        this.Text("GR-Origin-killedv", "flatlined you");
         this.Text("GR-Origin-debug", "got away from you wounded");
         this.Text("GR-Origin-seeded", "original leadership of the gang");
         this.Text("GR-Origin-promoted", "recruited to fill a vacancy");

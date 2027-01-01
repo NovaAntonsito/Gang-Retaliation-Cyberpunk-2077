@@ -1060,6 +1060,14 @@ Continued the Tyger Claws "only the boss shows up" investigation. User pointed o
 - **Limit:** `%s` placeholders are filled in order, so translators can't swap them.
 - **Test mod:** `python -I build/make_translation_template.py --piglatin <file>` writes the whole translation in pig latin for `jp-jp`.
 
+## 2027-01-01 session: whoever kills V
+
+- **Killing V earns a name (RedFalcon, 2027-01-01, after Shadow of Mordor) [verified in game 2027-01-01 for a street ganger: recruited as Kenji Tanaka #60 15 s after the reload, and his next four kills gave no second recruit; +3 renown for a Nemesis not seen yet]:** setting `killersRemembered` (Triggers, default on).
+  - **Rules (RedFalcon):** an unknown gang member who kills V is recruited at the normal renown ("being recruited is their reward"). An existing Nemesis gets +3 renown, at most once per game day. The same person killing V again after a reload isn't recruited twice. The grunt still standing there after the reload has no link to the Nemesis: "conceptually its just a different grunt". Police, corps, bosses, machines, allies and deaths Second Heart undoes don't count. A full gang takes nobody in.
+  - **How:** `PlayerPuppet.OnDeath` -> `GRDetection.OnPlayerKilled`. The death event names the killer; for a vehicle its driver; with no killer, whoever hit V in the last 5 s. Lua `noteKilledBy` writes the death to the campaign (`killedBy`) with `Store.saveNow()`, because V is about to load a save from before it. `applyKilledBy` rewards it once the session token has changed and the 15 s warm-up is over, so the loaded save's day is used. `killedByKeys` (newest 200) holds id + record + look of everyone recruited this way.
+  - **Measured with a log-only test (`Other/gr_tests/GRKillerTest`) [verified from the log]:** 5 deaths by gunfire, killer named every time. Runtime ids survive a reload (everyone seen in several loads kept theirs), but 24 of 3,673 ids in the log belonged to someone else at another time, so an id alone isn't enough. Log lines up to 2.5 s after death are written, 6 s is too late.
+  - **Not seen yet:** grenade, bleeding, car, fall, a GR Nemesis as killer, Second Heart.
+
 ## 6. Things that bit us
 
 - redscript annotations (`@wrapMethod` etc.) only work on classes from the game's own scripts, not on another mod's classes (`../Cyberpunk_Modding_Notes.txt` #12).

@@ -122,6 +122,9 @@ public class GRNemesisEvent {
     public let atStronghold: Bool;
     // Mirrors GRCandidate.chasedOff.
     public let chasedOff: Bool;
+    // Only for origin == "killedv": tells this person apart from everyone else across reloads. The game's ids survive a
+    // reload but can belong to someone else much later, so the record and look are part of it.
+    public let entityKey: String;
     // 2026-12-11: the promoted body, so a knockout promotion can be undone if V puts that body in a trunk
     // (Lua calls GRDetection.LinkPromotion with the new Nemesis id; see OnBodyTrunked).
     public let entityID: EntityID;
@@ -210,6 +213,12 @@ public class GRDetection extends ScriptableSystem {
     // promotion can wait for DespawnVanished() to actually delete them, instead of firing early (see
     // PromoteGone()).
     private let m_vanishing: array<ref<GRCandidate>>;
+
+    // 2027-01-01 (RedFalcon): whoever kills V is recruited, or gains renown if already a Nemesis. Waits here for Lua,
+    // which writes it to the data file before V reloads.
+    private let m_killedV: ref<GRNemesisEvent>;
+    private let m_lastHitOnV: EntityID;
+    private let m_lastHitOnVTime: Float;
 
     public func GRProfState() -> String {
         return "candidates=" + IntToString(ArraySize(this.m_candidates)) + " combatants=" + IntToString(ArraySize(this.m_combatants))
@@ -2856,7 +2865,89 @@ public class GRDetection extends ScriptableSystem {
     private func OnNPCHitPlayer(npc: ref<ScriptedPuppet>) {
         if this.IsEnabled() && GRDetection.IsEligible(npc) && !GRIntegrations.IsDDAlly(npc.GetEntityID()) {
             this.AddCombatant(npc.GetEntityID());
+            this.m_lastHitOnV = npc.GetEntityID();
+            this.m_lastHitOnVTime = EngineTime.ToFloat(GameInstance.GetSimTime(this.GetGameInstance()));
         }
+    }
+
+    // V went down (PlayerPuppet.OnDeath). The game names the killer; a death without one (a fall, maybe bleeding) goes to
+    // whoever hit V in the last 5 s.
+    public func OnPlayerKilled(player: ref<PlayerPuppet>, instigator: ref<GameObject>) {
+        let gi: GameInstance = this.GetGameInstance();
+        let settings: ref<GRSettings> = GRSettings.Get(gi);
+        if !this.IsEnabled() || !IsDefined(settings) || !settings.killersRemembered || player.IsReplacer() {
+            return;
+        }
+        let how: String = "directo";
+        let source: ref<GameObject> = instigator;
+        let car: ref<VehicleObject> = source as VehicleObject;
+        if IsDefined(car) {
+            source = VehicleComponent.GetDriver(gi, car, car.GetEntityID());
+            how = "conductor";
+        }
+        if !IsDefined(source) {
+            let ago: Float = EngineTime.ToFloat(GameInstance.GetSimTime(gi)) - this.m_lastHitOnVTime;
+            if EntityID.IsDefined(this.m_lastHitOnV) && ago <= 5.0 {
+                source = this.FindPuppet(this.m_lastHitOnV);
+                how = "ultimo golpe";
+            }
+        }
+        let npc: ref<ScriptedPuppet> = source as ScriptedPuppet;
+        if !IsDefined(npc) || !GRDetection.IsEligible(npc) {
+            this.Debug("V ha muerto: sin asesino que cuente ("
+                + (IsDefined(npc) ? TDBID.ToStringDEBUG(npc.GetRecordID()) : (IsDefined(source) ? NameToString(source.GetClassName()) : "nadie")) + ")");
+            return;
+        }
+        let id: EntityID = npc.GetEntityID();
+        let nemesisId: Int32 = this.GetSpawnedNemesisId(id);
+        if GRIntegrations.IsDDAlly(id) || GRDetection.IsPlayerAlly(npc) || (nemesisId <= 0 && this.WasPromoted(id)) {
+            this.Debug("V ha muerto: no cuenta, aliado o ya ascendido (" + this.Tag(id, npc.GetRecordID()) + ")");
+            return;
+        }
+        let pos: Vector4 = npc.GetWorldPosition();
+        let evt: ref<GRNemesisEvent> = new GRNemesisEvent();
+        evt.origin = "killedv";
+        evt.nemesisId = nemesisId;
+        evt.gang = GRDetection.GetGang(npc);
+        evt.recordID = TDBID.ToStringDEBUG(npc.GetRecordID());
+        evt.appearance = NameToString(npc.GetCurrentAppearanceName());
+        evt.gender = NameToString(npc.GetResolvedGenderName());
+        evt.health = this.GetHealthPercent(npc);
+        evt.posX = pos.X;
+        evt.posY = pos.Y;
+        evt.posZ = pos.Z;
+        evt.entityID = id;
+        evt.entityKey = EntityID.ToDebugString(id) + "|" + evt.recordID + "|" + evt.appearance;
+        this.Debug("V ha muerto a manos de " + evt.gang + " " + this.Tag(id, npc.GetRecordID()) + " (Nemesis #" + IntToString(nemesisId) + ", " + how + ")");
+        if GameInstance.GetStatsSystem(gi).GetStatValue(Cast<StatsObjectID>(player.GetEntityID()), gamedataStatType.HasSecondHeart) > 0.0 {
+            // Second Heart may bring V back: only counts if the death menu is on its way a second later.
+            let check: ref<GRKilledVCheck> = new GRKilledVCheck();
+            check.gi = gi;
+            check.evt = evt;
+            GameInstance.GetDelaySystem(gi).DelayCallback(check, 1.0, false);
+            return;
+        }
+        this.m_killedV = evt;
+    }
+
+    public func ConfirmKilledV(evt: ref<GRNemesisEvent>) {
+        let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance());
+        let board: ref<IBlackboard>;
+        if IsDefined(player) {
+            board = player.GetPlayerStateMachineBlackboard();
+        }
+        if IsDefined(board) && board.GetBool(GetAllBlackboardDefs().PlayerStateMachine.DisplayDeathMenu) {
+            this.m_killedV = evt;
+        } else {
+            this.Debug("V ha vuelto (Second Heart): la muerte no cuenta");
+        }
+    }
+
+    // Lua takes it once.
+    public func TakeKilledV() -> ref<GRNemesisEvent> {
+        let evt: ref<GRNemesisEvent> = this.m_killedV;
+        this.m_killedV = null;
+        return evt;
     }
 
     private func OnNPCDeath(id: EntityID, byPlayer: Bool) {
@@ -3359,6 +3450,18 @@ public class GRDetectionCall extends DelayCallback {
     }
 }
 
+public class GRKilledVCheck extends DelayCallback {
+    public let gi: GameInstance;
+    public let evt: ref<GRNemesisEvent>;
+
+    public func Call() -> Void {
+        let det: ref<GRDetection> = GRDetection.Get(this.gi);
+        if IsDefined(det) {
+            det.ConfirmKilledV(this.evt);
+        }
+    }
+}
+
 public func GRBlindEffect() -> TweakDBID {
     let glitch: TweakDBID = t"AIQuickHackStatusEffect.HackBlind";
     if IsDefined(TweakDBInterface.GetStatusEffectRecord(glitch)) {
@@ -3696,6 +3799,19 @@ public func GRBreakPose(npc: ref<NPCPuppet>, why: String) -> Void {
     if IsDefined(spawner) {
         spawner.BreakPoseNow(npc, why);
     }
+}
+
+@wrapMethod(PlayerPuppet)
+protected cb func OnDeath(evt: ref<gameDeathEvent>) -> Bool {
+    let det: ref<GRDetection> = GRDetection.Get(this.GetGame());
+    if IsDefined(det) {
+        let killer: ref<GameObject>;
+        if IsDefined(evt) {
+            killer = evt.instigator;
+        }
+        det.OnPlayerKilled(this, killer);
+    }
+    return wrappedMethod(evt);
 }
 
 @wrapMethod(PlayerPuppet)
