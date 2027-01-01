@@ -13,7 +13,7 @@ build (rebuilt 2026-12-07, released on GitHub as v1.6.0).
 confirmed in game yet. Untagged items are logging, tooling or internal changes.
 
 ### Unreleased
-- **Killing V earns a name (2027-01-01) [recruit and no-repeat tested in game; Nemesis renown not seen yet]:** whoever kills V is recruited after the reload, or gains 3 renown (once per game day) if already a Nemesis. `GRDetection.OnPlayerKilled` -> Lua `noteKilledBy` (saved at once) -> `applyKilledBy` after the load. New setting `killersRemembered`, 5 new texts; translation files regenerated. Details in NOTES.
+- **Killing V earns a name (2027-01-01) [tested in game: recruit, no repeat recruit, +3 renown]:** whoever kills V is recruited after the reload, or gains 3 renown (once per game day) if already a Nemesis. `GRDetection.OnPlayerKilled` -> Lua `noteKilledBy` (saved at once) -> `applyKilledBy` after the load. New setting `killersRemembered`, 5 new texts; translation files regenerated. Details in NOTES.
 
 ### 1.7.8 (2026-12-30)
 - **Release notice per version:** `build/notices/<version>.md` goes above the changelog on GitHub, `<version>.nexus.txt` becomes the Nexus file description (255 characters at most, written to `NEXUS_DESCRIPTION.txt`). First used for the fallen Nemesis limit.

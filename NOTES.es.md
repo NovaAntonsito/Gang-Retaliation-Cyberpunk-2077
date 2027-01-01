@@ -1061,11 +1061,11 @@ Continuación de la investigación de "solo aparece el jefe" en Tyger Claws. El 
 
 ## Sesión 2027-01-01: quien mata a V
 
-- **Matar a V da fama (RedFalcon, 2027-01-01, como en Shadow of Mordor) [verificado en el juego 2027-01-01 con un pandillero de la calle: reclutado como Kenji Tanaka #60 15 s después de recargar, y sus cuatro muertes siguientes no reclutaron a nadie más; el +3 de renombre de un Némesis aún no se ha visto]:** ajuste `killersRemembered` (Activadores, activado por defecto).
+- **Matar a V da fama (RedFalcon, 2027-01-01, como en Shadow of Mordor) [verificado en el juego 2027-01-01 con un pandillero de la calle: reclutado como Kenji Tanaka #60 15 s después de recargar, y sus cuatro muertes siguientes no reclutaron a nadie más; Pavel Tarasov #38 mató a V en una emboscada y pasó de 0 a 3 de renombre]:** ajuste `killersRemembered` (Activadores, activado por defecto).
   - **Reglas (RedFalcon):** un pandillero desconocido que mata a V es reclutado con el renombre normal ("ser reclutado es su recompensa"). Un Némesis existente gana +3 de renombre, como máximo una vez por día del juego. Si la misma persona vuelve a matar a V tras recargar, no se la recluta dos veces. El pandillero que sigue ahí tras recargar no tiene relación con el Némesis: conceptualmente es otro. No cuentan policía, corporaciones, jefes, máquinas, aliados ni las muertes que deshace Second Heart. Una banda llena no acepta a nadie.
   - **Cómo:** `PlayerPuppet.OnDeath` -> `GRDetection.OnPlayerKilled`. El evento de muerte dice quién fue; si es un vehículo, su conductor; si no hay asesino, quien golpeó a V en los últimos 5 s. `noteKilledBy` (Lua) apunta la muerte en la campaña (`killedBy`) con `Store.saveNow()`, porque V va a cargar una partida anterior. `applyKilledBy` da la recompensa cuando ha cambiado la sesión y han pasado los 15 s de arranque, así que usa el día de la partida cargada. `killedByKeys` (los 200 más recientes) guarda id + record + aspecto de los reclutados así.
   - **Medido con una prueba que solo escribe en el log (`Other/gr_tests/GRKillerTest`) [verificado en el log]:** 5 muertes por disparos, con el asesino correcto siempre. Los ids sobreviven a la recarga, pero 24 de los 3.673 ids del log fueron de otra persona en otro momento, así que el id solo no basta. Hasta 2,5 s después de morir se escribe en el log; a los 6 s ya es tarde.
-  - **Sin ver todavía:** granada, sangrado, coche, caída, un Némesis de GR como asesino, Second Heart.
+  - **Sin ver todavía:** granada, sangrado, coche, caída, Second Heart, un Némesis que mata a V dos veces el mismo día.
 
 ## 6. Cosas que nos dieron problemas
 
