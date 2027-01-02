@@ -13,6 +13,7 @@ build (rebuilt 2026-12-07, released on GitHub as v1.6.0).
 confirmed in game yet. Untagged items are logging, tooling or internal changes.
 
 ### Unreleased
+- **Fixer standing + riskier contracts (2027-01-01) [standing and cancel fee verified in game; re-offer and raid exclusion not seen yet]:** `GRBounties.m_standing` per fixer, 10% a step, 50% to 120% of normal pay (timed out -1, paid +1), shown on the Bounty Board. Cancelling costs half the pay. Re-offers wait for a downed target to return. Accepted targets stay out of raids, hunts and car wars (`GR.onContract`). 8 new texts. Details in NOTES.
 - **Killing V earns a name (2027-01-01) [tested in game: recruit, no repeat recruit, +3 renown]:** whoever kills V is recruited after the reload, or gains 3 renown (once per game day) if already a Nemesis. `GRDetection.OnPlayerKilled` -> Lua `noteKilledBy` (saved at once) -> `applyKilledBy` after the load. New setting `killersRemembered`, 5 new texts; translation files regenerated. Details in NOTES.
 
 ### 1.7.8 (2026-12-30)

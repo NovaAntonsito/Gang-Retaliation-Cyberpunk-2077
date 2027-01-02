@@ -1068,6 +1068,15 @@ Continued the Tyger Claws "only the boss shows up" investigation. User pointed o
   - **Measured with a log-only test (`Other/gr_tests/GRKillerTest`) [verified from the log]:** 5 deaths by gunfire, killer named every time. Runtime ids survive a reload (everyone seen in several loads kept theirs), but 24 of 3,673 ids in the log belonged to someone else at another time, so an id alone isn't enough. Log lines up to 2.5 s after death are written, 6 s is too late.
   - **Not seen yet:** grenade, bleeding, car, fall, Second Heart, a Nemesis killing V twice on the same day.
 
+## 2027-01-01 session: fixer standing and contract risk
+
+- **Fixer standing (RedFalcon, 2027-01-01: "maybe for timed out contracts that fixer pays less the next time around" / "Id go 10% min 50%" / "We'll need a way to monitor fixer reputation level") [verified in game 2027-01-01 with Mr. Hands: drop to 90%, a boss offer at 31,050 instead of 34,500, back to 100% and up to 110% after paid contracts; save/load not seen yet]:** `GRBounties.m_standing` (persistent, by `StandingSlot`; Mr. Hands' two numbers share one), -5..+2, 10% of pay a step, applied in `PushOffer` (contracts already listed keep their price). Accepted contract timed out (reason 1) = -1, paid = +1. Offers never accepted, cancelled ones and third-party kills change nothing. In the game save, so loading an older save undoes it. That is why it was chosen over Nemesis renown, which lives in the JSON.
+  - **Shown:** seven boxes on the Bounty Board's Open view (`Menu.reds` `AddFixerStanding`) and an on-screen notice on every change. Not in the fixer's text: those bubbles are sized for the journal text and clip an extra line.
+- **Dev: "Create contract" button per living Nemesis (2027-01-01) [verified in game]:** CET window, Nemeses list -> `GRBounties.DevOfferTo(id)`, a normal offer with the usual limits. Hidden for anyone who already has a contract, and for every boss while a boss contract is open.
+- **Cancelling costs half the contract's pay [verified in game 2027-01-01: 19,000 contract, wallet 1,987,817 -> 1,978,317; greyed button without enough money not seen]:** `AbandonFee`; the button shows it, and does nothing if V can't afford it.
+- **Re-offer after a third-party kill [fixed from code, never seen in a log; not tested in game]:** the check ran the day after, but a downed Nemesis is away 2-4 days, so the offer was nearly always dropped. `ReOffer` now waits up to 7 days more.
+- **Accepted targets stay out of raids, police hunts and gang car wars [built, not tested in game]:** `GR.onContract` in `tryRaid` / `tryConvoyWar`. Ambushes and chases on V still use them, because V gets paid. Off-screen NCPD clashes and feuds (`hierarchy.lua`) can still take an accepted target.
+
 ## 6. Things that bit us
 
 - redscript annotations (`@wrapMethod` etc.) only work on classes from the game's own scripts, not on another mod's classes (`../Cyberpunk_Modding_Notes.txt` #12).

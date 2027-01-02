@@ -6,11 +6,27 @@
 
 #### Added
 - **Killing V earns a name:** a gang member who kills V becomes a Nemesis after you reload, and a Nemesis who kills V gains renown (at most once per in-game day). New setting, on by default.
+- **Fixer standing:** each fixer remembers how you handle their contracts. Every accepted contract that runs out of time lowers that fixer's pay by 10%, down to half. Every completed one raises it by 10%, up to 20% above normal. The Bounty Board shows your standing with each fixer.
+
+#### Changed
+- Abandoning an accepted contract now costs half its pay. It doesn't affect your standing.
+- The target of a contract you accepted no longer turns up in raids, police hunts or gang car wars, where someone else could kill them first.
+
+#### Fixed
+- A contract lost because someone else took the target down is now offered again once the target is back. The offer used to be dropped if they weren't back the next day.
 
 ### Español
 
 #### Añadido
 - **Matar a V da fama:** un pandillero que mata a V se convierte en Némesis cuando vuelves a cargar la partida, y un Némesis que mata a V gana renombre (como máximo una vez por día del juego). Ajuste nuevo, activado por defecto.
+- **Reputación con los fixers:** cada fixer recuerda cómo cumples sus contratos. Cada contrato aceptado que se queda sin tiempo baja un 10% lo que paga ese fixer, hasta la mitad. Cada contrato cumplido lo sube un 10%, hasta un 20% por encima de lo normal. El tablón de recompensas muestra tu reputación con cada uno.
+
+#### Cambiado
+- Abandonar un contrato aceptado ahora cuesta la mitad de su paga. No afecta a tu reputación.
+- El objetivo de un contrato que aceptaste ya no aparece en redadas, persecuciones policiales ni guerras de bandas en coche, donde otro podría matarlo antes.
+
+#### Corregido
+- Un contrato perdido porque otro derribó al objetivo ahora se vuelve a ofrecer cuando el objetivo regresa. Antes la oferta se descartaba si no había vuelto al día siguiente.
 
 ## [1.7.8] - 2026-12-30
 

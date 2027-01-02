@@ -1067,6 +1067,15 @@ Continuación de la investigación de "solo aparece el jefe" en Tyger Claws. El 
   - **Medido con una prueba que solo escribe en el log (`Other/gr_tests/GRKillerTest`) [verificado en el log]:** 5 muertes por disparos, con el asesino correcto siempre. Los ids sobreviven a la recarga, pero 24 de los 3.673 ids del log fueron de otra persona en otro momento, así que el id solo no basta. Hasta 2,5 s después de morir se escribe en el log; a los 6 s ya es tarde.
   - **Sin ver todavía:** granada, sangrado, coche, caída, Second Heart, un Némesis que mata a V dos veces el mismo día.
 
+## Sesión 2027-01-01: reputación con los fixers y riesgo en los contratos
+
+- **Reputación con los fixers (RedFalcon, 2027-01-01) [verificado en el juego 2027-01-01 con Mr. Hands: bajada al 90%, oferta de jefe a 31.050 en vez de 34.500, vuelta al 100% y subida al 110% tras contratos cobrados; guardar/cargar aún sin ver]:** `GRBounties.m_standing` (persistente, por `StandingSlot`; los dos números de Mr. Hands comparten una), de -5 a +2, 10% de la paga por paso, aplicado en `PushOffer` (los contratos ya publicados conservan su precio). Contrato aceptado sin tiempo (razón 1) = -1, cobrado = +1. Las ofertas sin aceptar, los cancelados y los que derriba otro no cambian nada. Está en la partida guardada, así que cargar una anterior lo deshace. Por eso se eligió en lugar del renombre del Némesis, que vive en el JSON.
+  - **Dónde se ve:** siete recuadros en la vista Abiertos del tablón (`Menu.reds` `AddFixerStanding`) y un aviso en pantalla con cada cambio. No en el mensaje del fixer: esas burbujas tienen el tamaño del texto del journal y cortan una línea extra.
+- **Dev: botón "Create contract" por cada Némesis vivo (2027-01-01) [verificado en el juego]:** ventana de CET, lista de Némesis -> `GRBounties.DevOfferTo(id)`, una oferta normal con los límites de siempre. Oculto para quien ya tiene contrato y para todos los jefes mientras haya un contrato de jefe abierto.
+- **Cancelar cuesta la mitad de la paga [verificado en el juego 2027-01-01: contrato de 19.000, cartera 1.987.817 -> 1.978.317; botón gris sin dinero suficiente aún sin ver]:** `AbandonFee`; el botón la muestra y no hace nada si a V no le alcanza.
+- **Nueva oferta cuando otro derriba al objetivo [corregido a partir del código, nunca visto en un log; sin probar en el juego]:** se comprobaba al día siguiente, pero un Némesis derribado falta 2-4 días, así que la oferta casi siempre se descartaba. `ReOffer` ahora espera hasta 7 días más.
+- **Los objetivos aceptados quedan fuera de redadas, persecuciones policiales y guerras de bandas en coche [hecho, sin probar en el juego]:** `GR.onContract` en `tryRaid` / `tryConvoyWar`. Las emboscadas y persecuciones contra V los siguen usando, porque V cobra. Los choques con la NCPD y las disputas fuera de pantalla (`hierarchy.lua`) aún pueden llevarse a un objetivo aceptado.
+
 ## 6. Cosas que nos dieron problemas
 
 - Las anotaciones de redscript (`@wrapMethod`, etc.) solo funcionan sobre clases de los scripts propios del juego, no sobre clases de otro mod (`../Cyberpunk_Modding_Notes.txt` #12).

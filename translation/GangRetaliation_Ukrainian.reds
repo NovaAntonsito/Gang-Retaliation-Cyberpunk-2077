@@ -459,6 +459,14 @@ public class GRUkrainian extends GRTranslation {
         this.Text("GR-BountySmsAbandon-6", "Things in the badlands can be unpredictable. I'd hoped you wouldn't be. Oh well, contract cancelled.");
         this.Text("GR-BountyAbandonHold", "Hold to abandon contract");
         this.Text("GR-BountyAbandonConfirm", "Click again to abandon");
+        this.Text("GR-BountyAbandonFee", "Cancellation fee: {fee}");
+        this.Text("GR-BountyAbandonPoor", "Not enough eddies. Cancellation fee: {fee}");
+        this.Text("GR-BountyStanding", "Fixer standing");
+        this.Text("GR-BountyStandGood", "Trusted");
+        this.Text("GR-BountyStandNormal", "Neutral");
+        this.Text("GR-BountyStandBad", "Unreliable");
+        this.Text("GR-BountyStandPay", "Pays {pct}%");
+        this.Text("GR-BountyStandMsg", "Standing with {fixer}: {level}. New contracts pay {pct}%.");
         this.Text("GR-SetBountySms", "Bounty Board notices by SMS");
         this.Text("GR-SetBountySmsDesc", "ON: fixers text you when they post a bounty, pay you or call it off. OFF: a short notice on screen instead.");
         this.Text("GR-BountyDistrict-0", "Heywood");

@@ -1403,6 +1403,13 @@ end
 
 local RAID_OUTSIDE_TERRITORY_PERCENT = 10
 
+-- 2027-01-01 (RedFalcon): the target of a contract V accepted stays out of raids, police hunts and gang car wars, where
+-- someone else could kill them and fail the contract. Ambushes and chases on V still use them (V gets paid).
+GR.onContract = function(n)
+    local bounties = getSystem("GangRetaliation.GRBounties")
+    return bounties ~= nil and n.id ~= nil and bounties:HasAcceptedHunt(n.id)
+end
+
 local function tryRaid(force)
     local settings = getSettings()
     local spawner = getSpawner()
@@ -1432,7 +1439,7 @@ local function tryRaid(force)
     local raidForce = spawner:GetRaidForce()
     local pool = {}
     for _, c in ipairs(campaign.nemeses) do
-        if c.gang ~= "Barghest" then table.insert(pool, c) end
+        if c.gang ~= "Barghest" and not GR.onContract(c) then table.insert(pool, c) end
     end
     -- 2026-12-15 dev side-picker: only Nemeses of the picked gang, anywhere.
     if GR.debugGang then
@@ -1463,7 +1470,7 @@ local function tryRaid(force)
         if not n and force and source ~= pool then n = Ambush.pick(pool, districtGangs, false) end
         if not n then
             if source ~= pool and Ambush.pick(pool, districtGangs, false) then return "no raid: outside territory" end
-            if Ambush.pick(campaign.nemeses, {}, false) then return "no raid: Barghest target" end
+            if Ambush.pick(campaign.nemeses, {}, false) then return "no raid: only Barghest or contract targets" end
             return "no living Nemesis"
         end
     end
@@ -1553,7 +1560,8 @@ tryConvoyWar = function(warA, warD)
     local campaign = Store.campaign(GR.campaignId)
     local pool = {}
     for _, c in ipairs(campaign.nemeses) do
-        if c.gang ~= "Barghest" and (not warA or c.gang == warA or c.gang == warD) and (not GR.debugChased or c.gang == GR.debugChased) then
+        if c.gang ~= "Barghest" and (not warA or c.gang == warA or c.gang == warD) and (not GR.debugChased or c.gang == GR.debugChased)
+            and not GR.onContract(c) then
             table.insert(pool, c)
         end
     end
@@ -1573,7 +1581,7 @@ tryConvoyWar = function(warA, warD)
     local rivalPool = {}
     for _, c in ipairs(campaign.nemeses) do
         if c.gang ~= "Barghest" and c.gang ~= n.gang and c.id ~= n.id and Names.gangLabels[c.gang] and not spawner:IsNemesisSpawned(c.id)
-            and (not warA or c.gang == rivals[1]) then
+            and (not warA or c.gang == rivals[1]) and not GR.onContract(c) then
             table.insert(rivalPool, c)
         end
     end
@@ -3806,6 +3814,9 @@ registerForEvent("onDraw", function()
             for _, n in ipairs(campaign.nemeses) do
                 table.insert(n.status == "dead" and fallen or living, n)
             end
+            -- 2027-01-01 (RedFalcon): "Create contract" per Nemesis; hidden for other bosses while a boss contract is open.
+            local rowBounties = getSystem("GangRetaliation.GRBounties")
+            local bossOpen = rowBounties ~= nil and rowBounties:HasOpenBoss()
             local function nemesisRow(n)
                     local dead = n.status == "dead"
                     ImGui.Text(string.format("#%d %s", n.id or 0, Names.display(n, l)))
@@ -3858,6 +3869,12 @@ registerForEvent("onDraw", function()
                                 realignRecords()
                                 Store.save()
                                 GR.lastAction = "#" .. n.id .. " +rango -> " .. tostring(n.rank)
+                            end
+                            if rowBounties and not ((n.rank or 1) >= 3 and bossOpen) and not rowBounties:HasOpenBounty(n.id) then
+                                ImGui.SameLine()
+                                if ImGui.SmallButton("Create contract##con" .. tostring(n.id)) then
+                                    GR.lastAction = "Contract #" .. n.id .. ": " .. tostring(rowBounties:DevOfferTo(n.id))
+                                end
                             end
                         end
                     end

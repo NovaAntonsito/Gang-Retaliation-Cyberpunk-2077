@@ -4916,6 +4916,7 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
         }
 
         if this.m_bView == 0 {
+            this.AddFixerStanding();
             this.AddBountyClosed(all);
         }
         this.FillBountyDetail(selected);
@@ -5019,6 +5020,50 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
         statusRow.Reparent(content);
         let status: ref<inkText> = this.PlaceText(statusRow, this.BountyStatus(c), 26, this.BountyStatusColor(c), n"Bold", w - 60.0, 0.0);
         status.SetAnchorPoint(new Vector2(1.0, 0.0));
+    }
+
+    // V's standing with every fixer (RedFalcon 2027-01-01: "We'll need a way to monitor fixer reputation level"), between the
+    // open contracts (at most two rows) and the closed ones.
+    private func AddFixerStanding() {
+        if !IsDefined(this.m_bounties) {
+            return;
+        }
+        let left: Float = 120.0;
+        let top: Float = 1240.0;
+        let header: ref<inkHorizontalPanel> = new inkHorizontalPanel();
+        header.SetAnchor(inkEAnchor.TopLeft);
+        header.SetMargin(new inkMargin(left, top, 0.0, 0.0));
+        header.Reparent(this.m_tree);
+        let label: ref<inkText> = this.NewText(this.Up(this.T("GR-BountyStanding")), 34, this.Light(), n"Medium");
+        label.SetVAlign(inkEVerticalAlign.Center);
+        label.Reparent(header);
+        let line: ref<inkRectangle> = this.NewRect(2100.0, 2.0, this.Dim(), 1.0);
+        line.SetVAlign(inkEVerticalAlign.Center);
+        line.SetMargin(new inkMargin(28.0, 0.0, 0.0, 0.0));
+        line.Reparent(header);
+        let steps: Int32 = GRBounties.StandingMax() - GRBounties.StandingMin() + 1;
+        let segment: Float = 292.0 / Cast<Float>(steps);
+        let fixer: Int32 = 0;
+        while fixer < 7 {
+            let standing: Int32 = this.m_bounties.StandingOf(fixer);
+            let color: HDRColor = standing > 0 ? this.Gold() : (standing < 0 ? this.Red() : this.Cyan());
+            let box: ref<inkCanvas> = new inkCanvas();
+            box.SetAnchor(inkEAnchor.TopLeft);
+            box.SetMargin(new inkMargin(left + Cast<Float>(fixer) * 360.0, top + 62.0, 0.0, 0.0));
+            box.SetSize(new Vector2(340.0, 200.0));
+            box.Reparent(this.m_tree);
+            this.AddFill(box, this.Panel(), 0.95);
+            this.AddBorder(box, this.Dim(), 2.0, 1.0);
+            this.PlaceText(box, GRBounties.FixerName(fixer), 36, this.Light(), n"Bold", 24.0, 14.0);
+            this.PlaceText(box, this.Up(this.T(GRBounties.StandingKey(standing))), 26, color, n"Bold", 24.0, 64.0);
+            let k: Int32 = 0;
+            while k < steps {
+                this.PlaceRect(box, 24.0 + Cast<Float>(k) * segment, 108.0, segment - 6.0, 10.0, k <= standing - GRBounties.StandingMin() ? color : this.Empty(), 1.0);
+                k += 1;
+            }
+            this.PlaceText(box, StrReplaceAll(this.T("GR-BountyStandPay"), "{pct}", IntToString(GRBounties.StandingPercent(standing))), 28, this.Grey(), n"Bold", 24.0, 134.0);
+            fixer += 1;
+        }
     }
 
     private func AddBountyClosed(all: array<ref<GRBounty>>) {
@@ -5179,7 +5224,7 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
             this.AddBountyAcceptButton(panel, width);
         }
         if c.state == 0 {
-            this.AddBountyAbandonButton(panel, width);
+            this.AddBountyAbandonButton(panel, width, c.pay);
         }
         this.UpdateBountyHint(c.state == 3);
 
@@ -5320,13 +5365,14 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
 
     // Abandon button on an accepted contract (RedFalcon 2026-12-12): hold to abandon, like the Arsenal fuse button. If the hold
     // event never arrives, a click arms it and a second click abandons (same fallback as the fuse button).
-    private func AddBountyAbandonButton(panel: ref<inkCompoundWidget>, width: Float) {
+    private func AddBountyAbandonButton(panel: ref<inkCompoundWidget>, width: Float, pay: Int32) {
+        let ready: Bool = IsDefined(this.m_bounties) && this.m_bounties.CanPayFee(pay);
         this.m_bAbHoldSeen = false;
         this.m_bAbConfirm = false;
         this.m_bAbWidth = width;
         let button: ref<inkCanvas> = new inkCanvas();
         button.SetName(n"gr_babandon");
-        button.SetSize(new Vector2(width, 96.0));
+        button.SetSize(new Vector2(width, 128.0));
         button.SetMargin(new inkMargin(0.0, 20.0, 0.0, 0.0));
         button.SetInteractive(true);
         button.RegisterToCallback(n"OnRelease", this, n"OnGRBountyAbandonClick");
@@ -5334,29 +5380,31 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
         button.RegisterToCallback(n"OnHoverOut", this, n"OnGRBountyAbandonHoverOut");
         button.Reparent(panel);
         this.AddFill(button, this.Dark(), 0.9);
-        let progress: ref<inkRectangle> = this.NewRect(0.0, 96.0, this.Red(), 0.25);
+        let progress: ref<inkRectangle> = this.NewRect(0.0, 128.0, this.Red(), 0.25);
         progress.SetAnchor(inkEAnchor.TopLeft);
         progress.Reparent(button);
         this.m_bAbProgress = progress;
         let border: ref<GRBorder> = new GRBorder();
         border.SetAnchor(inkEAnchor.Fill);
         border.SetThickness(3.0);
-        border.SetTintColor(this.Red());
+        border.SetTintColor(ready ? this.Red() : this.Dim());
         border.Reparent(button);
-        let title: ref<inkText> = this.PlaceText(button, this.Up(this.T("GR-BountyAbandonHold")), 44, this.Red(), n"Bold", 32.0, 22.0);
+        let title: ref<inkText> = this.PlaceText(button, this.Up(this.T("GR-BountyAbandonHold")), 44, ready ? this.Red() : this.Dim(), n"Bold", 32.0, 12.0);
         title.SetAnchorPoint(new Vector2(0.0, 0.0));
+        let fee: String = StrReplaceAll(this.T(ready ? "GR-BountyAbandonFee" : "GR-BountyAbandonPoor"), "{fee}", this.Money(GRBounties.AbandonFee(pay)));
+        this.PlaceText(button, fee, 30, ready ? this.Light() : this.Red(), n"Bold", 32.0, 76.0);
         this.m_bAbLabel = title;
     }
 
     private func SetAbandonProgress(progress: Float) {
         if IsDefined(this.m_bAbProgress) {
-            this.m_bAbProgress.SetSize(new Vector2(this.m_bAbWidth * MinF(1.0, MaxF(0.0, progress)), 96.0));
+            this.m_bAbProgress.SetSize(new Vector2(this.m_bAbWidth * MinF(1.0, MaxF(0.0, progress)), 128.0));
         }
     }
 
     private func AbandonSelectedBounty() -> Bool {
         let c: ref<GRBounty> = this.ContractAt(this.m_bSel);
-        if !IsDefined(c) || c.state != 0 || !IsDefined(this.m_bounties) {
+        if !IsDefined(c) || c.state != 0 || !IsDefined(this.m_bounties) || !this.m_bounties.CanPayFee(c.pay) {
             return false;
         }
         let result: String = this.m_bounties.AbandonAt(c.index, c.nemesisId);

@@ -450,6 +450,14 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-BountySmsAbandon-6", "En las Badlands las cosas pueden ser impredecibles. Esperaba que tú no lo fueras. En fin, contrato cancelado.");
         this.Text("GR-BountyAbandonHold", "Mantén para abandonar el contrato");
         this.Text("GR-BountyAbandonConfirm", "Haz clic otra vez para abandonar");
+        this.Text("GR-BountyAbandonFee", "Multa por cancelar: {fee}");
+        this.Text("GR-BountyAbandonPoor", "No te alcanza. Multa por cancelar: {fee}");
+        this.Text("GR-BountyStanding", "Reputación con los fixers");
+        this.Text("GR-BountyStandGood", "De confianza");
+        this.Text("GR-BountyStandNormal", "Neutral");
+        this.Text("GR-BountyStandBad", "Poco fiable");
+        this.Text("GR-BountyStandPay", "Paga el {pct}%");
+        this.Text("GR-BountyStandMsg", "Reputación con {fixer}: {level}. Los contratos nuevos pagan el {pct}%.");
         this.Text("GR-SetBountySms", "Avisos de recompensas por SMS");
         this.Text("GR-SetBountySmsDesc", "SÍ: los fixers te escriben cuando ponen un precio, te pagan o cancelan el contrato. NO: un aviso corto en pantalla.");
         this.Text("GR-BountyDistrict-0", "Heywood");
