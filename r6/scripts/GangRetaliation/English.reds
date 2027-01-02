@@ -119,8 +119,8 @@ public class GREnglish extends ModLocalizationPackage {
         this.Text("GR-MsgAgainEscapedStrongholdDismembered", "%s has forced you to turn tail. They have earned more chrome and more accolades. They vow to tear you to pieces.");
         this.Text("GR-MsgChasedOff", "%s ran you out of town. They look forward to running you through next time.");
         this.Text("GR-MsgChasedOffDismembered", "Despite losing a limb, %s chased you away. They have earned new chrome and a seat at the table.");
-        this.Text("GR-MsgKilledV", "%s flatlined you, and their gang took notice. Now they have a name.");
-        this.Text("GR-MsgAgainKilledV", "%s flatlined you. Their name carries more weight now.");
+        this.Text("GR-MsgKilledV", "%s flatlined you. They have been given a title and are tasked with finishing you again.");
+        this.Text("GR-MsgAgainKilledV", "You were taken down by %s. Their renown has grown, and with it their strength. Watch out.");
         this.Text("GR-MsgAgainFled", "%s ran from you again. They will come back for you.");
         this.Text("GR-MsgAgainFledDismembered", "%s ran from you again, injured. They will come back for you.");
         this.Text("GR-MsgAgainKnockedOut", "%s came to again, vowing revenge.");

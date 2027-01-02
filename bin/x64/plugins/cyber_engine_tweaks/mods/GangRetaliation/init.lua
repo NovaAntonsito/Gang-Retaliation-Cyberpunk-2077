@@ -343,7 +343,7 @@ local function createNemesis(evt)
     local label = Names.display(nemesis, lang()) .. " (" .. Names.gangLabel(gang) .. ")"
     if evt.origin == "killedv" then
         local key = "GR-MsgKilledV"
-        notify(string.format(text(key, "%s flatlined you, and their gang took notice. Now they have a name."), label))
+        notify(string.format(text(key, "%s flatlined you. They have been given a title and are tasked with finishing you again."), label))
         History.record(key, { gang }, { nemesis.name }, { label })
         return nemesis
     end
@@ -445,7 +445,7 @@ local function rewardKiller(campaign, note)
         GR.hierarchyNow = true -- the new renown may be enough for an open seat
         local label = labelOf(n)
         local key = "GR-MsgAgainKilledV"
-        notify(string.format(text(key, "%s flatlined you. Their name carries more weight now."), label))
+        notify(string.format(text(key, "You were taken down by %s. Their renown has grown, and with it their strength. Watch out."), label))
         History.record(key, { n.gang }, { n.name }, { label })
         debugLog(string.format("V ha muerto: %s +%d renombre (ahora %d)", label, KILLED_V_RENOWN, n.renown))
         return

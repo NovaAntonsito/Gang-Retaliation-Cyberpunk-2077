@@ -117,8 +117,8 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-MsgAgainEscapedStrongholdDismembered", "%s te ha obligado a huir. Ha ganado más cyberware y más reconocimiento. Jura hacerte pedazos.");
         this.Text("GR-MsgChasedOff", "%s te echó de la ciudad. Está deseando atravesarte la próxima vez.");
         this.Text("GR-MsgChasedOffDismembered", "Pese a perder una extremidad, %s te hizo huir. Se ha ganado cyberware nuevo y un asiento en la mesa.");
-        this.Text("GR-MsgKilledV", "%s te mató, y su banda ha tomado nota. Ahora tiene un nombre.");
-        this.Text("GR-MsgAgainKilledV", "%s te mató. Ahora su nombre pesa más.");
+        this.Text("GR-MsgKilledV", "%s te mató. Ahora tiene un título y el encargo de volver a acabar contigo.");
+        this.Text("GR-MsgAgainKilledV", "%s acabó contigo. Su renombre ha crecido, y con él su fuerza. Ten cuidado.");
         this.Text("GR-MsgAgainFled", "%s ha vuelto a huir de ti. Volverá a por ti.");
         this.Text("GR-MsgAgainFledDismembered", "%s ha vuelto a huir de ti, herido. Volverá a por ti.");
         this.Text("GR-MsgAgainKnockedOut", "%s ha vuelto en sí otra vez, jurando venganza.");
