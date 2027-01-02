@@ -532,6 +532,8 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
     private let m_bFrames: array<wref<inkImage>>;
     private let m_bFixerNames: array<String>;
     private let m_bHint: Bool;
+    private let m_fixTip: wref<inkCanvas>;
+    private let m_fixTipFor: Int32;
     private let m_bAbProgress: wref<inkRectangle>;
     private let m_bAbLabel: wref<inkText>;
     private let m_bAbWidth: Float;
@@ -5051,6 +5053,10 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
             box.SetAnchor(inkEAnchor.TopLeft);
             box.SetMargin(new inkMargin(left + Cast<Float>(fixer) * 360.0, top + 62.0, 0.0, 0.0));
             box.SetSize(new Vector2(340.0, 200.0));
+            box.SetName(StringToName("gr_fixer_" + IntToString(fixer)));
+            box.SetInteractive(true);
+            box.RegisterToCallback(n"OnHoverOver", this, n"OnGRFixerHoverOver");
+            box.RegisterToCallback(n"OnHoverOut", this, n"OnGRFixerHoverOut");
             box.Reparent(this.m_tree);
             this.AddFill(box, this.Panel(), 0.95);
             this.AddBorder(box, this.Dim(), 2.0, 1.0);
@@ -5064,6 +5070,104 @@ public class GRNemesisMenuController extends gameuiMenuGameController {
             this.PlaceText(box, StrReplaceAll(this.T("GR-BountyStandPay"), "{pct}", IntToString(GRBounties.StandingPercent(standing))), 28, this.Grey(), n"Bold", 24.0, 134.0);
             fixer += 1;
         }
+    }
+
+    private func FixerOfBox(evt: ref<inkPointerEvent>) -> Int32 {
+        let target: ref<inkWidget> = evt.GetCurrentTarget();
+        let fixer: Int32 = 0;
+        while IsDefined(target) && fixer < 7 {
+            if Equals(target.GetName(), StringToName("gr_fixer_" + IntToString(fixer))) {
+                return fixer;
+            }
+            fixer += 1;
+        }
+        return -1;
+    }
+
+    protected cb func OnGRFixerHoverOver(evt: ref<inkPointerEvent>) -> Bool {
+        this.HideFixerTip();
+        let fixer: Int32 = this.FixerOfBox(evt);
+        if fixer >= 0 {
+            this.ShowFixerTip(fixer);
+        }
+        return false;
+    }
+
+    protected cb func OnGRFixerHoverOut(evt: ref<inkPointerEvent>) -> Bool {
+        if this.FixerOfBox(evt) == this.m_fixTipFor {
+            this.HideFixerTip();
+        }
+        return false;
+    }
+
+    private func HideFixerTip() {
+        let tip: ref<inkCanvas> = this.m_fixTip;
+        if IsDefined(tip) && IsDefined(this.m_tree) {
+            this.m_tree.RemoveChild(tip);
+        }
+        this.m_fixTip = null;
+        this.m_fixTipFor = -1;
+    }
+
+    // Fixer box tooltip (RedFalcon 2027-01-02): the wide codex link picture a bounty quest shows in the journal, the gangs they put
+    // contracts on, a line, and the contracts paid and failed. Opens above the box, over the contract cards.
+    private func ShowFixerTip(fixer: Int32) {
+        if !IsDefined(this.m_bounties) {
+            return;
+        }
+        let gangs: array<String> = GRBounties.GangsOfFixer(fixer);
+        let width: Float = 500.0;
+        let imageH: Float = 254.0;
+        let picture: TweakDBID = this.FixerPicture(fixer);
+        let y: Float = 24.0;
+        if TDBID.IsValid(picture) {
+            y += imageH + 18.0;
+        }
+        let height: Float = y + Cast<Float>(ArraySize(gangs)) * 46.0 + 84.0;
+        let tip: ref<inkCanvas> = new inkCanvas();
+        tip.SetAnchor(inkEAnchor.TopLeft);
+        // same left edge as the box, kept inside the row of seven; bottom edge 12 above the boxes (top 1302)
+        tip.SetMargin(new inkMargin(MinF(120.0 + Cast<Float>(fixer) * 360.0, 2620.0 - width), 1290.0 - height, 0.0, 0.0));
+        tip.SetSize(new Vector2(width, height));
+        tip.Reparent(this.m_tree);
+        this.AddFill(tip, this.Panel(), 1.0);
+        if TDBID.IsValid(picture) {
+            let image: ref<inkImage> = new inkImage();
+            image.SetAnchor(inkEAnchor.TopLeft);
+            image.SetMargin(new inkMargin(24.0, 24.0, 0.0, 0.0));
+            image.SetSize(new Vector2(width - 48.0, imageH));
+            image.Reparent(tip);
+            InkImageUtils.RequestSetImage(this, image, picture);
+        }
+        for gang in gangs {
+            this.PlaceText(tip, GRIntelSystem.GangLabel(gang), 36, this.Light(), n"Bold", 24.0, y);
+            y += 46.0;
+        }
+        this.PlaceRect(tip, 24.0, y + 12.0, width - 48.0, 2.0, this.Dim(), 1.0);
+        this.PlaceText(tip, this.T("GR-BountyPaid") + ": " + IntToString(this.m_bounties.PaidCount(fixer)), 32, this.Gold(), n"Bold", 24.0, y + 28.0);
+        this.PlaceText(tip, this.T("GR-BountyFailed") + ": " + IntToString(this.m_bounties.FailedCount(fixer)), 32, this.Red(), n"Bold", 262.0, y + 28.0);
+        this.AddBorder(tip, this.Cyan(), 2.0, 1.0);
+        this.m_fixTip = tip;
+        this.m_fixTipFor = fixer;
+    }
+
+    private func FixerPicture(fixer: Int32) -> TweakDBID {
+        let none: TweakDBID;
+        let journal: ref<JournalManager> = GameInstance.GetJournalManager(GetGameInstance());
+        if !IsDefined(journal) {
+            return none;
+        }
+        let entry: wref<JournalCodexEntry> = journal.GetEntryByString(GRBounties.FixerCodexPath(fixer), "gameJournalCodexEntry") as JournalCodexEntry;
+        if !IsDefined(entry) {
+            GRLog("Tablon: sin entrada del codice para " + GRBounties.FixerName(fixer));
+            return none;
+        }
+        let replacement: wref<JournalCodexEntry> = CodexUtils.GetCodexReplacementRecord(journal, entry);
+        if IsDefined(replacement) {
+            entry = replacement;
+        }
+        let id: TweakDBID = entry.GetLinkImageID();
+        return CodexUtils.IsImageValid(id) ? id : none;
     }
 
     private func AddBountyClosed(all: array<ref<GRBounty>>) {

@@ -1534,6 +1534,11 @@ public class GRBounties extends ScriptableSystem {
     // V's standing with each fixer (RedFalcon 2027-01-01), by StandingSlot: 0 = normal pay, each step is 10%, StandingMin..StandingMax.
     // An accepted contract that times out = -1, a paid one = +1. In the save on purpose: loading an older save undoes it.
     private persistent let m_standing: array<Int32>;
+    // Contracts paid / failed per fixer (RedFalcon 2027-01-02, box tooltip on the Bounty Board), by StandingSlot. Kept apart because
+    // the list only holds the last 30 closed ones. Failed = accepted, then timed out or abandoned.
+    private persistent let m_tallyPaid: array<Int32>;
+    private persistent let m_tallyFailed: array<Int32>;
+    private persistent let m_tallyStart: Int32; // 1 = started from the list (EnsureTally)
     // Easter egg de Rogue: true cuando el arma se entrego o cuando se vio que V ya la tiene (equipada, inventario o alijo). Una vez true no se vuelve a tirar.
     // Bool persistente: por defecto false, sirve tal cual para partidas viejas (no hace falta backfill en Repair).
     private persistent let m_silverhandGiven: Bool;
@@ -1656,6 +1661,68 @@ public class GRBounties extends ScriptableSystem {
     public func StandingOf(fixer: Int32) -> Int32 {
         let slot: Int32 = GRBounties.StandingSlot(fixer);
         return slot < ArraySize(this.m_standing) ? Clamp(this.m_standing[slot], GRBounties.StandingMin(), GRBounties.StandingMax()) : 0;
+    }
+
+    // First use on a save: start from the closed contracts still listed. Before 1.8.0 "Time ran out" (1) was also used for offers
+    // V never accepted; a search zone (SetupZone, only on accepting) tells the accepted ones apart.
+    private func EnsureTally() {
+        while ArraySize(this.m_tallyPaid) < 7 {
+            ArrayPush(this.m_tallyPaid, 0);
+        }
+        while ArraySize(this.m_tallyFailed) < 7 {
+            ArrayPush(this.m_tallyFailed, 0);
+        }
+        if this.m_tallyStart > 0 {
+            return;
+        }
+        this.m_tallyStart = 1;
+        this.Repair();
+        let s: Int32 = 0;
+        while s < 7 {
+            this.m_tallyPaid[s] = 0;
+            this.m_tallyFailed[s] = 0;
+            s += 1;
+        }
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_ids) {
+            let slot: Int32 = GRBounties.StandingSlot(this.m_fixers[i]);
+            if this.m_states[i] == 1 {
+                this.m_tallyPaid[slot] = this.m_tallyPaid[slot] + 1;
+            }
+            if this.m_states[i] == 2 && (this.m_reasons[i] == 5 || (this.m_reasons[i] == 1 && this.m_zoneSets[i] > 0)) {
+                this.m_tallyFailed[slot] = this.m_tallyFailed[slot] + 1;
+            }
+            i += 1;
+        }
+        let line: String = "";
+        s = 0;
+        while s < 7 {
+            line += (s > 0 ? ", " : "") + GRBounties.FixerName(s) + " " + IntToString(this.m_tallyPaid[s]) + "/" + IntToString(this.m_tallyFailed[s]);
+            s += 1;
+        }
+        GRLog("Bounty: totales por fixer (cobrados/fallidos) desde la lista: " + line);
+    }
+
+    public func PaidCount(fixer: Int32) -> Int32 {
+        this.EnsureTally();
+        return this.m_tallyPaid[GRBounties.StandingSlot(fixer)];
+    }
+
+    public func FailedCount(fixer: Int32) -> Int32 {
+        this.EnsureTally();
+        return this.m_tallyFailed[GRBounties.StandingSlot(fixer)];
+    }
+
+    // The gangs a fixer puts contracts on (both Mr. Hands numbers together).
+    public static func GangsOfFixer(fixer: Int32) -> array<String> {
+        let result: array<String>;
+        let keys: array<String> = GRBounties.GangKeys();
+        for gang in keys {
+            if GRBounties.StandingSlot(GRBounties.FixerOfGang(gang)) == GRBounties.StandingSlot(fixer) && (IsEP1() || NotEquals(gang, "Barghest")) {
+                ArrayPush(result, gang);
+            }
+        }
+        return result;
     }
 
     private func ChangeStanding(fixer: Int32, delta: Int32) {
@@ -2582,7 +2649,8 @@ public class GRBounties extends ScriptableSystem {
         while i < ArraySize(this.m_ids) {
             if GRBounties.IsOpenState(this.m_states[i]) {
                 if today >= this.m_expires[i] {
-                    this.Fail(i, 1, today);
+                    // An offer V never accepted is "You never took the job"; "Time ran out" is only for accepted ones (RedFalcon 2027-01-02).
+                    this.Fail(i, this.m_states[i] == 3 ? 3 : 1, today);
                 } else {
                     let entry: ref<GRMenuEntry> = this.FindEntry(this.m_ids[i]);
                     if IsDefined(entry) {
@@ -2771,6 +2839,9 @@ public class GRBounties extends ScriptableSystem {
     }
 
     private func Pay(i: Int32, today: Int32) {
+        this.EnsureTally();
+        let tallySlot: Int32 = GRBounties.StandingSlot(this.m_fixers[i]);
+        this.m_tallyPaid[tallySlot] = this.m_tallyPaid[tallySlot] + 1;
         let bonus: Int32 = this.m_bonusUsed[i] > 0 ? this.m_bonuses[i] : 0;
         let amount: Int32 = this.m_pays[i] + bonus;
         let xp: Int32 = this.m_xps[i];
@@ -3024,6 +3095,11 @@ public class GRBounties extends ScriptableSystem {
 
     private func Fail(i: Int32, reason: Int32, today: Int32) {
         let wasOffer: Bool = this.m_states[i] == 3;
+        this.EnsureTally();
+        if !wasOffer && (reason == 1 || reason == 5) {
+            let tallySlot: Int32 = GRBounties.StandingSlot(this.m_fixers[i]);
+            this.m_tallyFailed[tallySlot] = this.m_tallyFailed[tallySlot] + 1;
+        }
         let again: Bool = ArrayContains(this.m_reDone, this.m_ids[i]);
         ArrayRemove(this.m_reDone, this.m_ids[i]);
         if reason == 2 && !again {
@@ -3039,7 +3115,7 @@ public class GRBounties extends ScriptableSystem {
             why = "vencio el plazo";
         }
         if reason == 3 {
-            why = "V lo abatio sin haber aceptado el contrato";
+            why = today >= this.m_expires[i] ? "vencio sin que V lo aceptara" : "V lo abatio sin haber aceptado el contrato";
         }
         if reason == 4 {
             why = "el objetivo ya no existe o ya cayo (partida anterior)";
@@ -4450,7 +4526,7 @@ public class GRBounties extends ScriptableSystem {
         if found < 0 {
             result = "no hay contratos abiertos";
         } else {
-            this.Fail(found, 1, this.Today());
+            this.Fail(found, this.m_states[found] == 3 ? 3 : 1, this.Today());
             result = "fallido #" + IntToString(this.m_ids[found]) + " (" + this.NameOf(this.m_ids[found]) + ")";
         }
         GRLog("Bounty: DevFail -> " + result);
