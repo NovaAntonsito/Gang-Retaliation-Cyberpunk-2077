@@ -302,6 +302,13 @@ public class GRSettings extends ScriptableSystem {
     @runtimeProperty("ModSettings.mod", "GR-ModName")
     @runtimeProperty("ModSettings.category", "GR-CatTriggers")
     @runtimeProperty("ModSettings.category.order", "20")
+    @runtimeProperty("ModSettings.displayName", "GR-SetKillers")
+    @runtimeProperty("ModSettings.description", "GR-SetKillersDesc")
+    public let killersRemembered: Bool = true;
+
+    @runtimeProperty("ModSettings.mod", "GR-ModName")
+    @runtimeProperty("ModSettings.category", "GR-CatTriggers")
+    @runtimeProperty("ModSettings.category.order", "20")
     @runtimeProperty("ModSettings.displayName", "GR-SetCorpseRemoval")
     @runtimeProperty("ModSettings.description", "GR-SetCorpseRemovalDesc")
     @runtimeProperty("ModSettings.step", "5")

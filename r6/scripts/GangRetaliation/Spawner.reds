@@ -39,6 +39,8 @@ public class GRSpawner extends ScriptableSystem {
     private let m_previewCenter: Vector4;
     private let m_previewWatchIDs: array<EntityID>;
     private let m_previewWatch: array<ref<GRGuardWatch>>;
+    // Dev report of the living enemies (DevEnemyReport): who each line was, for its Bring button.
+    private let m_devReportIDs: array<EntityID>;
     // 2026-12-06 dev window "Test spawn" (RedFalcon: "one to choose enemy template and one to choose aggression level"):
     // preview spawns waiting for a combat style (-1 = keep the record's own) and hostility, applied when they load.
     private let m_devStyleIDs: array<EntityID>;
@@ -7824,7 +7826,10 @@ public class GRSpawner extends ScriptableSystem {
                 if IsDefined(path) && ArraySize(path.path) >= 2 {
                     end = path.path[ArraySize(path.path) - 1];
                     gap = Vector4.Distance(end, snap);
-                    if gap > 0.75 {
+                    // 2027-01-01 (boss Volt #7, ma_wat_lch_12: couldn't walk 3.2 m back to the post, never flagged): the
+                    // nearest walkable point can lie on the other side of the wall from him, and the path reaches that.
+                    if gap > 0.75 || Vector4.Distance2D(snap, pos) > 0.4 {
+                        gap = Vector4.Distance(end, pos);
                         let hit: TraceResult;
                         cut = GameInstance.GetSpatialQueriesSystem(gi).SyncRaycastByCollisionGroup(end + new Vector4(0.0, 0.0, 1.0, 0.0),
                             pos + new Vector4(0.0, 0.0, 1.0, 0.0), n"Static", hit, true, false);
@@ -7871,6 +7876,256 @@ public class GRSpawner extends ScriptableSystem {
             + " a " + this.XYZ(end) + " (" + FloatToStringPrec(gap, 1) + " m)");
     }
 
+    // 2027-01-01 (RedFalcon: "one of the enemies is inside a pillar"): poses start wherever the last one left the guard, and
+    // their animations can carry him a step into a thin object. CheckGuardReach can't see that (the path still ends next to
+    // him) and OpenFacing only measures outwards, which finds nothing from inside. `enclosed`: something solid stands
+    // between him and every one of 8 points 1.2 m around, at knee or chest height. `posed` skips the body-core test,
+    // because a guard leaning on a wall or sitting touches things on purpose.
+    private func IsInsideSolid(pos: Vector4, posed: Bool) -> Bool {
+        let spatial: ref<SpatialQueriesSystem> = GameInstance.GetSpatialQueriesSystem(this.GetGameInstance());
+        if !posed {
+            // Half sizes: a 30 cm wide core from 0.5 to 1.5 m above the floor.
+            let box: Vector4 = new Vector4(0.15, 0.15, 0.5, 0.0);
+            let euler: EulerAngles;
+            let trace: TraceResult;
+            if spatial.Overlap(box, pos + new Vector4(0.0, 0.0, 1.0, 0.0), euler, n"Static", trace) {
+                return true;
+            }
+        }
+        let heights: array<Float> = [1.2, 0.5];
+        for h in heights {
+            let body: Vector4 = pos + new Vector4(0.0, 0.0, h, 0.0);
+            let enclosed: Bool = true;
+            let k: Int32 = 0;
+            while k < 8 && enclosed {
+                let a: Float = Cast<Float>(k) * 0.7854;
+                let hit: TraceResult;
+                enclosed = spatial.SyncRaycastByCollisionGroup(body + new Vector4(CosF(a) * 1.2, SinF(a) * 1.2, 0.0, 0.0), body, n"Static", hit, true, false);
+                k += 1;
+            }
+            if enclosed {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // The nearest free standing place around `pos` that can be walked to from the centre, at least 2 m from V and out of
+    // his view. Every candidate is tried, nearest ring first. Zero = none.
+    private func FreeSpotNear(pos: Vector4, center: Vector4, player: ref<PlayerPuppet>) -> Vector4 {
+        let nav: ref<NavigationSystem> = GameInstance.GetNavigationSystem(this.GetGameInstance());
+        let none: Vector4;
+        let playerPos: Vector4 = player.GetWorldPosition();
+        let rings: array<Float> = [0.8, 1.2, 1.7, 2.3, 2.9];
+        for r in rings {
+            let k: Int32 = 0;
+            while k < 8 {
+                let a: Float = Cast<Float>(k) * 0.7854;
+                let raw: Vector4 = pos + new Vector4(CosF(a) * r, SinF(a) * r, 0.0, 0.0);
+                let spot: Vector4 = nav.GetNearestNavmeshPointBelowOnlyHumanNavmesh(raw + new Vector4(0.0, 0.0, 1.0, 0.0), 2.0, 5);
+                if !Vector4.IsZero(spot) && AbsF(spot.Z - pos.Z) < 1.0 && Vector4.Distance2D(spot, raw) < 0.5
+                    && Vector4.Distance(spot, playerPos) >= 2.0 && !this.IsInsideSolid(spot, false) && this.IsClearSpot(spot)
+                    && !this.IsBodySeen(player, spot) {
+                    if Vector4.Distance2D(spot, center) <= 1.0 {
+                        return spot;
+                    }
+                    let path: ref<NavigationPath> = nav.CalculatePathOnlyHumanNavmesh(center, spot, NavGenAgentSize.Human, 1.0);
+                    if IsDefined(path) && ArraySize(path.path) >= 2 {
+                        let last: Vector4 = path.path[ArraySize(path.path) - 1];
+                        if Vector4.Distance(last, spot) <= 0.75 {
+                            return spot;
+                        }
+                    }
+                }
+                k += 1;
+            }
+        }
+        return none;
+    }
+
+    // Every stronghold guard (and the preview), posed or fighting, once a second after he moved: inside something solid for
+    // 2 s and V not looking = out of the pose and over to the nearest free place. "Not looking" is by direction up to 25 m:
+    // a line to somebody inside a pillar is always blocked, so a sight test would call him hidden while he sticks out of it.
+    private func CheckGuardEmbedded(npc: ref<ScriptedPuppet>, watch: ref<GRGuardWatch>, label: String, player: ref<PlayerPuppet>, distance: Float, center: Vector4) {
+        if Vector4.IsZero(center) || IsDefined(GetMountedVehicle(npc)) || GRDetection.IsNeutralized(npc) {
+            return;
+        }
+        let pos: Vector4 = npc.GetWorldPosition();
+        let posed: Bool = GameInstance.GetWorkspotSystem(this.GetGameInstance()).IsActorInWorkspot(npc);
+        // Same place as last time: nothing new, except a posed guard, who gets the full test once he is out of the pose.
+        if watch.embedSince <= 0.0 && Vector4.Distance(pos, watch.embedCheckPos) < 0.1 {
+            return;
+        }
+        let now: Float = this.Now();
+        if !this.IsInsideSolid(pos, posed) {
+            if !posed {
+                watch.embedCheckPos = pos;
+            }
+            if watch.embedSince > 0.0 {
+                watch.embedSince = 0.0;
+                watch.embedNoSpot = false;
+                this.WallLog(label + " ya no esta dentro de nada solido (en " + this.XYZ(pos) + ")");
+            }
+            return;
+        }
+        if watch.embedSince <= 0.0 {
+            watch.embedSince = now;
+            this.WallLog(label + " dentro de algo solido (en " + this.XYZ(pos) + ", " + (posed ? "con pose" : "sin pose") + ", "
+                + (NPCPuppet.IsInCombat(npc) ? "en combate" : "sin combate") + ", V a " + FloatToStringPrec(distance, 0) + " m)");
+            return;
+        }
+        if now - watch.embedSince < 2.0 || now - watch.embedRescueAt < 3.0
+            || (this.IsInView(player, pos) && (distance < 25.0 || this.IsBodySeen(player, pos))) {
+            return;
+        }
+        let spot: Vector4 = this.FreeSpotNear(pos, center, player);
+        if Vector4.IsZero(spot) {
+            watch.embedRescueAt = now;
+            if !watch.embedNoSpot {
+                watch.embedNoSpot = true;
+                this.WallLog(label + " dentro de algo solido: sin sitio libre a 3 m, se vuelve a buscar");
+            }
+            return;
+        }
+        if posed && now - watch.embedSince < 6.0 {
+            let i: Int32 = 0;
+            while i < ArraySize(this.m_workspotGuardIDs) {
+                if this.m_workspotGuardIDs[i] == npc.GetEntityID() {
+                    this.LeavePoseFast(i, npc as NPCPuppet, "dentro de algo solido");
+                }
+                i += 1;
+            }
+            return;
+        }
+        let body: ref<NPCPuppet> = npc as NPCPuppet;
+        if !IsDefined(body) || !IsDefined(body.GetAIControllerComponent()) {
+            return;
+        }
+        watch.embedRescueAt = now;
+        let tp: ref<AITeleportCommand> = new AITeleportCommand();
+        tp.position = spot;
+        tp.rotation = npc.GetWorldYaw();
+        tp.doNavTest = false;
+        body.GetAIControllerComponent().SendCommand(tp);
+        this.WallLog(label + " rescate: estaba dentro de algo solido, movido de " + this.XYZ(pos) + " a " + this.XYZ(spot) + " ("
+            + FloatToStringPrec(Vector4.Distance(pos, spot), 1) + " m)");
+    }
+
+    // No new pose while he stands inside something (it would only pin him there), for 20 s at most: after that, or when
+    // there is nowhere to move him, he poses as before.
+    private func HoldPoseInsideSolid(id: EntityID, actor: ref<GameObject>) -> Bool {
+        let watch: ref<GRGuardWatch>;
+        let k: Int32 = 0;
+        while k < ArraySize(this.m_previewWatchIDs) {
+            if this.m_previewWatchIDs[k] == id {
+                watch = this.m_previewWatch[k];
+            }
+            k += 1;
+        }
+        if !IsDefined(watch) {
+            watch = this.WatchOf(id);
+        }
+        if watch.embedNoSpot || (watch.embedSince > 0.0 && this.Now() - watch.embedSince > 20.0) {
+            return false;
+        }
+        if !this.IsInsideSolid(actor.GetWorldPosition(), false) {
+            return false;
+        }
+        // Makes the next CheckGuardEmbedded look at him even if he hasn't moved since.
+        let unset: Vector4;
+        watch.embedCheckPos = unset;
+        return true;
+    }
+
+    // 2027-01-01 (RedFalcon: "maybe add a button for that"): one line per living enemy of the current encounter - where he
+    // is, whether he is inside something solid, and how far short of him the walkable path from V and from the
+    // stronghold's centre ends. FAIL = inside something, or V can't walk to him.
+    public func DevEnemyReport() -> String {
+        ArrayClear(this.m_devReportIDs);
+        let gi: GameInstance = this.GetGameInstance();
+        let player: ref<PlayerPuppet> = GetPlayer(gi);
+        if !IsDefined(player) {
+            return "FAIL no player";
+        }
+        let at: Vector4 = player.GetWorldPosition();
+        let stronghold: ref<GRStronghold> = GRStronghold.Get(gi);
+        let center: Vector4;
+        if IsDefined(stronghold) {
+            center = stronghold.GetActivePos();
+        }
+        let out: String = "";
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_entityIDs) {
+            let id: EntityID = this.m_entityIDs[i];
+            let npc: ref<ScriptedPuppet> = GameInstance.FindEntityByID(gi, id) as ScriptedPuppet;
+            if IsDefined(npc) && !GRDetection.IsNeutralized(npc) {
+                let pos: Vector4 = npc.GetWorldPosition();
+                let posed: Bool = GameInstance.GetWorkspotSystem(gi).IsActorInWorkspot(npc);
+                let solid: Bool = this.IsInsideSolid(pos, posed);
+                let gap: Float = this.PathGap(at, pos);
+                let bad: Bool = solid || gap < 0.0 || gap > 1.0;
+                out += (StrLen(out) > 0 ? "\n" : "") + (bad ? "FAIL " : "PASS ") + this.GuardLabel(i, npc) + " " + EntityID.ToDebugString(id) + ": "
+                    + FloatToStringPrec(Vector4.Distance(at, pos), 0) + " m, height " + FloatToStringPrec(pos.Z - at.Z, 1) + ", at " + this.XYZ(pos)
+                    + (solid ? ", INSIDE SOMETHING" : "") + (posed ? ", posed" : "") + (NPCPuppet.IsInCombat(npc) ? ", in combat" : "")
+                    + ", path from V: " + this.PathGapText(gap)
+                    + (Vector4.IsZero(center) ? "" : ", from centre: " + this.PathGapText(this.PathGap(center, pos)));
+                ArrayPush(this.m_devReportIDs, id);
+            }
+            i += 1;
+        }
+        return StrLen(out) > 0 ? out : "INFO no living enemies from this mod right now";
+    }
+
+    // How far from `to` the walkable path from `from` ends; -1 = no path at all.
+    private func PathGap(from: Vector4, to: Vector4) -> Float {
+        if Vector4.Distance(from, to) < 1.0 {
+            return 0.0;
+        }
+        let path: ref<NavigationPath> = GameInstance.GetNavigationSystem(this.GetGameInstance()).CalculatePathOnlyHumanNavmesh(from, to, NavGenAgentSize.Human, 1.0);
+        if !IsDefined(path) || ArraySize(path.path) < 2 {
+            return -1.0;
+        }
+        let last: Vector4 = path.path[ArraySize(path.path) - 1];
+        return Vector4.Distance(last, to);
+    }
+
+    private func PathGapText(gap: Float) -> String {
+        if gap < 0.0 {
+            return "none";
+        }
+        return gap > 1.0 ? "stops " + FloatToStringPrec(gap, 1) + " m short" : "ok";
+    }
+
+    // The Bring button of report line `line` (0 = first): out of any pose and over to a walkable point about 3 m ahead of V.
+    public func DevBringEnemy(line: Int32) -> String {
+        if line < 0 || line >= ArraySize(this.m_devReportIDs) {
+            return "no such enemy";
+        }
+        let gi: GameInstance = this.GetGameInstance();
+        let player: ref<PlayerPuppet> = GetPlayer(gi);
+        let npc: ref<NPCPuppet> = GameInstance.FindEntityByID(gi, this.m_devReportIDs[line]) as NPCPuppet;
+        if !IsDefined(player) || !IsDefined(npc) || GRDetection.IsNeutralized(npc) || !IsDefined(npc.GetAIControllerComponent()) {
+            return "enemy gone or down";
+        }
+        let at: Vector4 = player.GetWorldPosition();
+        let raw: Vector4 = at + player.GetWorldForward() * 3.0;
+        let spot: Vector4 = GameInstance.GetNavigationSystem(gi).GetNearestNavmeshPointBelowOnlyHumanNavmesh(raw + new Vector4(0.0, 0.0, 1.0, 0.0), 2.0, 5);
+        if Vector4.IsZero(spot) || AbsF(spot.Z - at.Z) > 1.5 || this.IsInsideSolid(spot, false) {
+            return "no free ground 3 m ahead of V";
+        }
+        let ws: ref<WorkspotGameSystem> = GameInstance.GetWorkspotSystem(gi);
+        if ws.IsActorInWorkspot(npc) {
+            ws.StopNpcInWorkspot(npc);
+        }
+        let from: Vector4 = npc.GetWorldPosition();
+        let tp: ref<AITeleportCommand> = new AITeleportCommand();
+        tp.position = spot;
+        tp.rotation = npc.GetWorldYaw();
+        tp.doNavTest = false;
+        npc.GetAIControllerComponent().SendCommand(tp);
+        return "brought " + EntityID.ToDebugString(npc.GetEntityID()) + " from " + this.XYZ(from) + " to " + this.XYZ(spot);
+    }
+
     // 2026-12-21: the guard preview's pose test gets the same wall-reach check as a real stronghold (CheckGuardReach),
     // measured from where the preview ring was spawned. Only while the pose loop runs.
     private func TickPreviewReach() {
@@ -7903,6 +8158,7 @@ public class GRSpawner extends ScriptableSystem {
                 }
                 let distance: Float = Vector4.Distance(npc.GetWorldPosition(), player.GetWorldPosition());
                 this.CheckGuardReach(npc, watch, "Vista previa: " + this.m_previewRecords[i], player, distance, this.m_previewCenter);
+                this.CheckGuardEmbedded(npc, watch, "Vista previa: " + this.m_previewRecords[i], player, distance, this.m_previewCenter);
             }
             i += 1;
         }
@@ -8417,6 +8673,7 @@ public class GRSpawner extends ScriptableSystem {
                 }
                 if IsDefined(strongholdSys) {
                     this.CheckGuardReach(npc, watch, "Guarida: " + this.GuardLabel(i, npc), player, distance, strongholdSys.GetActivePos());
+                    this.CheckGuardEmbedded(npc, watch, "Guarida: " + this.GuardLabel(i, npc), player, distance, strongholdSys.GetActivePos());
                 }
                 if watch.sensesOff {
                     watch.blindTicks = 0;
@@ -12779,6 +13036,10 @@ public class GRSpawner extends ScriptableSystem {
                             // deleted every guard): no new poses at all once V is past 80 m from the stronghold's
                             // center - those guards are about to be parked or removed anyway.
                             this.m_workspotPoseAttempts[i] -= 1;
+                        } else if this.HoldPoseInsideSolid(actorID, actor) {
+                            // 2027-01-01: inside a pillar or the like - CheckGuardEmbedded moves him out first.
+                            this.m_workspotPoseAttempts[i] -= 1;
+                            this.m_workspotRetryAt[i] = MaxF(this.m_workspotRetryAt[i], now + 1.0);
                         } else if this.m_workspotPoseAttempts[i] > WORKSPOT_MAX_ATTEMPTS {
                             this.m_workspotGaveUp[i] = true;
                             GRLog("Prueba de workspot: " + IntToString(WORKSPOT_MAX_ATTEMPTS) + " intentos fallidos, se abandona definitivamente ("
@@ -17115,6 +17376,12 @@ public class GRGuardWatch {
     public let reachCheckPos: Vector4;
     public let cutOffSince: Float;
     public let reachRescueAt: Float;
+    // 2027-01-01: inside-something-solid check (CheckGuardEmbedded) - last position checked, since when he has been inside
+    // (0 = not), the last move, when a place to move him to was last looked for, and whether none was found (logged once).
+    public let embedCheckPos: Vector4;
+    public let embedSince: Float;
+    public let embedRescueAt: Float;
+    public let embedNoSpot: Bool;
     public let lineLogged: Bool;
     // 2026-12-01 (user: "A notified guard should also fight, but only the direct attacked enemy should
     // lose its deescalate") - true while this guard's current Hostile attitude (if any) traces back to

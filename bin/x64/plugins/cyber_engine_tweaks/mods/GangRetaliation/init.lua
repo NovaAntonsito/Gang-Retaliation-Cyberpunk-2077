@@ -13,7 +13,7 @@ local RosterData = require("modules/rosterdata")
 
 -- Keep in sync with build/build_release.py's VERSION whenever it changes (that script's check_version()
 -- enforces this, along with CHANGELOG.md/README.md/Localization.reds's "Gang Retaliation vX.X.X" strings).
-local VERSION = "1.7.8"
+local VERSION = "1.8.0"
 
 local GR = {
     -- 2026-12-15 (RedFalcon: GR Spawn Studio's car sets): the convoy car lists, read-only, for GRS. Unused by GR.
@@ -328,6 +328,7 @@ local function createNemesis(evt)
         created = os.time(),
         escapedDay = gameDay(),
         restDay = (evt.origin == "fled" or evt.origin == "fleddismembered" or evt.origin == "knockedout") and gameDay() or nil,
+        recruitDay = evt.origin == "killedv" and gameDay() or nil,
         traits = {},
     })
     Traits.ensure(nemesis)
@@ -340,6 +341,12 @@ local function createNemesis(evt)
     end
 
     local label = Names.display(nemesis, lang()) .. " (" .. Names.gangLabel(gang) .. ")"
+    if evt.origin == "killedv" then
+        local key = "GR-MsgKilledV"
+        notify(string.format(text(key, "%s flatlined you. They have been given a title and are tasked with finishing you again."), label))
+        History.record(key, { gang }, { nemesis.name }, { label })
+        return nemesis
+    end
     if evt.origin == "fled" or evt.origin == "fleddismembered" then
         if evt.limbsMissing then
             local key = "GR-MsgFledDismembered"
@@ -397,6 +404,83 @@ local function createNemesis(evt)
             History.record(key, { gang }, { nemesis.name }, { label })
         end
     end
+end
+
+-- 2027-01-01 (RedFalcon): whoever kills V is recruited at the normal renown ("being recruited is their reward"), or
+-- gains 3 renown if already a Nemesis, at most once per game day. The death is written to the data file at once, because
+-- V is about to load a save from before it; applyKilledBy rewards it after that load, with the loaded save's day.
+local KILLED_V_RENOWN = 3
+local KILLED_V_KEYS = 200 -- newest kept: people already recruited for it, so a reload can't recruit them twice
+
+local function noteKilledBy()
+    local det = getDetection()
+    local evt = det and det:TakeKilledV()
+    if not evt then return end
+    local campaign = Store.ensureCampaign(GR.campaignId)
+    campaign.killedBy = campaign.killedBy or {}
+    table.insert(campaign.killedBy, {
+        origin = "killedv", nemesisId = evt.nemesisId, gang = evt.gang, recordID = evt.recordID, appearance = evt.appearance,
+        gender = evt.gender, health = evt.health, posX = evt.posX, posY = evt.posY, posZ = evt.posZ,
+        key = evt.entityKey, session = GR.sessionToken,
+    })
+    Store.dirty = true
+    local saved = Store.saveNow()
+    debugLog(string.format("V ha muerto: anotado %s %s (Nemesis #%d), se aplica al cargar (guardado=%s)", evt.gang, evt.recordID, evt.nemesisId, tostring(saved)))
+end
+
+local function rewardKiller(campaign, note)
+    if (note.nemesisId or 0) > 0 then
+        local n = findNemesis(note.nemesisId)
+        if not n or n.status == "dead" then
+            debugLog("V ha muerto: el Nemesis #" .. tostring(note.nemesisId) .. " ya no vive, sin renombre")
+            return
+        end
+        local today = math.floor(gameDay())
+        if n.killedVDay == today then
+            debugLog(string.format("V ha muerto: %s ya gano renombre por esto hoy (dia %d)", labelOf(n), today))
+            return
+        end
+        n.killedVDay = today
+        Hierarchy.addRenown(n, KILLED_V_RENOWN)
+        GR.hierarchyNow = true -- the new renown may be enough for an open seat
+        local label = labelOf(n)
+        local key = "GR-MsgAgainKilledV"
+        notify(string.format(text(key, "You were taken down by %s. Their renown has grown, and with it their strength. Watch out."), label))
+        History.record(key, { n.gang }, { n.name }, { label })
+        debugLog(string.format("V ha muerto: %s +%d renombre (ahora %d)", label, KILLED_V_RENOWN, n.renown))
+        return
+    end
+    campaign.killedByKeys = campaign.killedByKeys or {}
+    for _, key in ipairs(campaign.killedByKeys) do
+        if key == note.key then
+            debugLog("V ha muerto: " .. note.key .. " ya fue reclutado por esto, no se repite")
+            return
+        end
+    end
+    local n = createNemesis(note)
+    if not n then return end -- the gang is full
+    table.insert(campaign.killedByKeys, note.key)
+    while #campaign.killedByKeys > KILLED_V_KEYS do table.remove(campaign.killedByKeys, 1) end
+    debugLog(string.format("V ha muerto: reclutado %s #%d (%s)", labelOf(n), n.id, note.key))
+end
+
+local function applyKilledBy()
+    local campaign = Store.campaign(GR.campaignId)
+    local notes = campaign.killedBy
+    if not notes or #notes == 0 then return end
+    local waiting = {}
+    local due = {}
+    for _, note in ipairs(notes) do
+        table.insert(note.session == GR.sessionToken and waiting or due, note)
+    end
+    if #due == 0 then return end
+    campaign.killedBy = #waiting > 0 and waiting or nil
+    for _, note in ipairs(due) do
+        local ok, err = pcall(rewardKiller, campaign, note)
+        if not ok then print("[GangRetaliation] Error con quien mato a V: " .. tostring(err)) end
+    end
+    Store.dirty = true
+    Store.save()
 end
 
 local function processPending()
@@ -655,6 +739,8 @@ function GR.trackEvents()
         if not active then debugLog(string.format("Eventos: termino uno, %d s de calma", GR.eventGap)) end
     end
 end
+
+Ambush.day = function() return gameDay() end
 
 local function launchAmbush(n, forceVehicle)
     local settings = getSettings()
@@ -1320,6 +1406,13 @@ end
 
 local RAID_OUTSIDE_TERRITORY_PERCENT = 10
 
+-- 2027-01-01 (RedFalcon): the target of a contract V accepted stays out of raids, police hunts and gang car wars, where
+-- someone else could kill them and fail the contract. Ambushes and chases on V still use them (V gets paid).
+GR.onContract = function(n)
+    local bounties = getSystem("GangRetaliation.GRBounties")
+    return bounties ~= nil and n.id ~= nil and bounties:HasAcceptedHunt(n.id)
+end
+
 local function tryRaid(force)
     local settings = getSettings()
     local spawner = getSpawner()
@@ -1349,7 +1442,7 @@ local function tryRaid(force)
     local raidForce = spawner:GetRaidForce()
     local pool = {}
     for _, c in ipairs(campaign.nemeses) do
-        if c.gang ~= "Barghest" then table.insert(pool, c) end
+        if c.gang ~= "Barghest" and not GR.onContract(c) then table.insert(pool, c) end
     end
     -- 2026-12-15 dev side-picker: only Nemeses of the picked gang, anywhere.
     if GR.debugGang then
@@ -1380,7 +1473,7 @@ local function tryRaid(force)
         if not n and force and source ~= pool then n = Ambush.pick(pool, districtGangs, false) end
         if not n then
             if source ~= pool and Ambush.pick(pool, districtGangs, false) then return "no raid: outside territory" end
-            if Ambush.pick(campaign.nemeses, {}, false) then return "no raid: Barghest target" end
+            if Ambush.pick(campaign.nemeses, {}, false) then return "no raid: only Barghest or contract targets" end
             return "no living Nemesis"
         end
     end
@@ -1470,7 +1563,8 @@ tryConvoyWar = function(warA, warD)
     local campaign = Store.campaign(GR.campaignId)
     local pool = {}
     for _, c in ipairs(campaign.nemeses) do
-        if c.gang ~= "Barghest" and (not warA or c.gang == warA or c.gang == warD) and (not GR.debugChased or c.gang == GR.debugChased) then
+        if c.gang ~= "Barghest" and (not warA or c.gang == warA or c.gang == warD) and (not GR.debugChased or c.gang == GR.debugChased)
+            and not GR.onContract(c) then
             table.insert(pool, c)
         end
     end
@@ -1490,7 +1584,7 @@ tryConvoyWar = function(warA, warD)
     local rivalPool = {}
     for _, c in ipairs(campaign.nemeses) do
         if c.gang ~= "Barghest" and c.gang ~= n.gang and c.id ~= n.id and Names.gangLabels[c.gang] and not spawner:IsNemesisSpawned(c.id)
-            and (not warA or c.gang == rivals[1]) then
+            and (not warA or c.gang == rivals[1]) and not GR.onContract(c) then
             table.insert(rivalPool, c)
         end
     end
@@ -1682,8 +1776,13 @@ local function pushStronghold()
     end
 
     local byGang = {}
+    local now = gameDay()
     for _, n in ipairs(campaign.nemeses) do
-        if n.gang and n.status ~= "dead" and not n.jailedUntil and not n.pendingReveal and n.recordID then
+        if n.status ~= "dead" and Ambush.isNewRecruit(n, now) then
+            -- away for a game day (Ambush.isNewRecruit): not a member, so no post and no contract; listed again after it
+            local back = n.recruitDay + 1
+            if not GR.strongholdRestUntil or back < GR.strongholdRestUntil then GR.strongholdRestUntil = back end
+        elseif n.gang and n.status ~= "dead" and not n.jailedUntil and not n.pendingReveal and n.recordID then
             byGang[n.gang] = byGang[n.gang] or {}
             table.insert(byGang[n.gang], n)
         end
@@ -2457,6 +2556,7 @@ local function update(delta)
         local routes = getSystem("GangRetaliation.GRWalkRoutes")
         GR.routePlanning = routes ~= nil and routes:PlanFrame()
     end
+    if tick then prof("noteKilledBy", noteKilledBy) end -- also during the warm-up: V can die right after loading
     if (GR.warmup or 0) > 0 then
         GR.warmup = GR.warmup - delta
         return
@@ -2515,6 +2615,7 @@ local function update(delta)
             notePass("aspectos", (os.clock() - looksAt) * 1000)
             if not okR then print("[GangRetaliation] Error al ajustar records: " .. tostring(errR)) end
         end
+        prof("applyKilledBy", applyKilledBy)
         prof("processPending", processPending)
         prof("processPendingReveals", processPendingReveals)
         prof("processDeaths", processDeaths)
@@ -3647,6 +3748,31 @@ registerForEvent("onDraw", function()
                     ImGui.TextColored(col[1], col[2], col[3], col[4], line)
                 end
             end
+            if ImGui.Button("Check living enemies") then
+                local sp = getSpawner()
+                GR.enemyCheck = sp and sp:DevEnemyReport() or "FAIL no system"
+                debugLog("Check enemies: " .. (GR.enemyCheck:gsub("\n", " | ")))
+            end
+            if GR.enemyCheck then
+                ImGui.SameLine()
+                if ImGui.Button("Clear##enemycheck") then GR.enemyCheck = nil end
+            end
+            if GR.enemyCheck then
+                local row = 0
+                for line in GR.enemyCheck:gmatch("[^\n]+") do
+                    local bad = line:find("^FAIL") ~= nil
+                    if bad or line:find("^PASS") then
+                        if ImGui.SmallButton("Bring##enemy" .. row) then
+                            local sp = getSpawner()
+                            GR.lastAction = sp and sp:DevBringEnemy(row) or "no system"
+                            debugLog("Bring enemy: " .. GR.lastAction)
+                        end
+                        ImGui.SameLine()
+                        row = row + 1
+                    end
+                    ImGui.TextColored(bad and 1 or 0.4, bad and 0.4 or 1, 0.4, 1, line)
+                end
+            end
             local shSys = getSystem("GangRetaliation.GRStronghold")
             if shSys then
                 if not GR.shInfoAt or os.clock() - GR.shInfoAt > 1 then
@@ -3721,6 +3847,9 @@ registerForEvent("onDraw", function()
             for _, n in ipairs(campaign.nemeses) do
                 table.insert(n.status == "dead" and fallen or living, n)
             end
+            -- 2027-01-01 (RedFalcon): "Create contract" per Nemesis; hidden for other bosses while a boss contract is open.
+            local rowBounties = getSystem("GangRetaliation.GRBounties")
+            local bossOpen = rowBounties ~= nil and rowBounties:HasOpenBoss()
             local function nemesisRow(n)
                     local dead = n.status == "dead"
                     ImGui.Text(string.format("#%d %s", n.id or 0, Names.display(n, l)))
@@ -3773,6 +3902,12 @@ registerForEvent("onDraw", function()
                                 realignRecords()
                                 Store.save()
                                 GR.lastAction = "#" .. n.id .. " +rango -> " .. tostring(n.rank)
+                            end
+                            if rowBounties and not ((n.rank or 1) >= 3 and bossOpen) and not rowBounties:HasOpenBounty(n.id) then
+                                ImGui.SameLine()
+                                if ImGui.SmallButton("Create contract##con" .. tostring(n.id)) then
+                                    GR.lastAction = "Contract #" .. n.id .. ": " .. tostring(rowBounties:DevOfferTo(n.id))
+                                end
                             end
                         end
                     end

@@ -1531,6 +1531,14 @@ public class GRBounties extends ScriptableSystem {
     private persistent let m_reIds: array<Int32>;
     private persistent let m_reDays: array<Int32>;
     private persistent let m_reDone: array<Int32>;
+    // V's standing with each fixer (RedFalcon 2027-01-01), by StandingSlot: 0 = normal pay, each step is 10%, StandingMin..StandingMax.
+    // An accepted contract that times out = -1, a paid one = +1. In the save on purpose: loading an older save undoes it.
+    private persistent let m_standing: array<Int32>;
+    // Contracts paid / failed per fixer (RedFalcon 2027-01-02, box tooltip on the Bounty Board), by StandingSlot. Kept apart because
+    // the list only holds the last 30 closed ones. Failed = accepted, then timed out or abandoned.
+    private persistent let m_tallyPaid: array<Int32>;
+    private persistent let m_tallyFailed: array<Int32>;
+    private persistent let m_tallyStart: Int32; // 1 = started from the list (EnsureTally)
     // Easter egg de Rogue: true cuando el arma se entrego o cuando se vio que V ya la tiene (equipada, inventario o alijo). Una vez true no se vuelve a tirar.
     // Bool persistente: por defecto false, sirve tal cual para partidas viejas (no hace falta backfill en Repair).
     private persistent let m_silverhandGiven: Bool;
@@ -1624,6 +1632,124 @@ public class GRBounties extends ScriptableSystem {
 
     public static func MaxOffers() -> Int32 {
         return 3;
+    }
+
+    public static func StandingMin() -> Int32 {
+        return -5;
+    }
+
+    public static func StandingMax() -> Int32 {
+        return 2;
+    }
+
+    public static func StandingPercent(standing: Int32) -> Int32 {
+        return 100 + 10 * standing;
+    }
+
+    // Mr. Hands has two fixer numbers (5 Pacifica, 7 Dogtown) and one standing.
+    public static func StandingSlot(fixer: Int32) -> Int32 {
+        return GRBounties.FixerContact(fixer);
+    }
+
+    public static func StandingKey(standing: Int32) -> String {
+        if standing > 0 {
+            return "GR-BountyStandGood";
+        }
+        return standing < 0 ? "GR-BountyStandBad" : "GR-BountyStandNormal";
+    }
+
+    public func StandingOf(fixer: Int32) -> Int32 {
+        let slot: Int32 = GRBounties.StandingSlot(fixer);
+        return slot < ArraySize(this.m_standing) ? Clamp(this.m_standing[slot], GRBounties.StandingMin(), GRBounties.StandingMax()) : 0;
+    }
+
+    // First use on a save: start from the closed contracts still listed. Before 1.8.0 "Time ran out" (1) was also used for offers
+    // V never accepted; a search zone (SetupZone, only on accepting) tells the accepted ones apart.
+    private func EnsureTally() {
+        while ArraySize(this.m_tallyPaid) < 7 {
+            ArrayPush(this.m_tallyPaid, 0);
+        }
+        while ArraySize(this.m_tallyFailed) < 7 {
+            ArrayPush(this.m_tallyFailed, 0);
+        }
+        if this.m_tallyStart > 0 {
+            return;
+        }
+        this.m_tallyStart = 1;
+        this.Repair();
+        let s: Int32 = 0;
+        while s < 7 {
+            this.m_tallyPaid[s] = 0;
+            this.m_tallyFailed[s] = 0;
+            s += 1;
+        }
+        let i: Int32 = 0;
+        while i < ArraySize(this.m_ids) {
+            let slot: Int32 = GRBounties.StandingSlot(this.m_fixers[i]);
+            if this.m_states[i] == 1 {
+                this.m_tallyPaid[slot] = this.m_tallyPaid[slot] + 1;
+            }
+            if this.m_states[i] == 2 && (this.m_reasons[i] == 5 || (this.m_reasons[i] == 1 && this.m_zoneSets[i] > 0)) {
+                this.m_tallyFailed[slot] = this.m_tallyFailed[slot] + 1;
+            }
+            i += 1;
+        }
+        let line: String = "";
+        s = 0;
+        while s < 7 {
+            line += (s > 0 ? ", " : "") + GRBounties.FixerName(s) + " " + IntToString(this.m_tallyPaid[s]) + "/" + IntToString(this.m_tallyFailed[s]);
+            s += 1;
+        }
+        GRLog("Bounty: totales por fixer (cobrados/fallidos) desde la lista: " + line);
+    }
+
+    public func PaidCount(fixer: Int32) -> Int32 {
+        this.EnsureTally();
+        return this.m_tallyPaid[GRBounties.StandingSlot(fixer)];
+    }
+
+    public func FailedCount(fixer: Int32) -> Int32 {
+        this.EnsureTally();
+        return this.m_tallyFailed[GRBounties.StandingSlot(fixer)];
+    }
+
+    // The gangs a fixer puts contracts on (both Mr. Hands numbers together).
+    public static func GangsOfFixer(fixer: Int32) -> array<String> {
+        let result: array<String>;
+        let keys: array<String> = GRBounties.GangKeys();
+        for gang in keys {
+            if GRBounties.StandingSlot(GRBounties.FixerOfGang(gang)) == GRBounties.StandingSlot(fixer) && (IsEP1() || NotEquals(gang, "Barghest")) {
+                ArrayPush(result, gang);
+            }
+        }
+        return result;
+    }
+
+    private func ChangeStanding(fixer: Int32, delta: Int32) {
+        let slot: Int32 = GRBounties.StandingSlot(fixer);
+        while ArraySize(this.m_standing) <= slot {
+            ArrayPush(this.m_standing, 0);
+        }
+        let before: Int32 = this.StandingOf(fixer);
+        let after: Int32 = Clamp(before + delta, GRBounties.StandingMin(), GRBounties.StandingMax());
+        this.m_standing[slot] = after;
+        GRLog("Bounty: reputacion con " + GRBounties.FixerName(fixer) + " " + IntToString(before) + " -> " + IntToString(after) + " (paga " + IntToString(GRBounties.StandingPercent(after)) + "%)");
+        if after == before {
+            return;
+        }
+        let text: String = StrReplaceAll(this.Text("GR-BountyStandMsg"), "{fixer}", GRBounties.FixerName(fixer));
+        text = StrReplaceAll(text, "{pct}", IntToString(GRBounties.StandingPercent(after)));
+        this.Queue(StrReplaceAll(text, "{level}", this.Text(GRBounties.StandingKey(after))));
+    }
+
+    // Cancelling an accepted contract costs half its pay (RedFalcon 2027-01-01) and leaves the standing alone.
+    public static func AbandonFee(pay: Int32) -> Int32 {
+        return Max(0, pay / 2);
+    }
+
+    public func CanPayFee(pay: Int32) -> Bool {
+        let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance());
+        return IsDefined(player) && GameInstance.GetTransactionSystem(this.GetGameInstance()).GetItemQuantity(player, MarketSystem.Money()) >= GRBounties.AbandonFee(pay);
     }
 
     public static func IsOpenState(state: Int32) -> Bool {
@@ -2492,7 +2618,11 @@ public class GRBounties extends ScriptableSystem {
                 if eligible {
                     eligible = boss ? stronghold.IsLairMember(id) : (entry.rank < 3 && stronghold.IsMember(id) && stronghold.HasHuntCandidates(entry.gangKey));
                 }
-                if !eligible {
+                // 2027-01-01: a downed Nemesis is away 2-4 days and a jailed one 2-5, so the offer waits up to a week for them
+                // (it used to be dropped on the first check, the day after the contract failed).
+                if !eligible && IsDefined(entry) && this.OpenIndex(id) < 0 && today < this.m_reDays[k] + 7 {
+                    GRLog("Bounty: re-oferta de #" + IntToString(id) + " en espera (todavia no esta disponible)");
+                } else if !eligible {
                     GRLog("Bounty: re-oferta de #" + IntToString(id) + " descartada (ya no es elegible)");
                     ArrayErase(this.m_reIds, k);
                     ArrayErase(this.m_reDays, k);
@@ -2519,7 +2649,8 @@ public class GRBounties extends ScriptableSystem {
         while i < ArraySize(this.m_ids) {
             if GRBounties.IsOpenState(this.m_states[i]) {
                 if today >= this.m_expires[i] {
-                    this.Fail(i, 1, today);
+                    // An offer V never accepted is "You never took the job"; "Time ran out" is only for accepted ones (RedFalcon 2027-01-02).
+                    this.Fail(i, this.m_states[i] == 3 ? 3 : 1, today);
                 } else {
                     let entry: ref<GRMenuEntry> = this.FindEntry(this.m_ids[i]);
                     if IsDefined(entry) {
@@ -2658,6 +2789,7 @@ public class GRBounties extends ScriptableSystem {
             }
         }
         pay += 1500 * Max(0, pick.escapes);
+        pay = pay * GRBounties.StandingPercent(this.StandingOf(GRBounties.FixerOfGang(pick.gangKey))) / 100;
         let bonus: Int32 = 0;
         if GRBounties.HasWeakness(pick) {
             bonus = Max(1, (pay / 8 + 250) / 500) * 500;
@@ -2707,6 +2839,9 @@ public class GRBounties extends ScriptableSystem {
     }
 
     private func Pay(i: Int32, today: Int32) {
+        this.EnsureTally();
+        let tallySlot: Int32 = GRBounties.StandingSlot(this.m_fixers[i]);
+        this.m_tallyPaid[tallySlot] = this.m_tallyPaid[tallySlot] + 1;
         let bonus: Int32 = this.m_bonusUsed[i] > 0 ? this.m_bonuses[i] : 0;
         let amount: Int32 = this.m_pays[i] + bonus;
         let xp: Int32 = this.m_xps[i];
@@ -2732,6 +2867,7 @@ public class GRBounties extends ScriptableSystem {
         let paidText: String = StrReplaceAll(this.Text("GR-BountyPaidMsg"), "{pay}", GRBounties.Money(amount, sep));
         paidText = StrReplaceAll(paidText, "{xp}", GRBounties.Group(xp, sep));
         this.QueueSms(paidText, this.m_fixers[i], 3, this.m_ids[i], amount, xp, 0);
+        this.ChangeStanding(this.m_fixers[i], 1);
         if i < ArraySize(this.m_specials) && this.m_specials[i] > 0 {
             this.PaySpecial(i);
         }
@@ -2959,6 +3095,11 @@ public class GRBounties extends ScriptableSystem {
 
     private func Fail(i: Int32, reason: Int32, today: Int32) {
         let wasOffer: Bool = this.m_states[i] == 3;
+        this.EnsureTally();
+        if !wasOffer && (reason == 1 || reason == 5) {
+            let tallySlot: Int32 = GRBounties.StandingSlot(this.m_fixers[i]);
+            this.m_tallyFailed[tallySlot] = this.m_tallyFailed[tallySlot] + 1;
+        }
         let again: Bool = ArrayContains(this.m_reDone, this.m_ids[i]);
         ArrayRemove(this.m_reDone, this.m_ids[i]);
         if reason == 2 && !again {
@@ -2974,7 +3115,7 @@ public class GRBounties extends ScriptableSystem {
             why = "vencio el plazo";
         }
         if reason == 3 {
-            why = "V lo abatio sin haber aceptado el contrato";
+            why = today >= this.m_expires[i] ? "vencio sin que V lo aceptara" : "V lo abatio sin haber aceptado el contrato";
         }
         if reason == 4 {
             why = "el objetivo ya no existe o ya cayo (partida anterior)";
@@ -2987,6 +3128,9 @@ public class GRBounties extends ScriptableSystem {
         text = StrReplaceAll(text, "{reason}", this.Text("GR-BountyReason-" + IntToString(reason)));
         // Abandoned (5): the SMS is the fixer's own line, so the fixer index rides in the unused amount field.
         this.QueueSms(text, this.m_fixers[i], 4, this.m_ids[i], reason == 5 ? this.m_fixers[i] : 0, 0, reason);
+        if reason == 1 && !wasOffer {
+            this.ChangeStanding(this.m_fixers[i], -1);
+        }
     }
 
     // Abandon button on the Bounty Board (RedFalcon 2026-12-12): an accepted contract fails with reason 5, "Abandoned". The target can
@@ -2999,7 +3143,19 @@ public class GRBounties extends ScriptableSystem {
         if this.m_states[index] != 0 {
             return "el contrato #" + IntToString(nemesisId) + " no esta aceptado";
         }
+        let fee: Int32 = GRBounties.AbandonFee(this.m_pays[index]);
+        if !this.CanPayFee(this.m_pays[index]) {
+            return "no alcanza para la multa de " + IntToString(fee);
+        }
+        if fee > 0 && !GameInstance.GetTransactionSystem(this.GetGameInstance()).RemoveItem(GetPlayer(this.GetGameInstance()), MarketSystem.Money(), fee) {
+            return "no se pudo cobrar la multa de " + IntToString(fee);
+        }
+        GRLog("Bounty: multa por abandonar #" + IntToString(nemesisId) + ": " + IntToString(fee));
         this.Fail(index, 5, this.Today());
+        if fee > 0 {
+            // Own notice after the fixer's text (RedFalcon 2027-01-02): the text's bubble can't take an extra line.
+            this.Queue(StrReplaceAll(this.Text("GR-BountyAbandonFee"), "{fee}", GRBounties.Money(fee, this.Text("GR-BountySep"))));
+        }
         this.RefreshZones();
         return "abandonado #" + IntToString(nemesisId) + " (" + this.NameOf(nemesisId) + ")";
     }
@@ -4294,6 +4450,44 @@ public class GRBounties extends ScriptableSystem {
         return result;
     }
 
+    public func HasOpenBoss() -> Bool {
+        return this.OpenBossCount() > 0;
+    }
+
+    // Dev: an offer (not accepted) on one chosen Nemesis, with the normal rules, pay and limits.
+    public func DevOfferTo(nemesisId: Int32) -> String {
+        this.Repair();
+        let result: String;
+        let stronghold: ref<GRStronghold> = GRStronghold.Get(this.GetGameInstance());
+        let pick: ref<GRMenuEntry> = this.FindEntry(nemesisId);
+        if !IsDefined(pick) || pick.dead {
+            result = "not available";
+        } else if this.OpenIndex(nemesisId) >= 0 {
+            result = "already has a contract";
+        } else if this.OfferedCount() >= GRBounties.MaxOffers() {
+            result = "offers full (" + IntToString(this.OfferedCount()) + "/" + IntToString(GRBounties.MaxOffers()) + ")";
+        } else if !IsDefined(stronghold) {
+            result = "no stronghold system";
+        } else if pick.rank >= 3 {
+            if this.HasOpenBoss() {
+                result = "a boss contract is already open";
+            } else if !stronghold.IsLairMember(nemesisId) {
+                result = "boss is not at a stronghold";
+            } else {
+                result = this.PushOffer(pick, GRBounties.LairCond(), this.Today() + RandRange(5, 9), this.Today());
+            }
+        } else if !stronghold.IsMember(nemesisId) {
+            result = "not in any stronghold (jailed?)";
+        } else if !stronghold.HasHuntCandidates(pick.gangKey) {
+            result = "no hunt spots for this gang";
+        } else {
+            let cond: Int32 = RandRange(0, 3) == 1 ? 1 : 2;
+            result = this.PushOffer(pick, cond, this.Today() + (cond == 1 ? RandRange(2, 4) : RandRange(4, 7)), this.Today());
+        }
+        GRLog("Bounty: DevOfferTo #" + IntToString(nemesisId) + " -> " + result);
+        return result;
+    }
+
     public func DevComplete() -> String {
         this.Repair();
         let result: String;
@@ -4332,7 +4526,7 @@ public class GRBounties extends ScriptableSystem {
         if found < 0 {
             result = "no hay contratos abiertos";
         } else {
-            this.Fail(found, 1, this.Today());
+            this.Fail(found, this.m_states[found] == 3 ? 3 : 1, this.Today());
             result = "fallido #" + IntToString(this.m_ids[found]) + " (" + this.NameOf(this.m_ids[found]) + ")";
         }
         GRLog("Bounty: DevFail -> " + result);

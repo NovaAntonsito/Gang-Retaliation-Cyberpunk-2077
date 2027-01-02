@@ -60,7 +60,7 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-SetDebugOnScreenStronghold", "En pantalla: Guaridas");
         this.Text("GR-SetDebugOnScreenStrongholdDesc", "Mensajes de colocación/escaneo de guaridas (elección de ubicación, mudanzas, revalidación). Estos siempre se escriben en gamelog.log sin importar el log de depuración - esto solo controla si también se muestran en pantalla.");
         this.Text("GR-CatAbout", "Acerca de");
-        this.Text("GR-SetVersion", "Gang Retaliation v1.7.8");
+        this.Text("GR-SetVersion", "Gang Retaliation v1.8.0");
         this.Text("GR-SetVersionDesc", "Solo informativo. Activarlo o desactivarlo no hace nada.");
         this.Text("GR-CatHud", "HUD");
         this.Text("GR-SetNameplateScale", "Tamaño de la barra de vida enemiga");
@@ -117,6 +117,8 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-MsgAgainEscapedStrongholdDismembered", "%s te ha obligado a huir. Ha ganado más cyberware y más reconocimiento. Jura hacerte pedazos.");
         this.Text("GR-MsgChasedOff", "%s te echó de la ciudad. Está deseando atravesarte la próxima vez.");
         this.Text("GR-MsgChasedOffDismembered", "Pese a perder una extremidad, %s te hizo huir. Se ha ganado cyberware nuevo y un asiento en la mesa.");
+        this.Text("GR-MsgKilledV", "%s te mató. Ahora tiene un título y el encargo de volver a acabar contigo.");
+        this.Text("GR-MsgAgainKilledV", "%s acabó contigo. Su renombre ha crecido, y con él su fuerza. Ten cuidado.");
         this.Text("GR-MsgAgainFled", "%s ha vuelto a huir de ti. Volverá a por ti.");
         this.Text("GR-MsgAgainFledDismembered", "%s ha vuelto a huir de ti, herido. Volverá a por ti.");
         this.Text("GR-MsgAgainKnockedOut", "%s ha vuelto en sí otra vez, jurando venganza.");
@@ -295,6 +297,8 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-SetFleeHealthDesc", "El último pandillero en pie huye con esta vida o menos.");
         this.Text("GR-SetLimbLossFlees", "Huir al perder un brazo");
         this.Text("GR-SetLimbLossFleesDesc", "Los pandilleros que pierden un brazo o una mano y ya no pueden usar un arma huyen, aunque otros sigan peleando. Si consiguen escapar, se convierten en Némesis. Con Combat Evolved también huyen los que se quedan sin munición y dejan de pelear, pero esos no se convierten en Némesis.");
+        this.Text("GR-SetKillers", "Matar a V da fama");
+        this.Text("GR-SetKillersDesc", "Un pandillero que mata a V se convierte en Némesis cuando vuelves a cargar la partida. Un Némesis que mata a V gana renombre, como máximo una vez por día del juego.");
         this.Text("GR-SetCorpseRemoval", "Eliminación de cadáveres Némesis (segundos)");
         this.Text("GR-SetCorpseRemovalDesc", "Cuánto tarda en desaparecer el cuerpo muerto o inconsciente de un Némesis de emboscada/escolta una vez que no lo estás mirando.");
         this.Text("GR-UiFleeTarget", "Debug: hacer huir al objetivo");
@@ -381,6 +385,7 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-Origin-fled", "huyó de un tiroteo contigo");
         this.Text("GR-Origin-fleddismembered", "huyó de un tiroteo contigo sin un miembro");
         this.Text("GR-Origin-knockedout", "dejado inconsciente por ti");
+        this.Text("GR-Origin-killedv", "te mató");
         this.Text("GR-Origin-debug", "se te escapó herido");
         this.Text("GR-Origin-seeded", "cúpula original de la banda");
         this.Text("GR-Origin-promoted", "reclutado para cubrir una vacante");
@@ -445,6 +450,14 @@ public class GRSpanish extends ModLocalizationPackage {
         this.Text("GR-BountySmsAbandon-6", "En las Badlands las cosas pueden ser impredecibles. Esperaba que tú no lo fueras. En fin, contrato cancelado.");
         this.Text("GR-BountyAbandonHold", "Mantén para abandonar el contrato");
         this.Text("GR-BountyAbandonConfirm", "Haz clic otra vez para abandonar");
+        this.Text("GR-BountyAbandonFee", "Multa por cancelar: {fee}");
+        this.Text("GR-BountyAbandonPoor", "No te alcanza. Multa por cancelar: {fee}");
+        this.Text("GR-BountyStanding", "Reputación con los fixers");
+        this.Text("GR-BountyStandGood", "De confianza");
+        this.Text("GR-BountyStandNormal", "Neutral");
+        this.Text("GR-BountyStandBad", "Poco fiable");
+        this.Text("GR-BountyStandPay", "Paga el {pct}%");
+        this.Text("GR-BountyStandMsg", "Reputación con {fixer}: {level}. Los contratos nuevos pagan el {pct}%.");
         this.Text("GR-SetBountySms", "Avisos de recompensas por SMS");
         this.Text("GR-SetBountySmsDesc", "SÍ: los fixers te escriben cuando ponen un precio, te pagan o cancelan el contrato. NO: un aviso corto en pantalla.");
         this.Text("GR-BountyDistrict-0", "Heywood");

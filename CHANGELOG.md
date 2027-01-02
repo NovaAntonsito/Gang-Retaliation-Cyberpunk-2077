@@ -1,5 +1,39 @@
 # Changelog - Gang Retaliation
 
+## [1.8.0] - 2027-01-02
+
+### English
+
+#### Added
+- **Killing V earns a name:** a gang member who kills V becomes a Nemesis after you reload, and a Nemesis who kills V gains renown (at most once per in-game day). New recruits lie low for one in-game day. New setting, on by default.
+- **Fixer standing:** each fixer remembers how you handle their contracts. Every accepted contract that runs out of time lowers that fixer's pay by 10%, down to half. Every completed one raises it by 10%, up to 20% above normal. The Bounty Board shows your standing with each fixer; hover over one to see the gangs they cover and how many contracts you were paid for or failed.
+
+#### Changed
+- Abandoning an accepted contract now costs half its pay. It doesn't affect your standing.
+- The target of a contract you accepted no longer turns up in raids, police hunts or gang car wars, where someone else could kill them first.
+
+#### Fixed
+- A contract lost because someone else took the target down is now offered again once the target is back. The offer used to be dropped if they weren't back the next day.
+- Offers that expire without being accepted now say "You never took the job" instead of "Time ran out".
+- Stronghold guards who end up inside a pillar or cut off behind a wall are moved back to a free spot while you aren't looking.
+- **Last one standing flees** and Nemesis backup during gigs now count every enemy who has hurt V, not only the ones V has hit.
+
+### Español
+
+#### Añadido
+- **Matar a V da fama:** un pandillero que mata a V se convierte en Némesis cuando vuelves a cargar la partida, y un Némesis que mata a V gana renombre (como máximo una vez por día del juego). Los recién reclutados se mantienen ocultos durante un día del juego. Ajuste nuevo, activado por defecto.
+- **Reputación con los fixers:** cada fixer recuerda cómo cumples sus contratos. Cada contrato aceptado que se queda sin tiempo baja un 10% lo que paga ese fixer, hasta la mitad. Cada contrato cumplido lo sube un 10%, hasta un 20% por encima de lo normal. El tablón de recompensas muestra tu reputación con cada uno; pasa el cursor sobre uno para ver qué bandas cubre y cuántos contratos cobraste o fallaste.
+
+#### Cambiado
+- Abandonar un contrato aceptado ahora cuesta la mitad de su paga. No afecta a tu reputación.
+- El objetivo de un contrato que aceptaste ya no aparece en redadas, persecuciones policiales ni guerras de bandas en coche, donde otro podría matarlo antes.
+
+#### Corregido
+- Un contrato perdido porque otro derribó al objetivo ahora se vuelve a ofrecer cuando el objetivo regresa. Antes la oferta se descartaba si no había vuelto al día siguiente.
+- Las ofertas que vencen sin aceptarse ahora dicen "Nunca aceptaste el trabajo" en vez de "Se acabó el plazo".
+- Los guardias de una guarida que acaban dentro de un pilar o aislados tras una pared vuelven a un sitio libre mientras no los miras.
+- **El último en pie huye** y los refuerzos de Némesis durante los encargos ahora cuentan a todos los enemigos que han herido a V, no solo a los que V ha golpeado.
+
 ## [1.7.8] - 2026-12-30
 
 ### English

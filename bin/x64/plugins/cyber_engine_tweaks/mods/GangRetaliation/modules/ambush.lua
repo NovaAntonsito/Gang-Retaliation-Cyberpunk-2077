@@ -24,7 +24,19 @@ Ambush.escapeRestDays = 1
 -- then picks within that rank, 4x for a gang that holds the district. Before: weight = rank x district.
 Ambush.rankShare = { [Hierarchy.SOLDIER] = 80, [Hierarchy.LIEUTENANT] = 20 }
 
+-- 2027-01-01 (RedFalcon: "recruits from this should have a 24hr cooldown before being used"): someone recruited for killing V
+-- (recruitDay) is used for nothing during one game day: no ambush, chase, raid, car war or gig backup (all through
+-- Ambush.pick), and no stronghold post or contract (pushStronghold, init.lua). Either side of recruitDay, because V may
+-- load a slightly older save.
+function Ambush.isNewRecruit(n, today)
+    return n.recruitDay ~= nil and today ~= nil and math.abs(today - n.recruitDay) < 1
+end
+
+-- init.lua sets this to the game's current day.
+Ambush.day = function() return nil end
+
 function Ambush.pick(nemeses, districtGangs, metOnly, today)
+    local now = Ambush.day()
     local pools, totals, resting = {}, {}, {}
     for _, n in ipairs(nemeses) do
         -- pendingReveal: a knockout promotion V hasn't been told about yet (see deferOrAnnounceKnockout,
@@ -32,7 +44,7 @@ function Ambush.pick(nemeses, districtGangs, metOnly, today)
         -- encounters=1 even though the player has no idea this Nemesis exists.
         local rank = n.rank or Hierarchy.SOLDIER
         if n.status ~= "dead" and not n.jailedUntil and not n.pendingReveal and n.recordID and n.id and (not metOnly or Ambush.hasMetV(n))
-            and Ambush.rankShare[rank] then
+            and Ambush.rankShare[rank] and not Ambush.isNewRecruit(n, now) then
             local since = today and n.escapedDay and (today - n.escapedDay)
             if since and since >= 0 and since < Ambush.escapeRestDays then
                 table.insert(resting, n)

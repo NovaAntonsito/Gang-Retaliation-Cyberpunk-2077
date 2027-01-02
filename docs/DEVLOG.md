@@ -12,6 +12,18 @@ build (rebuilt 2026-12-07, released on GitHub as v1.6.0).
 **Tags:** **[tested]** = confirmed in game by RedFalcon. **[untested]** = compiles and is deployed, but not
 confirmed in game yet. Untagged items are logging, tooling or internal changes.
 
+### Unreleased
+- **1.8.0 release notice (2027-01-02):** `build/notices/1.8.0.md` and `.nexus.txt` remind anyone updating from 1.7.7 or older that only 20 fallen Nemeses per gang are kept by default.
+- **Run-over credit (2027-01-01) [verified in game]:** the game names V as the killer when a car runs V over; GR now remembers the driver (`NoteCarHitPlayer`) and credits them. Details in NOTES.md.
+- **Fixer hover box (2027-01-02) [verified in game]:** picture, gangs, paid and failed contracts per fixer on the Bounty Board; totals kept in the save. Expired offers V never accepted now say "You never took the job".
+- **Killed-V messages (2027-01-02):** RedFalcon's final wording is in, and recruits who killed V get their own list of 50 nicknames.
+- **Cancellation fee notice (2027-01-02) [verified in game]:** abandoning a contract now shows the amount charged on screen, after the fixer's text.
+- **Fight count (2027-01-02) [counting verified in log]:** hostile enemies who hurt V now count as part of the fight (last one standing, out of ammo, gig backup); before, only those V had hit did. Details in NOTES.md.
+- **Fall credit (2027-01-02) [verified in game]:** a fatal fall now credits whoever hit V in the last 5 s. The game names V as the killer, and hits on V were never recorded (that hook only runs for NPCs); they now come from V's damage event. Details in NOTES.md.
+- **Guards inside pillars / cut off behind walls (2027-01-01) [untested]:** new `CheckGuardEmbedded` moves a stronghold guard who stands inside something solid to the nearest free spot while V looks away, and holds new poses meanwhile. `CheckGuardReach` now also catches guards whose nearest walkable point is across a wall. Dev buttons "Check living enemies" and "Bring". Details in NOTES.
+- **Fixer standing + riskier contracts (2027-01-01) [standing and cancel fee verified in game; re-offer and raid exclusion not seen yet]:** `GRBounties.m_standing` per fixer, 10% a step, 50% to 120% of normal pay (timed out -1, paid +1), shown on the Bounty Board. Cancelling costs half the pay. Re-offers wait for a downed target to return. Accepted targets stay out of raids, hunts and car wars (`GR.onContract`). 8 new texts. Details in NOTES.
+- **Killing V earns a name (2027-01-01) [tested in game: recruit, no repeat recruit, +3 renown]:** whoever kills V is recruited after the reload, or gains 3 renown (once per game day) if already a Nemesis. `GRDetection.OnPlayerKilled` -> Lua `noteKilledBy` (saved at once) -> `applyKilledBy` after the load. New setting `killersRemembered`, 5 new texts; translation files regenerated. Details in NOTES.
+
 ### 1.7.8 (2026-12-30)
 - **Release notice per version:** `build/notices/<version>.md` goes above the changelog on GitHub, `<version>.nexus.txt` becomes the Nexus file description (255 characters at most, written to `NEXUS_DESCRIPTION.txt`). First used for the fallen Nemesis limit.
 - **A body blown apart is a permanent death (2026-12-30) [verified in game]:** `BODY` + `COARSE` + critical dismemberment -> `GRSpawner.MarkBlownApart`, same as a lost head, also on a body already down.
