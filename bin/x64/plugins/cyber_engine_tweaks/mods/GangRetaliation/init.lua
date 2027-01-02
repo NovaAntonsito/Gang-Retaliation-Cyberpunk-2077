@@ -328,6 +328,7 @@ local function createNemesis(evt)
         created = os.time(),
         escapedDay = gameDay(),
         restDay = (evt.origin == "fled" or evt.origin == "fleddismembered" or evt.origin == "knockedout") and gameDay() or nil,
+        recruitDay = evt.origin == "killedv" and gameDay() or nil,
         traits = {},
     })
     Traits.ensure(nemesis)
@@ -738,6 +739,8 @@ function GR.trackEvents()
         if not active then debugLog(string.format("Eventos: termino uno, %d s de calma", GR.eventGap)) end
     end
 end
+
+Ambush.day = function() return gameDay() end
 
 local function launchAmbush(n, forceVehicle)
     local settings = getSettings()
@@ -1773,8 +1776,13 @@ local function pushStronghold()
     end
 
     local byGang = {}
+    local now = gameDay()
     for _, n in ipairs(campaign.nemeses) do
-        if n.gang and n.status ~= "dead" and not n.jailedUntil and not n.pendingReveal and n.recordID then
+        if n.status ~= "dead" and Ambush.isNewRecruit(n, now) then
+            -- away for a game day (Ambush.isNewRecruit): not a member, so no post and no contract; listed again after it
+            local back = n.recruitDay + 1
+            if not GR.strongholdRestUntil or back < GR.strongholdRestUntil then GR.strongholdRestUntil = back end
+        elseif n.gang and n.status ~= "dead" and not n.jailedUntil and not n.pendingReveal and n.recordID then
             byGang[n.gang] = byGang[n.gang] or {}
             table.insert(byGang[n.gang], n)
         end
@@ -3738,6 +3746,31 @@ registerForEvent("onDraw", function()
                 for line in GR.spotCheck:gmatch("[^\n]+") do
                     local col = line:find("^PASS") and { 0.4, 1, 0.4, 1 } or line:find("^FAIL") and { 1, 0.4, 0.4, 1 } or line:find("^WARN") and { 1, 0.85, 0.3, 1 } or { 0.8, 0.8, 0.8, 1 }
                     ImGui.TextColored(col[1], col[2], col[3], col[4], line)
+                end
+            end
+            if ImGui.Button("Check living enemies") then
+                local sp = getSpawner()
+                GR.enemyCheck = sp and sp:DevEnemyReport() or "FAIL no system"
+                debugLog("Check enemies: " .. (GR.enemyCheck:gsub("\n", " | ")))
+            end
+            if GR.enemyCheck then
+                ImGui.SameLine()
+                if ImGui.Button("Clear##enemycheck") then GR.enemyCheck = nil end
+            end
+            if GR.enemyCheck then
+                local row = 0
+                for line in GR.enemyCheck:gmatch("[^\n]+") do
+                    local bad = line:find("^FAIL") ~= nil
+                    if bad or line:find("^PASS") then
+                        if ImGui.SmallButton("Bring##enemy" .. row) then
+                            local sp = getSpawner()
+                            GR.lastAction = sp and sp:DevBringEnemy(row) or "no system"
+                            debugLog("Bring enemy: " .. GR.lastAction)
+                        end
+                        ImGui.SameLine()
+                        row = row + 1
+                    end
+                    ImGui.TextColored(bad and 1 or 0.4, bad and 0.4 or 1, 0.4, 1, line)
                 end
             end
             local shSys = getSystem("GangRetaliation.GRStronghold")

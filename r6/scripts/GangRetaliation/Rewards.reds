@@ -3076,6 +3076,10 @@ public class GRBounties extends ScriptableSystem {
         }
         GRLog("Bounty: multa por abandonar #" + IntToString(nemesisId) + ": " + IntToString(fee));
         this.Fail(index, 5, this.Today());
+        if fee > 0 {
+            // Own notice after the fixer's text (RedFalcon 2027-01-02): the text's bubble can't take an extra line.
+            this.Queue(StrReplaceAll(this.Text("GR-BountyAbandonFee"), "{fee}", GRBounties.Money(fee, this.Text("GR-BountySep"))));
+        }
         this.RefreshZones();
         return "abandonado #" + IntToString(nemesisId) + " (" + this.NameOf(nemesisId) + ")";
     }

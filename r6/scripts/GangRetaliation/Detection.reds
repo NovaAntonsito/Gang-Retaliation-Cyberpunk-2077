@@ -219,6 +219,9 @@ public class GRDetection extends ScriptableSystem {
     private let m_killedV: ref<GRNemesisEvent>;
     private let m_lastHitOnV: EntityID;
     private let m_lastHitOnVTime: Float;
+    private let m_carDriver: EntityID; // who was driving the car that last ran V over
+    private let m_carHitTime: Float;
+    private let m_fallHurtTime: Float; // last time a landing hurt V
 
     public func GRProfState() -> String {
         return "candidates=" + IntToString(ArraySize(this.m_candidates)) + " combatants=" + IntToString(ArraySize(this.m_combatants))
@@ -2822,12 +2825,8 @@ public class GRDetection extends ScriptableSystem {
         if kind == GRDetectionCall.PlayerHitNPC() {
             this.OnPlayerHitNPC(npc, false);
         } else {
-            if kind == GRDetectionCall.NPCHitPlayer() {
-                this.OnNPCHitPlayer(npc);
-            } else {
-                if kind == GRDetectionCall.PlayerTakedownNPC() {
-                    this.OnPlayerHitNPC(npc, true);
-                }
+            if kind == GRDetectionCall.PlayerTakedownNPC() {
+                this.OnPlayerHitNPC(npc, true);
             }
         }
     }
@@ -2862,12 +2861,45 @@ public class GRDetection extends ScriptableSystem {
         this.CheckDisarmedFlee(npc);
     }
 
-    private func OnNPCHitPlayer(npc: ref<ScriptedPuppet>) {
-        if this.IsEnabled() && GRDetection.IsEligible(npc) && !GRIntegrations.IsDDAlly(npc.GetEntityID()) {
-            this.AddCombatant(npc.GetEntityID());
-            this.m_lastHitOnV = npc.GetEntityID();
-            this.m_lastHitOnVTime = EngineTime.ToFloat(GameInstance.GetSimTime(this.GetGameInstance()));
+    // 2027-01-02: from V's own damage event. HitReactionComponent.EvaluateHit, used before, only runs for NPCs, so hits on V
+    // were never seen. Whoever hurts V counts as part of the fight if hostile (not a neutral side's stray bullet).
+    public func NoteHurtPlayer(npc: ref<ScriptedPuppet>, player: ref<GameObject>) {
+        if !GRDetection.IsEligible(npc) {
+            return;
         }
+        let id: EntityID = npc.GetEntityID();
+        this.m_lastHitOnV = id;
+        this.m_lastHitOnVTime = EngineTime.ToFloat(GameInstance.GetSimTime(this.GetGameInstance()));
+        if !this.IsEnabled() || this.WasPromoted(id) || GRIntegrations.IsDDAlly(id) || GRDetection.IsNeutralized(npc)
+            || NotEquals(GameObject.GetAttitudeBetween(npc, player), EAIAttitude.AIA_Hostile) {
+            return;
+        }
+        let before: Int32 = ArraySize(this.m_combatants);
+        this.AddCombatant(id);
+        if ArraySize(this.m_combatants) > before {
+            this.Debug("En la pelea por herir a V (" + this.Tag(id, npc.GetRecordID()) + "), combatientes=" + IntToString(ArraySize(this.m_combatants)));
+        }
+    }
+
+    // A car ran V over. 2027-01-01, seen in game: vanilla names V as the attacker of their own run-over, so the driver is
+    // kept here for OnPlayerKilled.
+    public func NoteCarHitPlayer(carId: EntityID) {
+        let gi: GameInstance = this.GetGameInstance();
+        let nobody: EntityID;
+        this.m_carDriver = nobody;
+        let car: ref<VehicleObject> = GameInstance.FindEntityByID(gi, carId) as VehicleObject;
+        if !IsDefined(car) {
+            return;
+        }
+        let driver: ref<GameObject> = VehicleComponent.GetDriver(gi, car, carId);
+        if IsDefined(driver) && !driver.IsPlayer() {
+            this.m_carDriver = driver.GetEntityID();
+            this.m_carHitTime = EngineTime.ToFloat(GameInstance.GetSimTime(gi));
+        }
+    }
+
+    public func NoteFallHurtPlayer() {
+        this.m_fallHurtTime = EngineTime.ToFloat(GameInstance.GetSimTime(this.GetGameInstance()));
     }
 
     // V went down (PlayerPuppet.OnDeath). The game names the killer; a death without one (a fall, maybe bleeding) goes to
@@ -2885,11 +2917,24 @@ public class GRDetection extends ScriptableSystem {
             source = VehicleComponent.GetDriver(gi, car, car.GetEntityID());
             how = "conductor";
         }
+        // V named as their own killer right after a car hit them: that was the run-over (see NoteCarHitPlayer).
+        if IsDefined(source) && source.IsPlayer() && EntityID.IsDefined(this.m_carDriver)
+            && EngineTime.ToFloat(GameInstance.GetSimTime(gi)) - this.m_carHitTime <= 1.0 {
+            source = this.FindPuppet(this.m_carDriver);
+            how = "atropello";
+        }
+        // 2027-01-02, seen in game: V is also named as the killer of their own fall. Treated as nobody, so it goes to whoever
+        // hit V just before. V's own grenade still counts for nobody.
+        let fell: Bool = IsDefined(source) && source.IsPlayer() && this.m_fallHurtTime > 0.0
+            && EngineTime.ToFloat(GameInstance.GetSimTime(gi)) - this.m_fallHurtTime <= 1.0;
+        if fell {
+            source = null;
+        }
         if !IsDefined(source) {
             let ago: Float = EngineTime.ToFloat(GameInstance.GetSimTime(gi)) - this.m_lastHitOnVTime;
             if EntityID.IsDefined(this.m_lastHitOnV) && ago <= 5.0 {
                 source = this.FindPuppet(this.m_lastHitOnV);
-                how = "ultimo golpe";
+                how = fell ? "caida, ultimo golpe" : "ultimo golpe";
             }
         }
         let npc: ref<ScriptedPuppet> = source as ScriptedPuppet;
@@ -3417,7 +3462,6 @@ public class GRDetectionCall extends DelayCallback {
     public let entityID: EntityID;
 
     public static func PlayerHitNPC() -> Int32 { return 0; }
-    public static func NPCHitPlayer() -> Int32 { return 1; }
     public static func NPCDeath() -> Int32 { return 2; }
     public static func CombatEnded() -> Int32 { return 3; }
     public static func RunFlee() -> Int32 { return 4; }
@@ -3749,14 +3793,6 @@ public func EvaluateHit(newHitEvent: ref<gameHitEvent>) -> Void {
         return;
     }
 
-    if IsDefined(newHitEvent.target as PlayerPuppet) {
-        let attacker: ref<ScriptedPuppet> = newHitEvent.attackData.GetInstigator() as ScriptedPuppet;
-        if IsDefined(attacker) && GRDetection.IsEligible(attacker) {
-            GRDetectionCall.Send(attacker.GetGame(), GRDetectionCall.NPCHitPlayer(), attacker.GetEntityID());
-        }
-        return;
-    }
-
     if IsDefined(newHitEvent.attackData.GetInstigator() as PlayerPuppet) {
         let npc: ref<ScriptedPuppet> = newHitEvent.target as ScriptedPuppet;
         if IsDefined(npc) && GRDetection.IsEligible(npc) {
@@ -3799,6 +3835,39 @@ public func GRBreakPose(npc: ref<NPCPuppet>, why: String) -> Void {
     if IsDefined(spawner) {
         spawner.BreakPoseNow(npc, why);
     }
+}
+
+// V hurt by their own landing (comes before OnDeath).
+@wrapMethod(ScriptedPuppet)
+protected cb func OnDamageReceived(evt: ref<gameDamageReceivedEvent>) -> Bool {
+    if this.IsPlayer() && IsDefined(evt) && IsDefined(evt.hitEvent) && IsDefined(evt.hitEvent.attackData) {
+        let det: ref<GRDetection> = GRDetection.Get(this.GetGame());
+        let source: ref<GameObject> = evt.hitEvent.attackData.GetInstigator();
+        let npc: ref<ScriptedPuppet> = source as ScriptedPuppet;
+        if IsDefined(det) && IsDefined(npc) && !npc.IsPlayer() {
+            det.NoteHurtPlayer(npc, this);
+        }
+        let attack: ref<IAttack> = evt.hitEvent.attackData.GetAttackDefinition();
+        if IsDefined(det) && IsDefined(attack) && Equals(evt.hitEvent.attackData.GetAttackType(), gamedataAttackType.PressureWave) {
+            let record: ref<Attack_Record> = attack.GetRecord();
+            if IsDefined(record) {
+                let id: TweakDBID = record.GetID();
+                if id == t"Attacks.DeathLanding" || id == t"Attacks.VeryHardLanding" || id == t"Attacks.HardLanding" {
+                    det.NoteFallHurtPlayer();
+                }
+            }
+        }
+    }
+    return wrappedMethod(evt);
+}
+
+@wrapMethod(PlayerPuppet)
+protected cb func OnCarHitPlayer(evt: ref<OnCarHitPlayer>) -> Bool {
+    let det: ref<GRDetection> = GRDetection.Get(this.GetGame());
+    if IsDefined(det) && IsDefined(evt) {
+        det.NoteCarHitPlayer(evt.carId);
+    }
+    return wrappedMethod(evt);
 }
 
 @wrapMethod(PlayerPuppet)

@@ -13,6 +13,11 @@ build (rebuilt 2026-12-07, released on GitHub as v1.6.0).
 confirmed in game yet. Untagged items are logging, tooling or internal changes.
 
 ### Unreleased
+- **Run-over credit (2027-01-01) [verified in game]:** the game names V as the killer when a car runs V over; GR now remembers the driver (`NoteCarHitPlayer`) and credits them. Details in NOTES.md.
+- **Cancellation fee notice (2027-01-02) [built, untested]:** abandoning a contract now shows the amount charged on screen, after the fixer's text.
+- **Fight count (2027-01-02) [built, untested]:** hostile enemies who hurt V now count as part of the fight (last one standing, out of ammo, gig backup); before, only those V had hit did. Details in NOTES.md.
+- **Fall credit (2027-01-02) [verified in game]:** a fatal fall now credits whoever hit V in the last 5 s. The game names V as the killer, and hits on V were never recorded (that hook only runs for NPCs); they now come from V's damage event. Details in NOTES.md.
+- **Guards inside pillars / cut off behind walls (2027-01-01) [untested]:** new `CheckGuardEmbedded` moves a stronghold guard who stands inside something solid to the nearest free spot while V looks away, and holds new poses meanwhile. `CheckGuardReach` now also catches guards whose nearest walkable point is across a wall. Dev buttons "Check living enemies" and "Bring". Details in NOTES.
 - **Fixer standing + riskier contracts (2027-01-01) [standing and cancel fee verified in game; re-offer and raid exclusion not seen yet]:** `GRBounties.m_standing` per fixer, 10% a step, 50% to 120% of normal pay (timed out -1, paid +1), shown on the Bounty Board. Cancelling costs half the pay. Re-offers wait for a downed target to return. Accepted targets stay out of raids, hunts and car wars (`GR.onContract`). 8 new texts. Details in NOTES.
 - **Killing V earns a name (2027-01-01) [tested in game: recruit, no repeat recruit, +3 renown]:** whoever kills V is recruited after the reload, or gains 3 renown (once per game day) if already a Nemesis. `GRDetection.OnPlayerKilled` -> Lua `noteKilledBy` (saved at once) -> `applyKilledBy` after the load. New setting `killersRemembered`, 5 new texts; translation files regenerated. Details in NOTES.
 
